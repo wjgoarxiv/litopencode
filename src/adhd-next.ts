@@ -102,6 +102,8 @@ export type GoRoute = {
   readonly text: string;
   readonly mode: ChatActivationMode;
   readonly kind: NextKind;
+  /** True when this answer started a start-work run. */
+  readonly started?: boolean;
 };
 
 /**
@@ -164,7 +166,7 @@ export async function routeGo(input: {
     ...(record.target === "" ? {} : { plan: record.target }),
     ...(input.boundedAuthority === undefined ? {} : { options: input.boundedAuthority })
   });
-  return { text: `${started.text}\n${startWorkPromptInjection}`, mode: "start-work", kind: "plan" };
+  return { text: `${started.text}\n${startWorkPromptInjection}`, mode: "start-work", kind: "plan", ...(started.started ? { started: true } : {}) };
 }
 
 export type TypedPromptReply = {
@@ -176,6 +178,8 @@ export type TypedPromptReply = {
   readonly goalCondition?: string;
   /** Set when that goal belongs to a lit-loop run rather than a start-work plan. */
   readonly goalRoute?: "lit-loop";
+  /** True when this answer started a start-work run; the callers then drop the session's skill plan. */
+  readonly started?: boolean;
 };
 
 /**
@@ -236,6 +240,7 @@ export async function typedPromptReply(
         mode: "start-work",
         kind: "goal",
         continued: false,
+        ...(started ? { started: true } : {}),
         ...(consent.intent === undefined || goalHost !== "native" ? {} : { goalCondition: consent.intent.condition })
       };
     }
@@ -263,5 +268,5 @@ export async function typedPromptReply(
     ...(memory === undefined ? {} : { memory }),
     ...(boundedAuthority === undefined ? {} : { boundedAuthority })
   });
-  return go === undefined ? undefined : { text: go.text, mode: go.mode, kind: go.kind, continued: go.kind !== "plan" && go.kind !== "elsewhere" };
+  return go === undefined ? undefined : { text: go.text, mode: go.mode, kind: go.kind, continued: go.kind !== "plan" && go.kind !== "elsewhere", ...(go.started === true ? { started: true } : {}) };
 }

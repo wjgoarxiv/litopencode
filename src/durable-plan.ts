@@ -6,8 +6,8 @@ import { describeUncoveredScopePaths, uncoveredScopePaths } from "./plan-scope-r
 import { lockHolder, lockIsStale } from "./state-lock.ts";
 
 /**
- * The plan reaches a folder outside the project that no `Scope roots:` line names, or it hands rows to someone
- * else without saying who runs each one; the message says what to add.
+ * The plan reaches a folder outside the project that no `Scope roots:` line names, or its declared
+ * `## Orchestration` section or dependency matrix leaves out who runs a row; the message says what to add.
  */
 export class PlanScopeError extends Error {
   constructor(message: string) {

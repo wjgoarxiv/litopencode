@@ -283,6 +283,8 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     );
     if (typed !== undefined) {
       state.turn.push(typed.text);
+      // A run this answer started owns the request now; the earlier skill plan would remind about a finished task.
+      if (typed.started === true) options.onSkillPlan?.(event.sessionID, []);
       if (typed.goalCondition !== undefined) void options.nativeGoal?.arm(event.sessionID, typed.goalRoute);
       if (typed.kind === "cancel") void options.nativeGoal?.cancel(event.sessionID);
       if (typed.kind === "cancel" && /cancelled the start-work run/u.test(typed.text)) {

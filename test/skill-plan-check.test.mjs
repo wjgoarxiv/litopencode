@@ -161,6 +161,28 @@ test("R3 v1: no nudge while the plan approval question is open, though the reply
   });
 });
 
+test("R8 v1: a yes that starts a one-row run which closes on its first idle sends no stale reminder", async () => {
+  await withPlugin(async ({ dir, send, reply, idle, nudges, prompts }) => {
+    await send(deckPrompt);
+    await fs.mkdir(path.join(dir, "plans"));
+    const planText = "# p\n\n## Todos\n\n- [ ] 1. write the report\n\n## Done when\n\ncheck: `node check.mjs`\n";
+    await fs.writeFile(path.join(dir, "plans", "p.md"), planText);
+    await fs.writeFile(path.join(dir, "check.mjs"), "process.exit(0);\n");
+    const { proposeGoal } = await import("../src/goal-pipeline.ts");
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText, sessionID: "ses_owner", run: () => ({ status: 1, signal: null }) });
+    await reply("Approve plan and start work? (yes / yes goal / no)\nType the word alone.");
+    await idle();
+    assert.equal(nudges().length, 0, "the question waits; the plan carries over");
+    const started = await send("yes");
+    assert.ok(started.some((part) => /start-work/u.test(part.text)), "yes started the run");
+    await fs.writeFile(path.join(dir, "plans", "p.md"), planText.replace("- [ ] 1.", "- [x] 1."));
+    await reply("The report is written.");
+    await idle();
+    assert.ok(prompts.some((sent) => /complete/u.test(sent.body.parts[0].text)), "the run closed on this idle");
+    assert.equal(nudges().length, 0, "the run took over the request, so the earlier skill plan is gone");
+  });
+});
+
 test("v1: no nudge during a start-work run", async () => {
   await withPlugin(async ({ dir, send, reply, idle, nudges }) => {
     await fs.mkdir(path.join(dir, "plans"));

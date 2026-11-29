@@ -134,6 +134,31 @@ test("R3 v2: no nudge while the plan approval question is open, though the reply
   });
 });
 
+test("R8 v2: a yes that starts a one-row run which closes on the stream's idle sends no stale reminder at experimental.idle", async () => {
+  await withHooks(async (dir, fake) => {
+    await installReceipts(dir);
+    await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m1", prompt: { text: deckPrompt }, delivery: "queue" });
+    await fs.mkdir(path.join(dir, "plans"));
+    const planText = "# p\n\n## Todos\n\n- [ ] 1. write the report\n\n## Done when\n\ncheck: `node check.mjs`\n";
+    await fs.writeFile(path.join(dir, "plans", "p.md"), planText);
+    await fs.writeFile(path.join(dir, "check.mjs"), "process.exit(0);\n");
+    const { proposeGoal } = await import("../src/goal-pipeline.ts");
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText, sessionID: "ses_root", run: () => ({ status: 1, signal: null }) });
+    fake.emit({ type: "session.text.ended", data: { sessionID: "ses_root", assistantMessageID: "a1", text: "Approve plan and start work? (yes / yes goal / no)\nType the word alone." } });
+    await settle(20);
+    await fake.run("session", "experimental.idle", { sessionID: "ses_root" });
+    assert.equal(nudgesOf(fake).length, 0, "the question waits; the plan carries over");
+    await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m2", prompt: { text: "yes" }, delivery: "queue" });
+    await fs.writeFile(path.join(dir, "plans", "p.md"), planText.replace("- [ ] 1.", "- [x] 1."));
+    fake.emit({ type: "session.text.ended", data: { sessionID: "ses_root", assistantMessageID: "a2", text: "The report is written." } });
+    fake.emit({ type: "session.execution.succeeded", data: { sessionID: "ses_root" } });
+    // The worst order: the stream's idle closes the run before the host calls experimental.idle.
+    await until(() => fake.notices.some((notice) => /complete/u.test(JSON.stringify(notice))));
+    await fake.run("session", "experimental.idle", { sessionID: "ses_root" });
+    assert.equal(nudgesOf(fake).length, 0, "the run took over the request, so the earlier skill plan is gone");
+  });
+});
+
 test("v2: no nudge once every planned skill is loaded or skipped", async () => {
   await withHooks(async (dir, fake) => {
     await installReceipts(dir);

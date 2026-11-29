@@ -4,7 +4,8 @@
 // `execute.after`) and the turn's reply text (SKIP lines, and whether it ended on a question), and at turn end
 // (OpenCode 1 `session.idle`, OpenCode 2 `experimental.idle`) returns one plain continuation naming each planned
 // skill that is still missing. It fires once per plan, never during a start-work run (a turn that ends with a
-// run active drops the plan) and never after a turn
+// run active drops the plan, and so does a typed answer that starts one, so a run that finishes in its first
+// turn gets no reminder either) and never after a turn
 // that waits on the user (a reply ending on a question, or an open plan or goal approval question, whose answer
 // list ends the reply instead); then the plan carries over to the user's answer. A turn the user stopped drops
 // the plan (server.ts, v2/server.ts). The caller sends the text through

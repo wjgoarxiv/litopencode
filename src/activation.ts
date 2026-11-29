@@ -326,6 +326,8 @@ export function createChatMessageActivationHook(
           synthetic: true,
           metadata: { litopencode: { mode: typed.mode, trigger: "lit", source: "chat.message", typed: typed.kind } }
         });
+        // A run this answer started owns the request now; the earlier skill plan would remind about a finished task.
+        if (typed.started === true) options.onSkillPlan?.(input.sessionID, []);
         if (typed.continued) await options.onSkillContinue?.(input.sessionID, typed.mode, false);
         return;
       }
