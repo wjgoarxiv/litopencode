@@ -120,7 +120,7 @@ Each route leaves a note you can read later, so a task can stop and resume acros
 | `lit` at the end of a request, or `/lit` | The task is framed, planned, built, verified and recapped |
 | Tab, then `lit-plan` | The planner writes a checklist and waits for explicit user confirmation; it cannot edit files, run shell or delegate |
 | `/start-work` | Carries the approved plan out one slice at a time; walk away and it finishes by itself, parking steps like `git push` for one inbox at the end ([how](./docs/guide.md#leaving-a-run-to-finish-by-itself)) |
-| `/review-work` | Looks at the change from five angles, worst findings first |
+| `/review-work`, `/review-plan` | Looks at the change from five angles, worst findings first; `/review-plan` reviews a saved plan, including who runs each row |
 | A bare `handoff`, or `/lit-handoff` | Leaves a continuation file for the next session; [automatic handoff](#automatic-handoff) can write it before the context window fills |
 | `/lit-adhd` | Shows what changed, the one thing to do now and the exact text to type; `lit adhd recap` reads back each session (the old `/lit-recap` opens it too) |
 | `/litresearch` | Works in rounds and keeps a source next to each claim, along with what is still uncertain |

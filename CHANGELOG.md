@@ -6,6 +6,20 @@ are tracked separately from this product history.
 ## Unreleased
 
 - A bare `lit` request for a plot or chart of measured data can now plan `lit-scientific-visualization` as a normal companion, and the model may load it the same way as the other moved skills. The plan line no longer says "user types /…".
+- A bare `lit <task>` now runs `lit-loop` as the base and lines up every skill that fits, up to eight besides the base. Each planned skill is required: the model loads it with the `skill` tool or writes `SKIP <id>: <reason>`. When a turn ends with a planned skill still open, LitOpenCode reminds the model once, on OpenCode 1 and on OpenCode 2 builds with `experimental.idle`. A moved skill counts as loaded only when the real skill loaded; its pointer stub does not count.
+- That reminder waits while the plan question waits for your answer, and it is skipped after you stop the turn or once a start-work run is active; a run that starts drops the earlier skill plan.
+- Only your own last `lit +…` picks skills, and it is taken out of the request text, also in the lit-loop goal question. A quoted or pasted `lit +x` is ignored.
+- The start-work driver's own messages (nudges and the inbox) start no route, skill plan or skill hint, even when a row's text says `refactor` or `lit plan`.
+- Every start-work guard message now opens with "Not a crash: LitOpenCode's start-work guard stopped this call on purpose."
+- Plain reads run during a start-work run without parking: `git grep`, reads through `git -C <dir>`, and `gh` reads (`gh api` as a GET, `gh pr list`, `gh pr view`, `gh run view`). A read outside the run's folders is refused with one hint line that names the plan's `Scope roots:` line, and it is dropped.
+- A `Run charter` now commits with `git -C <repo>` in its own repository, including files of that repository outside the project. `git add ':/'` stays refused, and `commit -F <file>` takes a file only from the repository or the run's own folders.
+- Held steps have their own ceiling of 32 and leave the parking caps to runnable steps. The inbox lists runnable steps first, and a full list tells the model to add a `BLOCKED: <reason>` line and go on.
+- The inbox is shorter. It numbers the steps an answer can run, names a step's folder when it differs from the project root, folds held steps into one count line and puts each answer on its own line. It opens with "LitOpenCode start-work is waiting on you" (or "is done"), `lit approve x` replies with how many of the listed [X] steps ran, and the closing line of a finished run is one sentence.
+- The plan question is now `Approve plan and start work? (yes / yes goal / no)` with the offered goal under it: `yes` starts the work, `yes goal` starts it and sets that goal. Saving a plan runs no check; the offered check is tried when you answer `yes goal`, and when it already passes the work starts with one `No goal set:` line. A plan with its own `goal: native` line still asks `(yes / edit / no)`.
+- A plan with a `## Orchestration` section or a dependency matrix says who runs each row, and `/start-work save-plan` refuses it while a part is missing. Only those headings declare lanes, and `Orchestration: single lane` always saves. `/review-plan` (also `lit review plan`) reviews a saved plan by name and audits who runs each row.
+- The context gauge on the LIT card now moves at every percent.
+- This session's running lanes come first on the card, so a running lane stays in view ahead of `+N more`.
+- On OpenCode 1 every reply opens with the LIT sunset mark down to its horizon line, and the LIT IGNITED toasts on both hosts show the same rows.
 - For maintainers: routine dependency-update pull requests are switched off; security updates are not affected.
 
 ## 1.0.57 - 2026-11-27

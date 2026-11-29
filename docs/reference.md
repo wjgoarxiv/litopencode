@@ -669,7 +669,7 @@ What it draws:
     once. Skills fired by the current request are bright LIT accent pills while it runs, and a new one
     gets a short light sweep as it arrives; when the turn ends they dim and stay as the recent list,
     newest first, and firing one again brightens it. Chips that do not fit collapse into `+N`;
-  - the bottom border holds the context use (amber from 75%), the time since the first lit turn
+  - the bottom border holds the context use (amber from 75%; its bar moves at every percent), the time since the first lit turn
     (`⟳ 7m`) and the git branch;
   - lanes of parallel work add rows under the skill row while two or more exist: `┬ 3 lanes in
     parallel`, then one `├─`/`└─` row per lane (this session's workflow-stack frames, running `task`
@@ -678,7 +678,8 @@ What it draws:
     `paused`, `done`, `failed`, `idle`) and a gauge only when the lane has a real total
     (`[▉▉░░░░░░] 3/10`); otherwise it says what is known (the stage, how long it has run) and a
     working lane shows a small pulse, never a question mark. The card keeps its tallest height while
-    lanes are live and drops back to four rows once everything has settled. Other sessions follow
+    lanes are live and drops back to four rows once everything has settled. This session's own lanes
+    come first, working ones at the top, so a running lane never hides behind `+N more`. Other sessions follow
     this session's own lanes, working first, then paused, done and idle, and one other session is
     already a row. Each session's hooks keep a small record in `.litopencode/liveness/<session>.json`
     (`alive` after a tool, `idle` on `session.idle`, `ended` when the session is deleted); when a

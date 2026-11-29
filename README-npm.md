@@ -55,7 +55,7 @@ The installer's model menu lists every provider OpenCode knows, including one yo
 | You enter | What happens |
 | --- | --- |
 | `lit` or `/lit` | Plan, build, verify and recap a task, with a note at each step. |
-| `lit-plan` → `/start-work` → `/review-work` | Plan, approve, build and review. The planner cannot edit files. |
+| `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | Plan, check the plan, approve, build and review. The planner cannot edit files. |
 | `handoff` · `/lit-adhd` | Leave a continuation file for the next session, and come back to a short card: what changed, the one thing to do, what to type. `lit adhd recap` reads back each session. |
 | `/ultra-brainstorm` | Ask a hundred or more cheap idea lanes at once, after one question about the count and the cost. |
 | `lit team <goal>` | This session splits the goal, runs a small team of subagents (or worktrees, or herdr panes) and returns one report. |

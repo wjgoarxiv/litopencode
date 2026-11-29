@@ -26,7 +26,7 @@ Here is what LitOpenCode prints. Five pictures follow, and each is labelled as a
 
 *Captured from the real `litopencode doctor` in the same isolated shell, with three fields picked out by `jq`.*
 
-**The first prompt.** When a Lit workflow picks up your prompt, OpenCode shows a toast in the top-right corner for six seconds. It carries a five-row LIT mark, the words LIT IGNITED and the name of the workflow that started. It is the quickest sign that the route began; check the result yourself once the work finishes. [What you see when a route starts](#what-you-see-when-a-route-starts) has more.
+**The first prompt.** When a Lit workflow picks up your prompt, OpenCode shows a toast in the top-right corner for six seconds. It carries the LIT sunset mark down to its horizon line (six rows), the words LIT IGNITED and the name of the workflow that started. It is the quickest sign that the route began; check the result yourself once the work finishes. [What you see when a route starts](#what-you-see-when-a-route-starts) has more.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/ignition-toast-dark.webp" /><img src="./assets/readme/ignition-toast-light.webp" width="694" alt="OpenCode home screen with an amber-edged toast in the top-right corner. Its title reads 🔥 LIT IGNITED, a small LIT mark follows, and its last line reads 🔥 LIT IGNITED · lit-loop 🔥. The prompt box below shows Lit-Loop." /></picture></p>
 
@@ -48,7 +48,7 @@ Twenty-two seconds, one word. The film opens on `lit` set huge, shrinks it into 
 
 ## What you see when a route starts
 
-You can tell when a Lit route has started. The reply opens with a bold ignition line, and OpenCode pops up a warning-style toast for six seconds. If your terminal can draw the mark's glyphs, the toast shows a five-row logo above `🔥 LIT IGNITED · <discipline> 🔥`; if it can't, you get just that line. Either way, that's your sign the workflow is under way; check the result yourself once it's done.
+You can tell when a Lit route has started. On OpenCode 1 every reply opens with the LIT sunset mark, drawn down to its horizon line, and OpenCode pops up a warning-style toast for six seconds. If your terminal can draw the mark's glyphs, the toast shows the same six rows above `🔥 LIT IGNITED · <discipline> 🔥`; if it can't, the reply opens with `LIT` and the toast shows just that line. Either way, that's your sign the workflow is under way; check the result yourself once it's done.
 
 <p align="center"><img src="./assets/litopencode-ignition-1600.webp" width="48%" alt="LitOpenCode ignition apparatus" /><img src="./assets/litopencode-continuity-1600.webp" width="48%" alt="LitOpenCode continuity apparatus" /></p>
 
