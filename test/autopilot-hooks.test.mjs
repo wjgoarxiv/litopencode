@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { applyTrustedStartWorkDirective } from "../src/bounded-authority-hooks.ts";
 import { autopilotContextCap, createAutopilotRuntime, patchTargets } from "../src/autopilot-hooks.ts";
 import { lifecyclePaths } from "../src/bounded-authority.ts";
+import { createLitOpenCodePlugin } from "../src/server.ts";
 
 const sessionID = "ses_owner";
 
@@ -167,4 +168,80 @@ test("after a replay the redrawn inbox is budgeted after the replay lines, and f
   } finally {
     run.cleanup();
   }
+});
+
+// B2: the driver's own prompts come back through chat.message. Echoed row text must not start a route.
+const routedRow = "lit plan the refactor, then run review-work on it";
+const routedPlan = `# p\n\n## Todos\n\n- [ ] 1. ${routedRow}\n\n## Done when\n\ncheck: \`node check.mjs\`\n`;
+
+async function withPlugin(fn) {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-autopilot-own-text-")));
+  const previous = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = path.join(dir, "xdg");
+  fs.mkdirSync(path.join(dir, "plans"));
+  fs.writeFileSync(path.join(dir, "plans", "p.md"), routedPlan);
+  fs.writeFileSync(path.join(dir, "check.mjs"), "process.exit(0);\n");
+  const prompts = [];
+  const client = {
+    session: {
+      get: async ({ path: requestPath }) => ({ data: { id: requestPath.id } }),
+      promptAsync: async (input) => { prompts.push(input); return { data: {} }; }
+    },
+    tui: { showToast: async () => ({ data: true }) }
+  };
+  const hooks = await createLitOpenCodePlugin(async () => ({ status: "skipped" }))({ directory: dir, worktree: dir, client });
+  const send = async (text, id, synthetic = false) => {
+    const output = { message: { id, sessionID, role: "user" }, parts: [{ id: `p_${id}`, sessionID, messageID: id, type: "text", text, ...(synthetic ? { synthetic: true } : {}) }] };
+    await hooks["chat.message"]({ sessionID, messageID: id, agent: "build" }, output);
+    return output.parts.slice(1);
+  };
+  const idle = () => hooks.event({ event: { type: "session.idle", properties: { sessionID } } });
+  try {
+    await fn({ dir, prompts, send, idle, hooks });
+  } finally {
+    await hooks.dispose();
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = previous;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** A part that starts a route: an activation mark (which carries any skill plan) or a suggestion note. */
+function routeParts(parts) {
+  return parts.filter((part) => {
+    const mark = part.metadata?.litopencode;
+    return mark?.typed === "suggestion" || (mark?.trigger !== undefined && mark.typed === undefined);
+  });
+}
+
+test("v1 B2: a continuation that echoes a row naming refactor, review-work and lit plan starts no route", async () => {
+  await withPlugin(async ({ prompts, send, idle }) => {
+    assert.ok((await send("start-work plans/p.md", "m1")).length > 0);
+    await idle();
+    const continuation = prompts.at(-1).body;
+    assert.equal(continuation.noReply, undefined);
+    assert.ok(continuation.parts[0].text.includes(routedRow), "the continuation echoes the row");
+    assert.deepEqual(routeParts(await send(continuation.parts[0].text, "m2")), []);
+    assert.deepEqual(routeParts(await send(continuation.parts[0].text, "m3", true)), [], "the same text as a synthetic part");
+  });
+});
+
+test("v1 B2: a noReply inbox that names the same words starts no route", async () => {
+  await withPlugin(async ({ dir, prompts, send, idle, hooks }) => {
+    await send("start-work plans/p.md", "m1");
+    await assert.rejects(hooks["tool.execute.before"]({ tool: "bash", sessionID, callID: "c1" }, { args: { command: "git pu" + "sh origin main" } }), /parked \[X\]/u);
+    fs.writeFileSync(path.join(dir, "plans", "p.md"), routedPlan.replace("- [ ]", "- [x]"));
+    await idle();
+    const inbox = prompts.at(-1).body;
+    assert.equal(inbox.noReply, true);
+    const text = `${inbox.parts[0].text}\n${routedRow}`;
+    assert.deepEqual(routeParts(await send(text, "m2")), []);
+  });
+});
+
+test("v1 B2: a user prompt with the same words still routes", async () => {
+  await withPlugin(async ({ send }) => {
+    const added = await send(routedRow, "m1");
+    assert.ok(added.some((part) => part.metadata?.litopencode?.trigger === "lit"), JSON.stringify(added.map((part) => part.metadata)));
+  });
 });

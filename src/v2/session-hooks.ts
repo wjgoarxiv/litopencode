@@ -78,6 +78,8 @@ export type V2SessionHookOptions = {
   readonly autopilotAnswer?: (sessionID: string, text: string) => Promise<string | undefined>;
   /** The suggestion tier for a prompt without `lit`: one note for the model, or undefined. */
   readonly suggestion?: (text: string) => string | undefined;
+  /** True for a prompt the start-work driver sent itself; its echoed row text must not start a route. */
+  readonly isOwnText?: (text: string) => boolean;
 };
 
 type SessionContext = {
@@ -287,6 +289,9 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       if (typed.continued) options.onActivation?.(event.sessionID, typed.mode);
       return;
     }
+
+    // A continuation or inbox the driver sent comes back here: past the answer words, it routes nothing.
+    if (options.isOwnText?.(input) === true) return;
 
     // An installed alias file makes the host expand /lit-adhd (or /lit-rewind) itself, so the prompt
     // arrives as the command body with no plugin mark; it still runs the brief and takes its look.

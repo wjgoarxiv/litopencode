@@ -142,6 +142,8 @@ export type ChatMessageActivationOptions = {
   readonly autopilotAnswer?: (sessionID: string, text: string, typed: boolean) => Promise<string | undefined>;
   /** The suggestion tier for a prompt without `lit`: one note for the model, or undefined. */
   readonly suggestion?: (text: string) => string | undefined;
+  /** True for a prompt the start-work driver sent itself; its echoed row text must not start a route. */
+  readonly isOwnText?: (text: string) => boolean;
 };
 
 // Activation belongs to root user sessions only: a delegated child prompt that
@@ -244,11 +246,17 @@ export function createChatMessageActivationHook(
         return;
       }
     }
+    // A continuation or inbox the driver sent comes back here; it keeps the answer-word guard below but routes nothing.
+    const ownText = options.isOwnText !== undefined && nonEmptyTextParts.length > 0 &&
+      nonEmptyTextParts.every((part) => options.isOwnText?.(part.text) === true);
     const exactBareMode =
+      !ownText &&
       output.parts.every((part) => part.type === "text") &&
       nonEmptyTextParts.length === 1 &&
       detectChatActivationMode(nonEmptyTextParts[0].text, agent);
-    const mode = exactBareMode === "lit-handoff" || exactBareMode === "lit-scientific-visualization"
+    const mode = ownText
+      ? undefined
+      : exactBareMode === "lit-handoff" || exactBareMode === "lit-scientific-visualization"
       ? exactBareMode
       : output.parts.reduce<ChatActivationMode | undefined>((detected, part) => {
           if (detected !== undefined || part.type !== "text") return detected;
@@ -318,7 +326,7 @@ export function createChatMessageActivationHook(
         return;
       }
     }
-    if (mode === undefined && !childSession && options.suggestion !== undefined && output.parts.every((part) => part.type === "text")) {
+    if (mode === undefined && !childSession && !ownText && options.suggestion !== undefined && output.parts.every((part) => part.type === "text")) {
       const typedText = nonEmptyTextParts.filter((part) => part.synthetic !== true).map((part) => part.text).join("\n");
       const note = typedText === "" ? undefined : options.suggestion(typedText);
       if (note !== undefined) {

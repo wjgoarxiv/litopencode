@@ -100,7 +100,8 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
       const answer = await autopilot.answer(sessionID, text, true);
       return answer.handled ? answer.reply : undefined;
     },
-    suggestion: suggestionNote
+    suggestion: suggestionNote,
+    isOwnText: autopilot.isOwnText
   });
   await context.session.hook("prompt", async (event) => {
     await brainstormRun.userText(event.sessionID, unwrapRunArgument(event.prompt.text));

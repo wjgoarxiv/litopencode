@@ -9,7 +9,7 @@ import { createBoundedAuthorityLifecycle } from "../src/bounded-authority.ts";
 import { captureKnowledgeEvent, reviewKnowledgeRecord } from "../src/knowledge.ts";
 import { readerFacingCommunicationContract } from "../src/reader-facing-output.ts";
 import { setupLitOpenCodeServer } from "../src/v2/server.ts";
-import { createFakeV2Context } from "../test-support/opencode-v2-fake.mjs";
+import { createFakeV2Context, until } from "../test-support/opencode-v2-fake.mjs";
 
 // OpenCode 2 has no message parts to append to. A lit prompt is marked in the user message metadata at
 // admission (`prompt` hook), and the activation instructions reach the model through the `context` hook
@@ -177,5 +177,57 @@ test("the prompt hook stays fail-open when typed start, re-entry or a typed word
     for (const text of ["lit approve", "lit deny", "go", "start-work plans/demo.md", "lit continue", "lit fix the failing test"]) {
       await assert.doesNotReject(fake.run("session", "prompt", prompt(text)), text);
     }
+  });
+});
+
+// B2 and N-OC1: the driver's continuation and inbox come back through the prompt hook; echoed row text starts no route.
+const routedRow = "lit plan the refactor, then run review-work on it";
+
+async function withRun(fn) {
+  await withSession(fn, async (dir) => {
+    await fs.mkdir(path.join(dir, "plans"));
+    await fs.writeFile(path.join(dir, "plans", "p.md"), `# p\n\n## Todos\n\n- [ ] 1. ${routedRow}\n\n## Done when\n\ncheck: \`node check.mjs\`\n`);
+    await fs.writeFile(path.join(dir, "check.mjs"), "process.exit(0);\n");
+    return { ses_root: { id: "ses_root", agent: "build" } };
+  });
+}
+
+/** The own text adds no mark and no new system text (activation, skill plan or suggestion) beyond the run's own. */
+async function assertNoRoute(fake, text, messageID) {
+  const before = new Set((await fake.run("session", "context", context("ses_root", "build"))).system.map((part) => part.text));
+  const admitted = await fake.run("session", "prompt", prompt(text, "ses_root", messageID));
+  assert.equal(admitted.metadata?.litopencode, undefined, JSON.stringify(admitted.metadata));
+  const after = (await fake.run("session", "context", context("ses_root", "build"))).system.map((part) => part.text);
+  assert.deepEqual(after.filter((part) => !before.has(part)), []);
+}
+
+test("v2 B2: a continuation that echoes a row naming refactor, review-work and lit plan starts no route", async () => {
+  await withRun(async (_dir, fake) => {
+    await fake.run("session", "prompt", prompt("start-work plans/p.md", "ses_root", "m1"));
+    fake.emit({ type: "session.execution.succeeded", data: { sessionID: "ses_root" } });
+    await until(() => fake.prompts.some((sent) => /Continue the start-work run/u.test(sent.text)));
+    const continuation = fake.prompts.find((sent) => /Continue the start-work run/u.test(sent.text)).text;
+    assert.ok(continuation.includes(routedRow), "the continuation echoes the row");
+    await assertNoRoute(fake, continuation, "m2");
+  });
+});
+
+test("v2 B2: the inbox the driver sent starts no route when it comes back", async () => {
+  await withRun(async (dir, fake) => {
+    await fake.run("session", "prompt", prompt("start-work plans/p.md", "ses_root", "m1"));
+    await assert.rejects(fake.run("tool", "execute.before", { tool: "shell", sessionID: "ses_root", agent: "build", messageID: "m1", id: "c1", input: { command: "git pu" + "sh origin main" } }), /parked \[X\]/u);
+    const plan = path.join(dir, "plans", "p.md");
+    await fs.writeFile(plan, (await fs.readFile(plan, "utf8")).replace("- [ ]", "- [x]"));
+    fake.emit({ type: "session.execution.succeeded", data: { sessionID: "ses_root" } });
+    await until(() => fake.notices.some((notice) => /^LitOpenCode start-work \(wrap-up\)/u.test(notice.text)));
+    const inbox = fake.notices.find((notice) => /^LitOpenCode start-work \(wrap-up\)/u.test(notice.text)).text;
+    await assertNoRoute(fake, `${inbox}\n${routedRow}`, "m2");
+  });
+});
+
+test("v2 B2: a user prompt with the same words still routes", async () => {
+  await withRun(async (_dir, fake) => {
+    const admitted = await fake.run("session", "prompt", prompt(routedRow, "ses_root", "m1"));
+    assert.equal(admitted.metadata?.litopencode?.trigger, "lit");
   });
 });

@@ -209,7 +209,8 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
           const answer = await autopilot.answer(sessionID, text, typed);
           return answer.handled ? answer.reply : undefined;
         },
-        suggestion: suggestionNote
+        suggestion: suggestionNote,
+        isOwnText: autopilot.isOwnText
       })),
       "command.execute.before": async (commandInput, commandOutput) => {
         const priorLength = commandOutput.parts.length;
