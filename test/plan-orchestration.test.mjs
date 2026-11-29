@@ -115,6 +115,14 @@ test("R1: a row that only talks about subagents or parallel runs is not a delega
   assert.equal(checkPlanOrchestration(`${plan([...rows, ...matrix()])}\n${singleLaneLine}\n`).ok, true, "the single-lane line passes even beside a matrix");
 });
 
+test("R7c: lit-plan says what save-plan checks: a declared section or matrix, not a row merely handed to the user", async () => {
+  const skill = await fs.readFile(new URL("../skills/lit-plan/SKILL.md", import.meta.url), "utf8");
+  const section = skill.slice(skill.indexOf("\n## Orchestration\n"));
+  assert.doesNotMatch(section, /`\/start-work save-plan` refuses such a plan/u);
+  assert.match(section, /`## Orchestration` or `## Dependency matrix` heading/u);
+  assert.match(section, /words in a row/iu);
+});
+
 test("A5 (a): a fenced example of a delegating row is data, not a declaration", () => {
   const fenced = plan([...rows.map((line) => line.replace("hand it to a task subagent", "edit src/parser.ts")), "```", "- [ ] 3. x — Action: run in parallel with a subagent; Output: o; Verification: v", "```", ""]);
   assert.equal(checkPlanOrchestration(fenced).ok, true);

@@ -8,7 +8,7 @@ import path from "node:path";
 import { questionForScreen } from "./goal-guide.ts";
 import { hasClosedIntent, hasPendingConsent, proposeLoopGoal, readIntent } from "./goal-pipeline.ts";
 import { nativeGoalOwnership } from "./native-goal-ledger.ts";
-import { withoutSkillHatch } from "./skill-plan.ts";
+import { skillHatchRouteText } from "./activation-routing.ts";
 import { nativeGoalRoute } from "./v2/native-goal.ts";
 
 /** The project's own test command, or undefined when there is none. */
@@ -32,7 +32,7 @@ export function detectCheck(projectRoot: string): string | undefined {
  * the objective; a bare `lit` or `litwork` stays empty.
  */
 export function loopObjective(prompt: string): string {
-  const raw = withoutSkillHatch(prompt).replace(/```[\s\S]*?```/gu, " ");
+  const raw = skillHatchRouteText(prompt).replace(/```[\s\S]*?```/gu, " ");
   const match = /(?:^|[^\w])lit(?:work)?(?![\w])\s*([\s\S]*)$/iu.exec(raw);
   const after = (match?.[1] ?? raw).replace(/^\s*(?:-loop|-work|loop|work|goal|plan|workflow)(?![\w-])\s*/iu, "").trim();
   const objective = !/[\p{L}\p{N}]/u.test(after) && match !== null ? raw.slice(0, match.index).trim() : after;
@@ -41,7 +41,7 @@ export function loopObjective(prompt: string): string {
 
 /** A plain `lit` that opens or closes the request (`lit fix it`, `fix it lit`), not one inside the sentence. */
 function litAtEdge(prompt: string): boolean {
-  const words = withoutSkillHatch(prompt).trim().split(/\s+/u).map((word) => word.toLowerCase().replace(/[.,!?;:]+$/u, ""));
+  const words = skillHatchRouteText(prompt).trim().split(/\s+/u).map((word) => word.toLowerCase().replace(/[.,!?;:]+$/u, ""));
   return words[0] === "lit" || words[words.length - 1] === "lit";
 }
 

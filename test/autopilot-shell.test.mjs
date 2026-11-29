@@ -331,6 +331,7 @@ test("B7 (d)(e): a read outside the grants is refused with a hint and never park
       const verdict = classifyShellCommand(command, p.ctx());
       assert.equal(verdict.kind, "refuse", command);
       assert.match(verdict.reason, /outside the run's read grants/u, command);
+      assert.match(verdict.reason, /`Scope roots:` line/u, "R7a: the hint names the route that does work");
       assert.equal(verdict.reason.includes("\n"), false, "one line");
     }
     fs.mkdirSync(path.join(p.root, "tools"));

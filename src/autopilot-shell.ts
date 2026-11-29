@@ -1143,7 +1143,7 @@ function outwardText(command: string, ctx: ShellContext): boolean {
   return false;
 }
 
-const outsideReadHint = "it reads outside the run's read grants, so it was not run and was not stored; read inside the project or a granted folder instead";
+const outsideReadHint = "it reads outside the run's read grants, so it was not run and was not stored; read inside the project or a granted folder, or add that folder to the plan's `Scope roots:` line (read) and start the run again";
 
 function readsOnlyOutsideGrants(segments: readonly Segment[], ctx: ShellContext): boolean {
   const wide: ShellContext = { ...ctx, grants: [...ctx.grants, { action: "read", root: path.parse(ctx.cwd).root }] };
@@ -1222,8 +1222,9 @@ export function classifyShellCommand(command: string, ctx: ShellContext): ShellV
     }
   }
   if (allAllowed) return { kind: "allow", reason: "every step is a reader, the Done-when check, a granted script or a charter commit" };
-  // A read that would run with a read grant over the whole disk is a read outside the grants: a stored read is
-  // useless (a replay runs in the user's shell, where the model never sees it), so it is refused with a hint.
+  // A read that would run with a read grant over the whole disk is a read outside the grants. Parking it would let
+  // `lit approve` replay it and push its output into the reply, which is a read the plan never granted, so it is
+  // refused with a hint naming the route that does grant it: a `Scope roots:` line (path boundary) in the plan.
   if (readsOnlyOutsideGrants(segments, ctx)) return { kind: "refuse", reason: outsideReadHint };
   if (allLocal) return parked("B", "local and undoable inside the project", false);
   return parked("X", reason === "" ? "not on the tier-B list" : reason, outward);

@@ -964,6 +964,12 @@ test("the GitHub and npm pages count the LitFamily as its seven members", async 
   }
 });
 
+test("R7: the start-work limits list writes down the accepted gh read risk", async () => {
+  const reference = await readText("docs/reference.md");
+  const limits = reference.slice(reference.indexOf("Gaps, written down rather than faked:"));
+  assert.match(limits, /Accepted risk: `gh` reads run for any guarded session/u);
+});
+
 test("R6: README table rows stay one per line, and the guide's Done-when paragraph matches the yes / yes goal question", async () => {
   for (const file of ["README.md", "README-Ko-KR.md"]) {
     const content = await readText(file);

@@ -63,6 +63,10 @@ test("the objective is the text after lit, without the route word", () => {
   assert.equal(loopObjective("lit loop"), "");
 });
 
+test("R7b: a skill hatch inside a code fence is quoted text, so the user's own hatch is the one removed", () => {
+  assert.equal(loopObjective("lit +viz fix the parser\n```\nlit +deck\n```"), "fix the parser");
+});
+
 test("a request that ends with the run word takes its objective from the words before it", () => {
   assert.equal(loopObjective("fix the parser lit loop"), "fix the parser");
   assert.equal(loopObjective("로그인 버튼 고쳐줘 lit loop"), "로그인 버튼 고쳐줘");

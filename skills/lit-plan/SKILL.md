@@ -362,7 +362,7 @@ Do not call OpenCode's task tool from `lit-plan`, even for a nominally read-only
 
 Most plans run in one lane: the main session does every row, one after another. Say so with one line, `Orchestration: single lane`, and write nothing more about it.
 
-A plan that hands any row to someone besides the main session (an OpenCode `task` subagent, or the user), or that runs rows at the same time, must say before work starts what each row waits for, who runs it, where it writes, and how its result comes back. `/start-work save-plan` refuses such a plan, on OpenCode 1 and OpenCode 2, and names each missing part; the same parts are what plan review audits. Both parts below are required.
+A plan that hands any row to someone besides the main session (an OpenCode `task` subagent, or the user), or that runs rows at the same time, must say before work starts what each row waits for, who runs it, where it writes, and how its result comes back. The plan declares this by carrying a `## Orchestration` or `## Dependency matrix` heading; from then on `/start-work save-plan` checks both parts below, on OpenCode 1 and OpenCode 2, and refuses the plan with each missing part named. Words in a row (a row about the subagent code, a test run in parallel, a row the user acts on) declare nothing, so a plan that hands work to someone but writes neither heading still saves: plan review is what catches it, auditing the rows' wording against the same parts. `Orchestration: single lane` always saves. Both parts below are required once declared.
 
 A dependency matrix under `## Dependency matrix`, one line per implementation row:
 
