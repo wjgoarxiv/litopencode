@@ -210,6 +210,12 @@ export const litOpenCodeFeatures = Object.freeze([
         description: "Runs plan review or work review, picked from what exists or forced with /review-work plan or /review-work work, without implementing the reviewed artifact."
       },
       {
+        kind: "command",
+        id: "review-plan",
+        surface: "OpenCode command /review-plan",
+        description: "Runs read-only plan review, the same as /review-work plan or lit review plan, including the orchestration audit of who runs each row."
+      },
+      {
         kind: "tool",
         id: "review-work",
         surface: "OpenCode tool review-work",

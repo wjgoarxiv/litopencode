@@ -9,6 +9,7 @@ export function activationDiscipline(skillId: string): string {
     case "lit-recap": return "lit-adhd";
     case "lit-goal":
     case "durable-litgoal": return "litgoal";
+    case "review-plan": return "review-work";
     case "lit-korean":
     case "text-naturalization":
     case "text-neutralization":

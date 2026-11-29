@@ -44,8 +44,10 @@ or \`lit review work\` (\`/review-work plan\`, \`/review-work work\`), and a for
 report with one line: \`Review mode: plan review\` or \`Review mode: work review\`, then \`(forced)\`
 or \`(picked: <the signal>)\`.
 
-In plan review, stay read-only and audit scope, objective achievability, checklist
-atomicity, acceptance/evidence, and failure/decision/cleanup. Check that every retained item has
+In plan review (also \`review-plan <path>\` and \`/review-plan\`), stay read-only and audit scope,
+objective achievability, checklist atomicity, acceptance/evidence, failure/decision/cleanup, and
+orchestration: a plan that hands rows to a task subagent or the user, or runs rows together, needs
+its dependency matrix and every part of its ## Orchestration section, or the verdict is ITERATE. Check that every retained item has
 an action, output, and verification; unknowns are resolved or gated; dependencies and branches
 are explicit; detail is proportionate; and the DoneClaim is falsifiable. Return exactly one plan
 verdict: PASS, ITERATE, or NEEDS-CONTEXT. Revise only when needed, preserve valid plan content,

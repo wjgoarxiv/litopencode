@@ -576,12 +576,12 @@
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 34799,
-        "sha256": "d1af9df2adcc1ed97326c8606c318d5c52d7b194b24a6e699d010563cf21c1aa"
+        "bytes": 37539,
+        "sha256": "6fb1b3681dd9b8e08d64057bc489e498543a7b03b84e7e4ba5b26ad7e93e5c2a"
       },
       "files": 2,
-      "bytes": 45780,
-      "sha256": "7452bf52ab5d02a140fc712f7034683e062d4fb4009aaa26b7d58302d8912cb8"
+      "bytes": 48520,
+      "sha256": "53671c74861b264cc821e7c0c06a232e9b57f3595a2e6e1ef765513a6a7faf86"
     },
     "lit-pptx": {
       "skillMd": {
@@ -720,12 +720,12 @@
     },
     "review-work": {
       "skillMd": {
-        "bytes": 29754,
-        "sha256": "99b9d77865ad7d7182fa2c4322219381d949d1eae858ea9b10f8477eba5fd6df"
+        "bytes": 30783,
+        "sha256": "9de81c91930c2e6dafac378f34a3a839a7faae403489ecd9122ad569a57e57c5"
       },
       "files": 1,
-      "bytes": 29754,
-      "sha256": "b1ecb237663fc757cb03ec21e5d359de8acd03942b87c808289926b2ec7cbd0b"
+      "bytes": 30783,
+      "sha256": "53ab960a26e078ddbc55ae06f4f8ece3f35527ae580ae44eaff3c3e3b4af3273"
     },
     "rules": {
       "skillMd": {
@@ -1025,6 +1025,8 @@
     "dist/moved-skills.js",
     "dist/native-goal-ledger.d.ts",
     "dist/native-goal-ledger.js",
+    "dist/plan-orchestration.d.ts",
+    "dist/plan-orchestration.js",
     "dist/plan-scope-roots.d.ts",
     "dist/plan-scope-roots.js",
     "dist/reader-facing-output.d.ts",

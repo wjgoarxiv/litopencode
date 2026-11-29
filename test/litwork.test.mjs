@@ -138,6 +138,7 @@ test("exposes unique lit and litwork command activation metadata", () => {
     "lit-burnoff",
     "lit-burnoff-file",
     "lit-fetch",
+    "review-plan",
     "review-work",
     "rules",
     "start-work",

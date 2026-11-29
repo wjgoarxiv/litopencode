@@ -299,6 +299,7 @@ const litSlashCommands = Object.freeze([
   "lit-work",
   "start-work",
   "review-work",
+  "review-plan",
   "lit-research",
   "litresearch",
   "lit-goal",
@@ -518,7 +519,7 @@ export function detectChatActivationMode(input: string, agent?: string): ChatAct
   if (containsRenamedSkillTrigger(raw, "lit-init")) return "lit-init";
   if (/^(?:litresearch|lit-research)(?:$|[\s,.:;!?])/u.test(raw.trimStart())) return "lit-research";
   if (startsWithStartWorkInvocation(raw, normalized)) return "start-work";
-  if (containsCompoundBoundedWord(raw, "review-work")) return "review-work";
+  if (containsCompoundBoundedWord(raw, "review-work") || containsCompoundBoundedWord(raw, "review-plan")) return "review-work";
   if (containsRenamedSkillTrigger(raw, "litgoal") || containsCompoundBoundedWord(raw, "lit-goal")) return "litgoal";
   // lit-recap moved into lit-adhd: the recap words open lit-adhd's recap view.
   if (containsRecapTrigger(raw)) return "lit-adhd";
@@ -595,7 +596,11 @@ export function promptForChatActivationMode(mode: ChatActivationMode, triggerTex
     targetedPrompt += `\n${adhdViewNote(view, { movedFrom, lang, ...(recapSession === undefined ? {} : { recapSession }) })}`;
   }
   if (mode === "frontend-ui-ux") targetedPrompt += `\nSelected interface mode: ${frontendUiUxModeForPrompt(raw)}.`;
-  if (mode === "review-work") targetedPrompt += reviewModeForcedNote(forcedReviewMode(routeWords(normalizedTriggerText(triggerText))) ?? "");
+  if (mode === "review-work") {
+    // `review-plan <path>` is the plan review route by name, so it forces plan mode like `lit review plan`.
+    const forced = forcedReviewMode(routeWords(normalizedTriggerText(triggerText))) ?? (containsCompoundBoundedWord(raw, "review-plan") ? "plan" : undefined);
+    targetedPrompt += reviewModeForcedNote(forced ?? "");
+  }
   if (mode === "lit-loop" && needsInterfaceHandoff(raw)) targetedPrompt += `\nInterface hand-off for this request: ${interfaceWorkHandoff}`;
   // A bare lit route (lit-loop, the base, or lit-task) carries the deliverable notes inside its own mode block.
   const bare = mode === "lit-task" || mode === "lit-loop";

@@ -1,10 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { checkPlanOrchestration, describeOrchestrationFindings } from "./plan-orchestration.ts";
 import { describeUncoveredScopePaths, uncoveredScopePaths } from "./plan-scope-roots.ts";
 import { lockHolder, lockIsStale } from "./state-lock.ts";
 
-/** The plan reaches a folder outside the project that no `Scope roots:` line names; the message says what to add. */
+/**
+ * The plan reaches a folder outside the project that no `Scope roots:` line names, or it hands rows to someone
+ * else without saying who runs each one; the message says what to add.
+ */
 export class PlanScopeError extends Error {
   constructor(message: string) {
     super(message);
@@ -329,6 +333,8 @@ export async function persistApprovedPlan(
   if (validationError !== "") throw new Error(validationError);
   const uncovered = uncoveredScopePaths(request.markdown, projectRoot);
   if (uncovered.length > 0) throw new PlanScopeError(describeUncoveredScopePaths(uncovered));
+  const orchestration = checkPlanOrchestration(request.markdown);
+  if (!orchestration.ok) throw new PlanScopeError(describeOrchestrationFindings(orchestration.findings));
 
   const body = normalizeMarkdown(request.markdown);
   const directory = path.join(projectRoot, PLAN_DIRECTORY);

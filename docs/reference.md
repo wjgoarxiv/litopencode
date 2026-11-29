@@ -232,6 +232,7 @@ for an approved plan; `/review-work` checks the `DoneClaim` through a five-lane 
 | `/lit-plan` | Create a read-only implementation plan. |
 | `/start-work` | Execute an approved plan through `lit-implement`. |
 | `/review-work` | Plan review after `lit-plan` or work review after `lit-loop` or `/start-work`, picked from what exists; `/review-work plan` or `/review-work work` forces one. |
+| `/review-plan` | Read-only plan review by name, the same as `/review-work plan`, `lit review plan` or `review-plan <path>`. It also audits who runs each row (the Orchestration section) and returns `PASS`, `ITERATE` or `NEEDS-CONTEXT`. |
 | `/litgoal` | Set and keep the finish line: one goal with checkable criteria on durable state. `lit-loop` and `/start-work` run toward it. |
 | `/lit-brainstorm` | Open a question into options, narrow them to a short list, and hand the pick to `deep-interview` or `lit-plan`. Chat: `lit brainstorm`, `lit brainstorming`, `lit ideation`, `lit ideate`, `lit idea`, `lit ideas`. It never builds. |
 | `/ultra-brainstorm` | Brainstorm at a scale one context cannot hold. It asks once how many cheap idea lanes to launch (100, 300 or a number), with a cost line, then fans them out through OpenCode's `task` tool to `lit-ideator` (helper route, lowest effort, no tools, at most five ideas each), folds them with one reducer per 30 lanes and scores the clusters with one judge. Notes go to `.litopencode/brainstorm/<slug>/`. Without the `task` tool it says BLOCKED. It never builds. Chat: `ultra-brainstorm …`, `lit ultra-brainstorm …`. |

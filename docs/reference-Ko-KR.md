@@ -204,6 +204,7 @@ litopencode install
 | `/lit-plan` | 읽기 전용 구현 계획 작성 |
 | `/start-work` | 승인된 계획을 `lit-implement`로 실행 |
 | `/review-work` | `lit-plan` 뒤에는 계획 검토, `lit-loop`나 `/start-work` 뒤에는 작업 검토. 있는 것을 보고 고르며 `/review-work plan`, `/review-work work`로 직접 정할 수 있음 |
+| `/review-plan` | 이름으로 부르는 읽기 전용 계획 검토. `/review-work plan`, `lit review plan`, `review-plan <경로>`와 같음. 각 줄을 누가 맡는지(Orchestration 절)도 검토하고 `PASS`, `ITERATE`, `NEEDS-CONTEXT` 중 하나를 돌려줌 |
 | `/litgoal` | 끝나는 지점을 정하고 지킴: 확인 가능한 기준이 붙은 목표 하나를 디스크에 남김. `lit-loop`와 `/start-work`가 그 목표를 향해 일함 |
 | `/lit-brainstorm` | 열린 질문을 여러 선택지로 펼친 뒤 짧은 목록으로 좁히고, 고른 것을 `deep-interview`나 `lit-plan`에 넘김. 채팅에서는 `lit brainstorm`, `lit brainstorming`, `lit ideation`, `lit ideate`, `lit idea`, `lit ideas`. 직접 만들지는 않음 |
 | `/ultra-brainstorm` | 한 맥락에 다 담을 수 없는 규모의 브레인스토밍. 아이디어 레인을 몇 개 띄울지(100, 300, 직접 입력) 비용 줄과 함께 한 번 묻고, OpenCode의 `task` 도구로 `lit-ideator`(보조 경로, 가장 낮은 노력, 도구 없음, 레인마다 아이디어 최대 다섯 개)에 나눠 보낸 뒤, 30레인마다 정리자 하나가 묶고 판정자 하나가 점수를 매김. 기록은 `.litopencode/brainstorm/<slug>/`에 남김. `task` 도구가 없으면 BLOCKED라고 알림. 직접 만들지는 않음. 채팅에서는 `ultra-brainstorm …`, `lit ultra-brainstorm …` |

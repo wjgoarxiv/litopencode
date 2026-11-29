@@ -47,7 +47,7 @@ Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class
 | Mode | Enter when | Allowed surfaces | Required behavior | Exit criteria |
 | --- | --- | --- | --- | --- |
 | `route` | Inspect /review-work command metadata, the review-work tool, or skills/review-work/SKILL.md. | /review-work, OpenCode command /review-work, OpenCode tool review-work, skills/review-work/SKILL.md | Select the matching LitOpenCode guidance and preserve static-documentation boundaries. | The intended skill, command, hook, tool, or route is identified with evidence. |
-| `plan-review` | The user forced it (`lit review plan`, `/review-work plan`), or the auto-pick found a plan with no ticked rows and no diff. | Review-work and read-only repository evidence. | Audit the five planning dimensions, revise only when needed, return PASS/ITERATE/NEEDS-CONTEXT, and never implement. | One evidence-backed plan-review verdict is returned. |
+| `plan-review` | The user forced it (`lit review plan`, `review-plan <path>`, `/review-plan`, `/review-work plan`), or the auto-pick found a plan with no ticked rows and no diff. | Review-work and read-only repository evidence. | Audit the six planning dimensions, revise only when needed, return PASS/ITERATE/NEEDS-CONTEXT, and never implement. | One evidence-backed plan-review verdict is returned. |
 | `work-review` | The user forced it (`lit review work`, `/review-work work`), or the auto-pick found a named PR or diff, ticked plan rows, or other work signals. | Review-work, targeted tests, scanners, CLI probes, and package checks. | Run the established five-lane review without fixing the work in place. | All lanes pass or findings block completion. |
 | `blocked` | Required approval, credentials, host capability, or evidence is missing. | Read-only reporting only. | Stop without inventing success and state the smallest unblocker. | User supplies the missing decision/evidence or scope changes. |
 
@@ -128,7 +128,7 @@ Use this skill when a contributor needs the host-visible map for reviewing a pla
 ## OpenCode bindings
 
 - Runtime feature id: `review-work`
-- Command: `/review-work`
+- Command: `/review-work`, and `/review-plan` for plan review by name
 - Tool: `review-work`
 - Hook: `command.execute.before`
 - Primary agent: `lit-loop`
@@ -138,7 +138,7 @@ Use this skill when a contributor needs the host-visible map for reviewing a pla
 
 review-work has two named modes. Plan review comes after `lit-plan` and before `start-work`: is the plan complete, ordered and verifiable? Work review comes after `lit-loop` or `start-work`: do the diff, the tests and the evidence support the completion claim?
 
-**The user can force a mode.** `lit review plan` or `/review-work plan` runs plan review. `lit review work` or `/review-work work` runs work review. A forced mode always wins, and the activation text says so as `Mode forced by the user: plan review.` or `Mode forced by the user: work review.` If the forced mode has nothing to review (plan review with no plan, work review with no diff or claim), say that in one line and ask for the artifact; do not switch modes behind the user's back.
+**The user can force a mode.** `lit review plan`, `review-plan <path>`, `/review-plan` or `/review-work plan` runs plan review (all read-only). `lit review work` or `/review-work work` runs work review. A forced mode always wins, and the activation text says so as `Mode forced by the user: plan review.` or `Mode forced by the user: work review.` If the forced mode has nothing to review (plan review with no plan, work review with no diff or claim), say that in one line and ask for the artifact; do not switch modes behind the user's back.
 
 **Otherwise pick from what exists**, in this order, and stop at the first rule that fits:
 
@@ -153,13 +153,14 @@ Mode selection changes the review questions, not the safety boundary: both modes
 
 ## Plan Review Mode
 
-Audit five planning dimensions:
+Audit six planning dimensions:
 
 1. **Scope** — one bounded objective, explicit non-goals, edit/read-only boundaries, forbidden actions, and no hidden downstream phase.
 2. **Objective achievability** — upstream feasibility and material unknowns are resolved or gated; the plan can produce one coherent outcome within the allowed environment.
 3. **Checklist atomicity** — every retained item has an action, output, and verification; dependencies and order are explicit; no “as needed” steps hide design work.
 4. **Acceptance/evidence** — acceptance criteria are falsifiable and name evidence artifacts, commands, and real user/OpenCode/package surfaces proportional to the claim.
 5. **Failure/decision/cleanup** — expected failure branches, decision tables where useful, stop rules, cleanup, and the final DoneClaim are explicit.
+6. **Orchestration** — a plan whose rows all run in the main session carries `Orchestration: single lane`. A plan that hands a row to a `task` subagent or to the user, or runs rows together, carries the dependency matrix (`| Row | Needs first | Same lane as | Runs with | Who must act besides the agent |`) and a `## Orchestration` section with Executors (each delegated row with a fallback), Isolation, Concurrency, Hand-back, Watchdog, Courier rows and Guard notes, as lit-plan describes. Any missing part, two rows that run together in one lane, a delegated row with no fallback, or an executor LitOpenCode cannot launch returns `ITERATE`, naming the part.
 
 Return exactly one plan-review verdict:
 
@@ -186,7 +187,7 @@ Do not inflate every plan into an exhaustive SDD checklist. Simple work should r
 
 The following lanes belong to work review:
 
-1. **Scope/diff** - compare the actual diff against the approved request, non-goals, dirty-worktree boundary, and package/version freeze.
+1. **Scope/diff** - compare the actual diff against the approved request, non-goals, dirty-worktree boundary, and package/version freeze. When the plan handed rows to lanes, read each lane's hand-back file named in its Orchestration section and check that no lane committed: every commit since the run started must come from the main session after review.
 2. **Tests/evidence** - verify test output, exit statuses, scanner output, and no-trace checks; treat stale or inferred evidence as missing.
 3. **Package/payload** - inspect real pack or install evidence when package surfaces changed; confirm source-only state and fixtures stay out.
 4. **Security/provenance** - check prompt-injection handling, credential redaction, public-source boundaries, dependency changes, and clean-room wording.
@@ -244,7 +245,7 @@ Both packets open with the `Review mode:` line described under Review Mode Selec
 For plan review, use:
 
 1. Findings ordered by impact on achievability.
-2. Planning-dimension summary: scope, objective achievability, checklist atomicity, acceptance/evidence, failure/decision/cleanup.
+2. Planning-dimension summary: scope, objective achievability, checklist atomicity, acceptance/evidence, failure/decision/cleanup, orchestration.
 3. Revised plan only when needed; retain valid sections and change the minimum necessary.
 4. One verdict: `PASS`, `ITERATE`, or `NEEDS-CONTEXT`.
 5. Explicit receipt that no implementation, release, or config mutation occurred.

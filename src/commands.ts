@@ -77,6 +77,7 @@ export type LitOpenCodeCommandId =
   | "lit-work"
   | "start-work"
   | "review-work"
+  | "review-plan"
   | "lit-plan"
   | "litgoal"
   | "lit-goal"
@@ -252,6 +253,15 @@ export const litOpenCodeCommands = Object.freeze([
     description: "Plan review after lit-plan or work review after lit-loop or start-work, picked from what exists; /review-work plan or /review-work work forces one.",
     banner: activationBanner("review-work"),
     activationText: reviewWorkPromptInjection
+  },
+  {
+    id: "review-plan",
+    slash: "/review-plan",
+    title: "LitOpenCode Review Plan",
+    description: "Read-only plan review of a saved or named plan before start-work, including who runs each row; returns PASS, ITERATE or NEEDS-CONTEXT. Same as /review-work plan.",
+    banner: activationBanner("review-work"),
+    activationText: reviewWorkPromptInjection,
+    readOnly: true
   },
   {
     id: "lit-plan",
@@ -824,6 +834,7 @@ export function createCommandActivationHook(
 
     let activationText = command.activationText;
     if (command.id === "review-work") activationText += reviewModeForcedNote(input.arguments);
+    if (command.id === "review-plan") activationText += reviewModeForcedNote("plan");
     if (command.id === "start-work") {
       const durablePlan = await resolveLatestDurablePlan(projectRoot);
       if (durablePlan !== undefined) {

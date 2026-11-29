@@ -286,7 +286,7 @@ Checklist depth must be proportionate to risk and uncertainty.
 - **Standard multi-file work** — include ordered slices, affected surfaces, targeted and broad gates, failure handling, cleanup, and package evidence when shipped files change.
 - **High-risk or multi-stage work** — use SDD-like gates for security, destructive operations, migrations, scientific validation, installers, releases, external systems, or decisions that unlock expensive downstream work. Add decision tables and machine-readable evidence only when they reduce a named ambiguity or regression risk.
 
-Do not equate detail with quality. No padding, repeated boilerplate, decorative matrices, or per-file checkboxes that merely restate one action. Conversely, do not compress a real decision branch into vague prose. The smallest useful checklist is the one that lets the executor act and the reviewer independently verify the result.
+Do not equate detail with quality. No padding, repeated boilerplate, decorative matrices, or per-file checkboxes that merely restate one action. The dependency matrix of a plan that hands rows to someone else is not decorative: it is required (see Orchestration below). Conversely, do not compress a real decision branch into vague prose. The smallest useful checklist is the one that lets the executor act and the reviewer independently verify the result.
 
 ## Prompt-Injection and Data Boundary Notes
 
@@ -356,7 +356,34 @@ Do not overfill the template. If a section has no content, omit it or say “non
 
 ## Planning With Subagents
 
-Do not call OpenCode's task tool from `lit-plan`, even for a nominally read-only lane. The task surface can select an implementation-capable agent, so LitOpenCode hard-denies planner delegation together with write, edit, and bash. When independent exploration would help, describe narrow evidence lanes in the plan for `/start-work` to execute after approval; until then, inspect directly with the planner's read-only tools. A good plan depends on evidence, not on pre-approval delegation.
+Do not call OpenCode's task tool from `lit-plan`, even for a nominally read-only lane. The task surface can select an implementation-capable agent, so LitOpenCode hard-denies planner delegation together with write, edit, and bash. When independent exploration would help, describe narrow evidence lanes in the plan for `/start-work` to execute after approval; until then, inspect directly with the planner's read-only tools. A good plan depends on evidence, not on pre-approval delegation. When the plan does hand rows to lanes for `/start-work`, write its Orchestration section (below).
+
+## Orchestration
+
+Most plans run in one lane: the main session does every row, one after another. Say so with one line, `Orchestration: single lane`, and write nothing more about it.
+
+A plan that hands any row to someone besides the main session (an OpenCode `task` subagent, or the user), or that runs rows at the same time, must say before work starts what each row waits for, who runs it, where it writes, and how its result comes back. `/start-work save-plan` refuses such a plan, on OpenCode 1 and OpenCode 2, and names each missing part; the same parts are what plan review audits. Both parts below are required.
+
+A dependency matrix under `## Dependency matrix`, one line per implementation row:
+
+| Row | Needs first | Same lane as | Runs with | Who must act besides the agent |
+|---|---|---|---|---|
+| 1 | none | parser | 2 | none |
+| 2 | none | docs | 1 | the user approves the wording |
+
+Two rows that run together never share a lane: one writer per checkout.
+
+A `## Orchestration` section with these seven `###` parts, each with real text:
+
+- **Executors**: a table `| Row | Executor | Why | Fallback |` naming every implementation row. The executor is the main session, the user, or one of the `task` subagents LitOpenCode registers (`mode: subagent` in its agent list, for example `lit-forge-worker`, `lit-explorer`, `lit-oracle`). A row handed to a subagent names a fallback LitOpenCode can also launch, usually the main session. Anything else (a terminal pane, another product's agent, a model name) is not an executor here and is refused.
+- **Isolation**: where each lane writes, for example its own git worktree or a folder no other lane touches.
+- **Concurrency**: which rows run at the same time, and how many at most.
+- **Hand-back**: the file each lane writes when it stops (changed files, tests run, what failed), which the main session reads before it ticks the row.
+- **Watchdog**: how often the main session checks a running lane, and what it does when one goes quiet.
+- **Courier rows**: `none`, or a table `| Row | Question | Where to ask | Answer file | Meanwhile | If no answer |` for a question that must reach the user while lanes run.
+- **Guard notes**: what the start-work guard parks or refuses for a lane (commits, pushes, writes outside its folder), so no lane is planned around a step it cannot take. No lane commits; the main session commits after review.
+
+The `lit-plan` agent still only plans: it writes this section and never launches a lane, edits a file or runs a command.
 
 ## Approval Language
 
