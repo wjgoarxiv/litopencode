@@ -77,7 +77,7 @@ test("the snapshot holds only the steps the inbox shows, so lit approve x never 
     for (const step of state.snapshot.steps) assert.ok(inbox.text.includes(step.command), "every snapshot step is in the shown text in full");
     const unseen = state.parked.filter((step) => !state.snapshot.steps.some((shown) => shown.id === step.id));
     for (const step of unseen) assert.equal(inbox.text.includes(step.command), false, "an unseen step is not in the text");
-    assert.match(inbox.text, /\(\d+ more parked, not shown here; they are not part of this list\)/u);
+    assert.match(inbox.text, /\(\d+ more \[X\] steps? (?:is|are) parked and not in this list; they stay parked for the next one\.\)/u);
   } finally {
     run.cleanup();
   }

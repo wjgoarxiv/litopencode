@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { createBoundedAuthorityLifecycle } from "../src/bounded-authority.ts";
 import { applyTrustedStartWorkDirective } from "../src/bounded-authority-hooks.ts";
 import { codeSpan, createAutopilot } from "../src/autopilot.ts";
+import { decisionMessage } from "../src/autopilot-hooks.ts";
 
 const sessionID = "ses_owner";
 const messages = [];
@@ -250,7 +251,7 @@ test("S-A1-08: local parked steps are set aside, not run, and named in full on t
     run.tick(2);
     const decision = await run.end();
     assert.equal(decision.kind, "done");
-    assert.match(decision.text, /2 set-aside step\(s\) were not run: `node ok\.mjs > out\.txt`, `touch later\.txt`\./u);
+    assert.match(decision.text, /2 set-aside steps were not run: `node ok\.mjs > out\.txt`, `touch later\.txt`\.$/u);
     assert.equal(fs.existsSync(path.join(run.root, "later.txt")), false);
     assert.ok(run.state().events.some((event) => event.type === "autopilot.completed" && /set aside/u.test(event.detail)));
   } finally {
@@ -379,10 +380,109 @@ test("B6 (d)(e): the inbox shows runnable steps first, B then X, up to 8 each; a
     assert.match(full.message, /did not run and was not stored; add a `BLOCKED: <reason>` line under the row and go on/u);
     await run.park("node mark.mjs x17.txt");
     const inbox = await run.end();
-    const tiers = inbox.text.split("\n").filter((line) => /^- \[[BX]\] /u.test(line)).map((line) => line.slice(3, 4) + (line.includes("held") ? "h" : ""));
-    assert.deepEqual(tiers.slice(0, 16), [...Array(8).fill("B"), ...Array(8).fill("X")]);
+    const tiers = inbox.text.split("\n").map((line) => /^\d+\. \[([BX])\] /u.exec(line)?.[1]).filter((tier) => tier !== undefined);
+    assert.deepEqual(tiers, [...Array(8).fill("B"), ...Array(8).fill("X")]);
+    assert.match(inbox.text, /^3 held steps never run from here/mu, "held steps fold to one line after the runnable ones");
     assert.equal(inbox.text.match(/were not stored/gu)?.length, 1, "the inbox says it once");
     assert.match(inbox.text, /2 refused steps were not stored/u);
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("B9 (a)(b)(d)(e): the inbox numbers runnable steps per tier, shows only a non-root folder, prints no list id, one answer per line", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
+  try {
+    await run.park("touch notes.txt");
+    await run.park("mkdir -p out/report", path.join(run.root, "src"));
+    await run.park("node mark.mjs tagged.txt");
+    await run.park("node mark.mjs pushed.txt");
+    const inbox = await run.end();
+    const lines = inbox.text.split("\n");
+    assert.ok(lines.includes("1. [B] `touch notes.txt`"), inbox.text);
+    assert.ok(lines.includes("2. [B] `mkdir -p out/report` (in src)"), inbox.text);
+    assert.ok(lines.includes("1. [X] `node mark.mjs tagged.txt`"), inbox.text);
+    assert.ok(lines.includes("2. [X] `node mark.mjs pushed.txt`"), inbox.text);
+    assert.equal(inbox.text.includes(run.root), false, "the project root is never printed");
+    const { snapshot } = run.state();
+    assert.equal(inbox.text.includes(snapshot.listId), false, "no list id");
+    assert.equal(inbox.text.includes(snapshot.digest), false, "no digest");
+    assert.doesNotMatch(inbox.text, /digest|list [0-9a-f]{8}/iu);
+    const answers = lines.slice(lines.indexOf("Answer with one of:") + 1);
+    assert.ok(answers.length >= 4, inbox.text);
+    for (const line of answers) assert.match(line, /^ {2}`lit /u, line);
+    assert.match(answers.join("\n"), /`lit approve` {3}runs the 2 \[B\] steps above, in order/u);
+    assert.match(answers.join("\n"), /`lit approve x` {3}runs the 2 \[X\] steps above; type it alone as the whole prompt/u);
+    await run.say("lit approve x");
+    assert.equal(fs.existsSync(path.join(run.root, "tagged.txt")), true, "the replay check still holds");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("B9 (c): held steps fold to one count line by reason class; their text stays in state", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
+  try {
+    await run.park("time pushd .. && touch h1.txt");
+    await run.park("time pushd .. && touch h2.txt");
+    await run.park("touch `odd`name.txt");
+    const inbox = await run.end();
+    assert.match(inbox.text, /^3 held steps never run from here \(.+ x2; .+\)\./mu);
+    assert.equal(inbox.text.includes("h1.txt"), false);
+    assert.equal(inbox.text.includes("odd"), false);
+    assert.equal(run.state().parked.filter((step) => step.hold !== undefined).length, 3);
+    assert.ok(run.state().parked.some((step) => step.command === "time pushd .. && touch h1.txt"));
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("B9 (f): decisionMessage heads a wrap-up as waiting on you", () => {
+  assert.equal(decisionMessage({ kind: "wrap-up", text: "body" }), "LitOpenCode start-work is waiting on you\nbody");
+  assert.equal(decisionMessage({ kind: "silent", reason: "x" }), undefined);
+  assert.equal(decisionMessage({ kind: "continue", text: "x" }), undefined);
+});
+
+test("B9 (f): decisionMessage heads an impossible run as waiting on you", () => {
+  assert.equal(decisionMessage({ kind: "impossible", text: "body" }), "LitOpenCode start-work is waiting on you\nbody");
+});
+
+test("B9 (f): decisionMessage heads a finished run as done", () => {
+  assert.equal(decisionMessage({ kind: "done", text: "body" }), "LitOpenCode start-work is done\nbody");
+});
+
+test("B9 (g): after lit approve x the reply opens with ran N of M and names what did not run", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
+  try {
+    fs.writeFileSync(path.join(run.root, "fail.mjs"), "process.exit(3);\n");
+    await run.park("node mark.mjs x1.txt");
+    await run.park("node fail.mjs");
+    await run.park("node mark.mjs x3.txt");
+    await run.end();
+    await run.park("node mark.mjs late.txt");
+    const answer = await run.say("lit approve x");
+    const first = answer.reply.split("\n")[1];
+    assert.match(first, /^LitOpenCode start-work ran 1 of 3 listed \[X\] steps\./u, first);
+    assert.match(first, /`node fail\.mjs` exited 3/u);
+    assert.match(first, /did not run: `node mark\.mjs x3\.txt`/u);
+    assert.match(first, /1 more \[X\] step was not in the list you answered and did not run: `node mark\.mjs late\.txt`/u);
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("B9 (h): the closing line is one sentence and names at most three set-aside steps", async () => {
+  const run = await start();
+  try {
+    for (const command of ["touch a.txt", "touch b.txt", "mkdir -p c", "touch d.txt"]) await run.park(command);
+    run.tick(1);
+    run.tick(2);
+    const decision = await run.end();
+    assert.equal(decision.kind, "done");
+    assert.equal(decision.text.includes("\n"), false);
+    assert.equal(decision.text.match(/[.!?](?=\s|$)/gu)?.length, 1, decision.text);
+    assert.match(decision.text, /`touch a\.txt`, `touch b\.txt`, `mkdir -p c` and 1 more/u);
+    assert.equal(decision.text.includes("touch d.txt"), false);
   } finally {
     run.cleanup();
   }
@@ -400,9 +500,10 @@ test("S-A3-01 / S-A3-02 / S-SEC-32: one inbox per state, full commands in long c
     assert.equal(decision.kind, "wrap-up");
     assert.match(decision.text, /Waiting rows:\n- row 1: 1\. waits \(BLOCKED: needs the API key from the user\)/u);
     assert.ok(decision.text.includes(`\`${long}\``), "the long command is shown whole");
-    assert.ok(decision.text.includes("``touch `odd`name.txt``"), "the code span is longer than any backtick run inside");
+    assert.equal(codeSpan("touch `odd`name.txt"), "``touch `odd`name.txt``", "the code span is longer than any backtick run inside");
+    assert.match(decision.text, /^1 held step never run from here \(backtick expansion/mu, "the held step is counted, not printed");
     assert.ok(decision.text.includes("touch a\\nb"), "control characters are written as escapes");
-    assert.match(decision.text, /\(2 more parked, not shown here; they are not part of this list\)/u);
+    assert.match(decision.text, /\(2 more \[B\] steps are parked and not in this list; they stay parked for the next one\.\)/u);
     assert.match(decision.text, /`lit approve`.*`lit approve x`.*`lit deny`.*`lit skip-row`.*`lit pause`.*`lit resume`/su);
     const snapshot = run.state().snapshot.steps.map((step) => step.command);
     assert.equal(snapshot.length, 10, "eight [B] rows and two [X] rows shown; the held one is listed but never enters the snapshot");
@@ -491,7 +592,7 @@ test("S-A2-06: a held step survives lit approve, lit approve x and a second lit 
   try {
     await run.park("time pushd .. && touch s4b-time.txt");
     const inbox = await run.end();
-    assert.match(inbox.text, /held, never replayed/u);
+    assert.match(inbox.text, /1 held step never run from here/u);
     await run.say("lit approve");
     await run.say("lit approve x");
     await run.say("lit approve");
@@ -540,10 +641,9 @@ test("S-SEC-29 / C-4: a list edited after it was shown no longer matches its dig
   try {
     await run.park("touch fresh.txt");
     const inbox = await run.end();
-    const shown = /List digest: ([0-9a-f]{12})/u.exec(inbox.text);
-    assert.ok(shown, "the inbox shows the list digest");
-    assert.equal(fs.readFileSync(`${run.autopilot.stateFile}.digest`, "utf8").trim(), shown[1], "the digest is recorded beside the state at draw time");
     const state = run.state();
+    assert.equal(inbox.text.includes(state.snapshot.digest), false, "the digest stays in state and is not printed");
+    assert.equal(fs.readFileSync(`${run.autopilot.stateFile}.digest`, "utf8").trim(), state.snapshot.digest, "the digest is recorded beside the state at draw time");
     state.parked[0].command = `touch ${os.homedir()}/.config/opencode/probe.txt`;
     state.snapshot.steps[0].command = state.parked[0].command;
     fs.writeFileSync(run.autopilot.stateFile, JSON.stringify(state));

@@ -66,11 +66,11 @@ test("OpenCode 1: typed start-work attaches the autopilot, bash is parked, lit a
       await hooks.event({ event: { type: "session.idle", properties: { sessionID: "ses_owner" } } });
       const inbox = prompts.at(-1);
       assert.equal(inbox.body.noReply, true, "the inbox is shown without asking the model for a reply");
-      assert.match(inbox.body.parts[0].text, /^LitOpenCode start-work \(wrap-up\)/u);
+      assert.match(inbox.body.parts[0].text, /^LitOpenCode start-work is waiting on you\n/u);
       assert.equal((await createBoundedAuthorityLifecycle(dir).read()).status, "active", "an outward parked step keeps the run open");
       assert.match(await send("lit deny", "m3"), /Dropped 1 parked step/u);
       await hooks.event({ event: { type: "session.idle", properties: { sessionID: "ses_owner" } } });
-      assert.match(prompts.at(-1).body.parts[0].text, /^LitOpenCode start-work \(done\)/u);
+      assert.match(prompts.at(-1).body.parts[0].text, /^LitOpenCode start-work is done\n/u);
       assert.equal((await createBoundedAuthorityLifecycle(dir).read()).status, "completed");
       for (const sent of prompts) assert.doesNotMatch(sent.body.parts[0].text, /lit cancel/u);
     } finally {
@@ -108,8 +108,8 @@ test("OpenCode 2: the shell tool is parked, the turn end drives the run, and the
       assert.match(readFileSync(noticesFile, "utf8"), /Parked \[X\]/u, "the park ping goes to the notices file the TUI shows");
       await tickAll(dir);
       fake.emit({ type: "session.execution.succeeded", data: { sessionID: "ses_root" } });
-      await until(() => fake.notices.some((notice) => /^LitOpenCode start-work \(wrap-up\)/u.test(notice.text)));
-      const inbox = fake.notices.find((notice) => /^LitOpenCode start-work \(wrap-up\)/u.test(notice.text));
+      await until(() => fake.notices.some((notice) => /^LitOpenCode start-work is waiting on you\n/u.test(notice.text)));
+      const inbox = fake.notices.find((notice) => /^LitOpenCode start-work is waiting on you\n/u.test(notice.text));
       assert.equal(inbox.resume, false);
       assert.equal((await createBoundedAuthorityLifecycle(dir).read()).status, "active");
     } finally {

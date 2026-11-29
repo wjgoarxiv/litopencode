@@ -176,7 +176,8 @@ export function parkPingText(step: ParkedStep): string {
 /** The user-facing header every inbox, completion and impossible message starts with. */
 export function decisionMessage(decision: TurnEndDecision): string | undefined {
   if (decision.kind === "silent" || decision.kind === "continue") return undefined;
-  return `LitOpenCode start-work (${decision.kind})\n${decision.text}`;
+  const header = decision.kind === "done" ? "LitOpenCode start-work is done" : "LitOpenCode start-work is waiting on you";
+  return `${header}\n${decision.text}`;
 }
 
 type OpenCodeClient = PluginInput["client"];

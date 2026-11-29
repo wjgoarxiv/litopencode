@@ -219,8 +219,8 @@ test("v2 B2: the inbox the driver sent starts no route when it comes back", asyn
     const plan = path.join(dir, "plans", "p.md");
     await fs.writeFile(plan, (await fs.readFile(plan, "utf8")).replace("- [ ]", "- [x]"));
     fake.emit({ type: "session.execution.succeeded", data: { sessionID: "ses_root" } });
-    await until(() => fake.notices.some((notice) => /^LitOpenCode start-work \(wrap-up\)/u.test(notice.text)));
-    const inbox = fake.notices.find((notice) => /^LitOpenCode start-work \(wrap-up\)/u.test(notice.text)).text;
+    await until(() => fake.notices.some((notice) => /^LitOpenCode start-work is waiting on you\n/u.test(notice.text)));
+    const inbox = fake.notices.find((notice) => /^LitOpenCode start-work is waiting on you\n/u.test(notice.text)).text;
     await assertNoRoute(fake, `${inbox}\n${routedRow}`, "m2");
   });
 });
