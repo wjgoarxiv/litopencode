@@ -128,6 +128,14 @@ test("a new lit-marked user message raises one ignition toast, inferred from its
   assert.equal(fake.toasts[0].variant, "warning");
   assert.equal(fake.toasts[0].sessionID, "ses_lit");
   assert.match(fake.toasts[0].message, /🔥 LIT IGNITED · review-work 🔥/u);
+  // N-OC3: the same sunset rows as the OpenCode 1 toast sit above the label, or the label alone without mark glyphs.
+  const { MONO_ROWS } = await import("../src/synthwave-data.ts");
+  const { supportsMarkGlyphs } = await import("../src/lit-mark.ts");
+  const whole = MONO_ROWS["B-S"];
+  const sunset = whole.slice(0, whole.findIndex((row) => row.startsWith("━")) + 1).map((row) => row.replace(/ +$/u, ""));
+  const lines = fake.toasts[0].message.split("\n");
+  assert.deepEqual(lines.slice(0, -1), supportsMarkGlyphs() ? sunset : []);
+  assert.match(lines.at(-1), /^🔥 LIT IGNITED · review-work 🔥$/u);
   fake.emit({ type: "session.status", data: { sessionID: "ses_lit" } });
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.equal(fake.toasts.length, 1);

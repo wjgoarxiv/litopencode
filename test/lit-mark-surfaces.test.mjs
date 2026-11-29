@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { micro, standard } from "../src/lit-mark.ts";
-import { synthwaveRows } from "../src/synthwave-mark.ts";
+import { replyMarkRows, synthwaveRows } from "../src/synthwave-mark.ts";
 import { ignitionMark, createIgnitionState } from "../src/ignition.ts";
 import { renderLitOpenCodeWordmark, renderInstallTuiLogo, renderInstallTuiStage, shouldRenderInstallTui } from "../src/cli/install-tui.ts";
 import { withMarkTerminal } from "../test-support/lit-mark-fixture.mjs";
@@ -38,9 +37,9 @@ test("decorative B colors leave progress colors and JSON or dry-run suppression 
   }, { color: false });
 });
 
-test("completion Markdown shows only standard or micro B rows with no ANSI or label", () => {
-  assert.equal(ignitionMark(true, "lit-plan", utf8), ["```text", ...standard, "```"].join("\n"));
-  assert.equal(ignitionMark(false, "lit-code", utf8), ["```text", ...micro, "```"].join("\n"));
+test("completion Markdown shows only the mono sunset rows with no ANSI or label", () => {
+  assert.equal(ignitionMark(true, "lit-plan", utf8), ["```text", ...replyMarkRows(), "```"].join("\n"));
+  assert.equal(ignitionMark(false, "lit-code", utf8), ["```text", ...replyMarkRows(), "```"].join("\n"));
   for (const env of [utf8, { ...utf8, CI: "" }, { ...utf8, NO_COLOR: "" }, { ...utf8, COLORTERM: "truecolor" }]) {
     assert.doesNotMatch(ignitionMark(true, "lit-plan", env), /\u001b/u);
   }

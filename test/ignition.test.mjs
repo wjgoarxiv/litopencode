@@ -9,6 +9,7 @@ import { showActivationToast } from "../src/activation.ts";
 import { litOpenCodeCommands } from "../src/commands.ts";
 import { activationDiscipline } from "../src/activation-probe.ts";
 import { micro, supportsMarkGlyphs } from "../src/lit-mark.ts";
+import { replyMarkRows } from "../src/synthwave-mark.ts";
 import { withMarkTerminal } from "../test-support/lit-mark-fixture.mjs";
 
 for (const command of litOpenCodeCommands) {
@@ -62,7 +63,7 @@ test("completion marks preserve the model probe and isolate first/later/deleted 
 test("Markdown ignition always has no ANSI and uses plain LIT for non-UTF-8 hosts", async () => {
   const coloredTerminalMark = withMarkTerminal(() => ignitionMark(false, "lit-handoff"));
   assert.doesNotMatch(coloredTerminalMark, /\u001b/u);
-  assert.equal(coloredTerminalMark.split("\n").length, 7);
+  assert.equal(coloredTerminalMark.split("\n").length, replyMarkRows().length + 2);
   assert.equal(ignitionMark(true, "lit-plan", { LANG: "C" }), "```text\nLIT\n```");
   const state = createIgnitionState();
   const output = { text: "🔥 **LIT IGNITED · lit-plan** 🔥\nAnswer" };
@@ -72,13 +73,13 @@ test("Markdown ignition always has no ANSI and uses plain LIT for non-UTF-8 host
   state.dispose();
 });
 
-test("activation toast uses a color-free multi-line micro mark or label-only fallback", () => {
+test("activation toast uses a color-free multi-line sunset mark or label-only fallback", () => {
   const calls = [];
   const client = { tui: { showToast: (options) => { calls.push(options); } } };
   const label = "🔥 LIT IGNITED · lit-loop 🔥";
 
   showActivationToast(client, "lit-loop", { LANG: "en_US.UTF-8", TERM: "xterm-256color" });
-  const message = [...micro.map((row) => row.replace(/ +$/u, "")), label].join("\n");
+  const message = [...replyMarkRows().map((row) => row.replace(/ +$/u, "")), label].join("\n");
   assert.deepEqual(calls, [{ body: {
     title: "🔥 LIT IGNITED",
     message,
@@ -96,6 +97,35 @@ test("activation toast uses a color-free multi-line micro mark or label-only fal
     duration: 6000
   } }]);
   assert.doesNotMatch(calls[0].body.message, /\u001b/u);
+});
+
+test("B11 / N-OC3: the reply mark and the v1 toast draw the sunset mark down to the horizon, LIT without glyphs, and old marks still strip", async () => {
+  const { MONO_ROWS } = await import("../src/synthwave-data.ts");
+  const { standard } = await import("../src/lit-mark.ts");
+  const { stripIgnitionMark } = await import("../src/ignition.ts");
+  const utf8 = { LANG: "en_US.UTF-8", TERM: "xterm-256color" };
+  const whole = MONO_ROWS["B-S"];
+  const sunset = whole.slice(0, whole.findIndex((row) => row.startsWith("━")) + 1);
+  assert.ok(sunset.length >= 3 && sunset.length < whole.length);
+  // (a) the reply mark is a text fence of the mono rows, with no escape codes, first and later alike.
+  for (const first of [true, false]) {
+    const mark = ignitionMark(first, "lit-loop", utf8);
+    assert.equal(mark, ["```text", ...sunset, "```"].join("\n"));
+    assert.doesNotMatch(mark, /\u001b/u);
+  }
+  // (b) the v1 toast shows the same rows with the label under them.
+  const calls = [];
+  showActivationToast({ tui: { showToast: (options) => calls.push(options) } }, "lit-plan", utf8);
+  assert.equal(calls[0].body.message, [...sunset.map((row) => row.replace(/ +$/u, "")), "🔥 LIT IGNITED · lit-plan 🔥"].join("\n"));
+  assert.doesNotMatch(calls[0].body.message, /\u001b/u);
+  // (c) without mark glyphs the reply mark stays the single word LIT.
+  assert.equal(ignitionMark(true, "lit-loop", { LANG: "C" }), "```text\nLIT\n```");
+  // (d) the new fence, the whole-size fence and the fences older versions stored are all removed.
+  for (const rows of [sunset, whole, standard, micro, ["LIT"]]) {
+    const fence = ["```text", ...rows, "```"].join("\n");
+    assert.equal(stripIgnitionMark(`${fence}\n\nAnswer`), "Answer");
+    assert.equal(stripIgnitionMark(fence), "");
+  }
 });
 
 test("shipped activation prose distinguishes model probes from harness banners", async () => {
@@ -155,7 +185,7 @@ test("chat activation shows the OpenCode ignition toast through the plugin clien
     await hooks["chat.message"]({ sessionID: "session-toast", messageID: "message-toast", agent: "lit-loop" }, output);
 
     const label = "🔥 LIT IGNITED · lit-loop 🔥";
-    const message = [...(supportsMarkGlyphs() ? micro.map((row) => row.replace(/ +$/u, "")) : []), label].join("\n");
+    const message = [...(supportsMarkGlyphs() ? replyMarkRows().map((row) => row.replace(/ +$/u, "")) : []), label].join("\n");
     assert.deepEqual(calls, [{ body: { title: "🔥 LIT IGNITED", message, variant: "warning", duration: 6000 } }]);
     assert.doesNotMatch(calls[0].body.message, /\u001b/u);
     assert.equal(output.parts.at(-1).text.startsWith("🔥 LIT IGNITED · lit-loop 🔥\n"), true);

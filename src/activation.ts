@@ -28,7 +28,8 @@ import { loopGoalContext, offerLoopGoal } from "./loop-goal.ts";
 import { decideReentry, recordActivation, shownReentry, type ActivationMemory } from "./activation-reentry.ts";
 import { startTypedWork, takeCancelNotice, typedStartArgument } from "./start-work-typed.ts";
 import { takePendingExtensionsNotice } from "./extensions-notice.ts";
-import { micro, supportsMarkGlyphs } from "./lit-mark.ts";
+import { supportsMarkGlyphs } from "./lit-mark.ts";
+import { replyMarkRows } from "./synthwave-mark.ts";
 import { recordNativeGoalUnavailable } from "./native-goal-ledger.ts";
 import { nativeGoalRoute } from "./v2/native-goal.ts";
 import { sessionMode } from "./lit-loop-request.ts";
@@ -89,7 +90,7 @@ export function showActivationToast(
 ): void {
   const label = `🔥 LIT IGNITED · ${activationDiscipline(skillId)} 🔥`;
   const message = supportsMarkGlyphs(env)
-    ? [...micro.map((row) => row.replace(/ +$/u, "")), label].join("\n")
+    ? [...replyMarkRows().map((row) => row.replace(/ +$/u, "")), label].join("\n")
     : label;
   const body: NonNullable<TuiShowToastData["body"]> = {
     title: "🔥 LIT IGNITED",

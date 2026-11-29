@@ -1,17 +1,19 @@
 import type { Hooks } from "@opencode-ai/plugin";
 import { micro, standard, supportsMarkGlyphs } from "./lit-mark.ts";
+import { replyMarkRows } from "./synthwave-mark.ts";
 import { stripUserFacingBlankHtmlCommentLines } from "./user-facing-markdown.ts";
 
 type TextCompletionHook = NonNullable<Hooks["experimental.text.complete"]>;
 type MessagesTransformHook = NonNullable<Hooks["experimental.chat.messages.transform"]>;
 
 // OpenCode renders completion text as Markdown, so never send terminal escape codes here.
-export function ignitionMark(first: boolean, _discipline: string, env: NodeJS.ProcessEnv = process.env): string {
-  const rows = !supportsMarkGlyphs(env) ? ["LIT"] : first ? standard : micro;
+export function ignitionMark(_first: boolean, _discipline: string, env: NodeJS.ProcessEnv = process.env): string {
+  const rows = !supportsMarkGlyphs(env) ? ["LIT"] : replyMarkRows();
   return ["```text", ...rows, "```"].join("\n");
 }
 
-const markFences = [standard, micro, ["LIT"]].map((rows) => ["```text", ...rows, "```"].join("\n"));
+// Older versions stored the Ignition rows (standard first, micro later); those replies are still cleaned.
+const markFences = [replyMarkRows("horizon"), replyMarkRows("whole"), standard, micro, ["LIT"]].map((rows) => ["```text", ...rows, "```"].join("\n"));
 
 // The mark is for the screen. The host stores the completed text, so without this every later request
 // would send each earlier mark back to the model as input.

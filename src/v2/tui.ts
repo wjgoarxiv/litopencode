@@ -10,7 +10,8 @@
 import { activationDiscipline } from "../activation-probe.ts";
 import { roundGlyphs } from "../round-glyphs.ts";
 import { readPackageMetadata } from "../cli/json.ts";
-import { micro, supportsMarkGlyphs } from "../lit-mark.ts";
+import { supportsMarkGlyphs } from "../lit-mark.ts";
+import { replyMarkRows } from "../synthwave-mark.ts";
 import { readInstalledVersions, restartVersion } from "../restart-notice.ts";
 import { buildMissionView, lastMission, leadingNotice, missionNotices, type MissionNotice, type MissionView } from "../tui/mission-model.ts";
 import { idleMotion, motionTiming, planMotion, sampleMotion, type MotionState } from "../tui/mission-motion.ts";
@@ -310,7 +311,7 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
 
   function ignitionToast(sessionID: string, name: string): void {
     const label = `${ignitionLine(name)} 🔥`;
-    const message = supportsMarkGlyphs() ? [...micro.map((row) => row.replace(/ +$/u, "")), label].join("\n") : label;
+    const message = supportsMarkGlyphs() ? [...replyMarkRows().map((row) => row.replace(/ +$/u, "")), label].join("\n") : label;
     context.ui.toast.show({ title: "🔥 LIT IGNITED", message, variant: "warning", duration: ignitionToastMs, sessionID });
   }
 

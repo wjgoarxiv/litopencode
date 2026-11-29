@@ -1,5 +1,5 @@
-// The Synthwave LIT mark for human-facing CLI screens only (install, doctor, help). Completion
-// Markdown, toasts and every model-visible string keep the Ignition rows in lit-mark.ts.
+// The Synthwave LIT mark. CLI screens (install, doctor, help) draw it in colour; the reply mark and the
+// toasts draw its mono B-S rows, never escape codes. Model-visible strings carry no mark at all.
 import { MONO_ROWS, PIXEL_ROWS, SHARED_COLOURS } from "./synthwave-data.ts";
 import { markColorMode, supportsMarkGlyphs, type MarkColorMode, type MarkTerminal } from "./lit-mark.ts";
 
@@ -16,6 +16,16 @@ export const synthwaveSizes: readonly { readonly name: SynthwaveSize; readonly m
   { name: "B-M", minCols: 44 },
   { name: "B-S", minCols: 24 }
 ];
+
+/** How much of the B-S sunset the reply mark and the toasts draw: down to the horizon line, or all of it. */
+export type ReplyMarkSize = "horizon" | "whole";
+export const replyMarkSize: ReplyMarkSize = "horizon";
+
+/** The mono B-S rows for the reply mark and the toasts, at `size`. */
+export function replyMarkRows(size: ReplyMarkSize = replyMarkSize): readonly string[] {
+  const rows = MONO_ROWS["B-S"];
+  return size === "whole" ? rows : rows.slice(0, rows.findIndex((row) => row.startsWith("━")) + 1);
+}
 
 function channels(hex: string): [number, number, number] {
   return [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)) as [number, number, number];
