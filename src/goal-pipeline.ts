@@ -235,7 +235,9 @@ function readRecord(file: string): Record<string, unknown> | undefined {
 }
 
 /**
- * Compiles, lints and dry-runs the saved plan's `## Done when` block and records the question in consent.json.
+ * Compiles and lints the saved plan's `## Done when` block and records the question in consent.json. A plan goal
+ * (`goal: native`) is dry-run here; an offered goal is dry-run only when the user answers `yes goal`, so saving a
+ * plan never runs project code before the user said yes.
  * Returns the one line to show: the question, or `No goal set: <reason>`. It never sets a goal.
  */
 export function proposeGoal(input: {
@@ -347,8 +349,10 @@ function buildGoal(input: { readonly projectRoot: string; readonly plan: string;
   if (!built.ok) return built;
   const lint = lintCondition(built.condition, done.check);
   if (!lint.ok) return { ok: false, reason: lint.reasons.join("; ") };
-  const dry = falsify(input.projectRoot, input.plan, input.planText, done.check, input.timeoutMs, input.run);
-  if (!dry.ok) return dry;
+  if (!offer) {
+    const dry = falsify(input.projectRoot, input.plan, input.planText, done.check, input.timeoutMs, input.run);
+    if (!dry.ok) return dry;
+  }
   return { ok: true, condition: built.condition, id: built.id, check: done.check, offer };
 }
 
@@ -389,7 +393,8 @@ export function answerConsent(
   text: string,
   advisory: boolean,
   now = Date.now(),
-  start?: { readonly started: boolean; readonly text: string }
+  start?: { readonly started: boolean; readonly text: string },
+  run: CheckRunner = defaultRunner
 ): { readonly answer: ConsentWord; readonly line: string; readonly intent?: GoalIntent } | undefined {
   const answer = consentAnswer(text);
   if (answer === undefined) return undefined;
@@ -403,6 +408,12 @@ export function answerConsent(
   if (start !== undefined && !start.started) return { answer, line: goalStatus.startRefused(start.text.replace(/^LitOpenCode:\s*/u, "")) };
   if (consent.condition === "") return { answer, line: goalStatus.skipped(consent.noGoal ?? "this plan has no checkable Done-when block") };
   if (consent.offer === true && answer === "yes") return { answer, line: goalStatus.skipped("you answered yes; `yes goal` would also have set it") };
+  if (consent.offer === true) {
+    // The offer was saved without a dry run; the user's `yes goal` is when the check may run, and a goal that is
+    // already true is refused here with the reason.
+    const dry = offerDryRun(projectRoot, consent, run);
+    if (!dry.ok) return { answer, line: goalStatus.skipped(dry.reason) };
+  }
   const { schema: _schema, askedAt: _askedAt, offer: _offer, ...rest } = consent;
   const intent: GoalIntent = { ...rest, hash: conditionHash(consent.condition), schema: "litopencode.goal-intent/v1", armedAt: new Date(now).toISOString(), checks: 0 };
   try {
@@ -411,6 +422,19 @@ export function answerConsent(
     return { answer, line: goalStatus.notConfirmed(consent.condition) };
   }
   return { answer, line: advisory ? goalStatus.advisory(consent.id) : goalStatus.armed(consent.id), intent };
+}
+
+function offerDryRun(projectRoot: string, consent: GoalConsent, run: CheckRunner): GoalResult<{ readonly open: number }> {
+  const plan = consent.plan ?? "";
+  const file = path.resolve(projectRoot, plan);
+  if (plan === "" || path.relative(projectRoot, file).startsWith("..")) return { ok: false, reason: "the plan file is outside the project" };
+  let planText: string;
+  try {
+    planText = fs.readFileSync(file, "utf8");
+  } catch { // no-excuse-ok: catch -- an unreadable plan arms no goal, and the line says why.
+    return { ok: false, reason: `${plan} could not be read` };
+  }
+  return falsify(projectRoot, plan, planText, consent.check, falsifyTimeoutMs, run);
 }
 
 /** The armed, still-open intent of a session. */

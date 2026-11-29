@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setupLitOpenCodeServer } from "../src/v2/server.ts";
-import { createFakeV2Context, settle } from "../test-support/opencode-v2-fake.mjs";
+import { existsSync, readFileSync } from "node:fs";
+import { createFakeV2Context, settle, until } from "../test-support/opencode-v2-fake.mjs";
 
 // OpenCode 2 runs `execute.before` with a mutable `input`; a throw there fails only that call with a
 // tool error. `execute.after` gets a mutable `result` (or an `error`) and must never throw, because
@@ -110,7 +111,11 @@ test("R2 v2: no nudge after the user interrupts the turn (session.execution.inte
     await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m1", prompt: { text: deckPrompt }, delivery: "queue" });
     fake.emit({ type: "session.text.ended", data: { sessionID: "ses_root", assistantMessageID: "a1", text: "Working on the deck." } });
     fake.emit({ type: "session.execution.interrupted", data: { sessionID: "ses_root" } });
-    await settle(20);
+    // The stream's idle writes liveness and the handoff before it calls onIdle, so wait on the file, not on turns.
+    const { livenessFile } = await import("../src/session-liveness.ts");
+    const file = livenessFile(dir, "ses_root");
+    await until(() => existsSync(file) && readFileSync(file, "utf8").includes("\"idle\""));
+    await new Promise((resolve) => setTimeout(resolve, 100));
     await fake.run("session", "experimental.idle", { sessionID: "ses_root" });
     assert.equal(nudgesOf(fake).length, 0);
   });

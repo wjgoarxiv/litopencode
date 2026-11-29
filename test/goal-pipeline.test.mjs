@@ -127,12 +127,35 @@ test("A6 (c)(g): yes goal on OpenCode 2 arms the native /goal", async () => {
   });
 });
 
+test("R5: saving an offer plan never runs its check; yes goal dry-runs it and refuses to arm a goal that is already true", async () => {
+  await withDir(async (dir) => {
+    let runs = 0;
+    const counting = () => { runs += 1; return { status: 1, signal: null, error: undefined }; };
+    const ticked = offerPlan().replace("- [ ] 1.", "- [x] 1.").replace("- [ ] F1", "- [x] F1");
+    await savedPlanDir(dir, ticked);
+    const asked = proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: ticked, sessionID: "ses_r5", run: counting });
+    assert.equal(runs, 0, "no project code runs before the user answers");
+    assert.equal(asked.kind, "plan-offer");
+    assert.match(asked.line, /^Approve plan and start work\? \(yes \/ yes goal \/ no\)\nGoal: /u);
+    const refused = answerConsent(dir, "ses_r5", "yes goal", true, Date.now(), { started: true, text: "started" }, exits(0));
+    assert.match(refused.line, /^No goal set: .*already true/u);
+    assert.equal(readIntent(dir, "ses_r5"), undefined);
+    await savedPlanDir(dir, offerPlan());
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan(), sessionID: "ses_r5b", run: counting });
+    assert.equal(runs, 0);
+    const armed = answerConsent(dir, "ses_r5b", "yes goal", true, Date.now(), { started: true, text: "started" }, counting);
+    assert.equal(runs, 1, "the dry run happens at the yes goal answer");
+    assert.match(armed.line, /armed \[lit:[0-9a-f]{8}\] as advisory/u);
+  });
+});
+
 test("A6 (d)(e)(f): a goal that cannot be built keeps (yes / no) with its reason; goal: never skips; goal: native keeps its question", async () => {
   await withDir(async (dir) => {
     const noBlock = proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: "# P\n\n## TODOs\n\n- [ ] 1. a\n", sessionID: "ses_d", run: exits(1) });
     assert.equal(noBlock.line, "Approve plan and start work? (yes / no)\nNo goal set: the plan has no `## Done when` block");
     assert.equal(answerConsent(dir, "ses_d", "yes goal", true), undefined, "yes goal is no answer when no goal can be set");
-    const ticked = offerPlan().replace("- [ ] 1.", "- [x] 1.").replace("- [ ] F1", "- [x] F1");
+    // A goal: native plan is still dry-run at save (an offer is dry-run at its yes goal, see R5).
+    const ticked = planText().replace("- [ ] 1.", "- [x] 1.").replace("- [ ] F1", "- [x] F1");
     const already = proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: ticked, sessionID: "ses_d2", run: exits(0) });
     assert.match(already.line, /^Approve plan and start work\? \(yes \/ no\)\nNo goal set: .*already true/u);
     const never = proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: `${offerPlan()}goal: never\n`, sessionID: "ses_e", run: exits(1) });
