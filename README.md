@@ -21,7 +21,7 @@ You ask OpenCode for a feature. It writes the code and says it is finished, and 
 
 ## Two ways to use it
 
-**The easy way.** Restart OpenCode after you install. It opens on the `lit-loop` agent, and Tab switches agents if another one is showing. Write your request as usual and put `lit` at the start or the end, for example `fix the date parsing bug in src/dates.js lit`. A toast reads `🔥 LIT IGNITED`, then the agent fixes the bug, runs the tests and tells you what it checked. Ending with `lit` works the same as starting with it. When the project has a test command, LitOpenCode asks one goal question and takes the words before `lit` as the goal, so `fix the login redirect lit` offers the goal `fix the login redirect`; answer `yes` to set it. `lit loop`, `lit-loop` and `litwork` work at either end as well, and `/lit-loop <task>` and `/litwork <task>` ask the same question. The `lit-plan` agent treats the same line as a planning request, so stay on `lit-loop` for building.
+**The easy way.** Restart OpenCode after you install. It opens on the `lit-loop` agent, and Tab switches agents if another one is showing. Write your request as usual and put `lit` at the start or the end, for example `fix the date parsing bug in src/dates.js lit`. A toast reads `🔥 LIT IGNITED`, then the agent fixes the bug, runs the tests and tells you what it checked. Ending with `lit` works the same as starting with it. When the project has a test command, LitOpenCode asks one goal question and takes the words before `lit` as the goal, so `fix the login redirect lit` offers the goal `fix the login redirect`; answer `yes` to set it. `lit loop`, `lit-loop` and `litwork` work at either end as well, and `/lit-loop <task>` and `/litwork <task>` ask the same question. The `lit-plan` agent treats the same line as a planning request, so stay on `lit-loop` for building. A prompt without `lit` can still get a hint. If you write "plot this csv", the model sees a note offering the scientific plot skill, with "none" as an option, and decides; nothing loads by itself. Four hints passed the accuracy gate: plots, diagrams, Word documents and brainstorming. Other prompts get one short line listing common skills.
 
 **The full workflow.** For a bigger job, go one step at a time. Each step hands its result to the next, and you can skip any step you do not need.
 
@@ -275,7 +275,7 @@ npm uninstall -g @litfamily/litopencode
 - [Workflow reference](./docs/reference.md): models, permissions, host hooks, every skill, and reproducible verification. In Korean: [한국어 상세 안내](./docs/reference-Ko-KR.md).
 - [Migration notes](./docs/migration.md) · [Changelog](./CHANGELOG.md) · [Privacy and network behavior](./docs/privacy.md) · [Artwork and licenses](./docs/brand.md) · [Terminal mark and activation probes](./docs/lit-mark.md)
 - [Release checklist](./docs/release-checklist.md), for maintainers. It stays in this repository and is not part of the npm package.
-- [LitFamily hub](https://github.com/wjgoarxiv/litfamily): the same `lit` workflow for Claude Code, Codex CLI, Hermes Agent and Grok Build. Each product installs and runs on its own.
+- [LitFamily hub](https://github.com/wjgoarxiv/litfamily): the same `lit` workflow for Claude Code, Codex CLI, Hermes Agent, Grok Build, Muse Code and Antigravity CLI. Each product installs and runs on its own.
 
 ## Contributing and license
 
