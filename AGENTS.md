@@ -8,7 +8,7 @@ This file covers only what differs in this repository.
 ## What this is
 
 LitOpenCode — the **OpenCode** port of the lit workflow family. npm package `@litfamily/litopencode` (executable/native ID `litopencode`).
-TypeScript ESM, tests via `node --test`. Git root is this directory, branch `master`.
+TypeScript ESM, tests via `node --test`. Git root is this directory. The public branch is `main`; day-to-day work happens on a named work branch.
 
 ## Entry points
 
@@ -25,7 +25,7 @@ TypeScript ESM, tests via `node --test`. Git root is this directory, branch `mas
 ## Verification
 
 ```bash
-npm test                            # node --test; ~649 pass as of 2026-08-01
+npm test                            # node --test; 2222 pass, 3 skipped as of 2026-11-29
 npm run typecheck
 npm run build
 npm run scan:legacy-tokens
