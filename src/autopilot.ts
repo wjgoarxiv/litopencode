@@ -23,7 +23,8 @@ import { parsePlanFacts, tickRowsAsSkipped, type PlanFacts, type PlanRow } from 
 import { defaultRunPathContext } from "./run-paths.ts";
 import { createRuntimePaths } from "./state.ts";
 
-export const autopilotCaps = Object.freeze({ tierB: 32, tierX: 16, boundaries: 16, inboxRows: 8, blocksPerState: 2 });
+// Held steps can never run, so they have their own ceiling and never take a runnable [B] or [X] slot.
+export const autopilotCaps = Object.freeze({ tierB: 32, tierX: 16, held: 32, boundaries: 16, inboxRows: 8, blocksPerState: 2 });
 
 /** The most text one autopilot message may add to the model's context; the inbox is built to fit inside it. */
 export const autopilotContextBytes = 6000;
@@ -388,11 +389,18 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         await saveState(state);
         return { kind: "deny", message: `LitOpenCode start-work guard: ${codeSpan(command)} is already parked for the user (asked ${asked} times). Do not retry it; continue with the next row.` };
       }
-      const tierCount = state.parked.filter((step) => step.tier === verdict.tier).length;
-      if (tierCount >= (verdict.tier === "B" ? autopilotCaps.tierB : autopilotCaps.tierX)) {
+      const isHeld = verdict.hold !== undefined;
+      const sameKind = state.parked.filter((step) => isHeld ? step.hold !== undefined : step.hold === undefined && step.tier === verdict.tier).length;
+      const cap = isHeld ? autopilotCaps.held : verdict.tier === "B" ? autopilotCaps.tierB : autopilotCaps.tierX;
+      if (sameKind >= cap) {
         state = { ...state, overflow: state.overflow + 1 };
         await saveState(state);
-        return { kind: "deny", message: `LitOpenCode start-work guard: the ${verdict.tier} parking list is full, so ${codeSpan(command)} was refused and not stored (${state.overflow} not stored so far). Continue with the next row.` };
+        return {
+          kind: "deny",
+          message: isHeld
+            ? `LitOpenCode start-work guard: the list of held steps is full (${cap}), so ${codeSpan(command)} did not run and was not stored; a held step could never run anyway. Continue with the next row.`
+            : `LitOpenCode start-work guard: the [${verdict.tier}] parking list is full (${cap}), so ${codeSpan(command)} did not run and was not stored; add a \`BLOCKED: <reason>\` line under the row and go on.`
+        };
       }
       const nextRow = plan?.facts.rows.find((row) => !row.checked)?.number;
       const step: ParkedStep = {
@@ -478,7 +486,10 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
     let used = reserve + bytes(lines.join("\n")) + bytes(answersLine) + 200;
     const shown: ParkedStep[] = [];
     const stepLines: string[] = [];
-    for (const step of state.parked.slice(0, autopilotCaps.inboxRows)) {
+    // Runnable steps come first, up to 8 per tier, [B] then [X]; held steps follow in what room is left.
+    const runnable = (tier: "B" | "X"): readonly ParkedStep[] => state.parked.filter((step) => step.hold === undefined && step.tier === tier).slice(0, autopilotCaps.inboxRows);
+    const ordered = [...runnable("B"), ...runnable("X"), ...state.parked.filter((step) => step.hold !== undefined).slice(0, autopilotCaps.inboxRows)];
+    for (const step of ordered) {
       const line = stepLine(step);
       if (used + bytes(line) + 1 > inboxBudgetBytes) continue;
       used += bytes(line) + 1;

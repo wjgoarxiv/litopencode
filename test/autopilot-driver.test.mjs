@@ -336,6 +336,58 @@ test("S-A2-03: at most 32 B steps are kept and the overflow is reported", async 
   }
 });
 
+const heldCommand = (index) => `time pushd .. && touch held-${index}.txt`;
+
+test("B6 (a): ten held steps do not hide three [X] steps; one lit approve x runs all three", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
+  try {
+    for (let index = 0; index < 10; index += 1) await run.park(heldCommand(index));
+    for (const name of ["x1", "x2", "x3"]) await run.park(`node mark.mjs ${name}.txt`);
+    await run.end();
+    await run.say("lit approve x");
+    for (const name of ["x1", "x2", "x3"]) assert.equal(fs.existsSync(path.join(run.root, `${name}.txt`)), true, name);
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("B6 (b)(c): held steps leave the [X] and [B] caps and have their own ceiling of 32", async () => {
+  const run = await start();
+  try {
+    for (let index = 0; index < 20; index += 1) await run.park(heldCommand(index));
+    for (let index = 0; index < 16; index += 1) assert.ok((await run.park(`node mark.mjs x${index}.txt`)).parked, `X ${index}`);
+    for (let index = 0; index < 32; index += 1) assert.ok((await run.park(`touch b${index}.txt`)).parked, `B ${index}`);
+    assert.equal(run.state().parked.length, 68);
+    for (let index = 20; index < 32; index += 1) await run.park(heldCommand(index));
+    assert.equal(run.state().parked.filter((step) => step.hold !== undefined).length, 32);
+    const full = await run.park(heldCommand(32));
+    assert.equal(full.parked, undefined);
+    assert.match(full.message, /held steps is full \(32\)/u);
+    assert.doesNotMatch(full.message, /parking list is full/u, "its own message");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("B6 (d)(e): the inbox shows runnable steps first, B then X, up to 8 each; a full list says what to do", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
+  try {
+    for (let index = 0; index < 3; index += 1) await run.park(heldCommand(index));
+    for (let index = 0; index < 16; index += 1) await run.park(`node mark.mjs x${index}.txt`);
+    for (let index = 0; index < 10; index += 1) await run.park(`touch b${index}.txt`);
+    const full = await run.park("node mark.mjs x16.txt");
+    assert.match(full.message, /did not run and was not stored; add a `BLOCKED: <reason>` line under the row and go on/u);
+    await run.park("node mark.mjs x17.txt");
+    const inbox = await run.end();
+    const tiers = inbox.text.split("\n").filter((line) => /^- \[[BX]\] /u.test(line)).map((line) => line.slice(3, 4) + (line.includes("held") ? "h" : ""));
+    assert.deepEqual(tiers.slice(0, 16), [...Array(8).fill("B"), ...Array(8).fill("X")]);
+    assert.equal(inbox.text.match(/were not stored/gu)?.length, 1, "the inbox says it once");
+    assert.match(inbox.text, /2 refused steps were not stored/u);
+  } finally {
+    run.cleanup();
+  }
+});
+
 test("S-A3-01 / S-A3-02 / S-SEC-32: one inbox per state, full commands in long code spans, escapes, and the hidden count", async () => {
   const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: needs the API key from the user"] } });
   try {
@@ -343,7 +395,7 @@ test("S-A3-01 / S-A3-02 / S-SEC-32: one inbox per state, full commands in long c
     await run.park(long);
     await run.park("touch `odd`name.txt");
     await run.park("touch a\nb");
-    for (let index = 0; index < 7; index += 1) await run.park(`touch more${index}.txt`);
+    for (let index = 0; index < 10; index += 1) await run.park(`touch more${index}.txt`);
     const decision = await run.end();
     assert.equal(decision.kind, "wrap-up");
     assert.match(decision.text, /Waiting rows:\n- row 1: 1\. waits \(BLOCKED: needs the API key from the user\)/u);
@@ -353,7 +405,7 @@ test("S-A3-01 / S-A3-02 / S-SEC-32: one inbox per state, full commands in long c
     assert.match(decision.text, /\(2 more parked, not shown here; they are not part of this list\)/u);
     assert.match(decision.text, /`lit approve`.*`lit approve x`.*`lit deny`.*`lit skip-row`.*`lit pause`.*`lit resume`/su);
     const snapshot = run.state().snapshot.steps.map((step) => step.command);
-    assert.equal(snapshot.length, 7, "eight rows shown; the held one is listed but never enters the snapshot");
+    assert.equal(snapshot.length, 10, "eight [B] rows and two [X] rows shown; the held one is listed but never enters the snapshot");
     assert.equal(snapshot.includes("touch `odd`name.txt"), false);
     assert.equal((await run.end()).kind, "silent");
   } finally {
