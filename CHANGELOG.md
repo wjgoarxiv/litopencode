@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+## 1.0.58 - 2026-11-30
+
 - A bare `lit` request for a plot or chart of measured data can now plan `lit-scientific-visualization` as a normal companion, and the model may load it the same way as the other moved skills. The plan line no longer says "user types /…".
 - A bare `lit <task>` now runs `lit-loop` as the base and lines up every skill that fits, up to eight besides the base. Each planned skill is required: the model loads it with the `skill` tool or writes `SKIP <id>: <reason>`. When a turn ends with a planned skill still open, LitOpenCode reminds the model once, on OpenCode 1 and on OpenCode 2 builds with `experimental.idle`. A moved skill counts as loaded only when the real skill loaded; its pointer stub does not count.
 - That reminder waits while the plan question waits for your answer, and it is skipped after you stop the turn or once a start-work run is active; a run that starts drops the earlier skill plan, also when your `yes` starts a run that finishes in that same turn.

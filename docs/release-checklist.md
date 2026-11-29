@@ -6,6 +6,10 @@ The current removal candidate has retired the Skill Observer and skill-learning 
 project-local learning records are inert and may be deleted; no other state is affected. Installed
 users need a patch release to stop receiving the old behavior.
 
+## 1.0.58 Release Scope
+
+- A bare `lit <task>` runs `lit-loop` as the base and plans every fitting skill, up to eight, each loaded or skipped with a reason; `lit +…` picks only from your own last line. The plan question is `Approve plan and start work? (yes / yes goal / no)`; plans with lanes need an `## Orchestration` section or a dependency matrix, and `/review-plan` opens a read-only plan review. Start-work: plain reads run without parking, a `Run charter` commits with `git -C <repo>`, held steps have their own ceiling, and the inbox is shorter. The LIT card's context gauge moves at every percent and running lanes come first; on OpenCode 1 every reply opens with the sunset mark down to its horizon.
+
 ## 1.0.57 Release Scope
 
 - Autopilot and suggestion-tier ported to LitOpenCode: a run can now finish while you are away; parked tier-B and tier-X steps collected into one inbox; `lit approve`, `lit deny`, `lit skip-row`, `lit pause`, `lit resume`; `Run charter` lets a run commit on a branch; native `/goal` only when the plan has `goal: native`; four suggestion-tier rules (scientific plots, diagrams, Word documents, brainstorming).
