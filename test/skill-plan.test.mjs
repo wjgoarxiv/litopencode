@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { detectChatActivationMode, skillHatchRouteText, skillPlanCompanions, skillPlanForPrompt } from "../src/activation-routing.ts";
 import { createChatMessageActivationHook } from "../src/activation.ts";
-import { buildSkillPlan, installedExtensionSkills, parseSkillHatch, skillPlanCap } from "../src/skill-plan.ts";
+import { buildSkillPlan, installedExtensionSkills, parseSkillHatch, skillPlanByteLimit, skillPlanCompanionLimit, skillPlanContext } from "../src/skill-plan.ts";
 
 const plan = (text, installed) => {
   const mode = detectChatActivationMode(text);
@@ -60,11 +60,54 @@ test("an installed extension is named plainly and joins the catalog; a missing o
   }
 });
 
-test("the plan never exceeds three skills and says what it left out", () => {
-  const built = buildSkillPlan({ primary: "lit", companions: ["lit-docx", "lit-pptx", "lit-diagram-drawer", "frontend-ui-ux"], raw: "make them" });
-  assert.equal(built.entries.length, skillPlanCap);
-  assert.equal(built.entries[1].id, "lit-crucible", "three deliverables bring lit-crucible in first");
-  assert.ok(built.dropped.some((entry) => entry.why === "over the cap"));
+test("A3: the three-skill cap is gone; every matched companion joins, and only past 8 companions is one cut and named", () => {
+  const built = buildSkillPlan({ primary: "lit-loop", companions: ["lit-docx", "lit-pptx", "lit-diagram-drawer", "frontend-ui-ux"], raw: "make them" });
+  assert.deepEqual(built.entries.map((entry) => entry.id), ["lit-loop", "lit-crucible", "lit-docx", "lit-pptx", "lit-diagram-drawer", "frontend-ui-ux"]);
+  assert.deepEqual(built.dropped, []);
+  const many = ["lit-docx", "lit-pptx", "lit-diagram-drawer", "frontend-ui-ux", "visual-qa", "litresearch", "debugging", "refactor", "lit-humanizer", "lit-commit"];
+  const capped = buildSkillPlan({ primary: "lit-loop", companions: many, raw: "explain them" });
+  assert.equal(capped.entries.length, 1 + skillPlanCompanionLimit);
+  assert.deepEqual(capped.dropped.map((entry) => entry.id), ["lit-humanizer", "lit-commit"]);
+  for (const entry of capped.dropped) assert.match(entry.why, /more than 8 companions/u);
+  const forced = parseSkillHatch("lit +viz +ui +deck +doc +diagram fix it");
+  assert.equal(forced.skills.length, 5, "a lit + plan is not cut at three either");
+});
+
+test("A3: a plan block over its byte limit drops the catalog, then companions from the end, naming each cut", () => {
+  const many = ["lit-docx", "lit-pptx", "lit-diagram-drawer", "frontend-ui-ux", "visual-qa", "litresearch", "debugging", "refactor"];
+  const installed = new Set(["lit-docx", "lit-pptx", "lit-diagram-drawer", "frontend-ui-ux", "visual-qa"]);
+  const built = buildSkillPlan({ primary: "lit-loop", companions: many, raw: "explain them" });
+  assert.ok(Buffer.byteLength(skillPlanContext(built, installed), "utf8") <= skillPlanByteLimit, "a real plan fits the 3000-byte budget");
+  assert.match(skillPlanContext(built, installed), /Catalog/u);
+  const block = skillPlanContext(built, installed, 1000);
+  assert.ok(Buffer.byteLength(block, "utf8") <= 1000, `${Buffer.byteLength(block, "utf8")} bytes`);
+  assert.doesNotMatch(block, /Catalog/u);
+  const cut = /Left out to keep this block within 1000 bytes: ([a-z, -]+)\./u.exec(block)?.[1].split(", ") ?? [];
+  assert.ok(cut.length > 0, block);
+  for (const id of cut) assert.doesNotMatch(block.split("\n")[0], new RegExp(`\\d ${id}(?:\\s|$)`, "u"), `${id} is out of the plan line`);
+  assert.equal(cut.at(-1), "refactor", "companions go from the end");
+  assert.equal(skillPlanByteLimit, 3000);
+});
+
+test("A3: bare lit plans lit-loop as the base; lit plan and lit review keep their own lead", () => {
+  assert.equal(detectChatActivationMode("lit fix the failing unit test in src/ledger.ts"), "lit-loop");
+  assert.equal(detectChatActivationMode("lit +ui +viz fix the flaky test"), "lit-loop");
+  const text = "lit make slides and a report with a chart of the experiment results";
+  const block = plan(text);
+  assert.ok(block);
+  assert.match(block, /Skill plan: 1 lit-loop \(primary\)/u);
+  for (const id of ["lit-pptx", "lit-docx", "lit-scientific-visualization"]) assert.match(block, new RegExp(`→ \\d ${id}`, "u"), id);
+  assert.equal(detectChatActivationMode("lit plan the migration of the settings page"), "lit-plan");
+  assert.match(plan("lit plan the settings page with a chart of the experiment results") ?? "", /Skill plan: 1 lit-plan \(primary\)/u);
+  assert.equal(detectChatActivationMode("lit review the diff that adds a chart of the experiment results"), "review-work");
+});
+
+test("A3: each planned skill is required: load it with the native skill tool or write SKIP <id>: <reason>", () => {
+  const block = plan("lit make slides and a report with a chart of the experiment results");
+  assert.match(block, /required/u);
+  assert.match(block, /SKIP <id>: <reason>/u);
+  assert.match(block, /native skill tool/u);
+  assert.doesNotMatch(block, /never all up front/u);
 });
 
 test("a risky design ask brings lit-crucible in as a companion, never as the primary", () => {
@@ -78,9 +121,9 @@ test("lit +viz +ui forces exactly that plan and routes the task without the plan
   const hatch = parseSkillHatch("lit +viz +ui +nope chart the latency data");
   assert.deepEqual(hatch.skills, ["lit-scientific-visualization", "frontend-ui-ux"]);
   assert.deepEqual(hatch.unknown, ["nope"]);
-  assert.equal(detectChatActivationMode("lit +ui +viz fix the flaky test"), "lit-task", "the +ui name does not route to the interface skill");
+  assert.equal(detectChatActivationMode("lit +ui +viz fix the flaky test"), "lit-loop", "the +ui name does not route to the interface skill");
   const block = plan("lit +viz +ui +nope fix the flaky test");
-  assert.match(block, /Skill plan: 1 lit \(primary\) → 2 lit-scientific-visualization [^\n]*→ 3 frontend-ui-ux/u);
+  assert.match(block, /Skill plan: 1 lit-loop \(primary\) → 2 lit-scientific-visualization [^\n]*→ 3 frontend-ui-ux/u);
   assert.match(block, /keep it exactly, add nothing and drop nothing/u);
   assert.match(block, /Ignored unknown plan names: \+nope/u);
   assert.doesNotMatch(block, /Catalog/u);

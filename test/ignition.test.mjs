@@ -154,11 +154,11 @@ test("chat activation shows the OpenCode ignition toast through the plugin clien
     };
     await hooks["chat.message"]({ sessionID: "session-toast", messageID: "message-toast", agent: "lit-loop" }, output);
 
-    const label = "🔥 LIT IGNITED · lit-task 🔥";
+    const label = "🔥 LIT IGNITED · lit-loop 🔥";
     const message = [...(supportsMarkGlyphs() ? micro.map((row) => row.replace(/ +$/u, "")) : []), label].join("\n");
     assert.deepEqual(calls, [{ body: { title: "🔥 LIT IGNITED", message, variant: "warning", duration: 6000 } }]);
     assert.doesNotMatch(calls[0].body.message, /\u001b/u);
-    assert.equal(output.parts.at(-1).text.startsWith("🔥 LIT IGNITED · lit-task 🔥\n"), true);
+    assert.equal(output.parts.at(-1).text.startsWith("🔥 LIT IGNITED · lit-loop 🔥\n"), true);
   } finally {
     await hooks?.dispose();
     await fs.rm(root, { recursive: true, force: true });
@@ -254,7 +254,7 @@ test("missing or failing toast clients never block chat activation", async () =>
         { sessionID: "session-toast-failure", messageID: "message-toast-failure", agent: "lit-loop" },
         output
       ));
-      assert.equal(output.parts.at(-1).text.startsWith("🔥 LIT IGNITED · lit-task 🔥\n"), true);
+      assert.equal(output.parts.at(-1).text.startsWith("🔥 LIT IGNITED · lit-loop 🔥\n"), true);
     } finally {
       await hooks?.dispose();
       await fs.rm(root, { recursive: true, force: true });

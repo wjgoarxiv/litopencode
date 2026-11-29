@@ -41,15 +41,15 @@ async function withPlugin(run) {
 test("five lit prompts of one discipline: the first is full, the rest are short notes without a skill re-read", async () => {
   await withPlugin(async ({ send }) => {
     const first = await send("lit fix the bug");
-    assert.match(first, /<lit-task-mode>/u);
+    assert.match(first, /<lit-loop-mode>/u);
     assert.match(first, /first reply line MUST/u);
     for (const text of ["lit add a test", "lit tighten the error text", "lit check the docs", "lit run it once more"]) {
       const note = await send(text);
       assert.ok(bytes(note) <= 600, `${text}: ${bytes(note)} bytes`);
       assert.match(note, /already active/u);
-      assert.match(note, /lit-task/u);
+      assert.match(note, /lit-loop/u);
       assert.doesNotMatch(note, rereadLine);
-      assert.doesNotMatch(note, /<lit-task-mode>/u);
+      assert.doesNotMatch(note, /<lit-loop-mode>/u);
     }
   });
 });
@@ -60,7 +60,7 @@ test("the active discipline survives a plain turn, and a compaction makes the ne
     assert.equal(await send("thanks, looks right"), "");
     assert.match(await send("lit add a test"), /already active/u);
     await hooks["experimental.session.compacting"]({ sessionID: "ses_a" }, { context: [] });
-    assert.match(await send("lit add another test"), /<lit-task-mode>/u);
+    assert.match(await send("lit add another test"), /<lit-loop-mode>/u);
   });
 });
 
@@ -106,19 +106,19 @@ test("a bare lit over an active start-work record resumes it", async () => {
 test("lit new and lit restart send the full activation even while the discipline is active", async () => {
   await withPlugin(async ({ send }) => {
     await send("lit fix the bug");
-    assert.match(await send("lit new fix a second bug"), /<lit-task-mode>/u);
+    assert.match(await send("lit new fix a second bug"), /<lit-loop-mode>/u);
     assert.match(await send("lit add a test"), /already active/u);
-    assert.match(await send("lit restart the whole thing"), /<lit-task-mode>/u);
+    assert.match(await send("lit restart the whole thing"), /<lit-loop-mode>/u);
   });
 });
 
 test("only a bare lit with no active work asks for confirmation", async () => {
   await withPlugin(async ({ send }) => {
     const bare = await send("lit");
-    assert.match(bare, /<lit-task-mode>/u);
+    assert.match(bare, /<lit-loop-mode>/u);
     assert.match(bare, /Ask one short question/u);
     const task = await send("lit fix X", "ses_b");
-    assert.match(task, /<lit-task-mode>/u);
+    assert.match(task, /<lit-loop-mode>/u);
     assert.doesNotMatch(task, /Ask one short question/u);
     assert.match(await send("lit", "ses_b"), /already active/u);
   });
@@ -128,7 +128,7 @@ test("a different session id starts fresh", async () => {
   await withPlugin(async ({ send }) => {
     await send("lit fix the bug", "ses_a");
     assert.match(await send("lit add a test", "ses_a"), /already active/u);
-    assert.match(await send("lit add a test", "ses_b"), /<lit-task-mode>/u);
+    assert.match(await send("lit add a test", "ses_b"), /<lit-loop-mode>/u);
   });
 });
 
@@ -141,7 +141,7 @@ test("corrupt plan and start-work state fall back to the first activation withou
     await fs.mkdir(loop, { recursive: true });
     await fs.writeFile(path.join(loop, "work-schema-3.json"), "{not json");
     const text = await send("lit continue");
-    assert.match(text, /<lit-task-mode>/u);
+    assert.match(text, /<lit-loop-mode>/u);
     assert.doesNotMatch(text, /resuming existing work/u);
   });
 });
@@ -187,17 +187,17 @@ test("OpenCode 2: the repeat keeps the loaded activation and adds only a short n
   await withV2(async ({ ask }) => {
     const first = await ask("lit fix the bug");
     assert.equal(first.length, 1);
-    assert.match(first[0], /<lit-task-mode>/u);
+    assert.match(first[0], /<lit-loop-mode>/u);
     for (const text of ["lit add a test", "lit tighten the error text"]) {
       const parts = await ask(text);
       const note = parts.find((part) => /already active/u.test(part));
       assert.ok(note !== undefined, text);
       assert.ok(bytes(note) <= 600);
       assert.doesNotMatch(note, rereadLine);
-      assert.equal(parts.filter((part) => part.includes("<lit-task-mode>")).length, 1);
+      assert.equal(parts.filter((part) => part.includes("<lit-loop-mode>")).length, 1);
     }
     assert.ok((await ask("lit plan X")).some((part) => part.includes("<lit-plan-mode>")));
-    assert.equal((await ask("lit fix it", "ses_b")).filter((part) => part.includes("<lit-task-mode>")).length, 1);
+    assert.equal((await ask("lit fix it", "ses_b")).filter((part) => part.includes("<lit-loop-mode>")).length, 1);
   });
 });
 

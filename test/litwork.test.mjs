@@ -385,7 +385,7 @@ test("injects lit-loop prompt through chat.message when explicit long-work terms
 test("routes a bounded bare lit request to direct verified work and keeps explicit long work on lit-loop", async () => {
   const boundedText = "Fix the typo in the first README heading and report the changed line. lit";
   const longText = "Handle this long-running task across turns, keep a durable ledger, and continue until every criterion is proven. lit";
-  assert.equal(detectChatActivationMode(boundedText), "lit-task");
+  assert.equal(detectChatActivationMode(boundedText), "lit-loop");
   assert.equal(detectChatActivationMode(longText), "lit-loop");
 
   await withTempDir(async (dir) => {
@@ -421,14 +421,12 @@ test("routes a bounded bare lit request to direct verified work and keeps explic
     );
 
     assert.equal(output.parts.length, 2);
-    assert.equal(output.parts[1].metadata.litopencode.mode, "lit-task");
-    assert.match(output.parts[1].text, /<lit-task-mode>/);
-    assert.match(output.parts[1].text, /Read the relevant files and current state first/);
-    assert.match(output.parts[1].text, /Do not load skill documentation before inspecting the task and repository/);
-    assert.match(output.parts[1].text, /Verify with the relevant test or check before reporting/);
-    assert.match(output.parts[1].text, /compare the result with ordinary use/iu);
-    assert.match(output.parts[1].text, /natural attribution or footnotes/iu);
-    assert.doesNotMatch(output.parts[1].text, /\.litopencode\/litgoal\/lit-loop|append-only ledger|subagents/i);
+    assert.equal(output.parts[1].metadata.litopencode.mode, "lit-loop");
+    assert.match(output.parts[1].text, /<lit-loop-mode>/);
+    // A bare lit runs lit-loop, the base loop; a bounded one still starts no durable ledger of its own.
+    assert.match(output.parts[1].text, /# Enter lit-loop/u);
+    assert.match(output.parts[1].text, /Minimum-first applies before implementation/u);
+    assert.doesNotMatch(output.parts[1].text, /<lit-task-mode>/u);
     await assert.rejects(
       fs.access(path.join(dir, ".litopencode", "litgoal", "lit-loop", "ledger.jsonl")),
       (error) => error.code === "ENOENT",
@@ -544,7 +542,7 @@ test("a trailing run word routes the same as a leading one", () => {
     assert.equal(detectChatActivationMode(trailing), detectChatActivationMode(leading), trailing);
   }
   assert.equal(detectChatActivationMode("로그인 버튼 고쳐줘 lit loop"), "lit-loop");
-  assert.equal(detectChatActivationMode("로그인 버튼 고쳐줘 litwork"), "lit-task");
+  assert.equal(detectChatActivationMode("로그인 버튼 고쳐줘 litwork"), "lit-loop");
   assert.equal(detectChatActivationMode("what does lit-loop do?"), undefined);
 });
 
@@ -809,10 +807,10 @@ test("natural keyword hook ignores slash commands and code-only mentions", async
   assert.equal(detectChatActivationMode("/lit-crucible lit"), undefined);
   assert.equal(detectChatActivationMode("/lit-init lit"), undefined);
   assert.equal(detectChatActivationMode("please use /lit plan"), undefined);
-  assert.equal(detectChatActivationMode("/help then lit"), "lit-task");
-  assert.equal(detectChatActivationMode("lit /tmp/foo"), "lit-task");
-  assert.equal(detectChatActivationMode("lit /literal"), "lit-task");
-  assert.equal(detectChatActivationMode("lit /litmus"), "lit-task");
+  assert.equal(detectChatActivationMode("/help then lit"), "lit-loop");
+  assert.equal(detectChatActivationMode("lit /tmp/foo"), "lit-loop");
+  assert.equal(detectChatActivationMode("lit /literal"), "lit-loop");
+  assert.equal(detectChatActivationMode("lit /litmus"), "lit-loop");
   assert.equal(detectChatActivationMode("`lit plan`"), undefined);
   assert.equal(detectChatActivationMode("```\nlit review\n```"), undefined);
   assert.equal(detectChatActivationMode("split planning text"), undefined);

@@ -1,9 +1,11 @@
 // The skill plan of a `lit <prompt>` message. The routing cascade in activation-routing.ts still picks ONE
-// mode, first match wins, exactly as before; this module turns the other content routes the same prompt
-// matched into companions (cascade order, no duplicates, three skills at most), adds lit-crucible when the ask
-// is a large or risky design, and writes the block the model reads: confirm or drop each companion, add at
-// most one from a short catalog of what is installed here, state the plan, and load each skill with OpenCode's
-// native skill tool when its part starts. `lit +viz +ui <task>` names the plan outright.
+// mode, first match wins; a bare `lit <task>` routes to lit-loop, the base loop. This module turns every other
+// content route the same prompt matched into a companion (cascade order, no duplicates; only past 8 companions
+// or a 3000-byte block is one cut, and each cut is named), adds lit-crucible when the ask is a large or risky
+// design, and writes the block the model reads: each planned skill is required, loaded with OpenCode's native
+// skill tool when its part starts or skipped with one `SKIP <id>: <reason>` line, plus at most one from a short
+// catalog of what is installed here. skill-plan-check.ts checks that at turn end. `lit +viz +ui <task>` names
+// the plan outright.
 //
 // A moved skill (the nine LitFamily extensions in wjgoarxiv-skills) is offered only when its extension copy is
 // installed for this OpenCode, which the extension receipt in the skills folder proves; otherwise the plan says
@@ -12,7 +14,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { movedSkillFamilies, type MovedSkillId } from "./moved-skills.ts";
 
-export const skillPlanCap = 3;
+/** More companions than this are cut from the end, each named. */
+export const skillPlanCompanionLimit = 8;
+/** A plan block longer than this drops companions from the end until it fits, each named. */
+export const skillPlanByteLimit = 3000;
 
 /** `lit +<alias>` names: short words a user can type without looking anything up. */
 export const skillPlanAliases: Readonly<Record<string, string>> = Object.freeze({
@@ -106,7 +111,6 @@ export function installedExtensionSkills(configRoot: string): ReadonlySet<string
 
 export type SkillHatch = {
   readonly skills: readonly string[];
-  readonly extra: readonly string[];
   readonly unknown: readonly string[];
   readonly rest: string;
 };
@@ -132,7 +136,7 @@ export function parseSkillHatch(text: string, active: string = text): SkillHatch
   }
   const namesEnd = match.index + match[0].length;
   const rest = `${text.slice(0, namesEnd - match[1].length)}${text.slice(namesEnd)}`;
-  return { skills: skills.slice(0, skillPlanCap), extra: skills.slice(skillPlanCap), unknown, rest };
+  return { skills, unknown, rest };
 }
 
 /** The same text with a `lit +…` plan removed, so routing reads the task and never the plan names. */
@@ -171,6 +175,8 @@ export type SkillPlan = {
   readonly forced: boolean;
   readonly unknown: readonly string[];
   readonly readOnly: boolean;
+  /** Set only when the block was over its byte limit: the catalog is left out and `cut` names the companions dropped. */
+  readonly budget?: { readonly bytes: number; readonly cut: readonly string[] };
 };
 
 /**
@@ -200,9 +206,8 @@ export function buildSkillPlan(input: {
     }
     return true;
   });
-  const cap = forced === undefined ? skillPlanCap - 1 : skillPlanCap;
-  for (const id of picked.slice(cap)) dropped.push({ id, why: "over the cap" });
-  picked = picked.slice(0, cap);
+  for (const id of picked.slice(skillPlanCompanionLimit)) dropped.push({ id, why: `more than ${skillPlanCompanionLimit} companions` });
+  picked = picked.slice(0, skillPlanCompanionLimit);
   if (picked.length === 0 && forced === undefined) return undefined;
   const entries = [primary, ...picked].map((id) => ({
     id,
@@ -242,18 +247,43 @@ function catalogLines(plan: SkillPlan, installed: ReadonlySet<string>): string[]
     .map(([id, use]) => `${id} — ${use}`);
 }
 
-/** The model-facing block. Fixed text around the plan; nothing from the prompt is echoed. */
-export function skillPlanContext(plan: SkillPlan, installed: ReadonlySet<string> = new Set()): string {
+/** The skills the turn-end check holds the model to: every installed entry after the primary. */
+export function skillPlanRequired(plan: SkillPlan | undefined): readonly string[] {
+  return plan === undefined ? [] : plan.entries.slice(1).filter((entry) => entry.installed).map(({ id }) => id);
+}
+
+function skillPlanBlock(plan: SkillPlan, installed: ReadonlySet<string>): string {
   const lines = [skillPlanLine(plan)];
   if (plan.forced) {
     lines.push("The user named this plan with `lit +…`: keep it exactly, add nothing and drop nothing.");
     if (plan.unknown.length > 0) lines.push(`Ignored unknown plan names: ${plan.unknown.map((name) => `+${name}`).join(" ")}.`);
-  } else {
-    lines.push("The companions after the primary are candidates the router matched, not orders: confirm or drop each one for this request, and add at most one skill from the catalog below when the work clearly needs it.");
   }
+  lines.push("Every skill after the primary is required for this request: load each one with OpenCode's native skill tool when its part of the work starts, or write one line `SKIP <id>: <reason>` when it truly does not fit." + (plan.forced ? "" : " Add at most one skill from the catalog below when the work clearly needs it."));
   for (const { id, why } of plan.dropped) lines.push(`Left out: ${id} (${why}).`);
-  lines.push("State the final plan on the line right after the LIT IGNITED probe line, in the same `Skill plan: 1 … → 2 …` form. The primary is already active; load each companion with OpenCode's native skill tool when its part of the work starts, never all up front. A skill marked not installed is not loaded: give its install line once and carry on without it.");
-  const catalog = plan.forced ? [] : catalogLines(plan, installed);
+  if (plan.budget !== undefined && plan.budget.cut.length > 0) lines.push(`Left out to keep this block within ${plan.budget.bytes} bytes: ${plan.budget.cut.join(", ")}.`);
+  lines.push("State the final plan on the line right after the LIT IGNITED probe line, in the same `Skill plan: 1 … → 2 …` form. The primary is already active. A skill marked not installed is not loaded: give its install line once and carry on without it. Where OpenCode reports the end of a turn, LitOpenCode sends one reminder naming any planned skill that was neither loaded nor skipped.");
+  const catalog = plan.forced || plan.budget !== undefined ? [] : catalogLines(plan, installed);
   if (catalog.length > 0) lines.push(`Catalog (installed here): ${catalog.join("; ")}.`);
   return `<litopencode-skill-plan>\n${lines.join("\n")}\n</litopencode-skill-plan>`;
+}
+
+/**
+ * The plan that fits the block budget. Over `byteLimit` bytes, the catalog line goes first, then companions
+ * from the end, each named on one line, until it fits. The returned plan is the one the block shows, so the
+ * turn-end check asks for the same skills.
+ */
+export function fittedSkillPlan(plan: SkillPlan, installed: ReadonlySet<string> = new Set(), byteLimit = skillPlanByteLimit): SkillPlan {
+  const fits = (candidate: SkillPlan): boolean => Buffer.byteLength(skillPlanBlock(candidate, installed), "utf8") <= byteLimit;
+  if (fits(plan)) return plan;
+  let fitted: SkillPlan = { ...plan, budget: { bytes: byteLimit, cut: [] } };
+  while (fitted.entries.length > 1 && !fits(fitted)) {
+    const last = fitted.entries.at(-1) as SkillPlanEntry;
+    fitted = { ...fitted, entries: fitted.entries.slice(0, -1), budget: { bytes: byteLimit, cut: [last.id, ...(fitted.budget?.cut ?? [])] } };
+  }
+  return fitted;
+}
+
+/** The model-facing block. Fixed text around the plan; nothing from the prompt is echoed. */
+export function skillPlanContext(plan: SkillPlan, installed: ReadonlySet<string> = new Set(), byteLimit = skillPlanByteLimit): string {
+  return skillPlanBlock(fittedSkillPlan(plan, installed, byteLimit), installed);
 }

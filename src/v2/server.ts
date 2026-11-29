@@ -6,6 +6,7 @@ import path from "node:path";
 import { createAutopilotDeliveryV2, createAutopilotRuntime } from "../autopilot-hooks.ts";
 import { createBrainstormRun } from "../brainstorm-run.ts";
 import { suggestionNote } from "../suggestion-tier.ts";
+import { createSkillPlanCheck } from "../skill-plan-check.ts";
 import { loadConfig } from "../config.ts";
 import { createDeliverableHedgeGuard } from "../deliverable-hedge-guard.ts";
 import { createLogger } from "../logger.ts";
@@ -43,6 +44,23 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
   });
   const autopilotDelivery = createAutopilotDeliveryV2(autopilot, context.session, (message, variant) =>
     appendNotice(loaded.paths.noticesFile, { title: "LitOpenCode start-work", message, variant, duration: 8000 }));
+  const skillCheck = createSkillPlanCheck();
+  // One plain reminder for a planned skill neither loaded nor skipped, sent as the driver's own text. Only a
+  // build with `experimental.idle` reaches this; without it the plan block alone asks for load or SKIP.
+  const skillPlanTurnEnd = async (sessionID: string): Promise<void> => {
+    let runActive = true;
+    try {
+      runActive = (await autopilot.autopilot.ownerOf()) !== undefined;
+    } catch { // no-excuse-ok: catch -- an unreadable run counts as a live one, so no reminder interrupts it.
+    }
+    const reminder = skillCheck.turnEnd(sessionID, { runActive });
+    if (reminder === undefined) return;
+    autopilot.markSent(reminder);
+    try {
+      await context.session.prompt({ sessionID, text: reminder });
+    } catch { // no-excuse-ok: catch -- a failed reminder leaves the turn as it ended; the plan asks only once.
+    }
+  };
   const toolHooks = createV2ToolHooks({
     projectRoot: root,
     knowledgeCaptureEnabled: loaded.config.knowledge.capture,
@@ -50,7 +68,8 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     deliverableHedgeGuard,
     baseDirectory: context.location.directory.trim() || root,
     onToolDone: brainstormRun.toolDone,
-    autopilot
+    autopilot,
+    onSkillLoaded: skillCheck.loaded
   });
 
   await context.model.transform(registerOpenAiProviderModels);
@@ -75,7 +94,9 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     onSessionDeleted: (sessionID) => {
       sessionHooks.clear(sessionID);
       autopilot.forget(sessionID);
+      skillCheck.forget(sessionID);
     },
+    onText: skillCheck.text,
     onIdle: async (sessionID, interrupted) => {
       if (interrupted) await brainstormRun.interrupt(sessionID);
       await brainstormRun.idle(sessionID);
@@ -101,7 +122,8 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
       return answer.handled ? answer.reply : undefined;
     },
     suggestion: suggestionNote,
-    isOwnText: autopilot.isOwnText
+    isOwnText: autopilot.isOwnText,
+    onSkillPlan: skillCheck.plan
   });
   await context.session.hook("prompt", async (event) => {
     await brainstormRun.userText(event.sessionID, unwrapRunArgument(event.prompt.text));
@@ -110,7 +132,10 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
   await context.session.hook("context", sessionHooks.context);
   await context.session.hook("compaction", sessionHooks.compaction);
   try {
-    await context.session.hook("experimental.idle", ({ sessionID }) => nativeGoal.idle(sessionID));
+    await context.session.hook("experimental.idle", async ({ sessionID }) => {
+      await nativeGoal.idle(sessionID);
+      await skillPlanTurnEnd(sessionID);
+    });
   } catch { // no-excuse-ok: catch -- an OpenCode 2 build without the idle hook has no native /goal either; the plugin still starts.
     // Activation-time goal handling still runs; only the finished-goal check is missing.
   }

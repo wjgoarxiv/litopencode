@@ -550,7 +550,7 @@ test("packed artifact chat activation emits opencode-compatible part ids", async
     ], { cwd: dir });
 
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /^prt_litopencode_lit_task_msg_pack_probe:undefined:quoted-inert:natural-research-active\s*$/);
+    assert.match(result.stdout, /^prt_litopencode_lit_loop_msg_pack_probe:undefined:quoted-inert:natural-research-active\s*$/);
   });
 });
 

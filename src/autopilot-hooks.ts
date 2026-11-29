@@ -9,13 +9,14 @@ import type { PluginInput } from "@opencode-ai/plugin";
 import { createHash } from "node:crypto";
 import { autopilotContextBytes, createAutopilot, type AutopilotOptions, type Lane, type ParkedStep, type PromptAnswer, type TurnEndDecision } from "./autopilot.ts";
 import type { SessionLookup } from "./session-lineage.ts";
+import { skillPlanCheckMarker } from "./skill-plan-check.ts";
 
 type ToolCall = { readonly tool: string; readonly sessionID: string; readonly callID: string };
 
 const shellTools = new Set(["bash"]);
 const fileTools = new Set(["edit", "write", "patch", "multiedit", "apply_patch"]);
 const laneTools = new Set(["task"]);
-const ownTextMarkers = ["<litopencode-autopilot", "<bounded-authority-continuation>", "LitOpenCode start-work"];
+const ownTextMarkers = ["<litopencode-autopilot", "<bounded-authority-continuation>", "LitOpenCode start-work", skillPlanCheckMarker];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

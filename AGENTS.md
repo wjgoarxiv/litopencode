@@ -17,7 +17,7 @@ TypeScript ESM, tests via `node --test`. Git root is this directory. The public 
 | Activation and routing | `src/activation.ts`, `src/activation-routing.ts`, `src/activation-prompt-utils.ts` |
 | Command and feature registries | `src/commands.ts`, `src/features.ts`, `src/skills.ts` |
 | Installer asset handling | `src/cli/managed-skill-assets.ts` |
-| Multi-skill plan and goal consent | `src/skill-plan.ts` (up to three skills per `lit` prompt), `src/goal-pipeline.ts` (Done-when condition, lint, dry run, the yes that arms it; OpenCode 2 sets it via `src/v2/native-goal-runtime.ts`) |
+| Multi-skill plan and goal consent | `src/skill-plan.ts` (every fitting skill per `lit` prompt, eight companions at most; `src/skill-plan-check.ts` reminds once at turn end about any not loaded or skipped), `src/goal-pipeline.ts` (Done-when condition, lint, dry run, the yes that arms it; OpenCode 2 sets it via `src/v2/native-goal-runtime.ts`) |
 | Automatic handoff (on by default at 70%) | `src/auto-handoff.ts` (settings, route, marker, digest), `src/auto-handoff-hooks.ts` (event and system-prompt hooks) |
 | TUI mission panel | `src/tui.ts` (`./tui` export, slots and toasts), `src/tui/` (pure model, layout, motion), `src/cli/tui-config.ts` (tui.json edits) |
 | Skills corpus | `skills/<id>/SKILL.md` |

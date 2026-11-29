@@ -103,6 +103,8 @@ export type V2EventOptions = {
   readonly onSessionDeleted: (sessionID: string) => void;
   /** Called when a root or child turn ends; `interrupted` when the user stopped it. */
   readonly onIdle?: (sessionID: string, interrupted: boolean) => Promise<void>;
+  /** Each finished reply text (`session.text.ended`), for the skill-plan turn-end check. */
+  readonly onText?: (sessionID: string, text: string) => void;
 };
 
 export function createV2Events(options: V2EventOptions) {
@@ -222,6 +224,7 @@ export function createV2Events(options: V2EventOptions) {
       case "session.text.ended": {
         const messageID = str(data.assistantMessageID);
         if (messageID === undefined || typeof data.text !== "string") return;
+        options.onText?.(sessionID, data.text);
         await recordProgress(sessionID, messageID, typeof data.ordinal === "number" ? data.ordinal : 0, data.text);
         return;
       }

@@ -162,7 +162,7 @@ test("chat activation remains available to confirmed root sessions", async () =>
     await hook({ sessionID: "session-root", messageID: "msg_root", agent: "lit-loop" }, output);
 
     assert.equal(output.parts.length, 2);
-    assert.equal(output.parts[1].metadata.litopencode.mode, "lit-task");
+    assert.equal(output.parts[1].metadata.litopencode.mode, "lit-loop");
   });
 });
 

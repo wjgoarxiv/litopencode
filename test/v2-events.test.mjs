@@ -55,11 +55,11 @@ test("the plugin subscribes once and stops reading the stream on cleanup", async
 test("a deleted session drops its activation", async () => {
   await withEvents(undefined, async (_dir, fake) => {
     await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "msg_1", prompt: { text: "lit fix it" }, delivery: "queue" });
-    const activation = promptForChatActivationMode("lit-task", "lit fix it");
-    assert.ok((await fake.run("session", "context", context())).system.some((part) => part.text === activation));
+    const activation = promptForChatActivationMode("lit-loop", "lit fix it");
+    assert.ok((await fake.run("session", "context", context())).system.some((part) => part.text.startsWith(activation)));
     fake.emit(event("session.deleted", { sessionID: "ses_root" }));
     await settle();
-    assert.ok(!(await fake.run("session", "context", context())).system.some((part) => part.text === activation));
+    assert.ok(!(await fake.run("session", "context", context())).system.some((part) => part.text.startsWith(activation)));
   });
 });
 

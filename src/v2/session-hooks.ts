@@ -12,8 +12,8 @@ import { proposeGoal } from "../goal-pipeline.ts";
 import { loopGoalContext, offerLoopGoal } from "../loop-goal.ts";
 import { savedPlanStop } from "../commands.ts";
 import { formatSavedPlanNotice, parsePlanSaveArgument, persistApprovedPlan, PlanScopeError } from "../durable-plan.ts";
-import { createActivationMemory, decideReentry, recordActivation } from "../activation-reentry.ts";
-import { detectChatActivationMode, promptForChatActivationMode, skillPlanForPrompt, type ChatActivationMode } from "../activation-routing.ts";
+import { createActivationMemory, decideReentry, recordActivation, shownReentry } from "../activation-reentry.ts";
+import { detectChatActivationMode, promptForChatActivationMode, skillPlanOf, type ChatActivationMode } from "../activation-routing.ts";
 import { installedExtensionSkills } from "../skill-plan.ts";
 import { adhdSessionNote, litAdhdPromptInjection, startWorkPromptInjection } from "../activation-workflow-prompts.ts";
 import { autoHandoffSettingText, type AutoHandoffRouteMode } from "../auto-handoff.ts";
@@ -32,6 +32,7 @@ import { isReadOnlyWorkflowFamilyPlan } from "../workflow-families.ts";
 import type { AgentRequestOptions } from "./agents.ts";
 import { aliasGoalRoute, type NativeGoal } from "./native-goal-runtime.ts";
 import { nativeGoalRoute } from "./native-goal.ts";
+import { sessionMode } from "../lit-loop-request.ts";
 
 export type SystemPartLike = { readonly type: "text"; readonly text: string };
 
@@ -80,6 +81,8 @@ export type V2SessionHookOptions = {
   readonly suggestion?: (text: string) => string | undefined;
   /** True for a prompt the start-work driver sent itself; its echoed row text must not start a route. */
   readonly isOwnText?: (text: string) => boolean;
+  /** The skills a lit activation's plan requires (empty when it has none), for the turn-end check. */
+  readonly onSkillPlan?: (sessionID: string, required: readonly string[]) => void;
 };
 
 type SessionContext = {
@@ -325,11 +328,14 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       if (note !== undefined) state.turn.push(note);
       return;
     }
-    startNativeGoal(event.sessionID, nativeGoalRoute(mode, input), input);
+    // The activation is lit-loop's; re-entry, the goal question and the native goal read a bounded bare lit as lit-task.
+    const behaviour = sessionMode(mode, input);
+    startNativeGoal(event.sessionID, nativeGoalRoute(behaviour, input), input);
     const trigger = mode === "lit-handoff" ? "handoff" : mode === "lit-scientific-visualization" ? mode : "lit";
     let activation = promptForChatActivationMode(mode, input);
-    const skillPlan = skillPlanForPrompt(mode, input, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot));
-    if (skillPlan !== undefined) activation = `${activation}\n${skillPlan}`;
+    const skillPlan = skillPlanOf(mode, input, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot));
+    if (skillPlan !== undefined) activation = `${activation}\n${skillPlan.text}`;
+    options.onSkillPlan?.(event.sessionID, skillPlan?.required ?? []);
     if (mode === "lit-adhd") activation = `${activation}\n${adhdSessionNote(event.sessionID)}`;
     if (mode === "start-work" && session.agent !== "lit-plan") {
       const directive = parseStartWorkLifecycleDirective(input, { chat: true });
@@ -353,17 +359,17 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
         }
       }
     }
-    const reentry = await decideReentry({
+    const reentry = shownReentry(await decideReentry({
       memory: activationMemory,
       projectRoot: options.projectRoot,
       sessionID: event.sessionID,
-      mode,
+      mode: behaviour,
       text: input
-    });
+    }), mode);
     if (reentry.kind === "continue") {
       state.turn.push(reentry.text);
       // A repeated lit asks again only when this session's earlier goal has closed.
-      const again = await offerLoopGoal({ projectRoot: options.projectRoot, sessionID: event.sessionID, mode, text: input, repeat: true });
+      const again = await offerLoopGoal({ projectRoot: options.projectRoot, sessionID: event.sessionID, mode: behaviour, text: input, repeat: true });
       if (again !== undefined) {
         appendNotice(createRuntimePaths(options.projectRoot).noticesFile, { title: "LitOpenCode goal", message: again.screen, variant: "info", duration: 15000 });
         state.turn.push(loopGoalContext(again.line));
@@ -375,12 +381,12 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     if (reentry.kind === "resume") activation = `${reentry.line}\n${activation}`;
     else if (reentry.kind === "confirm") activation = `${activation}\n${reentry.line}`;
     if (reentry.kind !== "confirm" && mode !== "lit-handoff" && mode !== "lit-scientific-visualization") {
-      const recorded = await recordActivation({ memory: activationMemory, projectRoot: options.projectRoot, sessionID: event.sessionID, mode });
+      const recorded = await recordActivation({ memory: activationMemory, projectRoot: options.projectRoot, sessionID: event.sessionID, mode: behaviour });
       if (recorded.line !== undefined) activation = `${activation}\n${recorded.line}`;
     }
     // A run route's first activation asks the goal question itself, on the TUI notice row; the model is told it was shown.
     if (reentry.kind === "full") {
-      const offered = await offerLoopGoal({ projectRoot: options.projectRoot, sessionID: event.sessionID, mode, text: input });
+      const offered = await offerLoopGoal({ projectRoot: options.projectRoot, sessionID: event.sessionID, mode: behaviour, text: input });
       if (offered !== undefined) {
         appendNotice(createRuntimePaths(options.projectRoot).noticesFile, { title: "LitOpenCode goal", message: offered.screen, variant: "info", duration: 15000 });
         activation = `${activation}\n${loopGoalContext(offered.line)}`;

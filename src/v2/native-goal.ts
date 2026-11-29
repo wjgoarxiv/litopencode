@@ -53,13 +53,14 @@ const completionConditions =
 
 /** The qualifying route for a chat mode or command id, or undefined for every other route. */
 export function nativeGoalRoute(mode: string, text: string): NativeGoalRoute | undefined {
-  if (mode === "lit-loop" || mode === "start-work") return mode;
+  if (mode === "start-work") return mode;
   if (mode === "litwork" || mode === "lit-work") return "litwork";
-  if (mode !== "lit-task") return undefined;
-  // The run word may open the request (`litwork fix it`) or close it (`fix it litwork`).
+  if (mode !== "lit-task" && mode !== "lit-loop") return undefined;
+  // A bare-lit route whose run word is litwork, opening the request (`litwork fix it`) or closing it (`fix it litwork`).
   const words = text.trim().replace(/^\//u, "").split(/\s+/u).map((word) => word.toLowerCase());
   const last = words[words.length - 1]?.replace(/[.,!?;:]+$/u, "");
-  return [words[0], last].some((word) => word === "litwork" || word === "lit-work") ? "litwork" : undefined;
+  if ([words[0], last].some((word) => word === "litwork" || word === "lit-work")) return "litwork";
+  return mode === "lit-loop" ? "lit-loop" : undefined;
 }
 
 export function decideNativeGoal(input: NativeGoalInput): NativeGoalAction {

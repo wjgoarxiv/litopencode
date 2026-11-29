@@ -110,7 +110,7 @@ test("a prompt sent with `opencode2 run \"lit …\"` is unwrapped from the quote
     assert.equal(wrapped.metadata?.litopencode?.mode, "lit-loop");
     assert.equal(wrapped.prompt.text, '"lit loop add a greeting line to README"');
     const escaped = await fake.run("session", "prompt", prompt('"lit fix the \\"login\\" test"', "ses_root", "msg_2"));
-    assert.equal(escaped.metadata?.litopencode?.mode, "lit-task");
+    assert.equal(escaped.metadata?.litopencode?.mode, "lit-loop", "a bare lit prompt runs lit-loop");
     const inner = await fake.run("session", "prompt", prompt('please do not "lit fix it" yet', "ses_root", "msg_3"));
     assert.equal(inner.metadata?.litopencode, undefined);
   });
@@ -223,6 +223,32 @@ test("v2 B2: the inbox the driver sent starts no route when it comes back", asyn
     const inbox = fake.notices.find((notice) => /^LitOpenCode start-work \(wrap-up\)/u.test(notice.text)).text;
     await assertNoRoute(fake, `${inbox}\n${routedRow}`, "m2");
   });
+});
+
+test("v2 A3: a build without experimental.idle starts, still asks for load or SKIP, and never nudges", async () => {
+  const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-v2-no-idle-")));
+  const previous = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = path.join(dir, "xdg");
+  const fake = createFakeV2Context({ directory: dir, sessions: { ses_root: { id: "ses_root", agent: "build" } } });
+  const register = fake.context.session.hook;
+  fake.context.session.hook = async (name, callback) => {
+    if (name === "experimental.idle") throw new Error("unknown hook experimental.idle");
+    return register(name, callback);
+  };
+  const cleanup = await setupLitOpenCodeServer(fake.context);
+  try {
+    await fake.run("session", "prompt", prompt("lit make slides and a report with a chart of the experiment results"));
+    const event = await fake.run("session", "context", context("ses_root", "build"));
+    assert.ok(event.system.some((part) => /SKIP <id>: <reason>/u.test(part.text)), "the plan block still asks for load or SKIP");
+    fake.emit({ type: "session.execution.succeeded", data: { sessionID: "ses_root" } });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(fake.prompts.filter((sent) => sent.text.startsWith("<litopencode-skill-plan-check>")).length, 0);
+  } finally {
+    await cleanup();
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = previous;
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("v2 B2: a user prompt with the same words still routes", async () => {

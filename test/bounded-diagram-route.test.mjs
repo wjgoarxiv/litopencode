@@ -15,7 +15,8 @@ async function activate(text, agent = "lit-loop") {
     };
     await hook({ sessionID: "session-diagram", messageID: "message-diagram", agent }, output);
     const injection = output.parts.find((part) => part.metadata?.litopencode);
-    if (injection?.metadata.litopencode.mode === "lit-task") {
+    // A bounded bare lit runs lit-loop but starts no lit-loop ledger; an explicit long loop may.
+    if (injection?.metadata.litopencode.mode === "lit-loop" && !/long-running/u.test(text)) {
       await assert.rejects(fs.access(path.join(root, ".litopencode/litgoal/lit-loop/ledger.jsonl")), { code: "ENOENT" });
     }
     return injection;
@@ -34,12 +35,13 @@ test("bounded diagram creation still hands off to the diagram skill, now a point
     "고객 데이터의 ER 다이어그램 그려줘 lit",
     "Draw a deployment flow diagram for a web service. lit"
   ]) {
-    assert.equal(detectChatActivationMode(text), "lit-task");
+    assert.equal(detectChatActivationMode(text), "lit-loop");
     const injection = await activate(text, "build");
     assert.match(injection?.text ?? "", /native skill tool to load lit-diagram-drawer before making/u, text);
     assert.ok(injection.text.includes('cp -R "<path to your wjgoarxiv-skills clone>/variants/litopencode/lit-diagram-drawer" ~/.config/opencode/skills/lit-diagram-drawer'));
-    assert.equal(injection.metadata.litopencode.mode, "lit-task");
-    assert.ok(Buffer.byteLength(injection.text) <= 5120);
+    assert.equal(injection.metadata.litopencode.mode, "lit-loop");
+    // The lit-loop activation (8 KB budget) plus the skill plan block (3000-byte budget).
+    assert.ok(Buffer.byteLength(injection.text) <= 8192 + 3000, `${Buffer.byteLength(injection.text)} bytes`);
   }
 });
 
@@ -75,7 +77,7 @@ test("OpenCode run's own JSON quotes retain an explicit trailing lit request", a
       "Draw a deployment flow diagram for a web service. lit"
     ]) {
       for (const [argv, expected] of [
-        [["bun", "opencode", "run", request], "lit-task"],
+        [["bun", "opencode", "run", request], "lit-loop"],
         [["bun", "opencode", "run", '"' + request + '"'], undefined],
         [["bun", "opencode", "run", "unrelated"], undefined]
       ]) {
@@ -89,7 +91,7 @@ test("OpenCode run's own JSON quotes retain an explicit trailing lit request", a
         await hook({ sessionID: "session-run", messageID: "message-run", agent: "lit-loop" }, output);
         const injection = output.parts.find((part) => part.metadata?.litopencode);
         assert.equal(injection?.metadata.litopencode.mode, expected);
-        assert.equal(/native skill tool to load lit-diagram-drawer before making/u.test(injection?.text ?? ""), expected === "lit-task");
+        assert.equal(/native skill tool to load lit-diagram-drawer before making/u.test(injection?.text ?? ""), expected === "lit-loop");
       }
     }
   } finally {

@@ -5,8 +5,9 @@ import {
 } from "./activation-managed-prompts.ts";
 import { litLoopPromptInjection, litPlanPromptInjection, litTaskPromptInjection } from "./activation-primary-prompts.ts";
 import { interfaceWorkHandoff } from "./interface-handoff.ts";
-import { buildSkillPlan, parseSkillHatch, skillPlanContext, withoutSkillHatch, type SkillHatch } from "./skill-plan.ts";
+import { buildSkillPlan, fittedSkillPlan, parseSkillHatch, skillPlanContext, skillPlanRequired, withoutSkillHatch, type SkillHatch } from "./skill-plan.ts";
 import { movedSkillRouteContext, type MovedSkillId } from "./moved-skills.ts";
+import { sessionMode } from "./lit-loop-request.ts";
 import {
   detectWorkflowFamilyChatMode,
   isWorkflowFamilyMode,
@@ -266,6 +267,11 @@ const unplannedModes: ReadonlySet<ChatActivationMode> = new Set(["lit-handoff", 
  * prompt that carries `lit` gets one; quoted, fenced and back-ticked text never adds a companion.
  */
 export function skillPlanForPrompt(mode: ChatActivationMode, text: string, installed: ReadonlySet<string> = new Set()): string | undefined {
+  return skillPlanOf(mode, text, installed)?.text;
+}
+
+/** The plan block and the skills the turn-end check will ask for (the companions the block shows, installed ones only). */
+export function skillPlanOf(mode: ChatActivationMode, text: string, installed: ReadonlySet<string> = new Set()): { readonly text: string; readonly required: readonly string[] } | undefined {
   if (unplannedModes.has(mode)) return undefined;
   const inert = rawTriggerText(text);
   if (!hasLitTrigger(inert)) return undefined;
@@ -277,7 +283,9 @@ export function skillPlanForPrompt(mode: ChatActivationMode, text: string, insta
     raw: rawTriggerText(skillHatchRouteText(text)),
     installed
   });
-  return plan === undefined ? undefined : skillPlanContext(plan, installed);
+  if (plan === undefined) return undefined;
+  const fitted = fittedSkillPlan(plan, installed);
+  return { text: skillPlanContext(fitted, installed), required: skillPlanRequired(fitted) };
 }
 
 const litSlashCommands = Object.freeze([
@@ -469,10 +477,6 @@ export function unwrapOpenCodeRunMessage(text: string, argv: readonly string[]):
   return argument !== undefined && text === JSON.stringify(argument) ? argument : text;
 }
 
-function explicitlyRequestsLongWork(text: string): boolean {
-  return /\b(?:lit[- ]loop|long[- ]running (?:task|work|project)|multi[- ]turn|across (?:multiple )?turns|over (?:multiple|several) turns|in-depth research|durable (?:workflow|goal|task|state|ledger)|continue until (?:all|every)\b)/iu.test(text);
-}
-
 function containsLitSlashCommandMention(text: string): boolean {
   const mentions = text.match(/(^|\s)\/([A-Za-z][\w-]*)/gu) ?? [];
   return mentions.some((mention) => litSlashCommands.includes(mention.trim().slice(1) as (typeof litSlashCommands)[number]));
@@ -562,8 +566,8 @@ export function detectChatActivationMode(input: string, agent?: string): ChatAct
     !endsWithStandaloneLitInvocation(raw)
   ) return undefined;
   if (agent === "lit-plan") return "lit-plan";
-  if (schematic) return "lit-task";
-  return containsLitRoute(words, "loop") || explicitlyRequestsLongWork(raw) ? "lit-loop" : "lit-task";
+  // A bare `lit <task>` runs lit-loop, the base loop; the skills the request needs join it in the skill plan.
+  return "lit-loop";
 }
 
 
@@ -593,26 +597,30 @@ export function promptForChatActivationMode(mode: ChatActivationMode, triggerTex
   if (mode === "frontend-ui-ux") targetedPrompt += `\nSelected interface mode: ${frontendUiUxModeForPrompt(raw)}.`;
   if (mode === "review-work") targetedPrompt += reviewModeForcedNote(forcedReviewMode(routeWords(normalizedTriggerText(triggerText))) ?? "");
   if (mode === "lit-loop" && needsInterfaceHandoff(raw)) targetedPrompt += `\nInterface hand-off for this request: ${interfaceWorkHandoff}`;
-  const schematic = mode === "lit-task" && hasSchematicRequest(raw);
+  // A bare lit route (lit-loop, the base, or lit-task) carries the deliverable notes inside its own mode block.
+  const bare = mode === "lit-task" || mode === "lit-loop";
+  const closer = mode === "lit-task" ? "</lit-task-mode>" : "</lit-loop-mode>";
+  const inMode = (note: string): string => targetedPrompt.replace(closer, `${note}${closer}`);
+  // The diagram and Office hand-offs are for bounded work; an explicit long loop keeps its own plan.
+  const bounded = bare && sessionMode(mode, raw) === "lit-task";
+  const schematic = bare && hasSchematicRequest(raw);
   if (schematic) {
-    targetedPrompt = targetedPrompt.replace("</lit-task-mode>", `${movedSkillRouteContext(["lit-schematic"], "physical schematic (P&ID, PFD, apparatus figure or cutaway)")}</lit-task-mode>`);
+    targetedPrompt = inMode(movedSkillRouteContext(["lit-schematic"], "physical schematic (P&ID, PFD, apparatus figure or cutaway)"));
   }
-  if (!schematic && (mode === "lit-task" || mode === "lit-loop") && hasMotionVideoIntent(raw)) {
+  if (!schematic && bare && hasMotionVideoIntent(raw)) {
     const film = movedSkillRouteContext(["lit-typographic-motion"], "film");
-    return mode === "lit-task"
-      ? targetedPrompt.replace("</lit-task-mode>", `${film}</lit-task-mode>`)
-      : `${targetedPrompt}\nFilm request:${film}`;
+    return mode === "lit-task" ? inMode(film) : `${targetedPrompt}\nFilm request:${film}`;
   }
-  if (mode === "lit-task" && !schematic && diagramCreationIntent.test(raw)) {
-    targetedPrompt = targetedPrompt.replace("</lit-task-mode>", `${movedSkillRouteContext(["lit-diagram-drawer"], "conceptual diagram")}</lit-task-mode>`);
+  if (bounded && !schematic && diagramCreationIntent.test(raw)) {
+    targetedPrompt = inMode(movedSkillRouteContext(["lit-diagram-drawer"], "conceptual diagram"));
   }
-  if (mode === "lit-task" && !schematic && officeAuthoringVerb.test(raw) && markdownDeliverable.test(raw) && !officeFileFormat.test(raw) && (reportNoun.test(raw) || slidesNoun.test(raw))) {
-    targetedPrompt = targetedPrompt.replace("</lit-task-mode>", `
+  if (bounded && !schematic && officeAuthoringVerb.test(raw) && markdownDeliverable.test(raw) && !officeFileFormat.test(raw) && (reportNoun.test(raw) || slidesNoun.test(raw))) {
+    targetedPrompt = inMode(`
 The requested deliverable is a Markdown or plain-text file, not an Office file. Write each named file as ordinary Markdown that a reader opens directly: headings, paragraphs, lists and tables, with no YAML front matter, no \`:::\` directive blocks and no tonality, layout or title-treatment keys. Do not build a DOCX or PPTX and do not load lit-docx or lit-pptx for it; their Markdown is converter source and belongs only beside a file that skill renders.
-</lit-task-mode>`);
-  } else if (mode === "lit-task" && !schematic && (officeAuthoringVerb.test(raw) || (slideCount.test(raw) && countedDeckNoun.test(raw)))) {
+`);
+  } else if (bounded && !schematic && (officeAuthoringVerb.test(raw) || (slideCount.test(raw) && countedDeckNoun.test(raw)))) {
     const skills = [reportNoun.test(raw) ? "lit-docx" : undefined, slidesNoun.test(raw) ? "lit-pptx" : undefined].filter((id): id is MovedSkillId => id !== undefined);
-    if (skills.length > 0) targetedPrompt = targetedPrompt.replace("</lit-task-mode>", `${movedSkillRouteContext(skills, "Office deliverable")}</lit-task-mode>`);
+    if (skills.length > 0) targetedPrompt = inMode(movedSkillRouteContext(skills, "Office deliverable"));
   }
   const alias = (Object.keys(renamedSkillAliases) as RenamedSkillId[]).find(
     (id) => id === mode && renamedSkillAliases[id].some((name) => containsCompoundBoundedWord(raw, name))

@@ -42,10 +42,10 @@ test("the brainstorm route words reach lit-brainstorm, and the neighbouring rout
   ]) assert.equal(detectChatActivationMode(text), "lit-brainstorm", text);
 
   assert.equal(detectChatActivationMode("lit plan the migration"), "lit-plan");
-  assert.equal(detectChatActivationMode("lit interview me about the export feature"), "lit-task");
+  assert.equal(detectChatActivationMode("lit interview me about the export feature"), "lit-loop");
   assert.equal(detectChatActivationMode("lit review plan"), "review-work");
   assert.equal(detectChatActivationMode("lit goal define acceptance"), "litgoal");
-  assert.equal(detectChatActivationMode("lit fix the bug"), "lit-task");
+  assert.equal(detectChatActivationMode("lit fix the bug"), "lit-loop");
 });
 
 test("inert mentions of the brainstorm routes stay inert", () => {
@@ -68,8 +68,8 @@ test("brainstorm words in paths, file names and later arguments never hijack ano
     ["lit plan the lit ideas page", "lit-plan"],
     ["lit plan plans/lit-ideas.md", "lit-plan"],
     ["lit plan: lit idea board for the team", "lit-plan"],
-    ["lit fix the bug in src/lit-idea.ts", "lit-task"],
-    ["lit fix src/lit ideas.ts", "lit-task"],
+    ["lit fix the bug in src/lit-idea.ts", "lit-loop"],
+    ["lit fix src/lit ideas.ts", "lit-loop"],
     ["lit review plans/lit-brainstorm.md", "review-work"],
     ["review-work ./plans/lit-ideas.md", "review-work"],
     ["lit plan the \"lit brainstorm\" screen", "lit-plan"]

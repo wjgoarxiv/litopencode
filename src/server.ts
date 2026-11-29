@@ -16,6 +16,7 @@ import { createToolExecuteAfterHook, createToolExecuteBeforeHook } from "./hooks
 import { createLogger } from "./logger.ts";
 import { createIgnitionState, stripIgnitionMarksFromHistory } from "./ignition.ts";
 import { createSessionLookup } from "./session-lineage.ts";
+import { createSkillPlanCheck } from "./skill-plan-check.ts";
 import { markLiveness } from "./session-liveness.ts";
 import { applyCompactionRuleReset, applyStaticRuleInjection } from "./rules/hooks.ts";
 import { defaultOpenCodeConfigRoot } from "./state.ts";
@@ -111,6 +112,32 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       autopilot: loaded.config.boundedAuthority
     });
     const autopilotDelivery = createAutopilotDeliveryV1(autopilot, input?.client, root);
+    const skillCheck = createSkillPlanCheck();
+    type ToolAfter = NonNullable<Hooks["tool.execute.after"]>;
+    // The skill tool's text is read before any later hook appends to it.
+    const withSkillPlanLoads = (hook: ToolAfter): ToolAfter => async (toolInput, toolOutput) => {
+      if (toolInput.tool === "skill") skillCheck.loaded(toolInput.sessionID, toolInput.args, typeof toolOutput.output === "string" ? toolOutput.output : "");
+      await hook(toolInput, toolOutput);
+    };
+    // One plain reminder for a planned skill neither loaded nor skipped, sent as the driver's own text.
+    const skillPlanTurnEnd = async (sessionID: string): Promise<void> => {
+      let runActive = true;
+      try {
+        runActive = (await autopilot.autopilot.ownerOf()) !== undefined;
+      } catch { // no-excuse-ok: catch -- an unreadable run counts as a live one, so no reminder interrupts it.
+      }
+      const reminder = skillCheck.turnEnd(sessionID, { runActive });
+      if (reminder === undefined || input?.client === undefined) return;
+      autopilot.markSent(reminder);
+      try {
+        await input.client.session.promptAsync({
+          path: { id: sessionID },
+          query: { directory: root },
+          body: { parts: [{ type: "text", text: reminder }] }
+        } as Parameters<NonNullable<PluginInput["client"]>["session"]["promptAsync"]>[0]);
+      } catch { // no-excuse-ok: catch -- a failed reminder leaves the turn as it ended; the plan asks only once.
+      }
+    };
     // Keyed by session: the host resolves command parts into a new array before chat.message runs.
     const trustedCommandActivations = new Map<string, string>();
     const commandNotices = new Map<string, string>();
@@ -156,13 +183,17 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         }
         // The bounded-authority hook runs first, so a progress fence it continued is seen by the driver.
         await boundedAuthorityEvent(eventInput);
-        if (eventInput.event.type === "session.idle") await autopilotDelivery.onIdle(eventInput.event.properties.sessionID);
+        if (eventInput.event.type === "session.idle") {
+          await autopilotDelivery.onIdle(eventInput.event.properties.sessionID);
+          await skillPlanTurnEnd(eventInput.event.properties.sessionID);
+        }
         if (eventInput.event.type === "session.deleted") {
           await markLiveness(root, eventInput.event.properties.info.id, "ended");
           ignitionState.clear(eventInput.event.properties.info.id);
           activationMemory.forget(eventInput.event.properties.info.id);
           trustedCommandActivations.delete(eventInput.event.properties.info.id);
           autopilot.forget(eventInput.event.properties.info.id);
+          skillCheck.forget(eventInput.event.properties.info.id);
         }
         if (eventInput.event.type === "session.error" && eventInput.event.properties.error?.name === "MessageAbortedError" && eventInput.event.properties.sessionID !== undefined) {
           await brainstormRun.interrupt(eventInput.event.properties.sessionID);
@@ -210,7 +241,8 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
           return answer.handled ? answer.reply : undefined;
         },
         suggestion: suggestionNote,
-        isOwnText: autopilot.isOwnText
+        isOwnText: autopilot.isOwnText,
+        onSkillPlan: skillCheck.plan
       })),
       "command.execute.before": async (commandInput, commandOutput) => {
         const priorLength = commandOutput.parts.length;
@@ -226,7 +258,10 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         if (skillId === undefined) trustedCommandActivations.delete(commandInput.sessionID);
         else trustedCommandActivations.set(commandInput.sessionID, skillId);
       },
-      "experimental.text.complete": ignitionState.complete,
+      "experimental.text.complete": async (textInput, textOutput) => {
+        skillCheck.text(textInput.sessionID, textOutput.text);
+        await ignitionState.complete(textInput, textOutput);
+      },
       "experimental.chat.messages.transform": stripIgnitionMarksFromHistory,
       "experimental.chat.system.transform": async (transformInput, transformOutput) => {
         await applyStaticRuleInjection({
@@ -253,13 +288,13 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         enumerable: false
       },
       "tool.execute.after": {
-        value: withBrainstormToolCount(createToolExecuteAfterHook({
+        value: withSkillPlanLoads(withBrainstormToolCount(createToolExecuteAfterHook({
           projectRoot: root,
           knowledgeCaptureEnabled: loaded.config.knowledge.capture,
           deliverableHedgeGuard,
           onSkillActivation: recordSkillActivation,
           autopilot
-        })),
+        }))),
         enumerable: false
       }
     });

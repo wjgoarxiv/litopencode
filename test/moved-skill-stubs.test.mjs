@@ -203,12 +203,12 @@ test("every README and the skills page give the same four lines and no delete", 
 });
 
 const routes = [
-  ["lit 발표자료 만들어줘", "lit-task", "lit-pptx"],
-  ["Make a 10-slide launch deck about our Q3 results. lit", "lit-task", "lit-pptx"],
-  ["lit write a Word report about the office move", "lit-task", "lit-docx"],
-  ["Create an architecture diagram of a message queue and its consumers. lit", "lit-task", "lit-diagram-drawer"],
-  ["lit draw a P&ID of a heat exchanger loop with its control valves", "lit-task", "lit-schematic"],
-  ["lit make a 10-second kinetic type title sequence for a product named Ember", "lit-task", "lit-typographic-motion"],
+  ["lit 발표자료 만들어줘", "lit-loop", "lit-pptx"],
+  ["Make a 10-slide launch deck about our Q3 results. lit", "lit-loop", "lit-pptx"],
+  ["lit write a Word report about the office move", "lit-loop", "lit-docx"],
+  ["Create an architecture diagram of a message queue and its consumers. lit", "lit-loop", "lit-diagram-drawer"],
+  ["lit draw a P&ID of a heat exchanger loop with its control valves", "lit-loop", "lit-schematic"],
+  ["lit make a 10-second kinetic type title sequence for a product named Ember", "lit-loop", "lit-typographic-motion"],
   ["design a new settings page UI", "frontend-ui-ux", "frontend-ui-ux"],
   ["visual-qa check the pricing page", "visual-qa", "visual-qa"],
   ["lit-scientific-visualization", "lit-scientific-visualization", "lit-scientific-visualization"]
@@ -223,7 +223,8 @@ for (const [prompt, mode, id] of routes) {
     assert.match(text, /wjgoarxiv-skills/u, "names where the skill went");
     assert.ok(text.includes(installLine(id)), "the injected context carries the install line");
     for (const pattern of leftovers) assert.doesNotMatch(text, pattern, `${prompt}: ${pattern}`);
-    assert.ok(Buffer.byteLength(text) <= 5120, `${Buffer.byteLength(text)} bytes`);
+    // A bare lit now carries the lit-loop activation (about 7.3 KB) around the pointer; other routes stay within 5 KB.
+    assert.ok(Buffer.byteLength(text) <= (mode === "lit-loop" ? 8192 : 5120), `${Buffer.byteLength(text)} bytes`);
   });
 }
 

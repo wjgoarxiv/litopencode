@@ -73,11 +73,11 @@ test("start-work chat activation requires an explicit leading invocation", () =>
   assert.equal(detectChatActivationMode("lit review the start-work handoff"), "review-work");
   assert.equal(
     detectChatActivationMode("I found an issue with start-work and want a diagnosis. lit"),
-    "lit-task"
+    "lit-loop"
   );
   assert.equal(
     detectChatActivationMode("The Codex spelling is $start-work; diagnose the mismatch. lit"),
-    "lit-task"
+    "lit-loop"
   );
 });
 
@@ -219,7 +219,7 @@ test("a final standalone lit stays a bounded task activation despite a diagnosti
     );
 
     assert.equal(output.parts.length, 2);
-    assert.equal(output.parts[1].metadata.litopencode.mode, "lit-task");
+    assert.equal(output.parts[1].metadata.litopencode.mode, "lit-loop");
     assert.deepEqual((await readLedgerEvents(dir)).map((event) => [event.type, event.mode]), []);
   });
 });

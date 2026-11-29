@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setupLitOpenCodeServer } from "../src/v2/server.ts";
-import { createFakeV2Context } from "../test-support/opencode-v2-fake.mjs";
+import { createFakeV2Context, settle } from "../test-support/opencode-v2-fake.mjs";
 
 // OpenCode 2 runs `execute.before` with a mutable `input`; a throw there fails only that call with a
 // tool error. `execute.after` gets a mutable `result` (or an `error`) and must never throw, because
@@ -65,5 +65,53 @@ test("execute.after leaves an error result alone and never throws", async () => 
     assert.equal(event.result, undefined);
     const odd = { ...call("write", { path: "x.md", content: "y" }), status: "completed", result: { content: [{ type: "file", uri: "file:///x", mime: "text/plain" }] } };
     await fake.run("tool", "execute.after", odd);
+  });
+});
+
+// A3 with B5, v2: execute.after records skill loads, experimental.idle sends one nudge for the rest.
+const deckPrompt = "lit make slides and a report with a chart of the experiment results";
+const pointer = "---\nname: lit-docx\n---\n```yaml\nmoved_to: \"wjgoarxiv-skills plugins/documents/skills/lit-docx/\"\n```\n";
+
+async function installReceipts(dir) {
+  for (const id of ["lit-pptx", "lit-docx", "lit-scientific-visualization"]) {
+    const folder = path.join(dir, "xdg", "opencode", "skills", id);
+    await fs.mkdir(folder, { recursive: true });
+    await fs.writeFile(path.join(folder, ".litfamily-extension.json"), JSON.stringify({ id, variant: "litopencode", source: "x", installed_at: "now" }));
+  }
+}
+
+const skillLoad = (id, content) => ({ ...call("skill", { id }), id: `call_${id}`, status: "completed", result: { content } });
+const nudgesOf = (fake) => fake.prompts.filter((sent) => sent.text.startsWith("<litopencode-skill-plan-check>"));
+
+test("v2: execute.after records skill loads and experimental.idle sends one nudge naming the rest", async () => {
+  await withHooks(async (dir, fake) => {
+    await installReceipts(dir);
+    await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m1", prompt: { text: deckPrompt }, delivery: "queue" });
+    await fake.run("tool", "execute.after", skillLoad("lit-pptx", "# Lit PowerPoint\nthe full skill"));
+    await fake.run("tool", "execute.after", skillLoad("lit-docx", pointer));
+    fake.emit({ type: "session.text.ended", data: { sessionID: "ses_root", assistantMessageID: "a1", text: "SKIP lit-crucible: small\nThe deck is ready." } });
+    await settle(20);
+    await fake.run("session", "experimental.idle", { sessionID: "ses_root" });
+    assert.equal(nudgesOf(fake).length, 1);
+    const text = nudgesOf(fake)[0].text;
+    assert.match(text, /lit-docx/u);
+    assert.match(text, /lit-scientific-visualization/u);
+    assert.doesNotMatch(text, /lit-pptx|lit-crucible/u);
+    const echoed = await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m2", prompt: { text }, delivery: "queue" });
+    assert.equal(echoed.metadata?.litopencode, undefined, "the nudge starts no route");
+    await fake.run("session", "experimental.idle", { sessionID: "ses_root" });
+    assert.equal(nudgesOf(fake).length, 1, "once per plan");
+  });
+});
+
+test("v2: no nudge once every planned skill is loaded or skipped", async () => {
+  await withHooks(async (dir, fake) => {
+    await installReceipts(dir);
+    await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m1", prompt: { text: deckPrompt }, delivery: "queue" });
+    for (const id of ["lit-pptx", "lit-docx", "lit-scientific-visualization"]) await fake.run("tool", "execute.after", skillLoad(id, `# ${id}\nthe full skill`));
+    fake.emit({ type: "session.text.ended", data: { sessionID: "ses_root", assistantMessageID: "a1", text: "SKIP lit-crucible: small" } });
+    await settle(20);
+    await fake.run("session", "experimental.idle", { sessionID: "ses_root" });
+    assert.equal(nudgesOf(fake).length, 0);
   });
 });

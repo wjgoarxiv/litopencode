@@ -151,6 +151,15 @@ export type ReentryDecision =
   | { readonly kind: "resume"; readonly line: string }
   | { readonly kind: "confirm"; readonly line: string };
 
+/**
+ * A bounded bare lit decides re-entry as lit-task but is shown as lit-loop, the route it took, so a repeat
+ * names the same discipline the first activation did.
+ */
+export function shownReentry(decision: ReentryDecision, mode: ChatActivationMode): ReentryDecision {
+  if (decision.kind !== "continue" || decision.mode !== "lit-task" || mode !== "lit-loop") return decision;
+  return { kind: "continue", mode, text: decision.text.replaceAll("lit-task", "lit-loop") };
+}
+
 export function continueNote(mode: ChatActivationMode): string {
   const discipline = activationDiscipline(mode);
   const gate = mode === "lit-plan"

@@ -6,7 +6,7 @@ import {
   endsWithStandaloneLitInvocation,
   unwrapOpenCodeRunMessage,
   promptForChatActivationMode,
-  skillPlanForPrompt,
+  skillPlanOf,
   type ChatActivationMode
 } from "./activation-routing.ts";
 import { installedExtensionSkills } from "./skill-plan.ts";
@@ -25,12 +25,13 @@ import { activationDiscipline } from "./activation-probe.ts";
 import { adhdSessionNote } from "./activation-workflow-prompts.ts";
 import { typedPromptReply } from "./adhd-next.ts";
 import { loopGoalContext, offerLoopGoal } from "./loop-goal.ts";
-import { decideReentry, recordActivation, type ActivationMemory } from "./activation-reentry.ts";
+import { decideReentry, recordActivation, shownReentry, type ActivationMemory } from "./activation-reentry.ts";
 import { startTypedWork, takeCancelNotice, typedStartArgument } from "./start-work-typed.ts";
 import { takePendingExtensionsNotice } from "./extensions-notice.ts";
 import { micro, supportsMarkGlyphs } from "./lit-mark.ts";
 import { recordNativeGoalUnavailable } from "./native-goal-ledger.ts";
 import { nativeGoalRoute } from "./v2/native-goal.ts";
+import { sessionMode } from "./lit-loop-request.ts";
 
 // Prompt modules preserve minimum-first, single-task or few-task planning, avoidable custom code review,
 // and external-source safety; this module only coordinates their unchanged activation surfaces.
@@ -144,6 +145,8 @@ export type ChatMessageActivationOptions = {
   readonly suggestion?: (text: string) => string | undefined;
   /** True for a prompt the start-work driver sent itself; its echoed row text must not start a route. */
   readonly isOwnText?: (text: string) => boolean;
+  /** The skills a lit activation's plan requires (empty when it has none), for the turn-end check. */
+  readonly onSkillPlan?: (sessionID: string, required: readonly string[]) => void;
 };
 
 // Activation belongs to root user sessions only: a delegated child prompt that
@@ -349,8 +352,9 @@ export function createChatMessageActivationHook(
     let activationText = promptForChatActivationMode(mode, triggerText);
     const skillPlan = triggerText === undefined
       ? undefined
-      : skillPlanForPrompt(mode, triggerText, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot));
-    if (skillPlan !== undefined) activationText = `${activationText}\n${skillPlan}`;
+      : skillPlanOf(mode, triggerText, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot));
+    if (skillPlan !== undefined) activationText = `${activationText}\n${skillPlan.text}`;
+    options.onSkillPlan?.(input.sessionID, skillPlan?.required ?? []);
     if (mode === "lit-adhd") activationText = `${activationText}\n${adhdSessionNote(input.sessionID)}`;
     if (mode === "start-work" && agent !== "lit-plan" && nonEmptyTextParts.length === 1) {
       const directive = parseStartWorkLifecycleDirective(nonEmptyTextParts[0].text, { chat: true });
@@ -379,15 +383,17 @@ export function createChatMessageActivationHook(
       }
     }
 
+    // The activation is lit-loop's; re-entry, the goal question and the native-goal record read a bounded bare lit as lit-task.
+    const behaviour = sessionMode(mode, triggerText ?? "");
     const reentry = options.activationMemory === undefined
       ? ({ kind: "full" } as const)
-      : await decideReentry({
+      : shownReentry(await decideReentry({
           memory: options.activationMemory,
           projectRoot,
           sessionID: input.sessionID,
-          mode,
+          mode: behaviour,
           text: triggerText ?? ""
-        });
+        }), mode);
     const markMode = reentry.kind === "continue" ? reentry.mode : mode;
     if (reentry.kind === "continue") activationText = reentry.text;
     else if (reentry.kind === "resume") activationText = `${reentry.line}\n${activationText}`;
@@ -400,13 +406,13 @@ export function createChatMessageActivationHook(
       mode !== "lit-handoff" &&
       mode !== "lit-scientific-visualization"
     ) {
-      const recorded = await recordActivation({ memory: options.activationMemory, projectRoot, sessionID: input.sessionID, mode });
+      const recorded = await recordActivation({ memory: options.activationMemory, projectRoot, sessionID: input.sessionID, mode: behaviour });
       if (recorded.line !== undefined) activationText = `${activationText}\n${recorded.line}`;
     }
 
     // A run route's first activation asks the goal question itself; the model is told it was shown.
     if ((reentry.kind === "full" || reentry.kind === "continue") && triggerText !== undefined) {
-      const offered = await offerLoopGoal({ projectRoot, sessionID: input.sessionID, mode, text: triggerText, repeat: reentry.kind === "continue" });
+      const offered = await offerLoopGoal({ projectRoot, sessionID: input.sessionID, mode: behaviour, text: triggerText, repeat: reentry.kind === "continue" });
       if (offered !== undefined) {
         options.onLoopGoalQuestion?.(offered.screen);
         activationText = `${activationText}\n${loopGoalContext(offered.line)}`;
@@ -435,14 +441,14 @@ export function createChatMessageActivationHook(
       return;
     }
     await options.onSkillActivation?.(input.sessionID, mode, appendedLit);
-    const goalRoute = nativeGoalRoute(mode, triggerText ?? "");
+    const goalRoute = nativeGoalRoute(behaviour, triggerText ?? "");
     if (goalRoute !== undefined) await recordNativeGoalUnavailable(projectRoot, input.sessionID, goalRoute, "opencode-1");
 
     if (mode === "lit-scientific-visualization") {
       options.onScientificVisualizationActivation?.(input.sessionID);
     }
 
-    if (mode === "lit-task" || mode === "lit-brainstorm" || mode === "ultra-brainstorm" || isReadOnlyWorkflowFamilyPlan(mode)) return;
+    if (behaviour === "lit-task" || mode === "lit-brainstorm" || mode === "ultra-brainstorm" || isReadOnlyWorkflowFamilyPlan(mode)) return;
 
     try {
       await operations.init();

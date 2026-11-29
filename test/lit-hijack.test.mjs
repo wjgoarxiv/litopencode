@@ -136,12 +136,12 @@ describe("lit-hijack routing", () => {
       ["lit plan the hijack ledger migration", "lit-plan"],
       ["lit review the hijack ledger", "review-work"],
       ["lit research session hijack defences", "lit-research"],
-      ["lit fix the session hijack bug", "lit-task"],
+      ["lit fix the session hijack bug", "lit-loop"],
       ["lit plan the \"lit hijack\" screen", "lit-plan"],
       ["lit plan plans/lit-hijack.md", "lit-plan"],
       ["start-work plans/lit-hijack.md", "start-work"],
       ["lit start work plans/lit-hijack.md", "start-work"],
-      ["lit fix the bug in src/lit-hijack.ts", "lit-task"]
+      ["lit fix the bug in src/lit-hijack.ts", "lit-loop"]
     ]) assert.equal(detectChatActivationMode(text), mode, text);
     assert.notEqual(detectChatActivationMode("lit debug the session hijack in the login flow"), "lit-hijack");
   });

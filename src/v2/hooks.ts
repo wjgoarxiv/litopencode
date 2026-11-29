@@ -60,6 +60,8 @@ export type V2ToolHookOptions = {
   /** Sees every finished call, failed ones included, under its OpenCode 1 name. */
   readonly onToolDone?: (call: BrainstormToolCall) => Promise<void>;
   readonly autopilot?: AutopilotRuntime;
+  /** A completed `skill` call: its arguments and the text it loaded, for the skill-plan turn-end check. */
+  readonly onSkillLoaded?: (sessionID: string, args: unknown, text: string) => void;
 };
 
 export function createV2ToolHooks(options: V2ToolHookOptions) {
@@ -101,6 +103,10 @@ export function createV2ToolHooks(options: V2ToolHookOptions) {
       }
     }
     if (event.status !== "completed" || event.result === undefined) return;
+    if (event.tool === "skill" && options.onSkillLoaded !== undefined) {
+      const content = event.result.content;
+      options.onSkillLoaded(event.sessionID, event.input, typeof content === "string" ? content : (content ?? []).map((part) => part.text ?? "").join("\n"));
+    }
     const text = contentText(event.result.content);
     if (text === undefined) return;
     const output = { title: "", output: text, metadata: { ...(event.result.metadata ?? {}) } };
