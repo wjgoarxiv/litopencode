@@ -23,6 +23,10 @@ import { parsePlanFacts, tickRowsAsSkipped, type PlanFacts, type PlanRow } from 
 import { defaultRunPathContext } from "./run-paths.ts";
 import { createRuntimePaths } from "./state.ts";
 
+/** Every refusal the guard gives on purpose opens with this, so a host that shows a thrown error never reads as a crash. */
+export const guardLead = "Not a crash: LitOpenCode's start-work guard stopped this call on purpose.";
+const stopped = (reason: string): string => `${guardLead} ${reason}`;
+
 // Held steps can never run, so they have their own ceiling and never take a runnable [B] or [X] slot.
 export const autopilotCaps = Object.freeze({ tierB: 32, tierX: 16, held: 32, boundaries: 16, inboxRows: 8, blocksPerState: 2 });
 
@@ -361,25 +365,25 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       if (live === undefined) return { kind: "pass" };
       const { run } = live;
       let { state } = live;
-      if (typeof input.command !== "string") return { kind: "deny", message: "LitOpenCode start-work guard: this shell call has no readable command; nothing was run or stored." };
+      if (typeof input.command !== "string") return { kind: "deny", message: stopped("This shell call has no readable command; nothing was run or stored.") };
       const command = input.command;
       if (bytes(command) > maxCommandBytes) {
-        return { kind: "deny", message: `LitOpenCode start-work guard refused a shell command of ${bytes(command)} bytes; the limit is ${maxCommandBytes}. Nothing was stored. Write the work into a script file and run that instead.` };
+        return { kind: "deny", message: stopped(`It refused a shell command of ${bytes(command)} bytes; the limit is ${maxCommandBytes}. Nothing was stored. Write the work into a script file and run that instead.`) };
       }
       const cwd = realCwd(input.cwd, run);
       if (state.refused.some((entry) => entry.command === command && entry.cwd === cwd)) {
-        return { kind: "deny", message: `LitOpenCode start-work guard: the user denied ${codeSpan(command)} for this run. Do not retry it; continue with the next row.` };
+        return { kind: "deny", message: stopped(`The user denied ${codeSpan(command)} for this run. Do not retry it; continue with the next row.`) };
       }
       const plan = await readPlan(run);
       const verdict: ShellVerdict = classifyShellCommand(command, shellContext(run, state, plan?.facts, cwd));
       if (verdict.kind === "allow") return { kind: "pass" };
       if (verdict.kind === "refuse") {
-        return { kind: "deny", message: `LitOpenCode start-work guard refused ${codeSpan(command)}: ${verdict.reason}. Nothing was stored. Continue with the next row without it.` };
+        return { kind: "deny", message: stopped(`It refused ${codeSpan(command)}: ${verdict.reason}. Nothing was stored. Continue with the next row without it.`) };
       }
       if (verdict.kind === "split") {
         return {
           kind: "deny",
-          message: `LitOpenCode start-work guard: this self-check was refused only for its shape. Run each part as its own call: ${verdict.parts.map(codeSpan).join(", then ")}. The tool reports each exit code, so no \`echo $?\` is needed. Nothing was parked.`
+          message: stopped(`This self-check was refused only for its shape. Run each part as its own call: ${verdict.parts.map(codeSpan).join(", then ")}. The tool reports each exit code, so no \`echo $?\` is needed. Nothing was parked.`)
         };
       }
       const existing = state.parked.find((step) => step.command === command && step.cwd === cwd);
@@ -387,7 +391,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         const asked = existing.asked + 1;
         state = { ...state, parked: state.parked.map((step) => step.id === existing.id ? { ...step, asked } : step) };
         await saveState(state);
-        return { kind: "deny", message: `LitOpenCode start-work guard: ${codeSpan(command)} is already parked for the user (asked ${asked} times). Do not retry it; continue with the next row.` };
+        return { kind: "deny", message: stopped(`${codeSpan(command)} is already parked for the user (asked ${asked} times). Do not retry it; continue with the next row.`) };
       }
       const isHeld = verdict.hold !== undefined;
       const sameKind = state.parked.filter((step) => isHeld ? step.hold !== undefined : step.hold === undefined && step.tier === verdict.tier).length;
@@ -398,8 +402,8 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         return {
           kind: "deny",
           message: isHeld
-            ? `LitOpenCode start-work guard: the list of held steps is full (${cap}), so ${codeSpan(command)} did not run and was not stored; a held step could never run anyway. Continue with the next row.`
-            : `LitOpenCode start-work guard: the [${verdict.tier}] parking list is full (${cap}), so ${codeSpan(command)} did not run and was not stored; add a \`BLOCKED: <reason>\` line under the row and go on.`
+            ? stopped(`The list of held steps is full (${cap}), so ${codeSpan(command)} did not run and was not stored; a held step could never run anyway. Continue with the next row.`)
+            : stopped(`The [${verdict.tier}] parking list is full (${cap}), so ${codeSpan(command)} did not run and was not stored; add a \`BLOCKED: <reason>\` line under the row and go on.`)
         };
       }
       const nextRow = plan?.facts.rows.find((row) => !row.checked)?.number;
@@ -420,7 +424,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       return {
         kind: "deny",
         parked: step,
-        message: `LitOpenCode start-work guard: parked [${step.tier}] ${codeSpan(command)} for the user's answer at the end of the run (${verdict.reason}).${held} Continue with the next row; do not stop and do not retry it.`
+        message: stopped(`It parked [${step.tier}] ${codeSpan(command)} for the user's answer at the end of the run (${verdict.reason}).${held} Continue with the next row; do not stop and do not retry it.`)
       };
     });
   }
@@ -442,11 +446,11 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
     };
     if (segments.includes(".git") || [absolute, real].some(inside)) {
-      return { kind: "deny", message: "LitOpenCode start-work guard refused this write: `.git` internals and the run's own state cannot be edited during a run. Continue with the next row." };
+      return { kind: "deny", message: stopped("It refused this write: `.git` internals and the run's own state cannot be edited during a run. Continue with the next row.") };
     }
     const reason = protectedWriteReason(input.filePath, { cwd: run.worktree, projectRoot: run.worktree, grants: run.authority.grants, ownFolders, protectedRoots: [stateFile] });
     if (reason !== undefined) {
-      return { kind: "deny", message: `LitOpenCode start-work guard refused this write: ${reason}. Continue with the next row without it.` };
+      return { kind: "deny", message: stopped(`It refused this write: ${reason}. Continue with the next row without it.`) };
     }
     return { kind: "pass" };
   }

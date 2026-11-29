@@ -139,6 +139,41 @@ test("the guard fails closed: an unreadable run file, a state write error or a f
   }
 });
 
+test("B8: every guard refusal opens with Not a crash, then gives its reason", async () => {
+  const run = await started(["- [ ] 1. row"]);
+  const lead = "Not a crash: LitOpenCode's start-work guard stopped this call on purpose. ";
+  const message = async (tool, args) => {
+    try {
+      await run.runtime.beforeTool({ tool, sessionID, callID: `c${Math.random()}` }, args);
+    } catch (error) {
+      return error.message;
+    }
+    assert.fail(`${tool} ${JSON.stringify(args)} was not refused`);
+  };
+  try {
+    const cases = [
+      ["park", await message("bash", { command: "touch fresh.txt" }), /parked \[B\] `touch fresh\.txt`/u],
+      ["already parked", await message("bash", { command: "touch fresh.txt" }), /already parked for the user/u],
+      ["refuse", await message("bash", { command: "cat ~/.ssh/config" }), /refused `cat ~\/\.ssh\/config`/u],
+      ["split", await message("bash", { command: "cat PLAN.md || true" }), /refused only for its shape/u],
+      ["too long", await message("bash", { command: `git pu${"sh"} ${"a".repeat(5000)}` }), /the limit is 4096/u],
+      ["write", await message("write", { filePath: ".git/config" }), /refused this write/u],
+      ["patch", await message("apply_patch", { patchText: "nothing a guard can read" }), /names no file/u]
+    ];
+    for (let index = 0; index < 16; index += 1) await message("bash", { command: `git tag v${index}` });
+    cases.push(["full list", await message("bash", { command: "git tag v16" }), /parking list is full/u]);
+    await run.runtime.autopilot.turnEnd({ sessionID });
+    await run.runtime.autopilot.answerPrompt({ sessionID, text: "lit deny", typed: true });
+    cases.push(["denied", await message("bash", { command: "touch fresh.txt" }), /The user denied/u]);
+    for (const [name, text, reason] of cases) {
+      assert.ok(text.startsWith(lead), `${name}: ${text}`);
+      assert.match(text.slice(lead.length), reason, name);
+    }
+  } finally {
+    run.cleanup();
+  }
+});
+
 test("a shell command over 4 KB is refused and never stored", async () => {
   const run = await started(["- [ ] 1. row"]);
   try {

@@ -7,7 +7,7 @@
 // Delivery differs by host and lives in the two adapters at the bottom.
 import type { PluginInput } from "@opencode-ai/plugin";
 import { createHash } from "node:crypto";
-import { autopilotContextBytes, createAutopilot, type AutopilotOptions, type Lane, type ParkedStep, type PromptAnswer, type TurnEndDecision } from "./autopilot.ts";
+import { autopilotContextBytes, createAutopilot, guardLead, type AutopilotOptions, type Lane, type ParkedStep, type PromptAnswer, type TurnEndDecision } from "./autopilot.ts";
 import type { SessionLookup } from "./session-lineage.ts";
 import { skillPlanCheckMarker } from "./skill-plan-check.ts";
 
@@ -93,7 +93,7 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
       const patchText = typeof record.patchText === "string" ? record.patchText : typeof record.patch === "string" ? record.patch : undefined;
       const targets = [...(filePath === undefined ? [] : [filePath]), ...(patchText === undefined ? [] : patchTargets(patchText))];
       if (targets.length === 0) {
-        if (patchText !== undefined) throw new Error("LitOpenCode start-work guard refused this patch: it names no file the guard can read. Write each file with the edit or write tool instead.");
+        if (patchText !== undefined) throw new Error(`${guardLead} It refused this patch: it names no file the guard can read. Write each file with the edit or write tool instead.`);
         return;
       }
       for (const target of targets) {

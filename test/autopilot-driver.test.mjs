@@ -592,7 +592,7 @@ test("S-A3-10 / S-A3-11 / S-A3-12: deny drops and refuses, skip-row ticks and dr
     await run.park("touch row1.txt");
     await run.say("lit deny");
     assert.equal(run.state().parked.length, 0);
-    assert.match((await run.park("touch row1.txt")).message, /the user denied/u);
+    assert.match((await run.park("touch row1.txt")).message, /The user denied/u);
     await run.park("touch again.txt");
     await run.say("lit skip-row 1");
     assert.match(fs.readFileSync(path.join(run.root, "PLAN.md"), "utf8"), /^- \[x\] 1\. waits \(skipped by lit skip-row\)$/mu);
