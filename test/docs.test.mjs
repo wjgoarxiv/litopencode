@@ -963,3 +963,15 @@ test("the GitHub and npm pages count the LitFamily as its seven members", async 
     assert.match(content, /\bseven\b|일곱/u, `${file} counts seven`);
   }
 });
+
+test("R6: README table rows stay one per line, and the guide's Done-when paragraph matches the yes / yes goal question", async () => {
+  for (const file of ["README.md", "README-Ko-KR.md"]) {
+    const content = await readText(file);
+    assert.doesNotMatch(content, /^\|.*\|\| \S.*\|$/mu, `${file} has two table rows fused on one line`);
+  }
+  for (const file of ["docs/guide.md", "docs/guide-Ko-KR.md"]) {
+    const paragraph = (await readText(file)).split("\n").find((line) => line.includes("`## Done when`")) ?? "";
+    assert.match(paragraph, /\(yes \/ yes goal \/ no\)/u, `${file} names the offer question`);
+    assert.match(paragraph, /goal: native/u, `${file} says which plans get the (yes / edit / no) question`);
+  }
+});
