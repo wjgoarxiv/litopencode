@@ -57,6 +57,50 @@ async function withDir(fn) {
 
 const startOnlyPlan = "# P\n\n## TODOs\n\n- [ ] 1. write a — Action: a; Output: b; Verification: c\n\ngoal: never\n";
 
+const PLAN_OFFER_GUIDE = ["  yes       → starts the work now, with no goal", "  yes goal  → starts the work now and sets the goal above", "  no        → nothing starts", "  Type the words alone."];
+const offerPlan = "# P\n\n## TODOs\n\n- [ ] 1. write scripts/check.sh — Action: a; Output: b; Verification: c\n\n## Done when\n\n- check: `bash scripts/check.sh`\n";
+
+test("A6: the offer question's guide has yes, yes goal and no", () => {
+  assert.equal(answerChoices("plan-offer"), "(yes / yes goal / no)");
+  assert.deepEqual(plainGoalGuide("plan-offer").split("\n"), PLAN_OFFER_GUIDE);
+  assert.match(markdownGoalGuide("plan-offer", "C"), /^> \*\*▶ Answer: approve plan · start work · goal if you want it\*\*\n>\n> Goal: `\/goal C`\n>\n> \| Type \| What happens \|\n> \|---\|---\|\n> \| \*\*`yes`\*\* \| Starts the work now, with no goal \|\n> \| \*\*`yes goal`\*\* \| Starts the work now and sets the goal above \|\n> \| \*\*`no`\*\* \| Nothing starts \|\n>\n> Type the words alone\.$/u);
+});
+
+test("A6 OpenCode 1 save-plan with no goal: native line: the toast shows the offer, its goal and the guide", async () => {
+  await withDir(async (dir) => {
+    const output = { parts: [] };
+    const toasts = [];
+    await createCommandActivationHook(dir, { onPlanQuestion: (line) => toasts.push(line) })({ command: "/start-work", sessionID: "ses_g", arguments: `save-plan ${JSON.stringify({ approved: true, slug: "s", markdown: offerPlan })}` }, output);
+    const [question, goal, ...guide] = toasts[0].split("\n");
+    assert.equal(question, "Approve plan and start work? (yes / yes goal / no)");
+    assert.match(goal, /^Goal: \/goal Every row in \.litopencode\/plans\/s\.md is ticked/u);
+    assert.deepEqual(guide, PLAN_OFFER_GUIDE);
+    assert.match(output.parts.at(-1).text, /keep `yes`, `yes goal`, `no` as the exact English words/u);
+  });
+});
+
+test("A6 OpenCode 2 save-plan with no goal: native line: the notice keeps the goal line", async () => {
+  await withDir(async (dir) => {
+    const previous = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = path.join(dir, "xdg");
+    const fake = createFakeV2Context({ directory: dir, sessions: { ses_root: { id: "ses_root", agent: "lit-plan" } } });
+    const cleanup = await setupLitOpenCodeServer(fake.context);
+    try {
+      const body = `${findLitOpenCodeCommand("start-work").activationText}\n\nsave-plan ${JSON.stringify({ approved: true, slug: "s", markdown: offerPlan })}`;
+      await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m1", prompt: { text: body }, delivery: "queue" });
+      const notices = (await fs.readFile(createRuntimePaths(dir).noticesFile, "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line).message);
+      const asked = notices.find((message) => message.startsWith("Approve plan and start work?"))?.split("\n");
+      assert.equal(asked?.[0], "Approve plan and start work? (yes / yes goal / no)");
+      assert.match(asked?.[1] ?? "", /^Goal: \/goal /u);
+      assert.deepEqual(asked?.slice(2), PLAN_OFFER_GUIDE);
+    } finally {
+      await cleanup();
+      if (previous === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = previous;
+    }
+  });
+});
+
 test("OpenCode 1 save-plan with no goal: the toast and the model text carry the two-word guide", async () => {
   await withDir(async (dir) => {
     const output = { parts: [] };

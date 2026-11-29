@@ -1,6 +1,8 @@
 // The goal pipeline: a plan's `## Done when` block becomes one checkable goal condition, asked for once when
-// `/start-work save-plan` saves the approved plan. The user's exact `yes` starts the start-work run for that plan
-// and arms the goal in one step; a refused start arms nothing. On OpenCode 2 the
+// `/start-work save-plan` saves the approved plan. For a plan with its own `goal: native` line the user's exact
+// `yes` starts the start-work run for that plan and arms the goal in one step; any other plan whose check builds is
+// asked `(yes / yes goal / no)`, where `yes` starts with no goal and `yes goal` also arms it. A refused start arms
+// nothing. On OpenCode 2 the
 // armed condition becomes the native `/goal` (v2/native-goal-runtime.ts); OpenCode 1 has no goal, so the same
 // check runs at session.idle as an advisory notice. The records live under `<project>/.litopencode/goal/`:
 //
@@ -31,6 +33,7 @@ export const goalStallChecks = 12;
 export const goalStatus = Object.freeze({
   asked: (condition: string) => `Approve plan, start work and set goal: /goal ${condition}? ${answerChoices("plan-goal")}`,
   askedNoGoal: (reason: string) => `Approve plan and start work? ${answerChoices("plan-start")}\nNo goal set: ${reason}`,
+  offered: (condition: string) => `Approve plan and start work? ${answerChoices("plan-offer")}\nGoal: /goal ${condition}`,
   startRefused: (reason: string) => `Work not started and no goal set: ${reason}`,
   loopAsked: (condition: string) => `Set goal for this lit-loop: /goal ${condition}? ${answerChoices("loop")}`,
   skipped: (reason: string) => `No goal set: ${reason}`,
@@ -176,6 +179,8 @@ export type GoalConsent = {
   readonly schema: "litopencode.goal-consent/v1";
   /** `loop` for a lit-loop or litwork question: no plan, and a `yes` starts nothing. */
   readonly kind?: "loop";
+  /** The plan has no `goal: native` line: `yes` starts with no goal and `yes goal` also arms this one. */
+  readonly offer?: true;
   readonly objective?: string;
   /** Empty when no goal can be set; `noGoal` then says why, and `yes` only starts the work. */
   readonly condition: string;
@@ -247,7 +252,8 @@ export function proposeGoal(input: {
     schema: "litopencode.goal-consent/v1",
     condition: built.ok ? built.condition : "",
     ...(built.ok ? {} : { noGoal: built.reason }),
-    hash: consentHash(built.ok ? built.condition : "", input.plan),
+    ...(built.ok && built.offer ? { offer: true as const } : {}),
+    hash: consentHash(built.ok ? built.condition : "", input.plan, built.ok && built.offer),
     id: built.ok ? built.id : "",
     plan: input.plan,
     check: built.ok ? built.check : "",
@@ -261,12 +267,14 @@ export function proposeGoal(input: {
     return { line: goalStatus.skipped(".litopencode/goal could not be written") };
   }
   return built.ok
-    ? { line: goalStatus.asked(built.condition), kind: "plan-goal", consent }
+    ? built.offer
+      ? { line: goalStatus.offered(built.condition), kind: "plan-offer", consent }
+      : { line: goalStatus.asked(built.condition), kind: "plan-goal", consent }
     : { line: goalStatus.askedNoGoal(built.reason), kind: "plan-start", consent };
 }
 
-function consentHash(condition: string, plan: string | null): string {
-  return conditionHash(condition === "" ? `start:${plan}` : condition);
+function consentHash(condition: string, plan: string | null, offer = false): string {
+  return conditionHash(condition === "" ? `start:${plan}` : offer ? `offer:${condition}` : condition);
 }
 
 /**
@@ -329,10 +337,10 @@ export function dropLoopConsent(projectRoot: string, sessionID: string): void {
 }
 
 function buildGoal(input: { readonly projectRoot: string; readonly plan: string; readonly planText: string; readonly timeoutMs?: number; readonly run?: CheckRunner }):
-  GoalResult<{ readonly condition: string; readonly id: string; readonly check: string }> {
+  GoalResult<{ readonly condition: string; readonly id: string; readonly check: string; readonly offer: boolean }> {
   if (/^goal:\s*never\s*$/mu.test(input.planText)) return { ok: false, reason: "this plan is marked goal: never" };
-  // The native goal is opt-in: without its own `goal: native` line the start-work driver alone drives the run.
-  if (!planWantsNativeGoal(input.planText)) return { ok: false, reason: "the plan has no `goal: native` line, so the start-work driver runs it" };
+  // Without its own `goal: native` line the goal is only offered: the user's `yes goal` arms it, `yes` does not.
+  const offer = !planWantsNativeGoal(input.planText);
   const done = parseDoneWhen(input.planText);
   if (!done.ok) return done;
   const built = compileCondition(input.plan, done.check);
@@ -341,13 +349,22 @@ function buildGoal(input: { readonly projectRoot: string; readonly plan: string;
   if (!lint.ok) return { ok: false, reason: lint.reasons.join("; ") };
   const dry = falsify(input.projectRoot, input.plan, input.planText, done.check, input.timeoutMs, input.run);
   if (!dry.ok) return dry;
-  return { ok: true, condition: built.condition, id: built.id, check: done.check };
+  return { ok: true, condition: built.condition, id: built.id, check: done.check, offer };
 }
 
-/** `yes` (exactly, any case) arms; `edit` and `no` are answers too; anything else is no answer. */
-export function consentAnswer(text: string): "yes" | "edit" | "no" | undefined {
+export type ConsentWord = "yes" | "yes goal" | "edit" | "no";
+
+/** `yes` and `yes goal` (exactly, any case), `edit` and `no` are answers; anything else is no answer. */
+export function consentAnswer(text: string): ConsentWord | undefined {
   const answer = text.trim().toLowerCase();
-  return answer === "yes" || answer === "edit" || answer === "no" ? answer : undefined;
+  return answer === "yes" || answer === "yes goal" || answer === "edit" || answer === "no" ? answer : undefined;
+}
+
+/** True when the word answers this question: `yes goal` needs a goal to set, `edit` a plan goal to edit. */
+export function answersConsent(consent: GoalConsent, answer: ConsentWord): boolean {
+  if (answer === "yes goal") return consent.condition !== "" && consent.kind !== "loop";
+  if (answer === "edit") return consent.condition !== "" && consent.kind !== "loop" && consent.offer !== true;
+  return true;
 }
 
 /** The live question for this session: fresh, unchanged since it was asked, and asked here. */
@@ -356,7 +373,7 @@ export function liveConsent(projectRoot: string, sessionID: string, now = Date.n
   if (record?.schema !== "litopencode.goal-consent/v1" || typeof record.condition !== "string" || typeof record.askedAt !== "string") return undefined;
   const loop = record.kind === "loop";
   if (loop ? record.plan !== null || record.condition === "" : typeof record.plan !== "string") return undefined;
-  if (record.hash !== consentHash(record.condition, record.plan as string | null) || record.sessionID !== sessionID) return undefined;
+  if (record.hash !== consentHash(record.condition, record.plan as string | null, record.offer === true) || record.sessionID !== sessionID) return undefined;
   const asked = Date.parse(record.askedAt);
   if (!Number.isFinite(asked) || now - asked < 0 || now - asked > consentTtlMs) return undefined;
   return record as unknown as GoalConsent;
@@ -373,20 +390,21 @@ export function answerConsent(
   advisory: boolean,
   now = Date.now(),
   start?: { readonly started: boolean; readonly text: string }
-): { readonly answer: "yes" | "edit" | "no"; readonly line: string; readonly intent?: GoalIntent } | undefined {
+): { readonly answer: ConsentWord; readonly line: string; readonly intent?: GoalIntent } | undefined {
   const answer = consentAnswer(text);
   if (answer === undefined) return undefined;
   const consent = liveConsent(projectRoot, sessionID, now);
   if (consent === undefined) return undefined;
-  // A start-only question and a loop question offer no edit: `edit` is not an answer to either.
-  if (answer === "edit" && (consent.condition === "" || consent.kind === "loop")) return undefined;
+  // Only a plan goal offers edit, and yes goal needs a goal to set; anything else is no answer to this question.
+  if (!answersConsent(consent, answer)) return undefined;
   fs.rmSync(path.join(goalDir(projectRoot), "consent.json"), { force: true });
   if (answer === "edit") return { answer, line: goalStatus.edit };
   if (answer === "no") return { answer, line: consent.kind === "loop" ? goalStatus.skipped("you said no") : goalStatus.declined };
   if (start !== undefined && !start.started) return { answer, line: goalStatus.startRefused(start.text.replace(/^LitOpenCode:\s*/u, "")) };
   if (consent.condition === "") return { answer, line: goalStatus.skipped(consent.noGoal ?? "this plan has no checkable Done-when block") };
-  const { schema: _schema, askedAt: _askedAt, ...rest } = consent;
-  const intent: GoalIntent = { ...rest, schema: "litopencode.goal-intent/v1", armedAt: new Date(now).toISOString(), checks: 0 };
+  if (consent.offer === true && answer === "yes") return { answer, line: goalStatus.skipped("you answered yes; `yes goal` would also have set it") };
+  const { schema: _schema, askedAt: _askedAt, offer: _offer, ...rest } = consent;
+  const intent: GoalIntent = { ...rest, hash: conditionHash(consent.condition), schema: "litopencode.goal-intent/v1", armedAt: new Date(now).toISOString(), checks: 0 };
   try {
     writeRecord(intentFile(projectRoot, sessionID), intent);
   } catch { // no-excuse-ok: catch -- an unwritten intent arms nothing, and the line says so.

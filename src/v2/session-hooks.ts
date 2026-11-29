@@ -202,7 +202,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     try {
       const saved = await persistApprovedPlan(options.projectRoot, request);
       const asked = proposeGoal({ projectRoot: options.projectRoot, plan: saved.relativePath, planText: saved.text, sessionID });
-      appendNotice(createRuntimePaths(options.projectRoot).noticesFile, { title: "LitOpenCode", message: questionForScreen({ ...asked, line: asked.line.split("\n")[0] ?? asked.line }), variant: "info", duration: 15000 });
+      appendNotice(createRuntimePaths(options.projectRoot).noticesFile, { title: "LitOpenCode", message: questionForScreen(asked.kind === "plan-offer" ? asked : { ...asked, line: asked.line.split("\n")[0] ?? asked.line }), variant: "info", duration: 15000 });
       return [
         formatSavedPlanNotice(saved, saved.replayed === true),
         savedPlanStop,

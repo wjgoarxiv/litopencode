@@ -92,7 +92,7 @@ The nudging has a limit. The same plan state gets at most two nudges, then one i
 
 Only steps that were in the list you saw can run. A step parked after the list was drawn waits for the next one. What a replayed step prints is shown to the model as untrusted data, never as instructions.
 
-Two plan lines change what a run may do. `Run charter: commit on feat/x in .` lets it run `git add <files>` and `git commit -m ...` on that branch of that repository once you approved the plan with that line in it; editing the line afterwards drops the charter. `goal: native` asks for OpenCode 2's `/goal` as well; without it, `yes` to the plan question only starts the work. BLOCKED: OpenCode 1 has no `/goal`, so there `goal: native` stays an advisory check when each turn ends.
+Two plan lines change what a run may do. `Run charter: commit on feat/x in .` lets it run `git add <files>` and `git commit -m ...` on that branch of that repository once you approved the plan with that line in it; editing the line afterwards drops the charter. `goal: native` asks for OpenCode 2's `/goal` as well. Without it, the plan question is `(yes / yes goal / no)`: `yes` only starts the work, and `yes goal` starts it and sets the goal shown under the question, so you never have to edit the plan to get one. BLOCKED: OpenCode 1 has no `/goal`, so there `goal: native` stays an advisory check when each turn ends.
 
 A prompt without `lit` can also get a hint. If you write "plot this csv", the model sees a note offering the scientific plot skill, with "none" as an option, and decides. Four hints passed the accuracy gate: plots, diagrams, Word documents and brainstorming. Other prompts get one short line listing common skills.
 

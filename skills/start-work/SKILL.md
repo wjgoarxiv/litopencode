@@ -251,7 +251,9 @@ gets the autopilot, on both OpenCode 1 and OpenCode 2. It never widens what the 
 - **Run charter.** A plan line `Run charter: commit on <branch> in <repo>` outside code fences lets the
   run commit on that branch in that repository once the user approved the plan with it. A plan edited
   after the approval question loses the charter. It never grants push, tag, publish, reset or a bump.
-- **Native goal.** Only a plan with its own `goal: native` line gets a goal question; its condition ends
+- **Native goal.** A plan with its own `goal: native` line is asked to set its goal with `yes`; any other
+  plan whose `## Done when` check builds is asked `(yes / yes goal / no)`, where only `yes goal` sets it.
+  Never tell the user to edit the plan to get a goal. The condition ends
   with ", or the latest reply starts with WAITING-ON-USER:, or after 30 turns". OpenCode 2 sets it as
   `/goal`. BLOCKED: OpenCode 1 has no native `/goal`, so there the goal stays an advisory check at
   `session.idle` and the driver alone closes the run.

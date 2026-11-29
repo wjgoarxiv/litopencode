@@ -92,7 +92,7 @@ check: `node scripts/done.mjs`
 
 본 목록에 있던 단계만 실행됩니다. 목록을 그린 뒤 보류된 단계는 다음 목록을 기다립니다. 다시 실행한 단계의 출력은 지시가 아닌 신뢰할 수 없는 데이터로 모델에 전달됩니다.
 
-계획의 두 줄이 실행 범위를 바꿉니다. `Run charter: commit on feat/x in .`가 있으면, 그 줄이 있는 계획을 승인한 뒤 그 저장소의 그 브랜치에서 `git add <파일>`과 `git commit -m ...`을 할 수 있습니다. 나중에 그 줄을 고치면 권한이 사라집니다. `goal: native`는 OpenCode 2의 `/goal`도 함께 요청합니다. 이 줄이 없으면 계획 질문에 `yes`라고 답해도 작업만 시작합니다. BLOCKED: OpenCode 1에는 `/goal`이 없어서, 거기서 `goal: native`는 턴이 끝날 때 돌리는 참고용 검사로만 남습니다.
+계획의 두 줄이 실행 범위를 바꿉니다. `Run charter: commit on feat/x in .`가 있으면, 그 줄이 있는 계획을 승인한 뒤 그 저장소의 그 브랜치에서 `git add <파일>`과 `git commit -m ...`을 할 수 있습니다. 나중에 그 줄을 고치면 권한이 사라집니다. `goal: native`는 OpenCode 2의 `/goal`도 함께 요청합니다. 이 줄이 없으면 계획 질문은 `(yes / yes goal / no)`입니다. `yes`는 작업만 시작하고, `yes goal`은 작업을 시작하면서 질문 아래에 보인 goal도 설정합니다. goal을 얻으려고 계획을 고칠 필요는 없습니다. BLOCKED: OpenCode 1에는 `/goal`이 없어서, 거기서 `goal: native`는 턴이 끝날 때 돌리는 참고용 검사로만 남습니다.
 
 `lit` 없는 요청에도 힌트가 붙을 수 있습니다. "plot this csv"라고 쓰면 모델은 과학 그림 스킬과 "none"을 고를 수 있는 메모를 보고 직접 정합니다. 정확도 기준을 통과한 힌트는 그림, 다이어그램, Word 문서, 브레인스토밍 네 가지입니다. 다른 요청에는 자주 쓰는 스킬을 적은 짧은 한 줄이 붙습니다.
 

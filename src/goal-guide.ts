@@ -3,8 +3,11 @@
 // `(yes / edit / no)` tail of the question (goal-pipeline.ts goalStatus) and this guide, so the two cannot drift.
 // A TUI toast or notice gets plain aligned lines; a reply the model writes gets a Markdown table.
 
-/** Which question is asked: a plan with a goal, a plan with no goal (start only), or a lit-loop goal. */
-export type GoalQuestionKind = "plan-goal" | "plan-start" | "loop";
+/**
+ * Which question is asked: a plan with its own `goal: native` line, a plan whose goal the user may add with
+ * `yes goal`, a plan with no goal (start only), or a lit-loop goal.
+ */
+export type GoalQuestionKind = "plan-goal" | "plan-offer" | "plan-start" | "loop";
 
 type AnswerOption = { readonly word: string; readonly does: string };
 
@@ -12,6 +15,11 @@ const answerOptions: Readonly<Record<GoalQuestionKind, readonly AnswerOption[]>>
   "plan-goal": [
     { word: "yes", does: "Starts the work now and sets this goal" },
     { word: "edit", does: "Change the goal's check first" },
+    { word: "no", does: "Nothing starts" }
+  ],
+  "plan-offer": [
+    { word: "yes", does: "Starts the work now, with no goal" },
+    { word: "yes goal", does: "Starts the work now and sets the goal above" },
     { word: "no", does: "Nothing starts" }
   ],
   "plan-start": [
@@ -26,11 +34,12 @@ const answerOptions: Readonly<Record<GoalQuestionKind, readonly AnswerOption[]>>
 
 const headings: Readonly<Record<GoalQuestionKind, string>> = Object.freeze({
   "plan-goal": "approve plan · start work · set goal",
+  "plan-offer": "approve plan · start work · goal if you want it",
   "plan-start": "approve plan · start work",
   loop: "set goal"
 });
 
-const typeAlone = "Type the word alone.";
+const typeAlone = (kind: GoalQuestionKind): string => answerOptions[kind].some((option) => option.word.includes(" ")) ? "Type the words alone." : "Type the word alone.";
 
 /** The question's answer tail, for example `(yes / edit / no)`. */
 export function answerChoices(kind: GoalQuestionKind): string {
@@ -42,7 +51,7 @@ export function plainGoalGuide(kind: GoalQuestionKind): string {
   const options = answerOptions[kind];
   const width = Math.max(...options.map((option) => option.word.length));
   const rows = options.map((option) => `  ${option.word.padEnd(width)}  → ${option.does.charAt(0).toLowerCase()}${option.does.slice(1)}`);
-  return [...rows, `  ${typeAlone}`].join("\n");
+  return [...rows, `  ${typeAlone(kind)}`].join("\n");
 }
 
 // A code span that survives the backticks a condition carries (`` `npm test` exits 0 ``).
@@ -58,7 +67,7 @@ export function markdownGoalGuide(kind: GoalQuestionKind, condition?: string): s
   if (condition !== undefined && condition !== "") lines.push(`> Goal: ${codeSpan(`/goal ${condition}`)}`, ">");
   lines.push("> | Type | What happens |", "> |---|---|");
   for (const option of answerOptions[kind]) lines.push(`> | **\`${option.word}\`** | ${option.does} |`);
-  lines.push(">", `> ${typeAlone}`);
+  lines.push(">", `> ${typeAlone(kind)}`);
   return lines.join("\n");
 }
 

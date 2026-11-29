@@ -77,6 +77,72 @@ async function savedPlanDir(dir, text = planText()) {
   await fs.writeFile(path.join(dir, "plans", "p.md"), text);
 }
 
+const offerPlan = (check = "npm test") => planText(undefined, check).replace("goal: native\n\n", "");
+
+test("A6 (a): a plan without goal: native whose check builds is asked (yes / yes goal / no), the goal on the next line", async () => {
+  await withDir(async (dir) => {
+    const asked = proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan(), sessionID: "ses_o", run: exits(1) });
+    const [question, goal, ...rest] = asked.line.split("\n");
+    assert.equal(question, "Approve plan and start work? (yes / yes goal / no)");
+    assert.match(goal, /^Goal: \/goal Every row in plans\/p\.md is ticked and `npm test` exits 0 \[lit:[0-9a-f]{8}\], or the latest reply starts with WAITING-ON-USER:, or after 30 turns$/u);
+    assert.deepEqual(rest, []);
+    assert.equal(asked.kind, "plan-offer");
+    assert.equal(consentAnswer(" Yes Goal "), "yes goal");
+    assert.equal(consentAnswer("yes  goal please"), undefined);
+  });
+});
+
+test("A6 (b): yes to the offer starts the work with no goal, as today (OpenCode 1)", async () => {
+  await withDir(async (dir) => {
+    await savedPlanDir(dir, offerPlan());
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan(), sessionID: "ses_b", run: exits(1) });
+    const reply = await typedPromptReply(dir, "ses_b", "yes", undefined, undefined, "m1");
+    assert.match(reply.text, /start-work began from plans\/p\.md/u);
+    assert.match(reply.text, /No goal set: /u);
+    assert.equal(readIntent(dir, "ses_b"), undefined);
+    assert.equal(reply.goalCondition, undefined);
+  });
+});
+
+test("A6 (c)(g): yes goal starts and arms the goal; OpenCode 1 arms the advisory", async () => {
+  await withDir(async (dir) => {
+    await savedPlanDir(dir, offerPlan());
+    const asked = proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan(), sessionID: "ses_c", run: exits(1) });
+    const reply = await typedPromptReply(dir, "ses_c", "YES GOAL", undefined, undefined, "m1");
+    assert.match(reply.text, /start-work began from plans\/p\.md/u);
+    assert.match(reply.text, /armed \[lit:[0-9a-f]{8}\] as advisory/u);
+    assert.equal(readIntent(dir, "ses_c").condition, asked.consent.condition);
+    assert.match(readIntent(dir, "ses_c").condition, /or after 30 turns$/u, "it ends by itself like every plan goal");
+    assert.equal(reply.goalCondition, undefined, "OpenCode 1 sets no native goal");
+  });
+});
+
+test("A6 (c)(g): yes goal on OpenCode 2 arms the native /goal", async () => {
+  await withDir(async (dir) => {
+    await savedPlanDir(dir, offerPlan());
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan(), sessionID: "ses_n", run: exits(1) });
+    const reply = await typedPromptReply(dir, "ses_n", "yes goal", undefined, undefined, "m1", undefined, "native");
+    assert.match(reply.text, /OpenCode 2 sets it as \/goal now/u);
+    assert.equal(reply.goalCondition, readIntent(dir, "ses_n").condition);
+  });
+});
+
+test("A6 (d)(e)(f): a goal that cannot be built keeps (yes / no) with its reason; goal: never skips; goal: native keeps its question", async () => {
+  await withDir(async (dir) => {
+    const noBlock = proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: "# P\n\n## TODOs\n\n- [ ] 1. a\n", sessionID: "ses_d", run: exits(1) });
+    assert.equal(noBlock.line, "Approve plan and start work? (yes / no)\nNo goal set: the plan has no `## Done when` block");
+    assert.equal(answerConsent(dir, "ses_d", "yes goal", true), undefined, "yes goal is no answer when no goal can be set");
+    const ticked = offerPlan().replace("- [ ] 1.", "- [x] 1.").replace("- [ ] F1", "- [x] F1");
+    const already = proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: ticked, sessionID: "ses_d2", run: exits(0) });
+    assert.match(already.line, /^Approve plan and start work\? \(yes \/ no\)\nNo goal set: .*already true/u);
+    const never = proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: `${offerPlan()}goal: never\n`, sessionID: "ses_e", run: exits(1) });
+    assert.equal(never.line, "Approve plan and start work? (yes / no)\nNo goal set: this plan is marked goal: never");
+    const native = proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: planText(), sessionID: "ses_f", run: exits(1) });
+    assert.match(native.line, /^Approve plan, start work and set goal: \/goal .+\? \(yes \/ edit \/ no\)$/u);
+    for (const asked of [noBlock, already, never]) assert.doesNotMatch(asked.line, /goal: native/u, "no reason tells the user to edit the plan for a goal");
+  });
+});
+
 test("yes starts the plan's start-work run and arms the goal in one step (OpenCode 2)", async () => {
   await withDir(async (dir) => {
     await savedPlanDir(dir);

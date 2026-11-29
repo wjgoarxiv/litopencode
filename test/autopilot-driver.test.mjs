@@ -756,8 +756,9 @@ test("S-A5-01 / S-A5-02 / S-A5-03: the native goal is opt-in, self-ending, and t
   const plain = await start();
   try {
     const asked = proposeGoal({ projectRoot: plain.root, plan: "PLAN.md", planText: fs.readFileSync(path.join(plain.root, "PLAN.md"), "utf8"), sessionID, run: () => ({ status: 1, signal: null }) });
-    assert.equal(asked.kind, "plan-start", "no goal: native line, so yes only starts the work");
-    assert.equal(asked.consent.condition, "");
+    assert.equal(asked.kind, "plan-offer", "no goal: native line, so the goal is only offered and yes only starts the work");
+    assert.equal(asked.consent.offer, true);
+    assert.ok(asked.consent.condition.endsWith(goalStopSuffix), "an offered goal ends by itself too");
   } finally {
     plain.cleanup();
   }

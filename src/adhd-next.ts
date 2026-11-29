@@ -1,4 +1,4 @@
-import { answerConsent, consentAnswer, dropLoopConsent, liveConsent, updateIntent } from "./goal-pipeline.ts";
+import { answerConsent, answersConsent, consentAnswer, dropLoopConsent, liveConsent, updateIntent } from "./goal-pipeline.ts";
 import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -215,9 +215,11 @@ export async function typedPromptReply(
       };
     }
   }
-  const asked = consentAnswer(text) === undefined || live?.kind === "loop" ? undefined : live;
+  const word = consentAnswer(text);
+  const asked = word === undefined || live === undefined || live.kind === "loop" || !answersConsent(live, word) ? undefined : live;
   if (asked !== undefined && asked.plan !== null) {
-    const start = consentAnswer(text) === "yes"
+    // `yes` and `yes goal` both start the work; only `yes goal` (or `yes` to a `goal: native` plan) arms the goal.
+    const start = word === "yes" || word === "yes goal"
       ? await startTypedWork({
           projectRoot,
           sessionID,
