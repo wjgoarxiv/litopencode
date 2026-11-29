@@ -827,39 +827,82 @@ function repoTop(cwd: string): string | undefined {
   }
 }
 
-function charterCommitAllowed(words: readonly Word[], cwd: string, ctx: ShellContext): boolean {
-  if (ctx.charter === undefined || words[0]?.text !== "git") return false;
-  if (words[1]?.text !== "add" && words[1]?.text !== "commit") return false;
-  const top = repoTop(cwd);
-  if (top === undefined) return false;
+/** A secret, settings file or host home named by a charter commit's file argument, read from `base`. */
+function charterSecretReason(text: string, base: string, ctx: ShellContext): string | undefined {
+  return pieceReason(text, base, ctx, hostProtectedRoots(ctx.protectedRoots ?? []), defaultRunPathContext(ctx.projectRoot, base), { mutating: false, writing: false, recursive: false });
+}
+
+/**
+ * A charter commit: `git [-C <chartered repo>] add <files>` or `git [-C <chartered repo>] commit -m|-F …` on the
+ * charter's branch. `-C` lets the run commit in its chartered repository even when that is outside the project.
+ * Returns allow or refuse; undefined means it is not a charter commit and the call is classified as usual.
+ */
+function charterCommit(words: readonly Word[], cwd: string, ctx: ShellContext): SegmentClass | undefined {
+  if (ctx.charter === undefined || words[0]?.text !== "git") return undefined;
+  let base = cwd;
+  let rest = words.slice(1);
+  if (rest[0]?.text === "-C") {
+    if (rest[1] === undefined) return undefined;
+    const folder = resolveTarget(cwd, rest[1].text);
+    if (!folder.exists || folder.dangling || !folder.isDirectory) return undefined;
+    base = folder.real;
+    rest = rest.slice(2);
+  }
+  const sub = rest[0]?.text;
+  if (sub !== "add" && sub !== "commit") return undefined;
+  const top = repoTop(base);
+  if (top === undefined) return undefined;
   let repo: string;
   let charterRepo: string;
   try {
     repo = fs.realpathSync(top);
     charterRepo = fs.realpathSync(path.resolve(ctx.projectRoot, ctx.charter.repo));
   } catch {
-    return false;
+    return undefined;
   }
-  if (foldCase(repo) !== foldCase(charterRepo)) return false;
+  if (foldCase(repo) !== foldCase(charterRepo)) return undefined;
   // The branch is read from `.git` HEAD at call time, so a checkout of another branch loses the grant.
-  if (readRepoBranch(top) !== ctx.charter.branch) return false;
-  if (words[1].text === "add") return gitAddFilesOk(words.slice(2), cwd, ctx, repo);
-  const args = words.slice(2);
+  if (readRepoBranch(top) !== ctx.charter.branch) return undefined;
+  const args = rest.slice(1);
+  if (sub === "add") return charterAdd(args, base, ctx, repo);
   for (let index = 0; index < args.length; index += 1) {
     const flag = args[index].text;
     if (flag === "-m" || flag === "-F") {
-      if (args[index + 1] === undefined) return false;
+      if (args[index + 1] === undefined) return undefined;
       if (flag === "-F") {
-        const file = resolveTarget(cwd, args[index + 1].text);
-        if (!file.exists || file.dangling || !within(repo, file.real)) return false;
+        const text = args[index + 1].text;
+        const secret = charterSecretReason(text, base, ctx);
+        if (secret !== undefined) return { kind: "refuse", reason: `the commit message file is refused: ${secret}` };
+        const file = resolveTarget(base, text);
+        if (!file.exists || file.dangling || file.isDirectory) return undefined;
+        // The message may come from the repo, the run's own state folder or this session's scratch folders.
+        const stateFolders = (ctx.protectedRoots ?? []).map((root) => path.dirname(root));
+        if (!within(repo, file.real) && !isOwnFolder(ctx, file.real) && !stateFolders.some((folder) => within(folder, file.real))) return undefined;
       }
       index += 1;
       continue;
     }
     if (flag === "-a" || flag === "-q" || flag === "-aq" || flag === "-qa") continue;
-    return false;
+    return undefined;
   }
-  return args.some((word) => word.text === "-m" || word.text === "-F");
+  return args.some((word) => word.text === "-m" || word.text === "-F") ? { kind: "allow" } : undefined;
+}
+
+/** `git add` under a charter: named files of the chartered repo, inside or outside the project; `:/` and other magic are refused. */
+function charterAdd(files: readonly Word[], base: string, ctx: ShellContext, repo: string): SegmentClass | undefined {
+  const named = files.filter((word) => word.text !== "--");
+  if (named.some((word) => word.text.startsWith(":"))) return { kind: "refuse", reason: "a pathspec such as `:/` reaches the whole repository and is refused under a charter" };
+  if (named.length === 0) return undefined;
+  for (const word of named) {
+    if (word.text.startsWith("-") || word.text === "." || word.text === "*") return undefined;
+    const secret = charterSecretReason(word.text, base, ctx);
+    if (secret !== undefined) return { kind: "refuse", reason: secret };
+    const target = resolveTarget(base, word.text);
+    if (!target.exists || target.dangling || target.isDirectory) return undefined;
+    if (touchesGitDir(repo, base, word.text, target) || touchesGitDir(ctx.projectRoot, base, word.text, target)) return undefined;
+    if (!within(repo, target.real)) return undefined;
+  }
+  return { kind: "allow" };
 }
 
 function gitAddFilesOk(files: readonly Word[], cwd: string, ctx: ShellContext, repo: string): boolean {
@@ -896,7 +939,8 @@ function classifySegment(segment: Segment, cwd: string, ctx: ShellContext): Segm
   if (readerAllowed(words, cwd, ctx)) return { kind: "allow" };
   if (nodeScriptAllowed(words, cwd, ctx)) return { kind: "allow" };
   if (repoCheckAllowed(words, cwd, ctx)) return { kind: "allow" };
-  if (charterCommitAllowed(words, cwd, ctx)) return { kind: "allow" };
+  const charter = charterCommit(words, cwd, ctx);
+  if (charter !== undefined) return charter;
   const args = words.slice(1).map((word) => word.text);
   if (verb === "touch") {
     if (args.length === 0 || args.some((arg) => arg.startsWith("-"))) return { kind: "X", reason: "`touch` with flags" };

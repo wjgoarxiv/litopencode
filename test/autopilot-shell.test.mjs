@@ -204,6 +204,79 @@ test("S-A4-01: a linked-worktree .git file is followed to read the branch", () =
   }
 });
 
+function charteredRepo(branch = "feat/qa") {
+  const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-chartered-")));
+  fs.mkdirSync(path.join(repo, ".git"), { recursive: true });
+  fs.writeFileSync(path.join(repo, ".git", "HEAD"), `ref: refs/heads/${branch}\n`);
+  fs.writeFileSync(path.join(repo, "a.txt"), "a\n");
+  fs.writeFileSync(path.join(repo, "msg.txt"), "feat: a\n");
+  fs.writeFileSync(path.join(repo, ".env"), "TOKEN=x\n");
+  return { repo, cleanup: () => fs.rmSync(repo, { recursive: true, force: true }) };
+}
+
+test("B4 (a)(b): a charter commits with git -C in a repository outside the project, on its branch only", () => {
+  const p = project();
+  const r = charteredRepo();
+  try {
+    const ctx = p.ctx({ charter: { branch: "feat/qa", repo: r.repo } });
+    assert.equal(classifyShellCommand(`git -C ${r.repo} add a.txt`, ctx).kind, "allow");
+    assert.equal(classifyShellCommand(`git -C ${r.repo} commit -m x`, ctx).kind, "allow");
+    assert.equal(classifyShellCommand(`git -C ${r.repo} add a.txt && git -C ${r.repo} commit -m "feat: a"`, ctx).kind, "allow");
+    const other = p.ctx({ charter: { branch: "feat/other", repo: r.repo } });
+    assert.equal(classifyShellCommand(`git -C ${r.repo} add a.txt`, other).kind, "park", "another branch parks");
+    assert.equal(classifyShellCommand(`git -C ${r.repo} commit -m x`, other).kind, "park", "another branch parks");
+    assert.notEqual(classifyShellCommand(`git -C ${p.outside} commit -m x`, ctx).kind, "allow", "a -C folder that is not the chartered repo");
+    assert.notEqual(classifyShellCommand(`git -C ${r.repo} -C ${r.repo} commit -m x`, ctx).kind, "allow", "one -C only");
+  } finally {
+    r.cleanup();
+    p.cleanup();
+  }
+});
+
+test("B4 (c)(d)(e): git add under a charter takes files of the chartered repo, parks others, refuses :/", () => {
+  const p = project();
+  const r = charteredRepo();
+  try {
+    fs.writeFileSync(path.join(p.outside, "loose.txt"), "x\n");
+    const nested = { cwd: path.join(p.root, "src"), projectRoot: path.join(p.root, "src"), grants: [{ action: "read", root: path.join(p.root, "src") }], charter: { branch: "feat/qa", repo: ".." } };
+    assert.equal(classifyShellCommand("git add ../ok.mjs", nested).kind, "allow", "inside the chartered repo, outside the project");
+    const ctx = p.ctx({ charter: { branch: "feat/qa", repo: r.repo } });
+    assert.equal(classifyShellCommand(`git -C ${r.repo} add ${path.join(p.outside, "loose.txt")}`, ctx).kind, "park", "a file outside both parks");
+    assert.equal(classifyShellCommand("git add ':/'", p.ctx({ charter: { branch: "feat/qa", repo: "." } })).kind, "refuse");
+    assert.equal(classifyShellCommand(`git -C ${r.repo} add ':/'`, ctx).kind, "refuse");
+  } finally {
+    r.cleanup();
+    p.cleanup();
+  }
+});
+
+test("B4 (f): commit -F reads a file in the repo, the run's state or its scratch folder; a secret is refused", () => {
+  const p = project();
+  const r = charteredRepo();
+  try {
+    const stateDir = path.join(p.root, ".litopencode", "autopilot");
+    const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-scratch-")));
+    fs.mkdirSync(stateDir, { recursive: true });
+    fs.writeFileSync(path.join(stateDir, "run.json"), "{}\n");
+    fs.writeFileSync(path.join(stateDir, "msg.txt"), "feat: a\n");
+    fs.writeFileSync(path.join(scratch, "msg.txt"), "feat: a\n");
+    fs.writeFileSync(path.join(p.outside, "msg.txt"), "feat: a\n");
+    const ctx = p.ctx({ charter: { branch: "feat/qa", repo: r.repo }, ownFolders: [scratch], protectedRoots: [path.join(stateDir, "run.json")] });
+    try {
+      assert.equal(classifyShellCommand(`git -C ${r.repo} commit -F msg.txt`, ctx).kind, "allow", "in the repo");
+      assert.equal(classifyShellCommand(`git -C ${r.repo} commit -F ${path.join(stateDir, "msg.txt")}`, ctx).kind, "allow", "in the run's state folder");
+      assert.equal(classifyShellCommand(`git -C ${r.repo} commit -F ${path.join(scratch, "msg.txt")}`, ctx).kind, "allow", "in the scratch folder");
+      assert.notEqual(classifyShellCommand(`git -C ${r.repo} commit -F ${path.join(p.outside, "msg.txt")}`, ctx).kind, "allow", "elsewhere");
+      assert.equal(classifyShellCommand(`git -C ${r.repo} commit -F .env`, ctx).kind, "refuse", "a secret file");
+    } finally {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+  } finally {
+    r.cleanup();
+    p.cleanup();
+  }
+});
+
 // Review clarifications C-1..C-6 (scenarios.md section 6).
 
 test("C-1: the repo's own test and check commands run; unknown verbs and other runners park as X", () => {
