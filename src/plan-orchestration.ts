@@ -1,8 +1,10 @@
 // Who runs each row of a plan. A plan whose rows all run in the main session says so in one line,
 // `Orchestration: single lane`. A plan that hands a row to an OpenCode `task` subagent or to the user, or that
 // runs rows at the same time, must say before work starts what each row waits for, who runs it, where, and how
-// its result comes back: a dependency matrix and a `## Orchestration` section. `/start-work save-plan` refuses a
-// plan with findings (durable-plan.ts), and review-work's plan review audits the same parts.
+// its result comes back: a dependency matrix and a `## Orchestration` section. A plan declares that by writing
+// either heading; words in a row (a row about the subagent code, a test run in parallel) declare nothing.
+// `/start-work save-plan` refuses a declared plan with findings (durable-plan.ts), the single-lane line always
+// saves, and review-work's plan review audits the same parts and judges the rows' wording.
 import { litOpenCodeSpecialistAgents } from "./agents/specialists.ts";
 
 export const singleLaneLine = "Orchestration: single lane";
@@ -28,7 +30,6 @@ function namesSubagent(cell: string): boolean {
 }
 
 // Words in a checklist row that hand it to someone else or run it beside another row.
-const delegateWords = /\b(?:sub-?agents?|task tool|second agent|teammates?|in parallel|parallel lanes?)\b/iu;
 const emptyCell = /^(?:|-|—|none|n\/a|no)$/iu;
 
 /** The plan's lines outside fenced code blocks; fenced text is an example, never a declaration. */
@@ -104,17 +105,9 @@ function planRows(lines: readonly string[]): string[] {
   return lines.map((line) => /^- \[[ xX]\] (\d+)\. /u.exec(line)?.[1]).filter((row): row is string => row !== undefined);
 }
 
-/** True when the plan shows that someone besides the main session runs a row, or that rows run together. */
+/** True when the plan declares lanes: a `## Orchestration` or `Dependency matrix` heading outside fences. */
 export function planDelegates(text: string): boolean {
-  const lines = visibleLines(text);
-  if (lines.some((line) => /^## Orchestration\s*$/u.test(line) || /^#{2,3} Dependency matrix\s*$/iu.test(line))) return true;
-  let inRow = false;
-  for (const line of lines) {
-    if (/^- \[[ xX]\] F?\d+\. /u.test(line)) inRow = true;
-    else if (!/^\s+\S/u.test(line)) inRow = false;
-    if (inRow && delegateWords.test(line)) return true;
-  }
-  return false;
+  return visibleLines(text).some((line) => /^## Orchestration\s*$/u.test(line) || /^#{2,3} Dependency matrix\s*$/iu.test(line));
 }
 
 export type OrchestrationCheck = { readonly ok: boolean; readonly findings: readonly string[]; readonly delegates: boolean };
@@ -126,11 +119,7 @@ export function checkPlanOrchestration(text: string): OrchestrationCheck {
   const singleLane = lines.some((line) => line.trim() === singleLaneLine);
   const sectionAt = lines.findIndex((line) => /^## Orchestration\s*$/u.test(line));
   const delegates = planDelegates(text);
-  if (singleLane) {
-    if (sectionAt !== -1) findings.push(`the plan says "${singleLaneLine}" and also has a ## Orchestration section; keep one of them`);
-    else if (delegates) findings.push(`the plan says "${singleLaneLine}" but a row hands work to someone else or runs beside another row; write the ## Orchestration section instead`);
-    return { ok: findings.length === 0, findings, delegates };
-  }
+  if (singleLane) return { ok: true, findings, delegates };
   if (!delegates) return { ok: true, findings, delegates };
 
   const rows = planRows(lines);

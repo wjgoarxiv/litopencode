@@ -7,7 +7,7 @@ import { detectChatActivationMode } from "../src/activation.ts";
 import { promptForChatActivationMode } from "../src/activation-routing.ts";
 import { createCommandActivationHook, findLitOpenCodeCommand } from "../src/commands.ts";
 import { litOpenCodeFeatures } from "../src/index.ts";
-import { checkPlanOrchestration, singleLaneLine, taskSubagentIds } from "../src/plan-orchestration.ts";
+import { checkPlanOrchestration, planDelegates, singleLaneLine, taskSubagentIds } from "../src/plan-orchestration.ts";
 import { setupLitOpenCodeServer } from "../src/v2/server.ts";
 import { createFakeV2Context } from "../test-support/opencode-v2-fake.mjs";
 
@@ -52,6 +52,8 @@ const rest = [
   "### Guard notes", "", "No lane commits; the main session commits after review.", ""
 ];
 const plan = (parts) => ["# Parser", "", ...parts].join("\n");
+// A plan declares lanes with a heading; this one has the heading and nothing under it.
+const declared = plan([...rows, "## Dependency matrix", ""]);
 const fullPlan = (options = {}) => plan([...rows, ...matrix(options.two), "## Orchestration", "", ...executors(options.one), ...(options.rest ?? rest)]);
 
 test("A5 (a): a one-lane plan passes with no section, and with the single-lane line", () => {
@@ -60,8 +62,8 @@ test("A5 (a): a one-lane plan passes with no section, and with the single-lane l
   assert.equal(checkPlanOrchestration(`${single}\n${singleLaneLine}\n`).ok, true);
 });
 
-test("A5 (a): a delegating plan with no matrix and no section names both", () => {
-  const result = checkPlanOrchestration(plan(rows));
+test("A5 (a): a declared plan with no matrix table and no section names both", () => {
+  const result = checkPlanOrchestration(declared);
   assert.equal(result.ok, false);
   assert.equal(result.delegates, true);
   assert.match(result.findings.join("\n"), /Dependency matrix" table with the columns Row \| Needs first \| Same lane as \| Runs with \| Who must act besides the agent/u);
@@ -91,12 +93,26 @@ test("A5 (a): an executor LitOpenCode cannot launch fails, and the registered su
   }
 });
 
-test("A5 (a): the single-lane line with a delegating row, missing parts, and a bad courier table each fail", () => {
-  assert.match(checkPlanOrchestration(`${plan(rows)}\n${singleLaneLine}\n`).findings.join("\n"), /write the ## Orchestration section instead/u);
+test("A5 (a): missing parts and a bad courier table each fail", () => {
   const noWatchdog = checkPlanOrchestration(fullPlan({ rest: rest.filter((line) => !/Watchdog|ten minutes/u.test(line)) }));
   assert.match(noWatchdog.findings.join("\n"), /the part ### Watchdog under ## Orchestration/u);
   const courier = rest.map((line) => line === "none" ? "| Row | Question |\n|---|---|\n| 1 | which port? |" : line);
   assert.match(checkPlanOrchestration(fullPlan({ rest: courier })).findings.join("\n"), /the courier table lacks the column\(s\) Where to ask, Answer file, Meanwhile, If no answer/u);
+});
+
+test("R1: a row that only talks about subagents or parallel runs is not a delegation, and the single-lane line always passes", () => {
+  const topics = plan([
+    "## TODOs",
+    "",
+    "- [ ] 1. Fix the subagent recursion guard in src/subagent.ts — Action: edit it; Output: src/subagent.ts; Verification: node --test",
+    "- [ ] 2. Run node --test in parallel with --test-concurrency=4 — Action: run it; Output: log; Verification: exit 0",
+    "  Then check the teammate list and the task tool docs a second agent wrote.",
+    ""
+  ]);
+  assert.deepEqual(checkPlanOrchestration(topics), { ok: true, findings: [], delegates: false });
+  assert.equal(planDelegates(topics), false);
+  assert.deepEqual(checkPlanOrchestration(`${topics}\n${singleLaneLine}\n`).findings, []);
+  assert.equal(checkPlanOrchestration(`${plan([...rows, ...matrix()])}\n${singleLaneLine}\n`).ok, true, "the single-lane line passes even beside a matrix");
 });
 
 test("A5 (a): a fenced example of a delegating row is data, not a declaration", () => {
@@ -117,7 +133,7 @@ test("A5 (b): OpenCode 1 save-plan refuses a delegating plan, names each missing
   await withDir(async (dir) => {
     const hook = createCommandActivationHook(dir);
     const refused = { parts: [] };
-    await hook({ command: "/start-work", sessionID: "ses_o", arguments: `save-plan ${JSON.stringify({ approved: true, slug: "o", markdown: plan(rows) })}` }, refused);
+    await hook({ command: "/start-work", sessionID: "ses_o", arguments: `save-plan ${JSON.stringify({ approved: true, slug: "o", markdown: declared })}` }, refused);
     const text = refused.parts.at(-1).text;
     assert.match(text, /^BLOCKED: the approved plan was not saved\. The plan hands rows to someone besides the main session/u, text);
     assert.match(text, /\n- a "Dependency matrix" table/u);
@@ -136,7 +152,7 @@ test("A5 (b): OpenCode 2 save-plan refuses the same plan with the same findings"
     const fake = createFakeV2Context({ directory: dir, sessions: { ses_root: { id: "ses_root", agent: "lit-plan" } } });
     const cleanup = await setupLitOpenCodeServer(fake.context);
     try {
-      const body = `${findLitOpenCodeCommand("start-work").activationText}\n\nsave-plan ${JSON.stringify({ approved: true, slug: "o", markdown: plan(rows) })}`;
+      const body = `${findLitOpenCodeCommand("start-work").activationText}\n\nsave-plan ${JSON.stringify({ approved: true, slug: "o", markdown: declared })}`;
       const admitted = await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m1", prompt: { text: body }, delivery: "queue" });
       assert.equal(admitted.metadata?.litopencode?.operation, "save-plan");
       const event = await fake.run("session", "context", { sessionID: "ses_root", agent: "lit-plan", model: { providerID: "openai", id: "gpt-test" }, system: [], messages: [], options: {}, tools: {} });
