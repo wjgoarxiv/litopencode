@@ -8,7 +8,7 @@ import { restingFrameFor } from "../src/tui/mission-motion.ts";
 import { lineWidth, paletteFromTheme } from "../src/tui/mission-text.ts";
 import { statusCard } from "../src/tui/mission-band.ts";
 import { hasEarlierWork, readThreadSources } from "../src/tui/mission-source.ts";
-import { pulseText, threadGauge, threadLineCount, threadsOf } from "../src/tui/mission-threads.ts";
+import { pulseText, threadGauge, threadLineCount, threadLines, threadRowCap, threadsOf } from "../src/tui/mission-threads.ts";
 import { workflowStackSchema } from "../src/workflow-stack.ts";
 
 const now = Date.parse("2026-10-26T12:00:00.000Z");
@@ -42,9 +42,9 @@ test("a paused parent keeps its real gauge while the side lane works", () => {
     { kind: "stack", name: "lit-research", status: "working", touchedAt: now - 20_000, startedAt: now - 2 * 60_000 }
   ], now);
   const lines = card(working, { threads: rows }).map(text);
-  assert.match(lines[4], /start-work\s+paused\s+\[▉▉░░░░░░\] 3\/10/u);
+  assert.match(lines[5], /start-work\s+paused\s+\[▉▉░░░░░░\] 3\/10/u);
   assert.equal(threadGauge(3, 10, 8), "[▉▉░░░░░░] 3/10");
-  assert.match(lines[5], /lit-research\s+working\s+2m ░|lit-research\s+working\s+2m [▓▒░]/u);
+  assert.match(lines[4], /lit-research\s+working\s+2m ░|lit-research\s+working\s+2m [▓▒░]/u, "the working lane comes first");
 });
 
 test("six lanes draw four rows and a +2 more line", () => {
@@ -212,7 +212,7 @@ test("a lone other-session row still shows; a lone own lane does not", () => {
   assert.match(lone[3], /┬ 1 lane in parallel/u, "one row is one lane, not `1 lanes`");
 });
 
-test("other sessions sort working, paused, done, then idle; own lanes keep their order above them", () => {
+test("other sessions sort working, paused, done, then idle; own lanes sit above them, working first", () => {
   const rows = threadsOf([
     { kind: "stack", name: "start-work", status: "paused", touchedAt: now - 1000 },
     { kind: "stack", name: "lit-research", status: "working", touchedAt: now - 1000 },
@@ -221,13 +221,37 @@ test("other sessions sort working, paused, done, then idle; own lanes keep their
     sibling("held", "paused"),
     sibling("busy", "working")
   ], now);
-  assert.deepEqual(rows.map((row) => row.name), ["start-work", "lit-research", "busy", "held", "finished", "quiet"]);
+  assert.deepEqual(rows.map((row) => row.name), ["lit-research", "start-work", "busy", "held", "finished", "quiet"]);
 });
 
 test("a finished row lingers for 60 seconds, then leaves", () => {
   const at = (age) => threadsOf([sibling("a", "working"), sibling("done one", "done", { doneAt: now - age })], now).map((row) => row.name);
   assert.deepEqual(at(59_000), ["a", "done one"]);
   assert.deepEqual(at(61_000), ["a"]);
+});
+
+test("B10 (a)(b): with six idle own lanes and one running, the running lane is in the four rows shown and the fork line counts every lane once", () => {
+  const idleLanes = ["one", "two", "three", "four", "five", "six"].map((name) => lane(name, { status: "idle" }));
+  const rows = threadsOf([...idleLanes, lane("the running one")], now);
+  const lines = threadLines(rows, palette, 80, { now, motion: false });
+  const shown = lines.slice(1, 1 + threadRowCap).map(text);
+  assert.ok(shown.some((line) => line.includes("the running one")), shown.join("\n"));
+  assert.equal(rows[0].name, "the running one", "a working lane comes first");
+  assert.equal(text(lines[0]), "┬ 7 lanes in parallel");
+  assert.equal(new Set(rows.map((row) => row.name)).size, 7, "every lane once");
+  assert.equal(text(lines.at(-1)), "└─ +3 more");
+  // The other lanes keep their order behind the working one.
+  assert.deepEqual(rows.slice(1).map((row) => row.name), ["one", "two", "three", "four", "five", "six"]);
+});
+
+test("B10 (c): a running task started more than three assistant messages ago is still a lane; a finished old one is not", () => {
+  const task = (status, description, end) => ({ type: "tool", tool: "task", state: { status, input: { description }, metadata: {}, time: { start: now - 30 * 60_000, ...(end === undefined ? {} : { end }) } } });
+  const state = {
+    ...emptyState({ m1: [task("running", "long review"), task("completed", "old finished", now - 5000)] }),
+    session: { ...emptyState().session, messages: () => ["m1", "m2", "m3", "m4", "m5"].map((id) => ({ id, role: "assistant" })) }
+  };
+  const sources = readThreadSources(state, "ses_self", undefined, now);
+  assert.deepEqual(sources.map((source) => `${source.name}:${source.status}`), ["long review:working"]);
 });
 
 test("a status settled by a liveness record skips the five-minute idle guess", () => {

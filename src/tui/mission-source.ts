@@ -379,8 +379,10 @@ function countsOf(done: number | undefined, total: number | undefined): { readon
 function taskSources(state: MissionStateSource, sessionID: string, now: number): { readonly sources: ThreadSource[]; readonly children: ReadonlySet<string> } {
   const sources: ThreadSource[] = [];
   const children = new Set<string>();
-  const assistants = state.session.messages(sessionID).filter((message) => message.role === "assistant").slice(-recentAssistantMessages);
-  for (const message of assistants) {
+  const assistants = state.session.messages(sessionID).filter((message) => message.role === "assistant");
+  // A finished task counts only in the last few replies; a running one stays a lane however long ago it started.
+  const recentFrom = assistants.length - recentAssistantMessages;
+  for (const [position, message] of assistants.entries()) {
     for (const part of state.part(message.id)) {
       // OpenCode 1 delegates through `task`, OpenCode 2 through `subagent`.
       if (part.type !== "tool" || (part.tool !== "task" && part.tool !== "subagent") || !isRecord(part.state)) continue;
@@ -390,6 +392,7 @@ function taskSources(state: MissionStateSource, sessionID: string, now: number):
       const start = typeof time.start === "number" ? time.start : undefined;
       const end = typeof time.end === "number" ? time.end : undefined;
       if (status !== "running" && status !== "completed" && status !== "error") continue;
+      if (status !== "running" && position < recentFrom) continue;
       if (status !== "running" && (end === undefined || now - end > taskLingerMs)) continue;
       const input = isRecord(toolState.input) ? toolState.input : {};
       const metadata = isRecord(toolState.metadata) ? toolState.metadata : {};

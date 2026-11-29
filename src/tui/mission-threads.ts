@@ -70,14 +70,16 @@ function factsFor(source: ThreadSource, status: ThreadStatus, now: number): stri
 /**
  * The rows for the sources, or undefined when only one lane of the session's own work exists, which the
  * four-row card already shows; one other session is still a row. A source untouched for five minutes reads
- * as idle unless a liveness record settled it, a done lane leaves a minute after it finished, and other
- * sessions follow the session's own lanes, working first, then paused, finished and idle.
+ * as idle unless a liveness record settled it, a done lane leaves a minute after it finished, the session's
+ * own working lanes come before its other lanes, and other sessions follow, working first, then paused,
+ * finished and idle.
  */
 export function threadsOf(sources: readonly ThreadSource[], now: number): ThreadRow[] | undefined {
   const live = sources.filter((source) => !(source.status === "done" && source.doneAt !== undefined && now - source.doneAt > doneLingerMs));
   const statusOf = (source: ThreadSource): ThreadStatus =>
     source.status === "working" && source.settled !== true && source.touchedAt !== undefined && now - source.touchedAt > idleAfterMs ? "idle" : source.status;
-  const own = live.filter((source) => source.kind !== "session");
+  // Working lanes come first, so the four rows shown never hide a running one behind idle ones.
+  const own = live.filter((source) => source.kind !== "session").sort((left, right) => Number(statusOf(left) !== "working") - Number(statusOf(right) !== "working"));
   const others = live.filter((source) => source.kind === "session").sort((left, right) => sessionRank[statusOf(left)] - sessionRank[statusOf(right)]);
   if (others.length === 0 && own.length < 2) return undefined;
   return [...own, ...others].map((source, index) => {
