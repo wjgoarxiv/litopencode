@@ -433,10 +433,14 @@ export function roundPills(line: Line, palette: MissionPalette): Line {
   return out;
 }
 
+/** Brightness steps inside each eighth of the cell being filled, so a six-cell gauge shows every percent. */
+const gaugeShades = 4;
+
 /** A gauge of `cells` filled cells: round-ended where the caps are drawn, square-ended otherwise. */
 export function gauge(ratio: number, cells: number, color: (position: number) => string, palette: MissionPalette): Segment[] {
   const exact = Math.max(0, Math.min(1, ratio)) * cells;
-  const colors = Array.from({ length: cells }, (_, index) => mixHex(gaugeTrack, color(cells <= 1 ? 0 : index / (cells - 1)), Math.round(Math.max(0, Math.min(1, exact - index)) * 8) / 8));
+  const steps = 8 * gaugeShades;
+  const colors = Array.from({ length: cells }, (_, index) => mixHex(gaugeTrack, color(cells <= 1 ? 0 : index / (cells - 1)), Math.round(Math.max(0, Math.min(1, exact - index)) * steps) / steps));
   return palette.round === true && cells > 1 ? roundGauge(colors) : colors.map((bg) => ({ text: " ", fg: bg, bg }));
 }
 

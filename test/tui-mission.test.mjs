@@ -342,6 +342,32 @@ test("a warning cross-fades in 140 ms and slides its row in; the completion mome
   const embersSeen = [300, 400, 500, 600, 700].some((ms) => /[·✦✧˚]/u.test(missionPanel(done, at(ms), palette).rows.map(text).join("\n")));
   assert.ok(embersSeen, "embers rise through empty cells");
 });
+test("A4: the card's context gauge draws a different gauge at every percent from 0 to 100, width and glyphs unchanged (v1 and v2 share the card)", async () => {
+  const { missionCard } = await import("../src/tui/mission-card.ts");
+  const view = buildMissionView({ marks: [{ at: now - 1000, mode: "lit-task" }], todos: [{ content: "a", status: "in_progress" }], sessionStatus: "busy", now });
+  const synthwave = { ...paletteFromTheme({ background: "#0a0a0a", backgroundPanel: "#141414", backgroundElement: "#1e1e1e" }, "dark"), synthwave: true };
+  for (const shape of [synthwave, { ...synthwave, round: true }]) {
+    const drawn = new Map();
+    let glyphs;
+    for (let percent = 0; percent <= 100; percent += 1) {
+      const lines = missionCard({ view, frame: restingFrameFor(view, now), motion: true, figures: { contextPercent: percent, branch: "main", inLane: false }, scene: {}, chips: [{ name: "lit-task", current: true }] }, shape, 80);
+      const bottom = lines.at(-1);
+      const at = bottom.findIndex((segment) => segment.text === `${percent}%`);
+      assert.ok(at > 0, `${percent}%: the number stays on the bottom edge`);
+      const cells = bottom.slice(at + 2, at + 8);
+      assert.equal(cells.length, 6, `${percent}%: six cells`);
+      const shapeOf = cells.map((segment) => segment.text).join("");
+      glyphs ??= shapeOf;
+      assert.equal(shapeOf, glyphs, `${percent}%: the same glyphs`);
+      assert.equal(lineWidth(bottom), lineWidth(lines[0]), `${percent}%: the card keeps its width`);
+      const key = JSON.stringify(cells.map(({ fg, bg }) => [fg, bg]));
+      assert.equal(drawn.has(key), false, `${percent}% draws the same gauge as ${drawn.get(key)}% (${shape.round === true ? "round" : "square"})`);
+      drawn.set(key, percent);
+    }
+    assert.equal(drawn.size, 101);
+  }
+});
+
 test("theme colours arrive as RGBA objects and become hex; missing tokens fall back", () => {
   assert.equal(colorToHex({ toInts: () => [255, 45, 149, 255] }, "#000000"), "#ff2d95");
   assert.equal(colorToHex({ r: 0, g: 0.5, b: 1 }, "#000000"), "#0080ff");
