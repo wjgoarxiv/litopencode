@@ -578,8 +578,13 @@ function gitSubcommand(words: readonly Word[]): { readonly sub: string | undefin
   let offset = 1;
   let global = false;
   while (offset < words.length && words[offset].text.startsWith("-")) {
+    // `-C <dir>` only moves where git runs; the subcommand still decides whether the call is local.
+    if (words[offset].text === "-C") {
+      offset += 2;
+      continue;
+    }
     global = true;
-    if (words[offset].text === "-C" || words[offset].text === "-c") offset += 2;
+    if (words[offset].text === "-c") offset += 2;
     else offset += 1;
   }
   return { sub: words[offset]?.text, global };
@@ -676,6 +681,112 @@ function sedReadOnly(args: readonly Word[]): boolean {
   return scripts.every((script) => script.split(/[;\n]/u).every((command) => sedCommand.test(command.trim())));
 }
 
+// `git grep`: an allowlist of flags (no -O/--open-files-in-pager, -f, --no-index or --textconv), every flag before
+// the first operand as git itself parses them, a pattern before any `--`, and revisions and paths without `:` magic.
+const gitGrepShort = /^-[nilLcwvEFGPhHIqoz]+$/u;
+const gitGrepLong = new Set([
+  "--line-number", "--ignore-case", "--files-with-matches", "--files-without-match", "--count", "--word-regexp", "--invert-match",
+  "--extended-regexp", "--fixed-strings", "--basic-regexp", "--perl-regexp", "--cached", "--heading", "--break", "--full-name",
+  "--column", "--only-matching", "--quiet", "--no-color", "--null", "--all-match", "--and", "--or", "--not"
+]);
+const gitOperand = /^[\w./@^~:+-]+$/u;
+
+function gitGrepReadOnly(args: readonly Word[], gitCwd: string, ctx: ShellContext): boolean {
+  let pattern = false;
+  let afterDashes = false;
+  const operands: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const text = args[index].text;
+    if (!afterDashes && text === "--") {
+      afterDashes = true;
+      continue;
+    }
+    if (!afterDashes && text.startsWith("-") && text !== "-") {
+      if (operands.length > 0) return false;
+      if (text === "-e") {
+        if (args[index + 1] === undefined) return false;
+        pattern = true;
+        index += 1;
+        continue;
+      }
+      if (/^-[ABC]$/u.test(text)) {
+        if (!/^\d+$/u.test(args[index + 1]?.text ?? "")) return false;
+        index += 1;
+        continue;
+      }
+      if (/^-[ABC]\d+$/u.test(text) || /^--(?:after-context|before-context|context|max-depth)=\d+$/u.test(text)) continue;
+      if (gitGrepShort.test(text) || gitGrepLong.has(text)) continue;
+      return false;
+    }
+    if (!pattern && !afterDashes && operands.length === 0) {
+      pattern = true;
+      operands.push("");
+      continue;
+    }
+    if (!pattern) return false;
+    operands.push(text);
+  }
+  if (!pattern) return false;
+  return operands.filter((text) => text !== "").every((text) => {
+    if (text.startsWith(":") || text.startsWith("-") || !gitOperand.test(text)) return false;
+    const file = text.includes(":") ? text.slice(text.lastIndexOf(":") + 1) : text;
+    if (file === "") return true;
+    return grantCovers(ctx, resolveTarget(gitCwd, file).real, "read");
+  });
+}
+
+// gh: GitHub reads only. No method, field, input, header, host, URL, template, web or comments flag exists here, so
+// every call is a GET; `gh api` takes one `repos/OWNER/REPO/...` endpoint without `.` or `..` segments.
+const jqUnsafe = /\$ENV|(?<![A-Za-z0-9_$])env(?![A-Za-z0-9_])|input_filename|\$__prog|\$__loc__|(?:^|[^A-Za-z0-9_$])(?:import|include)(?![A-Za-z0-9_])/u;
+const jqSafe = (value: string): boolean => !jqUnsafe.test(value);
+const matches = (pattern: RegExp) => (value: string): boolean => pattern.test(value);
+const ghRepo = matches(/^[\w.-]+\/[\w.-]+$/u);
+const ghFields = matches(/^[A-Za-z]+(?:,[A-Za-z]+)*$/u);
+const ghEndpoint = /^repos\/[\w.-]+\/[\w.-]+(?:\/[\w.@:+~,-]+)*(?:\?[\w.@:+~,=&%-]*)?$/u;
+type GhSpec = { readonly values: Readonly<Record<string, (value: string) => boolean>>; readonly bare: readonly string[]; readonly operand: (value: string | undefined) => boolean };
+const ghJson = { "-R": ghRepo, "--repo": ghRepo, "--json": ghFields, "-q": jqSafe, "--jq": jqSafe };
+const ghSpecs: Readonly<Record<string, GhSpec>> = {
+  api: {
+    values: { "-q": jqSafe, "--jq": jqSafe },
+    bare: [],
+    operand: (value) => value !== undefined && value.length <= 300 && ghEndpoint.test(value) && !value.split("?")[0].split("/").some((part) => part === "." || part === "..")
+  },
+  "pr list": {
+    values: { ...ghJson, "-s": matches(/^(?:open|closed|merged|all)$/u), "--state": matches(/^(?:open|closed|merged|all)$/u), "-L": matches(/^\d+$/u), "--limit": matches(/^\d+$/u) },
+    bare: [],
+    operand: (value) => value === undefined
+  },
+  "pr view": { values: ghJson, bare: [], operand: (value) => value === undefined || /^(?:\d+|[A-Za-z0-9_][\w./-]*)$/u.test(value) },
+  "run view": { values: ghJson, bare: ["--log", "--log-failed"], operand: (value) => value === undefined || /^\d+$/u.test(value) }
+};
+
+function ghReadOnly(args: readonly Word[]): boolean {
+  const key = args[0]?.text === "api" ? "api" : `${args[0]?.text ?? ""} ${args[1]?.text ?? ""}`;
+  const spec = Object.hasOwn(ghSpecs, key) ? ghSpecs[key] : undefined;
+  if (spec === undefined) return false;
+  const operands: string[] = [];
+  const rest = args.slice(key === "api" ? 1 : 2);
+  for (let index = 0; index < rest.length; index += 1) {
+    const text = rest[index].text;
+    if (!text.startsWith("-")) {
+      operands.push(text);
+      continue;
+    }
+    const equals = text.indexOf("=");
+    if (text.startsWith("--") && equals > 0) {
+      const check = spec.values[text.slice(0, equals)];
+      if (check === undefined || !Object.hasOwn(spec.values, text.slice(0, equals)) || !check(text.slice(equals + 1))) return false;
+      continue;
+    }
+    if (spec.bare.includes(text)) continue;
+    if (!Object.hasOwn(spec.values, text)) return false;
+    const value = rest[index + 1]?.text;
+    if (value === undefined || !spec.values[text](value)) return false;
+    index += 1;
+  }
+  return operands.length <= 1 && spec.operand(operands[0]);
+}
+
 function readerAllowed(part: readonly Word[], cwd: string, ctx: ShellContext): boolean {
   const verb = part[0].text;
   const args = part.slice(1);
@@ -692,6 +803,7 @@ function readerAllowed(part: readonly Word[], cwd: string, ctx: ShellContext): b
     if (sub === "branch") return tail.every((text) => gitBranchListing.has(text)) && grantCovers(ctx, gitCwd, "read");
     if (sub === "remote") return localRemoteForm(tail) && grantCovers(ctx, gitCwd, "read");
     if (sub === "rev-parse") return tail.every((text) => /^(?:--(?:show-toplevel|show-prefix|abbrev-ref|short|verify|is-inside-work-tree|git-dir|absolute-git-dir)|-q|HEAD|@)$/u.test(text)) && grantCovers(ctx, gitCwd, "read");
+    if (sub === "grep") return grantCovers(ctx, gitCwd, "read") && gitGrepReadOnly(rest.slice(2), gitCwd, ctx);
     if (sub === undefined || !gitReaders.has(sub)) return false;
     if (rest.slice(2).some((word) => /^--(?:output|ext-diff|textconv|exec|upload-pack|config)/u.test(word.text) || word.text === "-c")) return false;
     if (!grantCovers(ctx, gitCwd, "read")) return false;
@@ -700,6 +812,7 @@ function readerAllowed(part: readonly Word[], cwd: string, ctx: ShellContext): b
   // These only print; the lexer has already refused any redirect.
   if (verb === "pwd") return args.every((word) => word.text === "-P" || word.text === "-L") && grantCovers(ctx, cwd, "read");
   if (verb === "echo" || verb === "printf") return grantCovers(ctx, cwd, "read");
+  if (verb === "gh") return ghReadOnly(args) && grantCovers(ctx, cwd, "read");
   if (!readers.has(verb)) return false;
   if (verb === "sed" && !sedReadOnly(args)) return false;
   if (verb === "uniq" && args.filter((word) => !word.text.startsWith("-") || word.text === "-").length > 1) return false;
@@ -1030,6 +1143,19 @@ function outwardText(command: string, ctx: ShellContext): boolean {
   return false;
 }
 
+const outsideReadHint = "it reads outside the run's read grants, so it was not run and was not stored; read inside the project or a granted folder instead";
+
+function readsOnlyOutsideGrants(segments: readonly Segment[], ctx: ShellContext): boolean {
+  const wide: ShellContext = { ...ctx, grants: [...ctx.grants, { action: "read", root: path.parse(ctx.cwd).root }] };
+  let cwd = ctx.cwd;
+  for (const segment of segments) {
+    const result = classifySegment(segment, cwd, wide);
+    if (result.kind === "cd") cwd = result.cwd;
+    else if (result.kind !== "allow") return false;
+  }
+  return true;
+}
+
 export function classifyShellCommand(command: string, ctx: ShellContext): ShellVerdict {
   if (typeof command !== "string" || command.trim() === "") return parked("X", "an empty command", false, "an empty step");
   const refused = protectedReason(command, ctx.cwd, ctx);
@@ -1096,6 +1222,9 @@ export function classifyShellCommand(command: string, ctx: ShellContext): ShellV
     }
   }
   if (allAllowed) return { kind: "allow", reason: "every step is a reader, the Done-when check, a granted script or a charter commit" };
+  // A read that would run with a read grant over the whole disk is a read outside the grants: a stored read is
+  // useless (a replay runs in the user's shell, where the model never sees it), so it is refused with a hint.
+  if (readsOnlyOutsideGrants(segments, ctx)) return { kind: "refuse", reason: outsideReadHint };
   if (allLocal) return parked("B", "local and undoable inside the project", false);
   return parked("X", reason === "" ? "not on the tier-B list" : reason, outward);
 }

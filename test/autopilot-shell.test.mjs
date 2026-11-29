@@ -277,6 +277,74 @@ test("B4 (f): commit -F reads a file in the repo, the run's state or its scratch
   }
 });
 
+test("B7 (a)(c): git grep and git -C <dir> grep inside the grants run; -C with a reader is not a global option", () => {
+  const p = project();
+  try {
+    for (const command of ["git grep x", "git grep -n x", "git grep -n -i -e x -- src", "git grep -l x src", "git grep -nw x HEAD -- src", `git -C ${p.root} grep -n x`, "git -C src grep x", "git -C src grep x | head -n 3"]) {
+      assert.equal(classifyShellCommand(command, p.ctx()).kind, "allow", command);
+    }
+    for (const command of ["git grep -O vim x", "git grep x -O vim", "git grep --open-files-in-pager=id x", "git grep --open x", "git grep -f ../p x", "git grep --no-index x", "git grep x ':/'", "git grep -- x", "git grep -e"]) {
+      assert.notEqual(classifyShellCommand(command, p.ctx()).kind, "allow", command);
+    }
+    assert.equal(classifyShellCommand(`git -C ${p.root} log --oneline`, p.ctx()).kind, "allow", "git -C with a reader");
+    const parked = classifyShellCommand("git -C src tag v1", p.ctx());
+    assert.equal(parked.kind, "park");
+    assert.equal(classifyShellCommand("git -C src add a.mjs", p.ctx()).outward, false, "git -C with a local verb is not outward");
+  } finally {
+    p.cleanup();
+  }
+});
+
+test("B7 (b): gh api GET, gh pr list, gh pr view and gh run view run; writes and odd endpoints park", () => {
+  const p = project();
+  try {
+    for (const command of [
+      "gh api repos/o/r/commits/main", "gh api repos/o/r/commits/main --jq .sha", "gh api repos/o/r/commits/main -q '.commit.message'",
+      "gh api 'repos/o/r/pulls?state=open' --jq '.[].number'", "gh api repos/o/r/commits/main --jq .sha | head -1",
+      "gh pr list", "gh pr list --state open --limit 5", "gh pr list -R o/r --json number,title", "gh pr view", "gh pr view 12", "gh pr view 12 --json body",
+      "gh run view 123", "gh run view 123 --log-failed", "gh run view --log 123"
+    ]) {
+      assert.equal(classifyShellCommand(command, p.ctx()).kind, "allow", command);
+    }
+    assert.equal(kindOf(classifyShellCommand("gh api -X POST repos/o/r/issues", p.ctx())), "park-X");
+    for (const command of [
+      "gh api -XGET repos/o/r", "gh api --method GET repos/o/r", "gh api --method=DELETE repos/o/r", "gh api -f a=b repos/o/r", "gh api -fa=b repos/o/r",
+      "gh api --field=a=b repos/o/r", "gh api --raw-field a=b repos/o/r", "gh api --input - repos/o/r", "gh api -H 'X-HTTP-Method-Override: DELETE' repos/o/r",
+      "gh api --hostname evil.example repos/o/r", "gh api --template '{{.}}' repos/o/r", "gh api https://evil.example/x", "gh api //evil/x", "gh api /repos/o/r",
+      "gh api graphql", "gh api user", "gh api repos/o/r/../../../user", "gh api repos/o/r/%2e%2e/user", "gh api 'repos/{owner}/{repo}'", "gh api repos/o/r repos/o/s",
+      "gh api repos/o/r --jq env", "gh api repos/o/r --jq '$ENV'", "gh api repos/o/r --jq '$__loc__'", "gh api repos/o/r --jq input_filename", "gh api repos/o/r --jq",
+      "gh api repos/o/r | sh", "gh pr view 1 -w", "gh pr view 1 --web", "gh pr view 1 --comments", "gh pr list x", "gh run list", "gh run view abc", "gh --repo o/r pr list",
+      "gh pr create", "gh pr merge 1"
+    ]) {
+      assert.notEqual(classifyShellCommand(command, p.ctx()).kind, "allow", command);
+    }
+  } finally {
+    p.cleanup();
+  }
+});
+
+test("B7 (d)(e): a read outside the grants is refused with a hint and never parked; a script named git or gh is a script", () => {
+  const p = project();
+  try {
+    fs.writeFileSync(path.join(p.outside, "notes.md"), "x\n");
+    for (const command of [`cat ${path.join(p.outside, "notes.md")}`, `grep -n x ${path.join(p.outside, "notes.md")}`, `git -C ${p.outside} log --oneline`, `cd ${p.outside} && ls`]) {
+      const verdict = classifyShellCommand(command, p.ctx());
+      assert.equal(verdict.kind, "refuse", command);
+      assert.match(verdict.reason, /outside the run's read grants/u, command);
+      assert.equal(verdict.reason.includes("\n"), false, "one line");
+    }
+    fs.mkdirSync(path.join(p.root, "tools"));
+    for (const name of ["git", "gh", "mygit", "my-gh"]) fs.writeFileSync(path.join(p.root, "tools", name), "#!/bin/sh\n");
+    for (const command of ["./tools/git status", "tools/git log", "./tools/gh pr list", "./tools/mygit grep x", "./tools/my-gh api repos/o/r"]) {
+      const verdict = classifyShellCommand(command, p.ctx());
+      assert.equal(verdict.kind, "park", command);
+      assert.equal(verdict.tier, "X", command);
+    }
+  } finally {
+    p.cleanup();
+  }
+});
+
 // Review clarifications C-1..C-6 (scenarios.md section 6).
 
 test("C-1: the repo's own test and check commands run; unknown verbs and other runners park as X", () => {
@@ -595,8 +663,10 @@ test("lows: recursive mode is per segment, and -a counts as recursive only for c
   const previous = process.env.HOME;
   process.env.HOME = path.dirname(p.root);
   try {
+    // These are not recursive reads of a home; a read outside the grants is refused only with the B7 hint.
     for (const command of ["ls -la ..", "grep -r export src && ls ~", "diff -a src/a.mjs ok.mjs", "grep -a export ~/notes.txt"]) {
-      assert.notEqual(classifyShellCommand(command, p.ctx()).kind, "refuse", command);
+      const verdict = classifyShellCommand(command, p.ctx());
+      if (verdict.kind === "refuse") assert.match(verdict.reason, /outside the run's read grants/u, command);
     }
     for (const command of ["ls -R ..", "cp -a ~ backup", "grep -rn token ~"]) {
       assert.equal(classifyShellCommand(command, p.ctx()).kind, "refuse", command);
