@@ -38,9 +38,11 @@ test("B5: a moved skill counts as loaded only when the loaded text is not the po
 });
 
 test("no nudge during a start-work run, on a turn that ended on a question, or when every skill is accounted for", () => {
+  const running = createSkillPlanCheck();
+  running.plan("s", ["lit-docx"]);
+  assert.equal(running.turnEnd("s", { runActive: true }), undefined);
   const check = createSkillPlanCheck();
   check.plan("s", ["lit-docx"]);
-  assert.equal(check.turnEnd("s", { runActive: true }), undefined);
   check.text("s", "Should the report be in Korean or English?");
   assert.equal(check.turnEnd("s", { runActive: false }), undefined, "a question waits for the answer");
   check.text("s", "Here is the report.");
@@ -50,6 +52,15 @@ test("no nudge during a start-work run, on a turn that ended on a question, or w
   done.text("s", "SKIP lit-docx: the user wants Markdown");
   assert.equal(done.turnEnd("s", { runActive: false }), undefined);
   assert.equal(done.turnEnd("other", { runActive: false }), undefined, "no plan, no check");
+});
+
+test("R4: a turn that ends with a start-work run active drops the earlier plan, so the run's own finish gets no stale reminder", () => {
+  const check = createSkillPlanCheck();
+  check.plan("s", ["lit-docx"]);
+  check.text("s", "Approve plan and start work? (yes / no)");
+  assert.equal(check.turnEnd("s", { runActive: true }), undefined, "the turn the user's yes started the run");
+  check.text("s", "Every row is done.");
+  assert.equal(check.turnEnd("s", { runActive: false }), undefined, "the run finished; the plan from before it is gone");
 });
 
 // v1 reachability: the registered plugin hooks, not the module alone.

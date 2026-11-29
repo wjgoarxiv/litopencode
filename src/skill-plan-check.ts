@@ -3,7 +3,8 @@
 // plan per session, records each `skill` tool load (OpenCode 1 `tool.execute.after`, OpenCode 2
 // `execute.after`) and the turn's reply text (SKIP lines, and whether it ended on a question), and at turn end
 // (OpenCode 1 `session.idle`, OpenCode 2 `experimental.idle`) returns one plain continuation naming each planned
-// skill that is still missing. It fires once per plan, never during a start-work run and never after a turn
+// skill that is still missing. It fires once per plan, never during a start-work run (a turn that ends with a
+// run active drops the plan) and never after a turn
 // that waits on the user (a reply ending on a question, or an open plan or goal approval question, whose answer
 // list ends the reply instead); then the plan carries over to the user's answer. A turn the user stopped drops
 // the plan (server.ts, v2/server.ts). The caller sends the text through
@@ -79,7 +80,13 @@ export function createSkillPlanCheck() {
   /** The reminder to send at this turn end, or undefined. */
   function turnEnd(sessionID: string, context: { readonly runActive: boolean; readonly waitingOnUser?: boolean }): string | undefined {
     const state = plans.get(sessionID);
-    if (state === undefined || state.nudged || context.runActive) return undefined;
+    if (state === undefined || state.nudged) return undefined;
+    // A start-work run took the turn over (the user's yes attaches it outside any lit activation): the plan
+    // from before the run is stale, and keeping it would fire on the idle where the run completes.
+    if (context.runActive) {
+      plans.delete(sessionID);
+      return undefined;
+    }
     const missing = state.required.filter((id) => !state.done.has(id));
     if (missing.length === 0) {
       plans.delete(sessionID);
