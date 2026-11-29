@@ -9,6 +9,7 @@ import { suggestionNote } from "../suggestion-tier.ts";
 import { createSkillPlanCheck } from "../skill-plan-check.ts";
 import { loadConfig } from "../config.ts";
 import { createDeliverableHedgeGuard } from "../deliverable-hedge-guard.ts";
+import { liveConsent } from "../goal-pipeline.ts";
 import { createLogger } from "../logger.ts";
 import { defaultOpenCodeConfigRoot } from "../state.ts";
 import { applyLitAgents, createSessionModelRoute, enforcePlanningOnly, planLitAgents, registerOpenAiProviderModels } from "./agents.ts";
@@ -53,7 +54,7 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
       runActive = (await autopilot.autopilot.ownerOf()) !== undefined;
     } catch { // no-excuse-ok: catch -- an unreadable run counts as a live one, so no reminder interrupts it.
     }
-    const reminder = skillCheck.turnEnd(sessionID, { runActive });
+    const reminder = skillCheck.turnEnd(sessionID, { runActive, waitingOnUser: liveConsent(root, sessionID) !== undefined });
     if (reminder === undefined) return;
     autopilot.markSent(reminder);
     try {

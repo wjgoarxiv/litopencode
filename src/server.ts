@@ -1,4 +1,4 @@
-import { advisoryGoalCheck, advisoryLoopGoalCheck } from "./goal-pipeline.ts";
+import { advisoryGoalCheck, advisoryLoopGoalCheck, liveConsent } from "./goal-pipeline.ts";
 import type { Hooks, PluginInput } from "@opencode-ai/plugin";
 import { fileURLToPath } from "node:url";
 import { createChatMessageActivationHook, showActivationToast } from "./activation.ts";
@@ -126,7 +126,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         runActive = (await autopilot.autopilot.ownerOf()) !== undefined;
       } catch { // no-excuse-ok: catch -- an unreadable run counts as a live one, so no reminder interrupts it.
       }
-      const reminder = skillCheck.turnEnd(sessionID, { runActive });
+      const reminder = skillCheck.turnEnd(sessionID, { runActive, waitingOnUser: liveConsent(root, sessionID) !== undefined });
       if (reminder === undefined || input?.client === undefined) return;
       autopilot.markSent(reminder);
       try {

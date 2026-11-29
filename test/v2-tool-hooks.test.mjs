@@ -116,6 +116,19 @@ test("R2 v2: no nudge after the user interrupts the turn (session.execution.inte
   });
 });
 
+test("R3 v2: no nudge while the plan approval question is open, though the reply ends on its answer list", async () => {
+  await withHooks(async (dir, fake) => {
+    await installReceipts(dir);
+    await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m1", prompt: { text: deckPrompt }, delivery: "queue" });
+    const { proposeGoal } = await import("../src/goal-pipeline.ts");
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: "# p\n\n## TODOs\n\n- [ ] 1. a\n", sessionID: "ses_root" });
+    fake.emit({ type: "session.text.ended", data: { sessionID: "ses_root", assistantMessageID: "a1", text: "Approve plan and start work? (yes / yes goal / no)\nType the words alone." } });
+    await settle(20);
+    await fake.run("session", "experimental.idle", { sessionID: "ses_root" });
+    assert.equal(nudgesOf(fake).length, 0);
+  });
+});
+
 test("v2: no nudge once every planned skill is loaded or skipped", async () => {
   await withHooks(async (dir, fake) => {
     await installReceipts(dir);

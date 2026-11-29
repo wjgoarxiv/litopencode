@@ -139,6 +139,17 @@ test("R2 v1: no nudge after the user interrupts the turn (session.error MessageA
   });
 });
 
+test("R3 v1: no nudge while the plan approval question is open, though the reply ends on its answer list", async () => {
+  await withPlugin(async ({ dir, send, reply, idle, nudges }) => {
+    await send(deckPrompt);
+    const { proposeGoal } = await import("../src/goal-pipeline.ts");
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: "# p\n\n## TODOs\n\n- [ ] 1. a\n", sessionID: "ses_owner" });
+    await reply("Approve plan and start work? (yes / yes goal / no)\nType the words alone.");
+    await idle();
+    assert.equal(nudges().length, 0, "the open question waits on the user");
+  });
+});
+
 test("v1: no nudge during a start-work run", async () => {
   await withPlugin(async ({ dir, send, reply, idle, nudges }) => {
     await fs.mkdir(path.join(dir, "plans"));

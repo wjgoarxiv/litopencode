@@ -4,7 +4,9 @@
 // `execute.after`) and the turn's reply text (SKIP lines, and whether it ended on a question), and at turn end
 // (OpenCode 1 `session.idle`, OpenCode 2 `experimental.idle`) returns one plain continuation naming each planned
 // skill that is still missing. It fires once per plan, never during a start-work run and never after a turn
-// that ended on a question; then the plan carries over to the user's answer. The caller sends the text through
+// that waits on the user (a reply ending on a question, or an open plan or goal approval question, whose answer
+// list ends the reply instead); then the plan carries over to the user's answer. A turn the user stopped drops
+// the plan (server.ts, v2/server.ts). The caller sends the text through
 // the start-work driver's own-text marker, so the reminder routes nothing when it comes back as a prompt.
 //
 // A moved skill counts only when the loaded text is the installed collection copy. Its LitOpenCode pointer
@@ -75,7 +77,7 @@ export function createSkillPlanCheck() {
   }
 
   /** The reminder to send at this turn end, or undefined. */
-  function turnEnd(sessionID: string, context: { readonly runActive: boolean }): string | undefined {
+  function turnEnd(sessionID: string, context: { readonly runActive: boolean; readonly waitingOnUser?: boolean }): string | undefined {
     const state = plans.get(sessionID);
     if (state === undefined || state.nudged || context.runActive) return undefined;
     const missing = state.required.filter((id) => !state.done.has(id));
@@ -83,7 +85,7 @@ export function createSkillPlanCheck() {
       plans.delete(sessionID);
       return undefined;
     }
-    if (endsOnQuestion(state.lastText)) return undefined;
+    if (context.waitingOnUser === true || endsOnQuestion(state.lastText)) return undefined;
     state.nudged = true;
     return reminderText(missing);
   }
