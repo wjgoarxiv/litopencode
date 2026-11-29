@@ -98,6 +98,8 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     },
     onText: skillCheck.text,
     onIdle: async (sessionID, interrupted) => {
+      // The user stopped the turn: the skill plan's reminder would answer that stop, so the plan is dropped.
+      if (interrupted) skillCheck.forget(sessionID);
       if (interrupted) await brainstormRun.interrupt(sessionID);
       await brainstormRun.idle(sessionID);
       // An interrupted turn is the user stopping the run; the driver waits for their next prompt.

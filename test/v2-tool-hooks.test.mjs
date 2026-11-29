@@ -104,6 +104,18 @@ test("v2: execute.after records skill loads and experimental.idle sends one nudg
   });
 });
 
+test("R2 v2: no nudge after the user interrupts the turn (session.execution.interrupted, then experimental.idle)", async () => {
+  await withHooks(async (dir, fake) => {
+    await installReceipts(dir);
+    await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m1", prompt: { text: deckPrompt }, delivery: "queue" });
+    fake.emit({ type: "session.text.ended", data: { sessionID: "ses_root", assistantMessageID: "a1", text: "Working on the deck." } });
+    fake.emit({ type: "session.execution.interrupted", data: { sessionID: "ses_root" } });
+    await settle(20);
+    await fake.run("session", "experimental.idle", { sessionID: "ses_root" });
+    assert.equal(nudgesOf(fake).length, 0);
+  });
+});
+
 test("v2: no nudge once every planned skill is loaded or skipped", async () => {
   await withHooks(async (dir, fake) => {
     await installReceipts(dir);

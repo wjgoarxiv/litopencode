@@ -86,7 +86,7 @@ async function withPlugin(fn) {
   const idle = () => hooks.event({ event: { type: "session.idle", properties: { sessionID } } });
   const nudges = () => prompts.filter((sent) => sent.body.parts[0].text.startsWith(skillPlanCheckMarker));
   try {
-    await fn({ dir, send, skill, reply, idle, nudges, prompts });
+    await fn({ dir, send, skill, reply, idle, nudges, prompts, hooks });
   } finally {
     await hooks.dispose();
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME;
@@ -126,6 +126,16 @@ test("v1: no nudge once every planned skill is loaded or skipped, and none when 
     await reply("SKIP lit-crucible: small\nDone.");
     await idle();
     assert.equal(nudges().length, 0);
+  });
+});
+
+test("R2 v1: no nudge after the user interrupts the turn (session.error MessageAbortedError, then session.idle)", async () => {
+  await withPlugin(async ({ send, reply, idle, nudges, hooks }) => {
+    await send(deckPrompt);
+    await reply("Working on the deck.");
+    await hooks.event({ event: { type: "session.error", properties: { sessionID: "ses_owner", error: { name: "MessageAbortedError", data: { message: "aborted" } } } } });
+    await idle();
+    assert.equal(nudges().length, 0, "the user stopped the turn; no reminder answers that");
   });
 });
 

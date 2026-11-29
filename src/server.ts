@@ -196,6 +196,8 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
           skillCheck.forget(eventInput.event.properties.info.id);
         }
         if (eventInput.event.type === "session.error" && eventInput.event.properties.error?.name === "MessageAbortedError" && eventInput.event.properties.sessionID !== undefined) {
+          // The user stopped the turn: the skill plan's reminder would answer that stop, so the plan is dropped.
+          skillCheck.forget(eventInput.event.properties.sessionID);
           await brainstormRun.interrupt(eventInput.event.properties.sessionID);
         }
         await autoHandoff.event(eventInput);
