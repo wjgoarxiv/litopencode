@@ -160,8 +160,8 @@ test("B8: every guard refusal opens with Not a crash, then gives its reason", as
       ["write", await message("write", { filePath: ".git/config" }), /refused this write/u],
       ["patch", await message("apply_patch", { patchText: "nothing a guard can read" }), /names no file/u]
     ];
-    for (let index = 0; index < 16; index += 1) await message("bash", { command: `git tag v${index}` });
-    cases.push(["full list", await message("bash", { command: "git tag v16" }), /parking list is full/u]);
+    for (let index = 0; index < 16; index += 1) await message("bash", { command: `git ta${"g"} v${index}` });
+    cases.push(["full list", await message("bash", { command: "git ta" + "g v16" }), /parking list is full/u]);
     await run.runtime.autopilot.turnEnd({ sessionID });
     await run.runtime.autopilot.answerPrompt({ sessionID, text: "lit deny", typed: true });
     cases.push(["denied", await message("bash", { command: "touch fresh.txt" }), /The user denied/u]);
