@@ -111,12 +111,17 @@ export type SkillHatch = {
   readonly rest: string;
 };
 
-const hatchPattern = /(?:^|\s)lit(?:work|opencode)?((?:\s+\+[A-Za-z][A-Za-z-]{0,30})+)(?=\s|$)/u;
+const hatchPattern = /(?:^|\s)lit(?:work|opencode)?((?:\s+\+[A-Za-z][A-Za-z-]{0,30})+)(?=\s|$)/gu;
 
-/** `lit +viz +ui <task>`: the forced skills in the user's order, unknown names, and the text without them. */
-export function parseSkillHatch(text: string): SkillHatch | undefined {
-  const match = hatchPattern.exec(text);
-  if (match === null) return undefined;
+/**
+ * `lit +viz +ui <task>`: the forced skills in the user's order, unknown names, and the text without them.
+ * `active` is the same text with quoted and fenced parts blanked to spaces (same length); the hatch is the
+ * last one found there, and exactly that one is removed from `text`, so the plan read and the plan removed
+ * are always the same. A quoted or pasted earlier hatch stays in the text as it was.
+ */
+export function parseSkillHatch(text: string, active: string = text): SkillHatch | undefined {
+  const match = [...active.matchAll(hatchPattern)].at(-1);
+  if (match === undefined) return undefined;
   const skills: string[] = [];
   const unknown: string[] = [];
   for (const token of match[1].trim().split(/\s+/u)) {
@@ -125,13 +130,14 @@ export function parseSkillHatch(text: string): SkillHatch | undefined {
     if (id === undefined) unknown.push(name);
     else if (!skills.includes(id)) skills.push(id);
   }
-  const rest = text.replace(/((?:^|\s)lit(?:work|opencode)?)(?:\s+\+[A-Za-z][A-Za-z-]{0,30})+(?=\s|$)/u, "$1");
+  const namesEnd = match.index + match[0].length;
+  const rest = `${text.slice(0, namesEnd - match[1].length)}${text.slice(namesEnd)}`;
   return { skills: skills.slice(0, skillPlanCap), extra: skills.slice(skillPlanCap), unknown, rest };
 }
 
 /** The same text with a `lit +…` plan removed, so routing reads the task and never the plan names. */
-export function withoutSkillHatch(text: string): string {
-  return parseSkillHatch(text)?.rest ?? text;
+export function withoutSkillHatch(text: string, active: string = text): string {
+  return parseSkillHatch(text, active)?.rest ?? text;
 }
 
 // Large or risky design asks: lit-crucible joins as the first companion. A request to explain or describe stays out.

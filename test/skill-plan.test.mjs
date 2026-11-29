@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { detectChatActivationMode, skillPlanCompanions, skillPlanForPrompt } from "../src/activation-routing.ts";
+import { detectChatActivationMode, skillHatchRouteText, skillPlanCompanions, skillPlanForPrompt } from "../src/activation-routing.ts";
 import { createChatMessageActivationHook } from "../src/activation.ts";
 import { buildSkillPlan, installedExtensionSkills, parseSkillHatch, skillPlanCap } from "../src/skill-plan.ts";
 
@@ -84,6 +84,31 @@ test("lit +viz +ui forces exactly that plan and routes the task without the plan
   assert.match(block, /keep it exactly, add nothing and drop nothing/u);
   assert.match(block, /Ignored unknown plan names: \+nope/u);
   assert.doesNotMatch(block, /Catalog/u);
+});
+
+test("B3: a quoted or relayed lit + hatch ahead of the user's own is kept as text; the user's hatch is read and removed", () => {
+  for (const text of [
+    "> lit +viz chart the old run\nlit +ui fix the settings page",
+    "He wrote “use lit +viz here”, but lit +ui fix the settings page"
+  ]) {
+    const routed = skillHatchRouteText(text);
+    assert.doesNotMatch(routed, /\+ui/u, text);
+    assert.match(routed, /lit \+viz/u, `the quoted part stays: ${text}`);
+    const block = plan(text);
+    assert.ok(block, text);
+    assert.match(block, /Skill plan: 1 [^\n]*→ 2 frontend-ui-ux/u, text);
+    assert.doesNotMatch(block, /lit-scientific-visualization/u, text);
+  }
+});
+
+test("B3: an unquoted pasted lit + hatch before the user's own: the user's last hatch wins", () => {
+  const text = "pasted from the issue: lit +viz chart it\nmine: lit +ui fix the settings page";
+  const routed = skillHatchRouteText(text);
+  assert.doesNotMatch(routed, /\+ui/u);
+  const block = plan(text);
+  assert.ok(block);
+  assert.match(block, /→ 2 frontend-ui-ux/u);
+  assert.doesNotMatch(block, /lit-scientific-visualization/u);
 });
 
 test("a read-only primary never gains a companion that writes", () => {

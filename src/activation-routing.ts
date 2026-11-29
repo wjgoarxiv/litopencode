@@ -5,7 +5,7 @@ import {
 } from "./activation-managed-prompts.ts";
 import { litLoopPromptInjection, litPlanPromptInjection, litTaskPromptInjection } from "./activation-primary-prompts.ts";
 import { interfaceWorkHandoff } from "./interface-handoff.ts";
-import { buildSkillPlan, parseSkillHatch, skillPlanContext, withoutSkillHatch } from "./skill-plan.ts";
+import { buildSkillPlan, parseSkillHatch, skillPlanContext, withoutSkillHatch, type SkillHatch } from "./skill-plan.ts";
 import { movedSkillRouteContext, type MovedSkillId } from "./moved-skills.ts";
 import {
   detectWorkflowFamilyChatMode,
@@ -231,10 +231,19 @@ export function skillPlanPrimary(mode: ChatActivationMode): string {
   return companionModeIds[mode] ?? mode;
 }
 
+/** The text routing reads: the prompt without the user's own `lit +…` plan; a quoted or relayed one stays. */
+export function skillHatchRouteText(text: string): string {
+  return withoutSkillHatch(text, blankedInactiveContent(text));
+}
+
+function userSkillHatch(text: string): SkillHatch | undefined {
+  return parseSkillHatch(text, blankedInactiveContent(text));
+}
+
 /** Every content route a lit prompt matches, in the cascade's priority order, without duplicates. */
 export function skillPlanCompanions(text: string): readonly string[] {
-  const raw = rawTriggerText(withoutSkillHatch(text));
-  const words = routeWords(normalizedTriggerText(withoutSkillHatch(text)));
+  const raw = rawTriggerText(skillHatchRouteText(text));
+  const words = routeWords(normalizedTriggerText(skillHatchRouteText(text)));
   const routes: string[] = [];
   if (hasMotionVideoIntent(raw)) routes.push("lit-typographic-motion");
   if (hasSchematicRequest(raw)) routes.push("lit-schematic");
@@ -260,12 +269,12 @@ export function skillPlanForPrompt(mode: ChatActivationMode, text: string, insta
   if (unplannedModes.has(mode)) return undefined;
   const inert = rawTriggerText(text);
   if (!hasLitTrigger(inert)) return undefined;
-  const hatch = parseSkillHatch(inert);
+  const hatch = userSkillHatch(text);
   const plan = buildSkillPlan({
     primary: skillPlanPrimary(mode),
     companions: hatch === undefined ? skillPlanCompanions(text) : [],
     ...(hatch === undefined ? {} : { forced: hatch }),
-    raw: rawTriggerText(withoutSkillHatch(text)),
+    raw: rawTriggerText(skillHatchRouteText(text)),
     installed
   });
   return plan === undefined ? undefined : skillPlanContext(plan, installed);
@@ -350,6 +359,18 @@ function withoutInactiveContent(text: string): string {
     .replace(/"[^"\r\n]*"/gu, " ")
     .replace(/“[^”\r\n]*”|‘[^’\r\n]*’/gu, " ")
     .replace(/(^|[\s([{])'[^'\r\n]*'(?=$|[\s)\]},.!?;:])/gmu, "$1 ");
+}
+
+/** withoutInactiveContent at the same length: each inactive part becomes spaces (line breaks kept), so offsets match the prompt. */
+function blankedInactiveContent(text: string): string {
+  const blank = (part: string): string => part.replace(/[^\r\n]/gu, " ");
+  return text
+    .replace(/```[\s\S]*?```/g, blank)
+    .replace(/`[^`]*`/g, blank)
+    .replace(/^\s*>.*$/gmu, blank)
+    .replace(/"[^"\r\n]*"/gu, blank)
+    .replace(/“[^”\r\n]*”|‘[^’\r\n]*’/gu, blank)
+    .replace(/(^|[\s([{])'[^'\r\n]*'(?=$|[\s)\]},.!?;:])/gmu, (part: string, lead: string) => `${lead}${blank(part.slice(lead.length))}`);
 }
 
 function normalizedTriggerText(text: string): string {
@@ -470,7 +491,7 @@ function spellEdgeLitLoop(text: string): string {
 
 export function detectChatActivationMode(input: string, agent?: string): ChatActivationMode | undefined {
   // A `lit +viz +ui …` plan names skills, not the task: the cascade routes the text without those names.
-  const text = spellEdgeLitLoop(withoutSkillHatch(input));
+  const text = spellEdgeLitLoop(skillHatchRouteText(input));
   if (text.trim().toLowerCase() === "handoff") return "lit-handoff";
   if (text.trim().toLowerCase() === "lit-scientific-visualization") return "lit-scientific-visualization";
   const raw = rawTriggerText(text);
