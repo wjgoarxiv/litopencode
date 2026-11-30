@@ -170,6 +170,7 @@ export function createFakeV2Context(options = {}) {
       },
       compact: async (input) => {
         compactions.push(input);
+        if (options.failCompact === true) throw new Error("compaction refused");
         return { id: `inb_compact_${compactions.length}` };
       },
       command: async (input) => {
