@@ -24,13 +24,20 @@ export function parseRules(raw) {
   });
 }
 
+function isInternalSegment(segment) {
+  return segment === 'plans' || segment === 'evidence' ||
+    segment.startsWith('.lit') || segment.toLowerCase() === '.hermes' ||
+    /^HANDOFF/i.test(segment) || segment.toLowerCase() === 'ledgers';
+}
+
 // An absolute path is judged from its project root down, so a project that lives under a folder named plans, evidence
-// or .lit-something is still scanned. The root is the nearest folder above the file that holds a .git; with none,
-// or for a relative path, the whole path counts.
+// or .lit-something is still scanned. The root is the nearest folder above the file that holds a .git and is not
+// itself an internal folder (a .git inside plans/ does not make plans/ a project); with none, or for a relative
+// path, the whole path counts.
 function belowProjectRoot(file) {
   if (!path.isAbsolute(file)) return file;
   for (let folder = path.dirname(file); ; folder = path.dirname(folder)) {
-    if (existsSync(path.join(folder, '.git'))) return path.relative(folder, file);
+    if (!isInternalSegment(path.basename(folder)) && existsSync(path.join(folder, '.git'))) return path.relative(folder, file);
     if (path.dirname(folder) === folder) return file;
   }
 }
@@ -39,9 +46,7 @@ function isInternalPath(file) {
   const segments = path.normalize(belowProjectRoot(file)).split(/[\\/]+/);
   const plansAt = segments.indexOf('plans');
   if (plansAt >= 0 && segments[plansAt + 1] === 'lit-humanizer-canonical') return false;
-  return segments.some((segment) => segment === 'plans' || segment === 'evidence' ||
-    segment.startsWith('.lit') || segment.toLowerCase() === '.hermes' ||
-    /^HANDOFF/i.test(segment) || segment.toLowerCase() === 'ledgers');
+  return segments.some(isInternalSegment);
 }
 
 function isCaption(line) {

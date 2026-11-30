@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { createDeliverableHedgeGuard } from "../src/deliverable-hedge-guard.ts";
 import { negationClusterFindings, parseRules, scanText } from "../skills/lit-humanizer/scripts/core.mjs";
 
@@ -43,6 +45,44 @@ test("the pre-write guard reads the path from the project root, so a project und
     } finally {
       guard.dispose();
     }
+  });
+});
+
+test("a .git placed inside an internal folder does not turn that folder into a project root", async () => {
+  await withProjects(async ({ project }) => {
+    await fs.mkdir(path.join(project, "plans", ".git"), { recursive: true });
+    await fs.mkdir(path.join(project, ".litopencode", ".git"), { recursive: true });
+    await fs.mkdir(path.join(project, "evidence", ".git"), { recursive: true });
+    const guard = createDeliverableHedgeGuard({ projectRoot: project });
+    try {
+      for (const internal of ["plans/sub/x.md", ".litopencode/notes.md", "evidence/notes.md"]) {
+        const file = path.join(project, internal);
+        assert.deepEqual(scanText(label, rules, file), [], internal);
+        assert.deepEqual(negationClusterFindings(cluster, file), [], internal);
+        await guard.before(write(file, label));
+      }
+      await assert.rejects(guard.before(write(path.join(project, "docs", "a.md"), label)), /LIT_HUMANIZER_BLOCKED/u, "the real project root still counts");
+    } finally {
+      guard.dispose();
+    }
+  });
+});
+
+test("the command line reads a relative name and stdin as the text given, whatever folder it runs from", async () => {
+  await withProjects(async ({ loose }) => {
+    const work = path.join(loose, "work");
+    await fs.mkdir(path.join(work, "docs"), { recursive: true });
+    await fs.mkdir(path.join(work, "plans"), { recursive: true });
+    await fs.writeFile(path.join(work, "docs", "a.md"), label);
+    await fs.writeFile(path.join(work, "plans", "x.md"), label);
+    const detect = fileURLToPath(new URL("../skills/lit-humanizer/scripts/detect.mjs", import.meta.url));
+    const run = (args, input) => spawnSync(process.execPath, [detect, "--json", ...args], { cwd: work, input, encoding: "utf8" });
+    const hits = (result) => JSON.parse(result.stdout).findings.map((finding) => finding.rule);
+    assert.ok(hits(run([], label)).includes("en-plain-meta-label"), "stdin from a folder under plans/ with no .git above still reports");
+    assert.ok(hits(run(["--path", "docs/a.md"], label)).includes("en-plain-meta-label"), "a relative label counts as given");
+    assert.ok(hits(run(["docs/a.md"])).includes("en-plain-meta-label"), "a relative file from that folder still reports");
+    assert.deepEqual(hits(run(["plans/x.md"])), [], "a relative name with plans in it is still internal");
+    assert.deepEqual(hits(run(["--path", "plans/x.md"], label)), []);
   });
 });
 
