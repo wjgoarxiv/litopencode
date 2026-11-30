@@ -89,7 +89,12 @@ jobs:
           )
           found=0
           for term in "${terms[@]}"; do
-            if grep -R -n -F --exclude-dir=.git --exclude=pack-report.json -- "$term" .github package.json src test; then
+            rc=0
+            grep -R -n -F --exclude-dir=.git --exclude=pack-report.json -- "$term" .github package.json src test || rc=$?
+            if [ "$rc" -eq 0 ]; then
+              found=1
+            elif [ "$rc" -ne 1 ]; then
+              echo "placeholder guard could not scan a folder: grep exited $rc" >&2
               found=1
             fi
           done
