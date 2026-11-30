@@ -48,6 +48,9 @@ docs/assets/readme/*
 !docs/assets/readme/lucide-shield-check.svg
 docs/release-checklist.md
 tools/prepublish-test-gate.mjs
+# The real-host QA driver needs both hosts, tmux and a signed-in account; it is a maintainer tool.
+tools/run-host-qa.mjs
+tools/host-qa-hud.mjs
 # The skills lock and the tool that writes it pin the repository's own skill tree; the package has no use for them.
 skills.lock.json
 tools/gen-skills-lock.mjs

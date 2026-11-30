@@ -61,6 +61,7 @@
     "postpack": "node tools/readme-for-npm.mjs restore",
     "pretest": "npm run build",
     "qa:behavior-replacement": "node tools/run-behavior-replacement-probes.mjs",
+    "qa:host": "node tools/run-host-qa.mjs",
     "qa:installed-resource-tamper": "node tools/run-installed-resource-tamper-probe.mjs",
     "qa:negative-gate-matrix": "node tools/run-negative-gate-matrix.mjs",
     "qa:rules-glob-differential": "node tools/run-rules-glob-differential.mjs --check",
