@@ -131,7 +131,7 @@ lit 외부 의존성 없이 index.html 하나로 할 일 목록을 만들고, �
 
 ## 만들 수 있는 것
 
-LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나타납니다. 프롬프트 아래에서 작업을 따라가는 카드, 중요한 순간에 뜨는 토스트, 답마다 무슨 일이 일어나는지 알려 주는 질문, 그리고 스스로 하지 않은 단계를 끝에 모아 두는 받은 편지함입니다. 아래 그림은 모두 그 출력이며, 패키지에서 맥 한 대의 임시 홈과 임시 프로젝트로 뽑았고 주제는 꾸며 낸 csv-kit 작업입니다.
+LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나타납니다. 프롬프트 아래에서 작업을 따라가는 카드, 중요한 순간에 뜨는 토스트, 답마다 무슨 일이 일어나는지 알려 주는 질문, 그리고 스스로 하지 않은 단계를 끝에 모아 두는 받은 편지함입니다. 마지막 줄 앞까지의 그림은 모두 그 출력이며, 패키지에서 맥 한 대의 임시 홈과 임시 프로젝트로 뽑았고 주제는 꾸며 낸 csv-kit 작업입니다.
 
 먼저 설치 프로그램이 나옵니다. 마크와 밟을 다섯 단계를 그리고, 단계마다 체크 표시를 하고, 마지막에 다음 할 일을 알려 줍니다. OpenCode를 다시 시작하고, Tab을 누르고, lit-loop을 고르면 됩니다.
 
@@ -148,9 +148,9 @@ LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나�
 
 <img src="./docs/assets/readme/showcase-goal-question.webp" width="800" alt="계획 승인 질문. Approve plan and start work? (yes / yes goal / no), 목표의 검사 조건, 답마다 무엇을 하는지 적은 한 줄씩이 보입니다." />
 
-일하는 동안 프롬프트 아래에 LIT 카드가 있습니다. 단계 지도, 지금 하는 작업과 다음 작업, 나란히 도는 레인, 컨텍스트와 계획 창이 얼마나 찼는지, 글자 뒤의 노을을 보여 줍니다. 실행이 사용자를 기다리면 카드가 호박색으로 바뀝니다.
+일하는 동안 프롬프트 아래에 LIT 카드가 있습니다. 단계 지도, 지금 하는 작업과 다음 작업, 나란히 도는 레인, 컨텍스트 창과 요금제 사용량 창(5h, 1w)이 얼마나 찼는지, 글자 뒤의 노을을 보여 줍니다. 실행이 사용자를 기다리면 카드가 호박색으로 바뀝니다.
 
-<img src="./docs/assets/readme/showcase-card-lanes.webp" width="800" alt="실행 중간의 LIT 카드. 작업 단계에 있는 단계 지도, 다음 작업이 적힌 3개 중 1번째 작업, 나란히 도는 레인 세 개, 컨텍스트와 계획 창, 노을이 보입니다." />
+<img src="./docs/assets/readme/showcase-card-lanes.webp" width="800" alt="실행 중간의 LIT 카드. 작업 단계에 있는 단계 지도, 다음 작업이 적힌 3개 중 1번째 작업, 나란히 도는 레인 세 개, 컨텍스트 창과 요금제 사용량 창, 노을이 보입니다." />
 <img src="./docs/assets/readme/showcase-card-loop.webp" width="800" alt="기준 3개 중 1번째에 있는 lit-loop의 LIT 카드. 다음 기준이 적혀 있습니다." />
 <img src="./docs/assets/readme/showcase-card-turn.webp" width="800" alt="호박색으로 바뀌어 YOUR TURN이라고 적힌 LIT 카드. 사용자의 답을 기다린다고 알려 줍니다." />
 
@@ -159,9 +159,9 @@ LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나�
 <img src="./docs/assets/readme/showcase-inbox.webp" width="800" alt="실행이 끝난 뒤의 받은 편지함. 보류된 단계 네 개(npm version patch, git tag, npm publish, git push)와 lit approve x, lit deny, lit skip-row, lit pause 답이 보입니다." />
 <img src="./docs/assets/readme/showcase-card-done.webp" width="800" alt="COMPLETE 상태의 LIT 카드. 기준 3개 중 3개를 마쳤고 노을은 어두워졌습니다." />
 
-쉬었다가 돌아오면 `lit adhd`가 여섯 줄로 답합니다. 바뀐 것, 지금 할 일 하나, 입력할 말입니다. 쓰는 언어를 따라가서, 한국어로 쓰면 한국어로 답합니다.
+쉬었다가 돌아오면 `lit adhd`가 대여섯 줄로 답합니다. 바뀐 것, 지금 할 일 하나, 입력할 말입니다. 기본은 한국어이고, `--en`이나 "in English"를 붙이면 영어로 답합니다.
 
-<img src="./docs/assets/readme/showcase-adhd-ko.webp" width="400" alt="한국어로 나온 lit adhd 카드. 21:51 이후 두 건 끝났고 기다리는 것은 없으며, 지금 할 일은 Release csv-kit 작업 시작, 입력할 말은 start-work plans/release-0.3.1.md입니다." />
+<img src="./docs/assets/readme/showcase-adhd-ko.webp" width="400" alt="한국어로 나온 lit adhd 카드. 21:54 이후 두 건 끝났고 기다리는 것은 없으며, 지금 할 일은 Release csv-kit 작업 시작, 입력할 말은 start-work plans/release-0.3.1.md입니다." />
 
 발표자료, 워드 문서, 도면, 화면 페이지는 확장 모음 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에서 만듭니다. 아래 세 그림은 그 모음으로 만들었고, 가상의 하이드레이트 실험실 예시 값을 썼습니다. 모음을 추가하는 방법은 [확장 스킬](#확장-스킬)에 있습니다.
 

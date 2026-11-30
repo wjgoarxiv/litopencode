@@ -131,7 +131,7 @@ There is more: debugging, refactoring, code cleanup, commits, language servers, 
 
 ## What you can make
 
-Most of what LitOpenCode makes, it makes inside OpenCode while you work: a card under the prompt that tracks the run, toasts at the moments that matter, questions that tell you what each answer does, and one inbox at the end for the steps it would not take on its own. Every picture below is that output, taken from the package on one Mac in a throwaway home and project, with a made-up csv-kit task as the subject.
+Most of what LitOpenCode makes, it makes inside OpenCode while you work: a card under the prompt that tracks the run, toasts at the moments that matter, questions that tell you what each answer does, and one inbox at the end for the steps it would not take on its own. Every picture down to the last row is that output, taken from the package on one Mac in a throwaway home and project, with a made-up csv-kit task as the subject.
 
 It starts with the installer. It draws the mark and the five steps it will take, ticks each one off, and ends by telling you what to do next: restart OpenCode, press Tab, choose lit-loop.
 
@@ -148,9 +148,9 @@ Before a plan runs, it asks one question and says what each answer does. The goa
 
 <img src="./docs/assets/readme/showcase-goal-question.webp" width="800" alt="The plan approval question: Approve plan and start work? (yes / yes goal / no), the goal's check, and one line for each answer saying what it does." />
 
-While it works, the LIT card sits under the prompt. It shows the stage track, the task it is on and the next one, the lanes running in parallel, how full the context and plan windows are, and a sunset behind the words. It turns amber when the run is waiting for you.
+While it works, the LIT card sits under the prompt. It shows the stage track, the task it is on and the next one, the lanes running in parallel, how full the context window and the plan-usage windows (5h, 1w) are, and a sunset behind the words. It turns amber when the run is waiting for you.
 
-<img src="./docs/assets/readme/showcase-card-lanes.webp" width="800" alt="The LIT card mid-run: stage track at work, task one of three with the next task named, three lanes in parallel, context and plan windows, and a sunset." />
+<img src="./docs/assets/readme/showcase-card-lanes.webp" width="800" alt="The LIT card mid-run: stage track at work, task one of three with the next task named, three lanes in parallel, the context window and the plan-usage windows, and a sunset." />
 <img src="./docs/assets/readme/showcase-card-loop.webp" width="800" alt="The LIT card for lit-loop at criterion one of three, with the next criterion named." />
 <img src="./docs/assets/readme/showcase-card-turn.webp" width="800" alt="The LIT card in amber, headed YOUR TURN, saying it is waiting for your answer." />
 
@@ -159,10 +159,10 @@ Walk away and the run finishes by itself. Steps that reach outside the project, 
 <img src="./docs/assets/readme/showcase-inbox.webp" width="800" alt="The end-of-run inbox: four parked steps (npm version patch, git tag, npm publish, git push), and the answers lit approve x, lit deny, lit skip-row and lit pause." />
 <img src="./docs/assets/readme/showcase-card-done.webp" width="800" alt="The LIT card at COMPLETE, three of three criteria, with the sunset dimmed." />
 
-Coming back from a break, `lit adhd` answers in six lines: what changed, the one thing to do now, and what to type. It follows the language you write in.
+Coming back from a break, `lit adhd` answers in about six lines: what changed, the one thing to do now, and what to type. It answers in Korean by default; add `--en` (or say "in English") for the English card.
 
-<img src="./docs/assets/readme/showcase-adhd-en.webp" width="400" alt="The lit adhd card in English: since 21:51 two finished and none waiting; do now start work on Release csv-kit; type start-work plans/release-0.3.1.md." />
-<img src="./docs/assets/readme/showcase-adhd-ko.webp" width="400" alt="The same lit adhd card in Korean, with the same six lines: what changed, the one thing to do now, and what to type." />
+<img src="./docs/assets/readme/showcase-adhd-en.webp" width="400" alt="The English lit adhd card, from `lit adhd --en`: since 21:54 two finished and none waiting; do now start work on Release csv-kit; type start-work plans/release-0.3.1.md." />
+<img src="./docs/assets/readme/showcase-adhd-ko.webp" width="400" alt="The same card in Korean, which plain `lit adhd` gives: what changed, the one thing to do now, and what to type." />
 
 Decks, Word documents, drawings and interface pages come from the extension pack, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills); the three pictures below were made with it, on example data for a made-up hydrate lab. To add the pack, see [Extensions](#extensions).
 

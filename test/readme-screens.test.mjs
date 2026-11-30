@@ -260,6 +260,9 @@ test("the What you can make gallery shows the product's own output, then three e
       if (absent[readme].includes(name)) assert.ok(!section.includes(`${name}.webp`), `${readme}: ${name} is not shown on this page`);
       else assert.ok(tag, `${readme}: ${name} is in the gallery at ${width} px with a full alt text`);
     }
+    assert.ok(section.includes("`--en`"), `${readme}: the lit adhd text names the --en switch, because the language comes from the route and not from the prompt`);
+    assert.ok(readme === "README.md" ? section.includes("Korean by default") : section.includes("기본은 한국어"), `${readme}: the lit adhd text says Korean is the default`);
+    assert.doesNotMatch(section, /follows the language you write in|쓰는 언어를 따라/u, `${readme}: no claim that lit adhd follows the prompt language`);
     const lastOwn = section.lastIndexOf("showcase-adhd-");
     assert.ok(section.includes(extensionLine[readme]) && section.includes(extensionAnchor[readme]), `${readme}: the extension row says where the pack lives and links how to add it`);
     for (const [name, skill] of Object.entries(extension)) {
