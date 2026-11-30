@@ -1,4 +1,5 @@
 import { answerConsent, answersConsent, consentAnswer, dropLoopConsent, liveConsent, updateIntent } from "./goal-pipeline.ts";
+import { randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -65,8 +66,10 @@ export async function writeNext(projectRoot: string, record: Omit<NextRecord, "s
 }
 
 /**
- * Reads and removes the next-step record of THIS session. A record of another session, an older one,
- * a link, an oversized file or malformed JSON is treated as absent; a file that was read is deleted either way.
+ * Takes the next-step record of THIS session, once. The record is claimed by renaming it to a name only this
+ * call has, which exactly one of several simultaneous callers can do (deleting it, or reading it before deleting it,
+ * lets two callers both win); whoever loses finds no record. A record of another session, an older one, a link,
+ * an oversized file or malformed JSON is treated as absent; a file that was taken is deleted either way.
  */
 export async function consumeNext(projectRoot: string, sessionID: string, now: number): Promise<NextRecord | undefined> {
   let file: string;
@@ -75,24 +78,35 @@ export async function consumeNext(projectRoot: string, sessionID: string, now: n
   } catch {
     return undefined;
   }
-  const stat = await fs.lstat(file).catch(() => undefined);
-  if (stat === undefined) return undefined;
-  if (!stat.isFile() || stat.size > recordByteLimit) {
-    if (stat.isFile() || stat.isSymbolicLink()) await fs.unlink(file).catch(() => undefined);
+  const seen = await fs.lstat(file).catch(() => undefined);
+  if (seen === undefined || (!seen.isFile() && !seen.isSymbolicLink())) return undefined;
+  const taken = `${file}.${process.pid}.${randomUUID()}.taken`;
+  try {
+    await fs.rename(file, taken);
+  } catch {
     return undefined;
   }
-  let parsed: unknown;
   try {
-    const handle = await fs.open(file, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+    const stat = await fs.lstat(taken);
+    if (!stat.isFile() || stat.size > recordByteLimit) return undefined;
+    let parsed: unknown;
     try {
-      parsed = JSON.parse(await handle.readFile("utf8"));
-    } finally {
-      await handle.close();
+      const handle = await fs.open(taken, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+      try {
+        parsed = JSON.parse(await handle.readFile("utf8"));
+      } finally {
+        await handle.close();
+      }
+    } catch {
+      parsed = undefined;
     }
-  } catch {
-    parsed = undefined;
+    return validRecord(parsed, sessionID, now);
+  } finally {
+    await fs.unlink(taken).catch(() => undefined);
   }
-  await fs.unlink(file).catch(() => undefined);
+}
+
+function validRecord(parsed: unknown, sessionID: string, now: number): NextRecord | undefined {
   if (!isNextRecord(parsed) || parsed.sessionID !== sessionID) return undefined;
   const age = now - parsed.at;
   return age >= 0 && age <= adhdNextTtlMs ? parsed : undefined;
