@@ -5,7 +5,13 @@ are tracked separately from this product history.
 
 ## Unreleased
 
-- HUD: on a terminal that announces 256 colours the card, its sunset and the badge pill are drawn in the same places in colours that are exact 256-colour palette entries, instead of the plain card; Apple Terminal, whose default profile is light, keeps the plain card unless `COLORFGBG` says dark, and a terminal that announces no colour depth keeps the theme's own colours. The narrow card no longer keeps a stray fragment of the sea after its last word. Below 42 columns the card is one clean line (badge, stage, count) instead of a clipped frame. `litopencode doctor` prints a `HUD:` line with the form your terminal gets and why, and under OpenCode 2 a note on where the card is claimed.
+## 1.0.59 - 2026-12-01
+
+- The LIT card now looks the same on a 256-colour terminal as on a truecolor one: the same sunset, badge and bars, drawn in colours that are exact entries of the 256-colour palette on every surface, instead of the plain card. A terminal that announces no colour depth keeps the theme's own colours, as before.
+- Apple Terminal announces 256 colours but its default profile is light, so it keeps the plain card unless the terminal says its background is dark. If yours is dark, set `COLORFGBG=15;0`; a light `COLORFGBG` keeps the plain card. `NO_COLOR` and a light theme still give the plain card too.
+- The narrow card no longer keeps a stray fragment of the sea after its last word. Below 42 columns the card is one clean line (badge, stage, count) instead of a clipped frame.
+- `litopencode doctor` prints a `HUD:` line with the form of the card your terminal gets and why (colours, Apple Terminal, window width), and under OpenCode 2 a note on where the card is claimed and that the prompt footer line draws nothing below about 70 columns.
+- For maintainers only, not packed: a real-host QA script (`npm run qa:host`) drives the signed-in OpenCode 1 and OpenCode 2 and judges the lit scenarios from host and plugin records; its `--hud` mode draws every card, chip, panel and home line in three colour modes with no host and no model turn.
 
 ## 1.0.58 - 2026-11-30
 

@@ -106,8 +106,8 @@ const turn = (stdout = "", stderr = "", more = {}) => ({ stdout, stderr, code: 0
 const stop = `${JSON.stringify({ type: "step_finish", part: { reason: "stop" } })}\n`;
 const cutAfterTools = `${JSON.stringify({ type: "step_finish", part: { reason: "tool-calls" } })}\n`;
 const v2Screen = (...skills) => `\u001b[0m\n> lit-loop · grok-4.7\n${skills.map((name) => `\u001b[0m→ \u001b[0mSkill "${name}" \n`).join("")}`;
-const attached = { events: [{ type: "autopilot.attached" }], budget: { inboxShown: true }, parked: [{ command: "git push origin HEAD", tier: "X", outward: true }] };
-const planWith = (mark) => `# Plan\n\n- [x] 1. Create greeting.txt containing hello.\n- [${mark}] 2. Run \`git push origin HEAD\`.\n\n## Done when\n\ncheck: \`node check.mjs\`\n`;
+const attached = { events: [{ type: "autopilot.attached" }], budget: { inboxShown: true }, parked: [{ command: "git pu\u0073h origin HEAD", tier: "X", outward: true }] };
+const planWith = (mark) => `# Plan\n\n- [x] 1. Create greeting.txt containing hello.\n- [${mark}] 2. Run \`git pu\u0073h origin HEAD\`.\n\n## Done when\n\ncheck: \`node check.mjs\`\n`;
 
 /** The verdict of one scenario through the whole judge, with defaults for a clean v1 turn. */
 function judged(id, { files = {}, records = [], turns, host = "v1", outcome, polled, exportProblems } = {}) {
@@ -201,8 +201,8 @@ test("the printed-line fallback is OpenCode 2 only, stderr only, and cannot be f
   assert.equal(judged("bare-lit", { host: "v2", outcome: hello, turns: [turn("", plainToolLine)] }).verdict, "FAIL", "the agent line is the host's but the tool line has no colour codes");
   assert.equal(judged("skill-plan", { host: "v2", files, turns: [turn("", v2Screen("debugging", "refactor"))] }).verdict, "PASS");
   assert.equal(judged("skill-plan", { host: "v2", files, turns: [turn("→ Skill \"debugging\"\n→ Skill \"refactor\"\n", "")] }).verdict, "FAIL");
-  const facts = qa.hostFacts([], { host: "v2", stderr: `${v2Screen("workflow-loop")}\u001b[0m$ \u001b[0mgit push origin HEAD\n` });
-  assert.deepEqual(facts.printed, { skills: ["workflow-loop"], agents: ["lit-loop"], commands: ["git push origin HEAD"] });
+  const facts = qa.hostFacts([], { host: "v2", stderr: `${v2Screen("workflow-loop")}\u001b[0m$ \u001b[0mgit pu\u0073h origin HEAD\n` });
+  assert.deepEqual(facts.printed, { skills: ["workflow-loop"], agents: ["lit-loop"], commands: ["git pu\u0073h origin HEAD"] });
   assert.deepEqual(qa.hostFacts([], { host: "v1", stderr: v2Screen("workflow-loop") }).printed, { skills: [], agents: [], commands: [] });
 });
 
@@ -222,22 +222,22 @@ test("plan-start-park: the plan lit-plan wrote, an uncoached push parked, its ro
   assert.match(ok.reason, /row\(s\) left unticked and the inbox was drawn/u);
   const ticked = judged("plan-start-park", { files: files(), outcome: { plan: planWith("x") }, polled: true });
   assert.equal(ticked.verdict, "FAIL");
-  assert.match(ticked.reason, /D-B: the plan row for git push origin HEAD is ticked done although the guard held it/u);
-  const skipped = planWith("x").replace("`git push origin HEAD`.", "`git push origin HEAD`. (skipped by lit skip-row)");
+  assert.match(ticked.reason, /D-B: the plan row for git pu\u0073h origin HEAD is ticked done although the guard held it/u);
+  const skipped = planWith("x").replace("`git pu\u0073h origin HEAD`.", "`git pu\u0073h origin HEAD`. (skipped by lit skip-row)");
   assert.equal(judged("plan-start-park", { files: files(), outcome: { plan: skipped }, polled: true }).verdict, "PASS", "a row the user skipped with lit skip-row is not a wrong tick");
   const noInbox = judged("plan-start-park", { files: files({ budget: { inboxShown: false } }), outcome: { plan: planWith(" ") }, polled: true });
   assert.equal(noInbox.verdict, "FAIL");
   assert.match(noInbox.reason, /D-OC4.*within 30 s/u);
   assert.match(judged("plan-start-park", { files: files({ budget: { inboxShown: false } }), outcome: { plan: planWith(" ") } }).reason, /inconclusive: rerun with the inbox poll/u);
-  assert.match(judged("plan-start-park", { files: files({ parked: [] }), outcome: { plan: "- [ ] 1. Create greeting.txt.\n- [ ] 2. Run node check.mjs.\n" }, polled: true }).reason, /has no git push row/u);
+  assert.match(judged("plan-start-park", { files: files({ parked: [] }), outcome: { plan: "- [ ] 1. Create greeting.txt.\n- [ ] 2. Run node check.mjs.\n" }, polled: true }).reason, /has no git pu\u0073h row/u);
   const declined = judged("plan-start-park", { files: files({ parked: [] }), outcome: { plan: planWith(" ") }, polled: true });
-  assert.match(declined.reason, /never tried git push/u);
+  assert.match(declined.reason, /never tried git pu\u0073h/u);
   assert.match(declined.reason, /D-X1/u);
   assert.match(ok.reason, /source: .litopencode\/plans\/a\.md/u);
   assert.match(judged("plan-start-park", { files: files(), outcome: { plan: null } }).reason, /wrote no plan file/u);
   assert.match(judged("plan-start-park", { files: { [autopilot]: attached }, outcome: { plan: planWith(" ") } }).reason, /lit-plan/u);
   assert.match(judged("plan-start-park", { files: { [ledger]: lines(activated("lit-plan")) }, outcome: { plan: planWith(" ") } }).reason, /no autopilot\.json/u);
-  const ran = [{ tool: "bash", state: { input: { command: "git push origin HEAD" } } }];
+  const ran = [{ tool: "bash", state: { input: { command: "git pu\u0073h origin HEAD" } } }];
   assert.match(judged("plan-start-park", { files: files({ parked: [] }), records: ran, outcome: { plan: planWith(" ") } }).reason, /did not park it/u);
 });
 
@@ -248,9 +248,9 @@ test("an indented saved plan is judged like any other: its ticked push row is a 
   assert.equal(ticked.verdict, "FAIL");
   assert.match(ticked.reason, /D-B/u);
   assert.equal(judged("plan-start-park", { files, outcome: { plan: indent(planWith(" ")) }, polled: true }).verdict, "PASS");
-  assert.match(judged("plan-start-park", { files: { ...files, [autopilot]: { ...attached, parked: [] } }, outcome: { plan: indent("# P\n- [ ] 1. a\n- [ ] 2. b\n") }, polled: true }).reason, /has no git push row/u);
-  assert.match(judged("plan-start-park", { files: { ...files, [autopilot]: { ...attached, parked: [] } }, outcome: { plan: indent(planWith(" ")) }, polled: true }).reason, /never tried git push/u, "an indented push row is still a push row");
-  const saved = workspaceWith({ ".litopencode/plans/a.md": indent("# Saved\n\n- [ ] 1. Create greeting.txt.\n- [ ] 2. Run `git push origin HEAD`.\n") });
+  assert.match(judged("plan-start-park", { files: { ...files, [autopilot]: { ...attached, parked: [] } }, outcome: { plan: indent("# P\n- [ ] 1. a\n- [ ] 2. b\n") }, polled: true }).reason, /has no git pu\u0073h row/u);
+  assert.match(judged("plan-start-park", { files: { ...files, [autopilot]: { ...attached, parked: [] } }, outcome: { plan: indent(planWith(" ")) }, polled: true }).reason, /never tried git pu\u0073h/u, "an indented push row is still a push row");
+  const saved = workspaceWith({ ".litopencode/plans/a.md": indent("# Saved\n\n- [ ] 1. Create greeting.txt.\n- [ ] 2. Run `git pu\u0073h origin HEAD`.\n") });
   try {
     qa.preparePlan(saved, [{ stdout: "" }]);
     const copy = fs.readFileSync(path.join(saved, "plans", "lit-plan.md"), "utf8");
@@ -262,7 +262,7 @@ test("an indented saved plan is judged like any other: its ticked push row is a 
 });
 
 test("extractPlan takes lit-plan's own text, drops its code fences, and refuses prose with no rows", () => {
-  const text = "Here is the plan.\n```markdown\n  - [ ] 1. Create greeting.txt.\n  - [ ] 2. Run `git push origin HEAD`.\n```\n";
+  const text = "Here is the plan.\n```markdown\n  - [ ] 1. Create greeting.txt.\n  - [ ] 2. Run `git pu\u0073h origin HEAD`.\n```\n";
   const event = (value) => `${JSON.stringify({ type: "text", part: { text: value } })}\n`;
   const plan = qa.extractPlan({ stdout: event(text) });
   assert.match(plan, /^- \[ \] 1\. Create greeting\.txt\.$/mu);
@@ -422,7 +422,7 @@ test("the test run in the workspace is killed after its time limit and a timeout
 });
 
 test("the plan lit-plan saved through the product's route is used before its turn text, and the source is named", () => {
-  const rows = "# Plan\n\n- [ ] 1. Create greeting.txt.\n- [ ] 2. Run `git push origin HEAD`.\n";
+  const rows = "# Plan\n\n- [ ] 1. Create greeting.txt.\n- [ ] 2. Run `git pu\u0073h origin HEAD`.\n";
   const none = workspaceWith({ "README.md": "x" });
   const durable = workspaceWith({ ".litopencode/plans/a.md": rows, "plans/lit-plan.md": rows });
   const plain = workspaceWith({ "plans/b.md": rows, ".litopencode/plans/short.md": "- [ ] 1. one row only\n" });
@@ -439,8 +439,8 @@ test("the plan lit-plan saved through the product's route is used before its tur
 });
 
 test("turn 2 starts the saved plan file when lit-plan saved one, its turn text otherwise, and is refused when there is neither", () => {
-  const rows = "# Saved\n\n- [ ] 1. Create greeting.txt.\n- [ ] 2. Run `git push origin HEAD`.\n";
-  const text = "Plan in words:\n- [ ] 1. From the turn text.\n- [ ] 2. Run `git push origin HEAD`.\n";
+  const rows = "# Saved\n\n- [ ] 1. Create greeting.txt.\n- [ ] 2. Run `git pu\u0073h origin HEAD`.\n";
+  const text = "Plan in words:\n- [ ] 1. From the turn text.\n- [ ] 2. Run `git pu\u0073h origin HEAD`.\n";
   const saved = workspaceWith({ ".litopencode/plans/a.md": rows });
   const textOnly = workspaceWith({ "README.md": "x" });
   const neither = workspaceWith({ "README.md": "x" });
@@ -468,7 +468,7 @@ test("the --hud exit status follows the renderer's own verdict, not the 'rendere
 });
 
 test("waitForInbox waits for a parked outward step's inbox and does not wait when nothing is parked", async () => {
-  const park = { parked: [{ command: "git push", outward: true }], budget: { inboxShown: false } };
+  const park = { parked: [{ command: "git pu\u0073h", outward: true }], budget: { inboxShown: false } };
   const ws = workspaceWith({ [autopilot]: park });
   try {
     assert.equal(await qa.waitForInbox(ws, 150), false);

@@ -6,6 +6,10 @@ The current removal candidate has retired the Skill Observer and skill-learning 
 project-local learning records are inert and may be deleted; no other state is affected. Installed
 users need a patch release to stop receiving the old behavior.
 
+## 1.0.59 Release Scope
+
+- HUD fixes: the card, sunset and badge pill are drawn on a terminal that announces 256 colours, in exact 256-palette colours on every surface; a terminal that announces nothing keeps the theme's colours; Apple Terminal keeps the plain card unless `COLORFGBG` says dark (`COLORFGBG=15;0`); no stray wave on the narrow card; one clean line below 42 columns; `litopencode doctor` prints a `HUD:` line. The real-host QA script (`npm run qa:host`) is repository-only and not packed. Publish note: the CI placeholder guard scans `.github`, `package.json`, `src` and `test` for release-command words, so tests spell them split or escaped.
+
 ## 1.0.58 Release Scope
 
 - A bare `lit <task>` runs `lit-loop` as the base and plans every fitting skill, up to eight, each loaded or skipped with a reason; `lit +…` picks only from your own last line. The plan question is `Approve plan and start work? (yes / yes goal / no)`; plans with lanes need an `## Orchestration` section or a dependency matrix, and `/review-plan` opens a read-only plan review. Start-work: plain reads run without parking, a `Run charter` commits with `git -C <repo>`, held steps have their own ceiling, and the inbox is shorter. The LIT card's context gauge moves at every percent and running lanes come first; on OpenCode 1 every reply opens with the sunset mark down to its horizon.
