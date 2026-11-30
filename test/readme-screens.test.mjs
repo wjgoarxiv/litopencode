@@ -227,29 +227,48 @@ test("the quick start carries a copyable install prompt for a coding agent", asy
   }
 });
 
-test("the What you can make gallery shows four real outputs as small WebP files kept out of the package", async () => {
-  // Each picture was rendered by the skill named in its caption on this host; the captions say how.
-  const shots = { "showcase-adhd-brief": "lit-adhd", "showcase-deck": "lit-pptx", "showcase-ui": "frontend-ui-ux", "showcase-pid": "lit-schematic" };
+test("the What you can make gallery shows the product's own output, then three extension-pack outputs, as small WebP files kept out of the package", async () => {
+  // The first twelve pictures are the package's own output, taken in a throwaway home; the last three were made with the extension pack.
+  const own = {
+    "showcase-install-banner": 400, "showcase-install-steps": 400, "showcase-toast-ignition": 400, "showcase-toast-gates": 400,
+    "showcase-goal-question": 800, "showcase-card-lanes": 800, "showcase-card-loop": 800, "showcase-card-turn": 800,
+    "showcase-inbox": 800, "showcase-card-done": 800, "showcase-adhd-en": 400, "showcase-adhd-ko": 400
+  };
+  const extension = { "showcase-deck": "lit-pptx", "showcase-ui": "frontend-ui-ux", "showcase-pid": "lit-schematic" };
+  // The English page shows the lit adhd card in both languages; the Korean page shows the Korean card only.
+  const absent = { "README.md": [], "README-Ko-KR.md": ["showcase-adhd-en"] };
   const headings = { "README.md": "## What you can make", "README-Ko-KR.md": "## 만들 수 있는 것" };
+  const extensionLine = { "README.md": "[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)", "README-Ko-KR.md": "[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)" };
+  const extensionAnchor = { "README.md": "](#extensions)", "README-Ko-KR.md": "](#확장-스킬)" };
   const ignore = await fs.readFile(".npmignore", "utf8");
-  for (const name of Object.keys(shots)) {
+  for (const name of [...Object.keys(own), ...Object.keys(extension)]) {
     const bytes = await fs.readFile(`${assetRoot}/${name}.webp`);
     assert.equal(bytes.subarray(0, 4).toString("ascii"), "RIFF", name);
     assert.equal(bytes.subarray(8, 12).toString("ascii"), "WEBP", name);
     assert.ok(bytes.length <= MAX_SCREEN_BYTES, `${name}.webp is ${bytes.length} bytes`);
     assert.ok(!ignore.includes(`!${assetRoot}/${name}.webp`), `${name}.webp is shown only by the GitHub README, so .npmignore keeps it out`);
   }
+  await assert.rejects(fs.access(`${assetRoot}/showcase-adhd-brief.webp`), { code: "ENOENT" }, "the old lit-adhd brief picture stays removed");
   for (const readme of githubReadmes) {
     const content = await fs.readFile(readme, "utf8");
     const start = content.indexOf(`\n${headings[readme]}\n`);
     assert.ok(start > 0, `${readme} has the gallery section`);
     assert.ok(start < content.indexOf("\n## ", start + 1), `${readme}: the gallery is followed by another section`);
     const section = content.slice(start, content.indexOf("\n## ", start + 1));
-    for (const [name, skill] of Object.entries(shots)) {
-      const tag = section.match(new RegExp(`<img src="\\./docs/assets/readme/${name}\\.webp" width="400" alt="([^"]{60,})" />`, "u"));
-      assert.ok(tag, `${readme}: ${name} is in the gallery with a full alt text`);
-      assert.ok(section.includes(`<b>${skill}</b>`), `${readme}: the gallery names ${skill}`);
+    for (const [name, width] of Object.entries(own)) {
+      const tag = section.match(new RegExp(`<img src="\\./docs/assets/readme/${name}\\.webp" width="${width}" alt="([^"]{40,})" />`, "u"));
+      if (absent[readme].includes(name)) assert.ok(!section.includes(`${name}.webp`), `${readme}: ${name} is not shown on this page`);
+      else assert.ok(tag, `${readme}: ${name} is in the gallery at ${width} px with a full alt text`);
     }
+    const lastOwn = section.lastIndexOf("showcase-adhd-");
+    assert.ok(section.includes(extensionLine[readme]) && section.includes(extensionAnchor[readme]), `${readme}: the extension row says where the pack lives and links how to add it`);
+    for (const [name, skill] of Object.entries(extension)) {
+      const tag = section.match(new RegExp(`<img src="\\./docs/assets/readme/${name}\\.webp" width="260" alt="([^"]{60,})" />`, "u"));
+      assert.ok(tag, `${readme}: ${name} is in the extension row with a full alt text`);
+      assert.ok(section.includes(`<b>${skill}</b>`), `${readme}: the extension row names ${skill}`);
+      assert.ok(section.indexOf(`${name}.webp`) > lastOwn, `${readme}: ${name} sits after the product's own pictures`);
+    }
+    assert.ok(!section.includes(JSON.parse(await fs.readFile("package.json", "utf8")).version), `${readme}: the gallery captions carry no package version`);
   }
   for (const file of npmReadmes) assert.doesNotMatch(await fs.readFile(file, "utf8"), /showcase-/u, `${file} does not embed the gallery pictures`);
 });

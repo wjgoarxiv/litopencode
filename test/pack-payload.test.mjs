@@ -45,7 +45,6 @@ const requiredReadmePaths = [
   "docs/privacy.md",
   "docs/reference-Ko-KR.md",
   "docs/reference.md",
-  "docs/assets/cover.webp",
   "docs/assets/cover-motion.webp",
   "docs/assets/cover-motion-still.webp",
   "docs/assets/readme/ascii-readme.svg",
@@ -53,22 +52,18 @@ const requiredReadmePaths = [
   "docs/assets/readme/badge-version.svg",
   "docs/assets/readme/JetBrainsMono-OFL.txt",
   "docs/assets/readme/Lucide-LICENSE.txt",
-  "docs/assets/readme/ignition-film.mp4",
-  "docs/assets/readme/ignition-readme.gif",
-  "docs/assets/readme/litfamily-machines.png",
   "docs/assets/readme/litopencode-clay-icon.png",
   "docs/assets/readme/litopencode-wordmark.svg",
   "docs/assets/readme/lucide-book-open.svg",
   "docs/assets/readme/lucide-play.svg",
-  "docs/assets/readme/lucide-shield-check.svg",
-  "docs/assets/readme/poster.png"
+  "docs/assets/readme/lucide-shield-check.svg"
 ];
 const readmeCdn = `https://cdn.jsdelivr.net/npm/${packageId}/`;
 // The npm pages pin package-CDN images; the GitHub pages load the same shipped files by relative path.
 // The on-screen pictures, the status card, the How it works and Extensions diagrams, showcase and automatic handoff pictures and the promo film are shown by the GitHub pages only and stay out of the package.
-const githubOnlyReadmeMedia = /^docs\/assets\/readme\/(?:(?:install-(?:output|question)|doctor-output|ignition-toast|planner-permissions)-(?:dark|light)\.webp|status-card-(?:idle|working|recent)\.webp|(?:core-extensions|lit-route|two-hosts)\.(?:en|ko)\.(?:dark|light)\.png|lit-plant\.(?:en|ko)(?:\.dark)?\.png|lit-plant-loop\.(?:en|ko)(?:\.dark)?\.webp|showcase-(?:adhd-brief|deck|ui|pid)\.webp|auto-handoff-(?:settings|compact|doctor)-(?:dark|light)\.webp|promo(?:-[^/]+)?\.[^/]+|promo-source(?:\/.*)?)$/u;
-// The landing README's demo film is GitHub-only as well.
-const githubOnlyDemoFilms = new Set(["docs/assets/demo.webp", "docs/assets/demo-ko.webp"]);
+const githubOnlyReadmeMedia = /^docs\/assets\/readme\/(?:(?:install-(?:output|question)|doctor-output|ignition-toast|planner-permissions)-(?:dark|light)\.webp|status-card-(?:idle|working|recent)\.webp|(?:core-extensions|lit-route|two-hosts)\.(?:en|ko)\.(?:dark|light)\.png|lit-plant\.(?:en|ko)(?:\.dark)?\.png|lit-plant-loop\.(?:en|ko)(?:\.dark)?\.webp|showcase-(?:install-banner|install-steps|toast-ignition|toast-gates|goal-question|card-lanes|card-loop|card-turn|inbox|card-done|adhd-en|adhd-ko|deck|ui|pid)\.webp|auto-handoff-(?:settings|compact|doctor)-(?:dark|light)\.webp|promo(?:-[^/]+)?\.[^/]+|promo-source(?:\/.*)?)$/u;
+// The landing README's demo film and the social preview, which the brand page shows, are GitHub-only as well.
+const githubOnlyDemoFilms = new Set(["docs/assets/demo.webp", "docs/assets/demo-ko.webp", "docs/assets/social-preview.png"]);
 // The GitHub docs pages hold what moved off the landing README; their images resolve relative to docs/.
 const githubDocPages = ["docs/guide.md", "docs/guide-Ko-KR.md", "docs/skills.md", "docs/skills-Ko-KR.md", "docs/screens.md", "docs/screens-Ko-KR.md", "docs/brand.md", "docs/brand-Ko-KR.md"];
 const readmeImagePaths = [...new Set(["README.md", "README-Ko-KR.md", "README-npm.md", "README-npm-Ko-KR.md", ...githubDocPages].flatMap((file) =>
@@ -133,7 +128,7 @@ function runChecker(args, input) {
 
 test("README assets and linked files ship while unrelated presentation files stay excluded", () => {
   const required = ["package.json", "dist/index.js", ...requiredPackagePaths];
-  for (const unwanted of ["cover.png", "docs/assets/cover.svg", "docs/release-checklist.md", "generate_cover.py", "docs/assets/readme/unapproved-source.psd", "docs/assets/readme/install-output-dark.webp", "docs/assets/readme/install-output-light.webp", "docs/assets/readme/doctor-output-dark.webp", "docs/assets/readme/doctor-output-light.webp", "docs/assets/readme/ignition-toast-dark.webp", "docs/assets/readme/ignition-toast-light.webp", "docs/assets/readme/planner-permissions-dark.webp", "docs/assets/readme/planner-permissions-light.webp", "docs/assets/readme/status-card-idle.webp", "docs/assets/readme/status-card-working.webp", "docs/assets/readme/status-card-recent.webp", "docs/assets/readme/showcase-adhd-brief.webp", "docs/assets/readme/showcase-pid.webp", "docs/assets/readme/auto-handoff-settings-dark.webp", "docs/assets/readme/auto-handoff-compact-light.webp", "docs/assets/readme/auto-handoff-doctor-dark.webp", "docs/assets/readme/promo-preview.webp", "docs/assets/readme/promo-still.webp", "docs/assets/readme/promo.mp4", "docs/assets/readme/promo-source/index.html", "docs/assets/readme/promo-source/treatment.json", "README-npm.md", "README-npm-Ko-KR.md", ".readme-npm-backup/README.md", "tools/readme-for-npm.mjs", ...githubDocPages, "docs/assets/social-preview.png", "docs/assets/demo.gif", "docs/assets/demo.webp"]) {
+  for (const unwanted of ["cover.png", "docs/assets/cover.svg", "docs/release-checklist.md", "generate_cover.py", "docs/assets/readme/unapproved-source.psd", "docs/assets/readme/install-output-dark.webp", "docs/assets/readme/install-output-light.webp", "docs/assets/readme/doctor-output-dark.webp", "docs/assets/readme/doctor-output-light.webp", "docs/assets/readme/ignition-toast-dark.webp", "docs/assets/readme/ignition-toast-light.webp", "docs/assets/readme/planner-permissions-dark.webp", "docs/assets/readme/planner-permissions-light.webp", "docs/assets/readme/status-card-idle.webp", "docs/assets/readme/status-card-working.webp", "docs/assets/readme/status-card-recent.webp", "docs/assets/readme/showcase-adhd-en.webp", "docs/assets/readme/showcase-card-lanes.webp", "docs/assets/readme/showcase-pid.webp", "docs/assets/readme/ignition-film.mp4", "docs/assets/readme/litfamily-machines.png", "docs/assets/readme/poster.png", "docs/assets/readme/auto-handoff-settings-dark.webp", "docs/assets/readme/auto-handoff-compact-light.webp", "docs/assets/readme/auto-handoff-doctor-dark.webp", "docs/assets/readme/promo-preview.webp", "docs/assets/readme/promo-still.webp", "docs/assets/readme/promo.mp4", "docs/assets/readme/promo-source/index.html", "docs/assets/readme/promo-source/treatment.json", "README-npm.md", "README-npm-Ko-KR.md", ".readme-npm-backup/README.md", "tools/readme-for-npm.mjs", ...githubDocPages, "docs/assets/social-preview.png", "docs/assets/demo.gif", "docs/assets/demo.webp"]) {
     const result = runChecker(["--stdin"], JSON.stringify(packageReport([...required, unwanted])));
     assert.equal(result.status, 1, `${unwanted} must stay out of npm: ${result.stdout}`);
     assert.ok(result.stdout.includes(unwanted));

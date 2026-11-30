@@ -5,7 +5,7 @@ import process from "node:process";
 import { readStableRegularFile } from "./stable-file-read.mjs";
 
 // Shown by the GitHub pages only; the npm cards never reference them, so they stay out of the package.
-const GITHUB_ONLY_README_MEDIA = /^docs\/assets\/readme\/(?:(?:install-(?:output|question)|doctor-output|ignition-toast|planner-permissions)-(?:dark|light)\.webp|status-card-(?:idle|working|recent)\.webp|(?:core-extensions|lit-route|two-hosts)\.(?:en|ko)\.(?:dark|light)\.png|lit-plant\.(?:en|ko)(?:\.dark)?\.png|lit-plant-loop\.(?:en|ko)(?:\.dark)?\.webp|showcase-(?:adhd-brief|deck|ui|pid)\.webp|auto-handoff-(?:settings|compact|doctor)-(?:dark|light)\.webp|promo(?:-[^/]+)?\.[^/]+|promo-source(?:\/.*)?)$/u;
+const GITHUB_ONLY_README_MEDIA = /^docs\/assets\/readme\/(?:(?:install-(?:output|question)|doctor-output|ignition-toast|planner-permissions)-(?:dark|light)\.webp|status-card-(?:idle|working|recent)\.webp|(?:core-extensions|lit-route|two-hosts)\.(?:en|ko)\.(?:dark|light)\.png|lit-plant\.(?:en|ko)(?:\.dark)?\.png|lit-plant-loop\.(?:en|ko)(?:\.dark)?\.webp|showcase-(?:install-banner|install-steps|toast-ignition|toast-gates|goal-question|card-lanes|card-loop|card-turn|inbox|card-done|adhd-en|adhd-ko|deck|ui|pid)\.webp|auto-handoff-(?:settings|compact|doctor)-(?:dark|light)\.webp|promo(?:-[^/]+)?\.[^/]+|promo-source(?:\/.*)?)$/u;
 // The landing README links these GitHub pages for what moved off it (guide, skills gallery, screens,
 // artwork). They load images by paths relative to docs/, and they stay out of the package with the social preview.
 const GITHUB_DOC_PAGES = ["docs/guide.md", "docs/guide-Ko-KR.md", "docs/skills.md", "docs/skills-Ko-KR.md", "docs/screens.md", "docs/screens-Ko-KR.md", "docs/brand.md", "docs/brand-Ko-KR.md"];
@@ -19,7 +19,7 @@ const FORBIDDEN_PATH_RULES = [
   { label: "repository cover PNG", pattern: /^cover\.png$/u },
   { label: "repository cover vector", pattern: /^docs\/assets\/cover\.svg$/u },
   { label: "GitHub-only README media (on-screen pictures, status card, How it works and Extensions diagrams, showcase, automatic handoff, promo film)", pattern: GITHUB_ONLY_README_MEDIA },
-  { label: "unapproved README presentation asset", pattern: /^docs\/assets\/readme\/(?!(?:ascii-readme|badge-version|badge-license|lucide-book-open|lucide-play|lucide-shield-check)\.svg$|litopencode-wordmark\.svg$|litopencode-clay-icon\.png$|(?:litfamily-machines|poster)\.png$|ignition-film\.mp4$|ignition-readme\.gif$|(?:Lucide-LICENSE|JetBrainsMono-OFL)\.txt$)/u },
+  { label: "unapproved README presentation asset", pattern: /^docs\/assets\/readme\/(?!(?:ascii-readme|badge-version|badge-license|lucide-book-open|lucide-play|lucide-shield-check)\.svg$|litopencode-wordmark\.svg$|litopencode-clay-icon\.png$|(?:Lucide-LICENSE|JetBrainsMono-OFL)\.txt$)/u },
   { label: "maintainer release checklist", pattern: /^docs\/release-checklist\.md$/u },
   { label: "GitHub-only docs page, social preview or demo film", pattern: GITHUB_ONLY_DOCS },
   { label: "npm README source (packed as README.md / README-Ko-KR.md)", pattern: /^README-npm(?:-Ko-KR)?\.md$/u },
@@ -62,7 +62,6 @@ const REQUIRED_README_PATHS = [
   "docs/privacy.md",
   "docs/reference-Ko-KR.md",
   "docs/reference.md",
-  "docs/assets/cover.webp",
   "docs/assets/cover-motion.webp",
   "docs/assets/cover-motion-still.webp",
   "docs/assets/readme/ascii-readme.svg",
@@ -70,15 +69,11 @@ const REQUIRED_README_PATHS = [
   "docs/assets/readme/badge-version.svg",
   "docs/assets/readme/JetBrainsMono-OFL.txt",
   "docs/assets/readme/Lucide-LICENSE.txt",
-  "docs/assets/readme/ignition-film.mp4",
-  "docs/assets/readme/ignition-readme.gif",
-  "docs/assets/readme/litfamily-machines.png",
   "docs/assets/readme/litopencode-clay-icon.png",
   "docs/assets/readme/litopencode-wordmark.svg",
   "docs/assets/readme/lucide-book-open.svg",
   "docs/assets/readme/lucide-play.svg",
-  "docs/assets/readme/lucide-shield-check.svg",
-  "docs/assets/readme/poster.png"
+  "docs/assets/readme/lucide-shield-check.svg"
 ];
 
 // Every image the READMEs and the GitHub docs pages show must ship, except the GitHub-only media above:

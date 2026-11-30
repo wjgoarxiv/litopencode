@@ -131,11 +131,43 @@ There is more: debugging, refactoring, code cleanup, commits, language servers, 
 
 ## What you can make
 
-Each picture below came out of LitOpenCode on one Mac, from the skill named under it; none is a mock-up. The deck, the page and the drawing use example data for a made-up hydrate lab, and each says so. Those three skills have since moved to wjgoarxiv-skills, so install them from there to make the same.
+Most of what LitOpenCode makes, it makes inside OpenCode while you work: a card under the prompt that tracks the run, toasts at the moments that matter, questions that tell you what each answer does, and one inbox at the end for the steps it would not take on its own. Every picture below is that output, taken from the package on one Mac in a throwaway home and project, with a made-up csv-kit task as the subject.
+
+It starts with the installer. It draws the mark and the five steps it will take, ticks each one off, and ends by telling you what to do next: restart OpenCode, press Tab, choose lit-loop.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-adhd-brief.webp" width="400" alt="The lit-adhd brief in the OpenCode chat. The headline reads 1 session · 0 waiting on you · 0 active · next: F1. Plan compliance audit, above an Ended table with one row, a Roadmap of finished commits with check marks followed by now and later plan steps, and a boxed Recommended next step. Below it the LIT card draws the workflow map, a lit-adhd chip and a REWIND mark on its top border." /><br /><b>lit-adhd</b> · the welcome-back brief<br /><sub>The skill's own script read the sessions, commits and plans of a real worktree family; a local test model passed that answer to OpenCode, which draws it in colour while the LIT card switches to its rewind look.</sub></td><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-deck.webp" width="400" alt="Contact sheet of a nine-slide computational-brutalism deck on a hydrate rig: a dark cover, a KPI row, a native line chart of pressure drop for three runs, a results table, a two-column comparison, four numbered steps, a dark statement slide, an approval box and an appendix." /><br /><b>lit-pptx</b> · nine slides, computational brutalism<br /><sub>Compiled by the skill's engine from a slide source written for this page; charts stay editable in PowerPoint and the deck gate found nothing high.</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-ui.webp" width="400" alt="A run monitor page for a hydrate rig: a side menu, four figure cards for reactor pressure, liquid temperature, gas uptake and induction time, a line chart of pressure drop with an induction marker at 30 minutes, an alarms list with coloured status dots and a control loop panel." /><br /><b>frontend-ui-ux</b> · a run monitor page<br /><sub>Built to a locked house style, then opened by the skill's probe at 1440, 768, 390 and 320 pixels wide; its review approved the page.</sub></td><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-pid.webp" width="400" alt="An A3 P&amp;ID of a CO2 hydrate formation rig: a gas cylinder through a regulator, filter, mass flow controller and valves into a jacketed stirred reactor, a water tank and feed pump, a glycol chiller loop with a temperature controller, a back-pressure vent and relief valve to the hood stack, ISA instrument bubbles, a legend and a title block." /><br /><b>lit-schematic</b> · a P&amp;ID on one A3 sheet<br /><sub>Drawn with the skill's P&amp;ID kit from a build written for this page: 24 symbols, ISA tags, line numbers and a title block, and the drawing check passed.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-install-banner.webp" width="400" alt="The installer in a terminal: the LIT mark over a sunset and a pink grid, the version, and a boxed plan of five steps with writes beginning at step three." /><br /><b>The installer opens with the mark</b><br /><sub>The sunset LIT mark, the version, and the five steps it will take.</sub></td><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-install-steps.webp" width="400" alt="The five installer steps, each ticked, and a green INSTALL READY box that ends with Restart OpenCode, press Tab, choose lit-loop." /><br /><b>Five steps, five ticks</b><br /><sub>Each step names what it did; the ready box says what comes next.</sub></td></tr>
+</table>
+
+Start a request with `lit` and a toast announces the discipline it started. As the work moves, more toasts mark the gates: a goal set, a criterion passed, the work complete, lanes started.
+
+<img src="./docs/assets/readme/showcase-toast-ignition.webp" width="400" alt="An OpenCode toast headed LIT IGNITED with the LIT mark and the line LIT IGNITED, lit-loop." />
+<img src="./docs/assets/readme/showcase-toast-gates.webp" width="400" alt="Five toasts: Goal set with three criteria, C1 passed at one of three, Complete at three of three, Lane with two lanes started, and the nudge toward earlier work." />
+
+Before a plan runs, it asks one question and says what each answer does. The goal's check is written out, so you know what "done" will mean.
+
+<img src="./docs/assets/readme/showcase-goal-question.webp" width="800" alt="The plan approval question: Approve plan and start work? (yes / yes goal / no), the goal's check, and one line for each answer saying what it does." />
+
+While it works, the LIT card sits under the prompt. It shows the stage track, the task it is on and the next one, the lanes running in parallel, how full the context and plan windows are, and a sunset behind the words. It turns amber when the run is waiting for you.
+
+<img src="./docs/assets/readme/showcase-card-lanes.webp" width="800" alt="The LIT card mid-run: stage track at work, task one of three with the next task named, three lanes in parallel, context and plan windows, and a sunset." />
+<img src="./docs/assets/readme/showcase-card-loop.webp" width="800" alt="The LIT card for lit-loop at criterion one of three, with the next criterion named." />
+<img src="./docs/assets/readme/showcase-card-turn.webp" width="800" alt="The LIT card in amber, headed YOUR TURN, saying it is waiting for your answer." />
+
+Walk away and the run finishes by itself. Steps that reach outside the project, such as a version bump, a tag, a publish or a push, wait in one inbox at the end, each shown in full, with the answers that settle them. When nothing is parked, the plan's own check ends the run.
+
+<img src="./docs/assets/readme/showcase-inbox.webp" width="800" alt="The end-of-run inbox: four parked steps (npm version patch, git tag, npm publish, git push), and the answers lit approve x, lit deny, lit skip-row and lit pause." />
+<img src="./docs/assets/readme/showcase-card-done.webp" width="800" alt="The LIT card at COMPLETE, three of three criteria, with the sunset dimmed." />
+
+Coming back from a break, `lit adhd` answers in six lines: what changed, the one thing to do now, and what to type. It follows the language you write in.
+
+<img src="./docs/assets/readme/showcase-adhd-en.webp" width="400" alt="The lit adhd card in English: since 21:51 two finished and none waiting; do now start work on Release csv-kit; type start-work plans/release-0.3.1.md." />
+<img src="./docs/assets/readme/showcase-adhd-ko.webp" width="400" alt="The same lit adhd card in Korean, with the same six lines: what changed, the one thing to do now, and what to type." />
+
+Decks, Word documents, drawings and interface pages come from the extension pack, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills); the three pictures below were made with it, on example data for a made-up hydrate lab. To add the pack, see [Extensions](#extensions).
+
+<table>
+<tr><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-deck.webp" width="260" alt="Contact sheet of a nine-slide computational-brutalism deck on a hydrate rig: a dark cover, a KPI row, a native line chart of pressure drop for three runs, a results table, a two-column comparison, four numbered steps, a dark statement slide, an approval box and an appendix." /><br /><b>lit-pptx</b> · nine slides, computational brutalism</td><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-ui.webp" width="260" alt="A run monitor page for a hydrate rig: a side menu, four figure cards for reactor pressure, liquid temperature, gas uptake and induction time, a line chart of pressure drop with an induction marker at 30 minutes, an alarms list with coloured status dots and a control loop panel." /><br /><b>frontend-ui-ux</b> · a run monitor page</td><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-pid.webp" width="260" alt="An A3 P&amp;ID of a CO2 hydrate formation rig: a gas cylinder through a regulator, filter, mass flow controller and valves into a jacketed stirred reactor, a water tank and feed pump, a glycol chiller loop with a temperature controller, a back-pressure vent and relief valve to the hood stack, ISA instrument bubbles, a legend and a title block." /><br /><b>lit-schematic</b> · a P&amp;ID on one A3 sheet</td></tr>
 </table>
 
 ## Extensions

@@ -12,7 +12,7 @@ const npmReadmes = ["README-npm.md", "README-npm-Ko-KR.md"];
 const readmes = [...githubReadmes, ...npmReadmes];
 const isEnglish = (file) => file === "README.md" || file === "README-npm.md";
 // The landing README opens with one cover. The artwork that used to be stacked around it (ASCII mark,
-// wordmark, clay mark, family illustration, Ignition film) lives on the GitHub brand pages, which load
+// wordmark, clay mark) lives on the GitHub brand pages, with the cover and the social preview; they load
 // it by paths relative to docs/.
 const brandPages = { "README.md": "docs/brand.md", "README-Ko-KR.md": "docs/brand-Ko-KR.md" };
 const COVER = "docs/assets/cover-motion.webp";
@@ -35,11 +35,18 @@ const promoPins = {
   "promo-ko-preview.webp": "5d0eb0d0ee30b3b3dbb4265144c66da024c7b9a77a54356bd4ee97895486c74a",
   "promo-ko-poster.webp": "217d9c51ddde772e19558f5f87afbe767bb281b15893e007ae621fa58f6eae3f"
 };
-const motionPins = {
-  "poster.png": "0fac2d0fc78d311710d1658968a45f8d9ff07ff73c6ca6f3ebc60bcb698d318f",
-  "ignition-film.mp4": "b1579c89a677ab453765f77ae6361bd9730fabc4291a85071de7f373fc5ebfad",
-  "ignition-readme.gif": "0be7badaee33df26a5a200c4f664273a21e9f2513fc066571f579f235220ca81"
-};
+// The Ignition robot art is gone from the repository; no page may show it again and the files must stay removed.
+const removedArt = [
+  "docs/assets/cover.svg",
+  "docs/assets/cover.webp",
+  "docs/assets/litopencode-ignition-1600.webp",
+  "docs/assets/litopencode-continuity-1600.webp",
+  "docs/assets/readme/litfamily-machines.png",
+  "docs/assets/readme/poster.png",
+  "docs/assets/readme/ignition-film.mp4",
+  "docs/assets/readme/ignition-readme.gif"
+];
+const removedArtPattern = /litfamily-machines|ignition-film|ignition-readme|readme\/poster|ignition-1600|continuity-1600|cover\.svg|assets\/cover\.webp/u;
 
 function assertOutlinedMark(svg, rows) {
   assert.match(svg, /<svg\b[^>]*role="img"[^>]*aria-labelledby="title description"/u);
@@ -91,14 +98,12 @@ test("README motion keeps centered outlined ASCII and the exact copyable native 
       const brand = await text(brandPages[file]);
       assert.ok(content.includes(`](./${brandPages[file]})`), `${file} links its brand page`);
       assert.ok(brand.includes('<p align="center"><img src="./assets/readme/ascii-readme.svg" width="480"'), `${brandPages[file]} shows the outlined ASCII mark`);
-      const familyStart = brand.indexOf("## LITFAMILY");
-      const motionStart = brand.indexOf("## Ignition motion", familyStart);
-      assert.ok(familyStart >= 0 && motionStart > familyStart, brandPages[file] + ": family art, then the Ignition film");
-      assert.match(brand.slice(familyStart, motionStart), /!\[[^\]]+\]\(\.\/assets\/readme\/litfamily-machines\.png\)/u, brandPages[file] + ": shows the family illustration");
-      const familyImages = [...brand.slice(familyStart, motionStart).matchAll(/!\[[^\]]+\]\(([^)]+cover\.webp)\)/gu)];
-      assert.equal(familyImages.length, 0, brandPages[file] + ": the cover does not repeat beside the family art");
-      assert.equal(brand.split("assets/cover.webp").length - 1, 0, brandPages[file] + ": the static cover image does not appear");
+      assert.match(brand, /<p align="center"><picture><source media="\(prefers-reduced-motion: reduce\)" srcset="\.\/assets\/cover-motion-still\.webp" \/><img src="\.\/assets\/cover-motion\.webp" width="100%" alt="[^"]{60,}" \/><\/picture><\/p>/u, brandPages[file] + ": shows the sunset cover with its reduced-motion still");
+      assert.match(brand, /<img src="\.\/assets\/social-preview\.png" width="\d+" alt="[^"]{60,}" \/>/u, brandPages[file] + ": shows the social preview");
+      assert.doesNotMatch(brand, removedArtPattern, brandPages[file] + ": none of the removed Ignition art is mentioned");
+      assert.ok(!/^## Ignition motion/mu.test(brand), brandPages[file] + ": has no Ignition motion section");
     }
+    assert.doesNotMatch(content, removedArtPattern, file + ": the removed Ignition art is not shown");
     assert.equal(content.split("docs/assets/cover.webp").length - 1, 0, file + ": the static cover image no longer appears");
     const copy = content.match(/<details>\n<summary>[^<]+<\/summary>\n\n```text\n([\s\S]*?)\n```\n\n<\/details>/u)?.[1];
     assert.equal(copy, rows.join("\n"), `${file} copyable ASCII changed`);
@@ -156,14 +161,14 @@ test("README motion uses all three licensed Lucide icons for meaningful local de
 });
 
 test("README motion resources have exact approved bytes and are reachable from both languages", async () => {
-  assert.equal(digest(await fs.readFile("docs/assets/cover.webp")), "cd82a5abc42e6e7aff2b08184767372174ad644cad74e1681ab7784ee4a712b3");
+  for (const gone of removedArt) await assert.rejects(fs.access(gone), { code: "ENOENT" }, `${gone} is old art and stays removed`);
   const motionCover = await fs.readFile("docs/assets/cover-motion.webp");
   assert.ok(motionCover.length <= 2_621_440, "motion cover must stay under 2.5 MiB");
-  assert.equal(digest(motionCover), "0d74a51235b741b46cbcc211ca424468aac6b796c02fdffa5cdd29663d8f49f7");
-  for (const [name, expected] of Object.entries(motionPins)) {
-    assert.equal(digest(await fs.readFile(`${assetRoot}/${name}`)), expected, name);
-    for (const file of githubReadmes) assert.ok((await text(brandPages[file])).includes(`./assets/readme/${name}`), `${brandPages[file]} links ${name}`);
-  }
+  assert.equal(digest(motionCover), "4b5e83c52adba7e9b5394043c701070c3dd3e420a0c1ee03696642176494cbca");
+  const social = await fs.readFile("docs/assets/social-preview.png");
+  assert.equal(social.subarray(1, 4).toString("ascii"), "PNG");
+  assert.deepEqual([social.readUInt32BE(16), social.readUInt32BE(20)], [1280, 640], "the social preview is 1280x640");
+  assert.equal(digest(social), "fc2ec29d8c170ba077848cd7844b23d4dbf8e43d3d284335ee5fbcc1ee2c2d9c");
   const githubDocs = ["docs/guide.md", "docs/guide-Ko-KR.md", "docs/skills.md", "docs/skills-Ko-KR.md", "docs/screens.md", "docs/screens-Ko-KR.md", "docs/brand.md", "docs/brand-Ko-KR.md"];
   for (const file of githubDocs) {
     const content = await text(file);
@@ -219,7 +224,7 @@ function assertLandingLength(content, file) {
   const promptLines = prompt[1].trimEnd().split("\n").length;
   assert.ok(promptLines <= 30, `${file}: the install prompt stays short (${promptLines} lines)`);
   const lines = content.replace(prompt[0], "").split("\n").length;
-  assert.ok(lines <= 292, `${file} stays a short landing page (${lines} lines)`);
+  assert.ok(lines <= 324,`${file} stays a short landing page (${lines} lines)`);
 }
 
 test("README places one cover, then the title, one-sentence pitch, quick start and a first task", async () => {

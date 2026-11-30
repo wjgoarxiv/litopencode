@@ -131,11 +131,42 @@ lit 외부 의존성 없이 index.html 하나로 할 일 목록을 만들고, �
 
 ## 만들 수 있는 것
 
-아래 그림은 모두 맥 한 대에서 LitOpenCode가 만든 결과이고, 그림 아래에 만든 스킬을 적었습니다. 꾸며 낸 화면은 없습니다. 발표자료, 화면, 도면의 숫자는 가상의 하이드레이트 실험실 예시 값이며 결과물 안에도 그렇게 적혀 있고, 이 세 스킬은 이제 wjgoarxiv-skills에서 설치합니다.
+LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나타납니다. 프롬프트 아래에서 작업을 따라가는 카드, 중요한 순간에 뜨는 토스트, 답마다 무슨 일이 일어나는지 알려 주는 질문, 그리고 스스로 하지 않은 단계를 끝에 모아 두는 받은 편지함입니다. 아래 그림은 모두 그 출력이며, 패키지에서 맥 한 대의 임시 홈과 임시 프로젝트로 뽑았고 주제는 꾸며 낸 csv-kit 작업입니다.
+
+먼저 설치 프로그램이 나옵니다. 마크와 밟을 다섯 단계를 그리고, 단계마다 체크 표시를 하고, 마지막에 다음 할 일을 알려 줍니다. OpenCode를 다시 시작하고, Tab을 누르고, lit-loop을 고르면 됩니다.
 
 <table>
-<tr><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-adhd-brief.webp" width="400" alt="OpenCode 대화창에 뜬 lit-adhd 브리핑. 첫 줄은 1 session · 0 waiting on you · 0 active · next: F1. Plan compliance audit이고, 그 아래에 한 줄짜리 Ended 표, 체크 표시가 붙은 끝난 커밋과 now, later 계획 단계가 이어지는 Roadmap, 상자에 담긴 Recommended next step이 있습니다. 아래쪽 LIT 카드에는 작업 지도와 lit-adhd 칩이 있고, 위 테두리에 REWIND 표시가 있습니다." /><br /><b>lit-adhd</b> · 돌아왔을 때 읽는 브리핑<br /><sub>스킬에 들어 있는 스크립트가 실제 워크트리 묶음의 세션, 커밋, 계획을 읽었습니다. 그 답을 로컬 시험용 모델이 OpenCode에 넘겼고, OpenCode는 이를 색으로 그리며 LIT 카드는 되감기 모양으로 바뀝니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-deck.webp" width="400" alt="하이드레이트 장치를 다룬 computational-brutalism 스타일 9장 발표자료의 모음 그림. 어두운 표지, KPI 행, 세 번의 실험의 압력 강하를 그린 네이티브 선 그래프, 결과 표, 두 단 비교, 번호 붙은 네 단계, 어두운 질문 슬라이드, 승인 상자, 부록이 보입니다." /><br /><b>lit-pptx</b> · 9장, computational brutalism<br /><sub>이 페이지를 위해 쓴 슬라이드 원고를 스킬의 엔진이 컴파일했습니다. 그래프는 PowerPoint에서 고칠 수 있고, 발표자료 검사에서 심각한 문제는 나오지 않았습니다.</sub></td></tr>
-<tr><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-ui.webp" width="400" alt="하이드레이트 장치의 실험 모니터 화면. 옆 메뉴, 반응기 압력과 액체 온도, 기체 흡수량, 유도 시간을 보여 주는 숫자 카드 네 장, 30분에 유도 표시가 있는 압력 강하 선 그래프, 색 점으로 상태를 나타낸 경보 목록, 제어 루프 패널이 있습니다." /><br /><b>frontend-ui-ux</b> · 실험 모니터 화면<br /><sub>정해 둔 하우스 스타일대로 만든 뒤, 스킬의 점검 도구가 너비 1440, 768, 390, 320 픽셀로 열어 보고 승인했습니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-pid.webp" width="400" alt="CO2 하이드레이트 생성 장치의 A3 P&amp;ID. 가스 실린더에서 레귤레이터, 필터, 질량 유량 제어기, 밸브를 거쳐 재킷 교반 반응기로 들어가는 라인, 물 탱크와 공급 펌프, 온도 제어기가 붙은 글리콜 칠러 루프, 후드 배기로 가는 배압 벤트와 안전밸브, ISA 계기 기호, 범례, 표제란이 있습니다." /><br /><b>lit-schematic</b> · A3 한 장짜리 P&amp;ID<br /><sub>이 페이지를 위해 쓴 빌드 파일을 스킬의 P&amp;ID 도구로 그렸습니다. 기호 24개, ISA 태그, 라인 번호, 표제란이 있고 도면 검사를 통과했습니다.</sub></td></tr>
+<tr><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-install-banner.webp" width="400" alt="터미널에 뜬 설치 프로그램. 노을과 분홍색 격자 위의 LIT 마크, 버전, 3단계부터 쓰기가 시작되는 다섯 단계 계획 상자가 보입니다." /><br /><b>설치는 마크로 시작합니다</b><br /><sub>노을빛 LIT 마크, 버전, 밟을 다섯 단계입니다.</sub></td><td width="50%" valign="top"><img src="./docs/assets/readme/showcase-install-steps.webp" width="400" alt="체크 표시가 붙은 설치 다섯 단계와, Restart OpenCode, press Tab, choose lit-loop으로 끝나는 초록색 INSTALL READY 상자." /><br /><b>다섯 단계, 다섯 번의 체크</b><br /><sub>단계마다 한 일을 적고, 마지막 상자가 다음에 할 일을 알려 줍니다.</sub></td></tr>
+</table>
+
+요청을 `lit`으로 시작하면 토스트가 어떤 방식으로 시작했는지 알려 줍니다. 작업이 진행되면 목표 설정, 기준 통과, 작업 완료, 레인 시작 같은 관문마다 토스트가 더 뜹니다.
+
+<img src="./docs/assets/readme/showcase-toast-ignition.webp" width="400" alt="LIT 마크와 LIT IGNITED, lit-loop 줄이 있는 OpenCode 토스트." />
+<img src="./docs/assets/readme/showcase-toast-gates.webp" width="400" alt="토스트 다섯 개. 기준 세 개로 Goal set, 3개 중 1개를 통과한 C1 passed, 3개 중 3개를 마친 Complete, 레인 두 개가 시작된 Lane, 이전 작업을 알려 주는 안내가 보입니다." />
+
+계획을 실행하기 전에 질문을 하나 던지고, 답마다 무슨 일이 일어나는지 말해 줍니다. 목표의 검사 조건도 그대로 적혀 있어서 "끝났다"가 무엇을 뜻하는지 알 수 있습니다.
+
+<img src="./docs/assets/readme/showcase-goal-question.webp" width="800" alt="계획 승인 질문. Approve plan and start work? (yes / yes goal / no), 목표의 검사 조건, 답마다 무엇을 하는지 적은 한 줄씩이 보입니다." />
+
+일하는 동안 프롬프트 아래에 LIT 카드가 있습니다. 단계 지도, 지금 하는 작업과 다음 작업, 나란히 도는 레인, 컨텍스트와 계획 창이 얼마나 찼는지, 글자 뒤의 노을을 보여 줍니다. 실행이 사용자를 기다리면 카드가 호박색으로 바뀝니다.
+
+<img src="./docs/assets/readme/showcase-card-lanes.webp" width="800" alt="실행 중간의 LIT 카드. 작업 단계에 있는 단계 지도, 다음 작업이 적힌 3개 중 1번째 작업, 나란히 도는 레인 세 개, 컨텍스트와 계획 창, 노을이 보입니다." />
+<img src="./docs/assets/readme/showcase-card-loop.webp" width="800" alt="기준 3개 중 1번째에 있는 lit-loop의 LIT 카드. 다음 기준이 적혀 있습니다." />
+<img src="./docs/assets/readme/showcase-card-turn.webp" width="800" alt="호박색으로 바뀌어 YOUR TURN이라고 적힌 LIT 카드. 사용자의 답을 기다린다고 알려 줍니다." />
+
+자리를 비워도 실행은 혼자 끝납니다. 버전 올리기, 태그, 배포, 푸시처럼 프로젝트 밖에 닿는 단계는 끝에 받은 편지함 하나에 모입니다. 단계마다 전체 명령이 보이고, 그 단계를 처리할 답도 함께 적혀 있습니다. 보류된 단계가 없으면 계획의 검사 조건이 실행을 끝냅니다.
+
+<img src="./docs/assets/readme/showcase-inbox.webp" width="800" alt="실행이 끝난 뒤의 받은 편지함. 보류된 단계 네 개(npm version patch, git tag, npm publish, git push)와 lit approve x, lit deny, lit skip-row, lit pause 답이 보입니다." />
+<img src="./docs/assets/readme/showcase-card-done.webp" width="800" alt="COMPLETE 상태의 LIT 카드. 기준 3개 중 3개를 마쳤고 노을은 어두워졌습니다." />
+
+쉬었다가 돌아오면 `lit adhd`가 여섯 줄로 답합니다. 바뀐 것, 지금 할 일 하나, 입력할 말입니다. 쓰는 언어를 따라가서, 한국어로 쓰면 한국어로 답합니다.
+
+<img src="./docs/assets/readme/showcase-adhd-ko.webp" width="400" alt="한국어로 나온 lit adhd 카드. 21:51 이후 두 건 끝났고 기다리는 것은 없으며, 지금 할 일은 Release csv-kit 작업 시작, 입력할 말은 start-work plans/release-0.3.1.md입니다." />
+
+발표자료, 워드 문서, 도면, 화면 페이지는 확장 모음 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에서 만듭니다. 아래 세 그림은 그 모음으로 만들었고, 가상의 하이드레이트 실험실 예시 값을 썼습니다. 모음을 추가하는 방법은 [확장 스킬](#확장-스킬)에 있습니다.
+
+<table>
+<tr><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-deck.webp" width="260" alt="하이드레이트 장치를 다룬 computational-brutalism 스타일 9장 발표자료의 모음 그림. 어두운 표지, KPI 행, 세 번의 실험의 압력 강하를 그린 네이티브 선 그래프, 결과 표, 두 단 비교, 번호 붙은 네 단계, 어두운 질문 슬라이드, 승인 상자, 부록이 보입니다." /><br /><b>lit-pptx</b> · 9장, computational brutalism</td><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-ui.webp" width="260" alt="하이드레이트 장치의 실험 모니터 화면. 옆 메뉴, 반응기 압력과 액체 온도, 기체 흡수량, 유도 시간을 보여 주는 숫자 카드 네 장, 30분에 유도 표시가 있는 압력 강하 선 그래프, 색 점으로 상태를 나타낸 경보 목록, 제어 루프 패널이 있습니다." /><br /><b>frontend-ui-ux</b> · 실험 모니터 화면</td><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-pid.webp" width="260" alt="CO2 하이드레이트 생성 장치의 A3 P&amp;ID. 가스 실린더에서 레귤레이터, 필터, 질량 유량 제어기, 밸브를 거쳐 재킷 교반 반응기로 들어가는 라인, 물 탱크와 공급 펌프, 온도 제어기가 붙은 글리콜 칠러 루프, 후드 배기로 가는 배압 벤트와 안전밸브, ISA 계기 기호, 범례, 표제란이 있습니다." /><br /><b>lit-schematic</b> · A3 한 장짜리 P&amp;ID</td></tr>
 </table>
 
 ## 확장 스킬

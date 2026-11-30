@@ -482,9 +482,8 @@ This versioned section records the 0.1.62 scope only; it does not describe curre
 - Confirm `.litopencode/`, `.litcodex/`, generated evidence, reference archives, fixture-only paths, and package archives are excluded from the packed payload.
 - Verify the README motion cover at `docs/assets/cover-motion.webp` and its reduced-motion still
   `docs/assets/cover-motion-still.webp`: confirm the Markdown rendering and alt text in both READMEs,
-  and retain the independent canonical ASCII hero. Verify the Ignition vector cover at
-  `docs/assets/cover.svg` against the current Ignition vector product exports. The SVG must use explicit geometric
-  paths and outlined glyphs without embedded raster, scripts, external resources, or font dependencies.
+  and retain the independent canonical ASCII hero. Confirm the social preview at `docs/assets/social-preview.png`
+  is the 1280x640 sunset card and that the brand page shows it. The Ignition robot art stays removed.
   Keep obsolete root covers and generators archived outside this product, preserving their bytes.
   Pack JSON must exclude `cover.png`, `docs/assets/cover.*`, `generate_cover.py`, and
   `docs/release-checklist.md`, while keeping operational docs, compiled CLI/plugin/types,

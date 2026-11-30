@@ -50,8 +50,6 @@ Twenty-two seconds, one word. The film opens on `lit` set huge, shrinks it into 
 
 You can tell when a Lit route has started. On OpenCode 1 every reply opens with the LIT sunset mark, drawn down to its horizon line, and OpenCode pops up a warning-style toast for six seconds. If your terminal can draw the mark's glyphs, the toast shows the same six rows above `🔥 LIT IGNITED · <discipline> 🔥`; if it can't, the reply opens with `LIT` and the toast shows just that line. Either way, that's your sign the workflow is under way; check the result yourself once it's done.
 
-<p align="center"><img src="./assets/litopencode-ignition-1600.webp" width="48%" alt="LitOpenCode ignition apparatus" /><img src="./assets/litopencode-continuity-1600.webp" width="48%" alt="LitOpenCode continuity apparatus" /></p>
+<p align="center"><img src="./assets/readme/showcase-toast-ignition.webp" width="400" alt="An OpenCode toast headed LIT IGNITED with the LIT mark and the line LIT IGNITED, lit-loop." /></p>
 
-<p align="center"><a href="./assets/readme/ignition-film.mp4"><img src="./assets/readme/poster.png" width="720" alt="Ignition motion poster" /></a></p>
-
-The poster opens the optional film, so the video only plays when you choose it. The [brand page](./brand.md#ignition-motion) has the film, its GIF and the other artwork.
+The [brand page](./brand.md) has the cover, the social preview and the other artwork.

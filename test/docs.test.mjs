@@ -274,21 +274,13 @@ test("model docs pin the host effort ranges for every OpenAI row", async () => {
 });
 
 test("bilingual quick starts preserve executable package names and resolve the repository cover", async () => {
-  const vector = await readText("docs/assets/cover.svg");
-  assert.match(vector, /<svg\b[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/u);
-  assert.match(vector, /\bviewBox="0 0 1920 960"/u);
-  assert.match(vector, /<path\b/u);
-  assert.match(vector, /<title id="title">LITOPENCODE — Ignition vector cover<\/title>/u);
-  for (const hex of ["#FF6337", "#D7F75B", "#F2EFDF", "#080D14"]) assert.ok(vector.includes(hex));
-  assert.doesNotMatch(vector, /<(?:image|text|script|foreignObject|use)\b|\b(?:href|on\w+)\s*=|url\s*\(|data:/iu);
-  const cover = await fs.readFile("docs/assets/cover.webp");
-  assert.equal(cover.subarray(0, 4).toString("ascii"), "RIFF");
-  assert.equal(cover.subarray(8, 12).toString("ascii"), "WEBP");
-  assert.equal(createHash("sha256").update(cover).digest("hex"), "cd82a5abc42e6e7aff2b08184767372174ad644cad74e1681ab7784ee4a712b3");
+  for (const gone of ["docs/assets/cover.svg", "docs/assets/cover.webp"]) {
+    await assert.rejects(fs.access(gone), { code: "ENOENT" }, `${gone} is old cover art and stays removed`);
+  }
   const still = await fs.readFile("docs/assets/cover-motion-still.webp");
   assert.equal(still.subarray(0, 4).toString("ascii"), "RIFF");
   assert.equal(still.subarray(8, 12).toString("ascii"), "WEBP");
-  assert.equal(createHash("sha256").update(still).digest("hex"), "22169e03a2e1a83325270bdd48d085fae920b53a562094a8c40e25553118cd56");
+  assert.equal(createHash("sha256").update(still).digest("hex"), "9d7f730df4c9d75d71c8cf57be4b92ea3b0ad32dda1347603e519cb4b275e12c");
   const npmAssets = "https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.58/docs/assets";
   const pages = [
     { file: "README.md", assets: "./docs/assets", english: true, github: true },
@@ -310,11 +302,9 @@ test("bilingual quick starts preserve executable package names and resolve the r
       const brandPage = english ? "docs/brand.md" : "docs/brand-Ko-KR.md";
       const brand = await readText(brandPage);
       assert.ok(content.includes(`](./${brandPage})`), file + ": links the brand page");
-      const familyStart = brand.indexOf("## LITFAMILY");
-      const motionStart = brand.indexOf("## Ignition motion", familyStart);
-      assert.ok(familyStart >= 0 && motionStart > familyStart, brandPage + ": family art, then the Ignition film");
-      const familyImages = [...brand.slice(familyStart, motionStart).matchAll(/!\[[^\]]+\]\(([^)]+cover\.webp)\)/gu)];
-      assert.equal(familyImages.length, 0, brandPage + ": the cover does not repeat beside the family art");
+      assert.ok(brand.includes('srcset="./assets/cover-motion-still.webp"') && brand.includes('<img src="./assets/cover-motion.webp"'), brandPage + ": shows the sunset cover");
+      assert.ok(brand.includes('<img src="./assets/social-preview.png"'), brandPage + ": shows the social preview");
+      assert.doesNotMatch(brand, /litfamily-machines|ignition-film|ignition-readme|readme\/poster|cover\.svg|assets\/cover\.webp/u, brandPage + ": none of the old art is mentioned");
     }
     assert.doesNotMatch(content, /raw\.githubusercontent/u);
     assert.match(content, /npm exec --package @litfamily\/litopencode@latest -- litopencode install/u);

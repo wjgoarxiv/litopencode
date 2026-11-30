@@ -50,8 +50,6 @@ LitOpenCode가 화면에 무엇을 출력하는지 미리 볼 수 있도록 그�
 
 Lit 경로가 시작됐는지는 바로 알 수 있습니다. OpenCode 1에서는 답변마다 수평선까지 그린 LIT 노을 마크로 시작하고, OpenCode 화면에 경고 모양의 알림이 6초 동안 뜹니다. 터미널이 마크의 특수 문자를 제대로 표시하면 알림에도 같은 여섯 줄 아래에 `🔥 LIT IGNITED · <discipline> 🔥` 문구가 나옵니다. 그렇지 않으면 답변은 `LIT`으로 시작하고 알림에는 그 문구만 나옵니다. 어느 쪽이든 워크플로가 시작됐다는 표시이니, 결과는 작업이 끝난 뒤 직접 확인하세요.
 
-<p align="center"><img src="./assets/litopencode-ignition-1600.webp" width="48%" alt="LitOpenCode 점화 장치" /><img src="./assets/litopencode-continuity-1600.webp" width="48%" alt="LitOpenCode 연속 장치" /></p>
+<p align="center"><img src="./assets/readme/showcase-toast-ignition.webp" width="400" alt="LIT 마크와 LIT IGNITED, lit-loop 줄이 있는 OpenCode 토스트." /></p>
 
-<p align="center"><a href="./assets/readme/ignition-film.mp4"><img src="./assets/readme/poster.png" width="720" alt="Ignition 모션 포스터" /></a></p>
-
-포스터를 누르면 영상이 열립니다. 직접 고르기 전에는 재생되지 않습니다. 영상과 GIF, 다른 그림은 [브랜드 자료](./brand-Ko-KR.md#ignition-motion)에 모아 두었습니다.
+표지와 소셜 미리 보기, 다른 그림은 [브랜드 자료](./brand-Ko-KR.md)에 모아 두었습니다.
