@@ -641,9 +641,17 @@ What it draws:
   shown. It appears only while the turn runs.
 - A band: a status card along the bottom of the screen (OpenCode's `app_bottom` slot), under the
   session and the sidebar alike. It is on screen for the whole session, lit or not. On a dark
-  theme in a truecolor terminal (no `NO_COLOR`), at 74 columns or wider, it is drawn in full
-  (`src/tui/mission-card.ts`); everywhere else it is the plain card, which keeps the same four rows idle or
-  working. The full card:
+  theme in a terminal that announces truecolor or 256 colours (no `NO_COLOR`), at 74 columns or wider, it is
+  drawn in full (`src/tui/mission-card.ts`); everywhere else it is the plain card, which keeps the same four rows
+  idle or working, and in a window under 42 columns it is one line (the LIT badge, the stage and the task count)
+  so no word is clipped. Apple Terminal announces 256 colours but its default profile is light, so unless
+  `COLORFGBG` says the background is dark (for example `COLORFGBG=15;0`) it keeps the plain card. A terminal
+  that announces 256 colours and no more gets only colours that are entries of the 256-colour palette, the same card
+  in the same places (`depthLine` in `src/tui/mission-text.ts`); a terminal that announces nothing keeps the
+  theme's own colours. The escape that paints them is OpenCode's. `litopencode doctor` prints one `HUD:` line, in its
+  `hud.line` field, saying which form this terminal gets and why (the same `hudLook` answer the card uses), and under
+  OpenCode 2 a `hud.openCode2` note (the card sits in slot `app`, and a build that does not draw that slot shows no
+  card and no message). The full card:
   - top edge: the LIT pill, the discipline, and the state word with its mark after it (`WORK ●`, `IDLE ○`,
     `COMPLETE ✓`, `REVIEW 2/5 ◇`, `YOUR TURN ◆`);
   - row one: the stage map `interview – ━━ plan ✓ ━━ WORK ── review · ── done ·`, with the running lanes and the
@@ -703,7 +711,8 @@ What it draws:
     `blocked`); a failed lane turns the error colour and an unreported one stays dim. When a goal reaches
     done the completion sparks play once and the card settles; a routine turn never replays them. A
     published release has no signal on the card, so it raises no burst;
-  - on a dark theme with a truecolor terminal (`COLORTERM=truecolor` or `24bit`) and `NO_COLOR` unset, a
+  - on a dark theme with a truecolor terminal (`COLORTERM=truecolor` or `24bit`) or a 256-colour one
+    (`TERM=…256color`) and `NO_COLOR` unset, a
     sunset sits behind the words (`src/tui/mission-sunset.ts`): a half-sunk sun, stars, a shooting star every
     9 s and a sea of `~ - .` on the last row over the skills or the lanes. It is drawn only in blank cells of
     the last three rows, three cells clear of every word, so no word, row or width changes. The sun stands at one

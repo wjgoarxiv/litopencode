@@ -26,6 +26,7 @@ import {
 } from "../auto-handoff.ts";
 import { inspectLspCapability } from "./lsp-capability.ts";
 import { agentFileState, globalAgentFilePath, readAgentFileMode } from "./agent-file.ts";
+import { hudLine, hudOpenCode2Note } from "./hud-line.ts";
 import { roundEndsLine } from "./round-ends.ts";
 import { fontFolders, iconFontInstalled, savedGlyphChoice } from "../round-glyphs.ts";
 import { extensionsSummaryLine, inspectExtensions } from "./extensions.ts";
@@ -324,6 +325,8 @@ export async function doctor(root: string, hostChoice: HostChoice = "auto"): Pro
     })
   };
 
+  const hud = { line: hudLine({ env: process.env, stream: process.stdout }), ...(forV2 ? { openCode2: hudOpenCode2Note } : {}) };
+
   // The same read-only check as `litopencode extensions check`, summarized; it never changes install.ok.
   const extensions = await inspectExtensions(root).then(
     (report) => ({
@@ -347,6 +350,7 @@ export async function doctor(root: string, hostChoice: HostChoice = "auto"): Pro
           line: `AGENT_FILE: ${agentFileBlock} (${agentFilePath}; change: litopencode agent-file on|off)`
         },
         roundEnds,
+        hud,
         extensions,
         capabilities: openCodeHostCapabilities(),
         hostLimits: { path: hostConfig.path, ...inspectHostLimits(hostConfig.config) },

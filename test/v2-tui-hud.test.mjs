@@ -139,8 +139,8 @@ test("a lit turn's card names the discipline, its skill chip, the branch and the
   await cleanup();
 });
 
-test("the card's LIT becomes the Synthwave badge pill only on a dark theme in a truecolor terminal", async () => {
-  const keys = ["COLORTERM", "TERM", "NO_COLOR"];
+test("the card's LIT becomes the Synthwave badge pill only on a dark theme in a terminal that announces truecolor or 256 colours", async () => {
+  const keys = ["COLORTERM", "TERM", "NO_COLOR", "TERM_PROGRAM", "COLORFGBG"];
   const prior = new Map(keys.map((key) => [key, process.env[key]]));
   const top = async (env, mode = "dark") => {
     for (const key of keys) delete process.env[key];
@@ -156,7 +156,11 @@ test("the card's LIT becomes the Synthwave badge pill only on a dark theme in a 
   };
   try {
     assert.match(await top({ COLORTERM: "truecolor", TERM: "xterm-256color" }), /^╭─ {2}🔥 LIT {2}· ready /u, "pill cells pad the brand");
-    assert.match(await top({ TERM: "xterm-256color" }), /^╭─ 🔥 LIT · ready /u, "256 colours keep the old brand");
+    assert.match(await top({ TERM: "xterm-256color" }), /^╭─ {2}🔥 LIT {2}· ready /u, "256 colours draw the same pill");
+    assert.match(await top({ TERM: "xterm" }), /^╭─ 🔥 LIT · ready /u, "a terminal that announces no colour depth keeps the old brand");
+    assert.match(await top({ TERM: "xterm-256color", TERM_PROGRAM: "Apple_Terminal" }), /^╭─ 🔥 LIT · ready /u, "Apple Terminal with no background hint keeps the plain card");
+    assert.match(await top({ TERM: "xterm-256color", TERM_PROGRAM: "Apple_Terminal", COLORFGBG: "15;0" }), /^╭─ {2}🔥 LIT {2}· ready /u, "a dark hint gets the pill");
+    assert.match(await top({ TERM: "xterm-256color", TERM_PROGRAM: "Apple_Terminal", COLORFGBG: "0;15" }), /^╭─ 🔥 LIT · ready /u, "a light hint keeps the plain card, whatever the theme mode");
     assert.match(await top({ COLORTERM: "truecolor", TERM: "xterm-256color" }, "light"), /^╭─ 🔥 LIT · ready /u, "light theme keeps the old brand");
     assert.match(await top({ COLORTERM: "truecolor", TERM: "xterm-256color", NO_COLOR: "1" }), /^╭─ 🔥 LIT · ready /u, "NO_COLOR keeps the old brand");
   } finally {

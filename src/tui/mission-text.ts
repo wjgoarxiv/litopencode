@@ -37,6 +37,8 @@ export type MissionPalette = {
   readonly fillFrom?: string;
   /** Pills and gauges get round ends (U+E0B6, U+E0B4): set only with the badge, where the caps are drawn. */
   readonly round?: boolean;
+  /** The terminal does not announce truecolor: every line is drawn in exact 256-colour palette entries. */
+  readonly palette256?: boolean;
 };
 
 /**
@@ -403,6 +405,76 @@ export function synthwaveBadgeAllowed(env: Readonly<Record<string, string | unde
   return /^(truecolor|24bit)$/iu.test(env.COLORTERM ?? "") || /direct/iu.test(env.TERM ?? "");
 }
 
+/** What the terminal announces: truecolor, or 256 colours; undefined when it announces neither or colour is off. */
+export function announcedDepth(env: Readonly<Record<string, string | undefined>>): "truecolor" | "256" | undefined {
+  if (env.NO_COLOR !== undefined || /^dumb$/iu.test(env.TERM ?? "")) return undefined;
+  if (/^(truecolor|24bit)$/iu.test(env.COLORTERM ?? "") || /direct/iu.test(env.TERM ?? "")) return "truecolor";
+  return /256/u.test(env.TERM ?? "") ? "256" : undefined;
+}
+
+/** True where the terminal says its background is light; most say nothing, and a terminal is dark by default. */
+export function lightAppearance(env: Readonly<Record<string, string | undefined>>): boolean {
+  const back = /;(\d+)$/u.exec(env.COLORFGBG ?? "")?.[1];
+  return back === "7" || back === "15";
+}
+
+export type HudLook = {
+  /** The full look: the badge pill, the sunset and the scene timer. */
+  readonly synthwave: boolean;
+  /** The terminal announces 256 colours and no more: every colour is an exact palette entry. */
+  readonly palette256: boolean;
+  /** Why the card is the plain one, when it is; doctor prints this. */
+  readonly plain?: string;
+};
+
+/**
+ * How the HUD draws in this terminal; doctor reads the same answer. The full look needs a dark theme and a terminal
+ * that announces truecolor or 256 colours. Colours are snapped to the 256 palette only where 256 is announced: a
+ * terminal that announces nothing keeps the theme's own colours, since a truecolor host may merely drop COLORTERM.
+ * Apple Terminal announces 256 colours and ships a light default profile, so it keeps the plain card unless
+ * COLORFGBG says the background is dark.
+ */
+export function hudLook(env: Readonly<Record<string, string | undefined>>, mode: "dark" | "light"): HudLook {
+  const depth = announcedDepth(env);
+  const palette256 = depth === "256";
+  const plain = (why: string): HudLook => ({ synthwave: false, palette256, plain: why });
+  if (env.NO_COLOR !== undefined) return plain("NO_COLOR is set; unset it");
+  if (/^dumb$/iu.test(env.TERM ?? "")) return plain("TERM=dumb; use another terminal");
+  if (mode === "light") return plain("light ground; use a dark theme");
+  if (depth === undefined) return plain("no colour depth announced; set COLORTERM=truecolor or TERM=xterm-256color");
+  if (env.TERM_PROGRAM === "Apple_Terminal" && palette256) {
+    if (lightAppearance(env)) return plain("light ground; use a dark theme");
+    if (env.COLORFGBG === undefined) return plain("Apple Terminal with no background hint; if dark, set COLORFGBG=15;0");
+  }
+  return { synthwave: true, palette256 };
+}
+
+const cubeLevels = [0, 95, 135, 175, 215, 255] as const;
+const nearestSnaps = new Map<string, string>();
+
+/** The xterm 256-colour entry (colour cube or grey ramp, 16 to 255) nearest to `hex`, as #rrggbb. */
+export function nearest256Hex(hex: string): string {
+  if (!/^#[0-9a-f]{6}$/iu.test(hex)) return hex;
+  const known = nearestSnaps.get(hex);
+  if (known !== undefined) return known;
+  const rgb = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  const level = (value: number): number => cubeLevels.reduce((best, step) => (Math.abs(step - value) < Math.abs(best - value) ? step : best));
+  const grey = Math.max(0, Math.min(23, Math.round((((rgb[0] + rgb[1] + rgb[2]) / 3) - 8) / 10)));
+  const candidates = [rgb.map(level), [8 + grey * 10, 8 + grey * 10, 8 + grey * 10]];
+  const distance = (candidate: readonly number[]): number => candidate.reduce((sum, value, index) => sum + (value - rgb[index]) ** 2, 0);
+  const best = candidates.reduce((nearest, candidate) => (distance(candidate) < distance(nearest) ? candidate : nearest));
+  const snapped = "#" + best.map((value) => value.toString(16).padStart(2, "0")).join("");
+  if (nearestSnaps.size > 4000) nearestSnaps.clear();
+  nearestSnaps.set(hex, snapped);
+  return snapped;
+}
+
+/** A line on a terminal without truecolor: every colour becomes its nearest 256-colour entry. */
+export function depthLine(line: Line, palette: MissionPalette): Line {
+  if (palette.palette256 !== true) return line;
+  return line.map((segment) => ({ ...segment, fg: nearest256Hex(segment.fg), ...(segment.bg === undefined ? {} : { bg: nearest256Hex(segment.bg) }) }));
+}
+
 /**
  * The pills of a finished row with round ends: each run of filled cells that holds a word and starts and ends with
  * a blank gives those two blanks to the caps, so no row changes width. Without the caps the row stays square.
@@ -549,7 +621,7 @@ export function chipLine(view: MissionView, frame: MotionFrame, palette: Mission
     const alpha = frame.chipEnter ? ease.outCubic(seg(frame.t, start, motionTiming.entry)) : 1;
     for (const segment of group) out.push(fade(segment, alpha, palette));
   });
-  return [...roundPills(out, palette)];
+  return depthLine([...roundPills(out, palette)], palette);
 }
 
 // The tiny LIT, drawn as text so each column takes its own colour from the warning-primary-accent ramp.
@@ -826,13 +898,14 @@ export function missionPanel(view: MissionView, frame: MotionFrame, palette: Mis
     : view.progress !== undefined
       ? ` ${view.progress.done}/${view.progress.total} tasks${view.complete ? " ✓" : ""} `
       : undefined;
+  const snap = (hex: string): string => (palette.palette256 === true ? nearest256Hex(hex) : hex);
   return {
-    border,
+    border: snap(border),
     title: ` 🔥 LIT ▸ ${phase}${flagged} `,
-    titleColor: mixHex(palette.mixBase, palette.text, enter),
+    titleColor: snap(mixHex(palette.mixBase, palette.text, enter)),
     ...(bottom === undefined ? {} : { bottomTitle: bottom }),
-    ...(palette.panel === undefined ? {} : { background: palette.panel }),
-    rows: lines
+    ...(palette.panel === undefined ? {} : { background: snap(palette.panel) }),
+    rows: lines.map((row) => depthLine(row, palette))
   };
 }
 
@@ -840,6 +913,10 @@ export type LastMission = { readonly title: string; readonly passed: number; rea
 
 /** The home-screen line under the prompt: `🔥 lit ready · last: <goal> ✓ n/m`, labels shed first when narrow. */
 export function homeLine(last: LastMission | undefined, palette: MissionPalette, budget: number): Line {
+  return depthLine(homeSegments(last, palette, budget), palette);
+}
+
+function homeSegments(last: LastMission | undefined, palette: MissionPalette, budget: number): Line {
   if (last === undefined || last.title === "") return [];
   const mark: Segment = last.complete
     ? { text: ` ✓ ${last.passed}/${last.total}`, fg: palette.success }
@@ -855,6 +932,8 @@ export function homeLine(last: LastMission | undefined, palette: MissionPalette,
   ];
   if (lineWidth(full) <= budget) return full;
   const head: Segment[] = [{ text: "🔥 ", fg: palette.text }, { text: "lit", fg: palette.primary, bold: true }, { text: " · ", fg: palette.muted }];
+  // Without room for the head, the mark and a goal figure, the flame alone is what fits.
+  if (budget < lineWidth(head) + 1 + cellWidth(mark.text)) return budget >= 2 ? [{ text: "🔥", fg: palette.text }] : [];
   const room = Math.max(1, budget - lineWidth(head) - cellWidth(mark.text));
   return [...head, { text: truncateCells(last.title, room), fg: palette.text }, mark];
 }

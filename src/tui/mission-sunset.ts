@@ -210,7 +210,8 @@ export function paintSky(rows: readonly Line[], inner: number, options: SkyOptio
       ["*", "-", "-", "."].forEach((glyph, i) => put(0, head + i, { text: glyph, fg: step("#fff4e0", "#b457d6", i / 3), ...(i === 0 ? { bold: true } : {}) }));
     }
   }
-  if (last >= 0 && rainbow === undefined && (t !== undefined || sun > 0)) {
+  // The sea belongs under a sun's sky: a card narrower than the sun's room would keep only a stray fragment of it.
+  if (last >= 0 && rainbow === undefined && inner >= sunMinimum && (t !== undefined || sun > 0)) {
     const middle = at + sunWidth / 2;
     for (let x = 0; x < inner; x += 1) {
       const wave = seaCell(x - middle, s, colors.sea);

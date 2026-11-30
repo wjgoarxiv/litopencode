@@ -9,7 +9,7 @@ import { mixHex, motionTiming, type MotionFrame } from "./mission-motion.ts";
 import { rainbowColor, rainbowPill, rewindMark, type Rainbow } from "./mission-rainbow.ts";
 import { neonAt, neonRow, paintSky, sceneBreath, stageFrom, sunColumn, sunsetBrand } from "./mission-sunset.ts";
 import { rail, type ThreadRow, type ThreadStatus } from "./mission-threads.ts";
-import { cellWidth, chipSparkCells, chipSparkWidth, gauge, gradientAt, lineWidth, linkColor, liveSegments, roundPills, shimmerAt, shine, stageColor, stageFlash, statusSegments, synthwavePill, truncateCells, type LastMission, type Line, type MissionPalette, type Segment } from "./mission-text.ts";
+import { cellWidth, chipSparkCells, chipSparkWidth, depthLine, gauge, gradientAt, lineWidth, linkColor, liveSegments, roundPills, shimmerAt, shine, stageColor, stageFlash, statusSegments, synthwavePill, truncateCells, type LastMission, type Line, type MissionPalette, type Segment } from "./mission-text.ts";
 
 /** Below this width the plain card reads better. */
 export const fullCardMinimum = 72;
@@ -261,8 +261,30 @@ function bottomEdge(figures: CardFigures, palette: MissionPalette, width: number
   return fitLine([plainText(`╰${"─".repeat(Math.max(0, width - 2))}╯`, border)], width, palette);
 }
 
+/** Below this width a framed card would clip its words, so the card is one line: the badge, the stage and the count. */
+export const cardMinimum = 40;
+
+/** One row of exactly `width` cells that gives up its count, then its stage, then its badge's words, never mid-word. */
+function compactCard(input: CardInputs, palette: MissionPalette, width: number): Line[] {
+  const { view } = input;
+  const badge: Line = palette.synthwave === true ? synthwavePill() : [plainText("🔥 ", palette.text), plainText("LIT", palette.secondary, true)];
+  const stage = view.active ? stepName(view.phase, view).toUpperCase() : "ready";
+  const count = view.progress === undefined ? "" : `${view.progress.done}/${view.progress.total}`;
+  const tail = (words: string, bold: boolean): Line => [plainText(` ${words}`, view.active ? palette.info : palette.muted, bold)];
+  const options: Line[] = [
+    [...badge, ...tail(count === "" ? stage : `${stage} ${count}`, true)],
+    [...badge, ...tail(stage, true)],
+    badge,
+    [plainText("🔥", palette.text)],
+    [plainText("●", palette.primary, true)]
+  ];
+  const line = options.find((option) => at(option) <= width) ?? [];
+  return [depthLine([...roundPills([...line, plainText(" ".repeat(Math.max(0, width - at(line))), palette.muted)], palette)], palette)];
+}
+
 /** The card for this terminal: the full one where the sunset shows and the width allows, else the plain one. */
 export function missionCard(input: CardInputs, palette: MissionPalette, width: number): Line[] {
+  if (width < cardMinimum) return compactCard(input, palette, width);
   if (input.scene === undefined || palette.synthwave !== true || width < fullCardMinimum) return statusCard(input, palette, width);
   const { frame } = input;
   const rest = resting(input.view, input.busy);
@@ -309,5 +331,5 @@ export function missionCard(input: CardInputs, palette: MissionPalette, width: n
     edge(top, false),
     ...rows.map((line): Line => [plainText("│ ", left), ...line, plainText(" │", right)]),
     edge(bottomEdge(input.figures, palette, width, border, rainbow), true)
-  ].map((line) => [...roundPills(line, palette)]);
+  ].map((line) => depthLine([...roundPills(line, palette)], palette));
 }

@@ -9,7 +9,7 @@ import { useTerminalDimensions } from "@opentui/solid";
 import { jsx } from "@opentui/solid/jsx-runtime";
 import { buildMissionView, lastMission, leadingNotice, missionNotices, type MissionNotice, type MissionView } from "./tui/mission-model.ts";
 import { idleMotion, motionTiming, planMotion, sampleMotion, type MotionState } from "./tui/mission-motion.ts";
-import { chipBudget, chipLine, homeLine, missionPanel, paletteFromTheme, panelWidth, synthwaveBadgeAllowed, type LastMission, type Line, type MissionPalette } from "./tui/mission-text.ts";
+import { chipBudget, chipLine, homeLine, hudLook, missionPanel, nearest256Hex, paletteFromTheme, panelWidth, type LastMission, type Line, type MissionPalette } from "./tui/mission-text.ts";
 import { adhdNudgeText, adhdSuggestDue, createLedgerReader, createWorkReader, earlierWorkWindowMs, hasEarlierWork, messageTimes, missionProjectRoot, wayBackDue, readCardInput, readLatestResearchRun, readMissionInput, readThreadSources, type CardInput, type MissionStateSource } from "./tui/mission-source.ts";
 import { chipShimmer, idleChipMotion, planChipMotion, type ChipMotion } from "./tui/mission-skills.ts";
 import { bandCard, readBandOptions, readNotifyOptions } from "./tui/mission-band.ts";
@@ -99,7 +99,9 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
   const palette = (): MissionPalette => {
     const mode = api.theme.mode();
     const base = paletteFromTheme(api.theme.current as unknown as Record<string, unknown>, mode);
-    return synthwaveBadgeAllowed(process.env, mode) ? { ...base, synthwave: true, round: roundGlyphs() } : base;
+    const look = hudLook(process.env, mode);
+    const depth = look.palette256 ? { palette256: true, ...(base.panel === undefined ? {} : { panel: nearest256Hex(base.panel) }) } : {};
+    return { ...base, ...depth, ...(look.synthwave ? { synthwave: true, round: roundGlyphs() } : {}) };
   };
 
   // OpenCode keeps the sidebar choice in its KV store under "sidebar" ("auto" or "hide"); a child
@@ -141,7 +143,7 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
   // One timer for the band: the scene's tick while a turn runs, the slower one for the other looks, none at rest.
   function syncBandTimer(): void {
     const entries = [...sessions.values()];
-    const scene = band.enabled && colorAllowed && synthwaveBadgeAllowed(process.env, api.theme.mode()) && entries.some((entry) => entry.card.busy);
+    const scene = band.enabled && colorAllowed && hudLook(process.env, api.theme.mode()).synthwave && entries.some((entry) => entry.card.busy);
     const every = scene ? sceneTickMs : entries.some(bandStepping) ? rainbowTickMs : undefined;
     if (every === bandEvery) return;
     if (bandTimer !== undefined) clearInterval(bandTimer);

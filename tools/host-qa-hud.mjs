@@ -20,13 +20,16 @@ const privateUse = /[-]/u;
 
 const card = (extra = []) => [/LIT/u, /lit-task/u, ...extra];
 
-/** A surface with `narrow` is drawn once more below the size limit that `narrow.limit` names. */
+const cardNarrow = { columns: 72, limit: "the full card needs 72 columns of card width (fullCardMinimum in src/tui/mission-card.ts); the plain card shows below it", expect: card() };
+const cardCompact = { columns: 30, limit: "the card needs 40 columns of card width (cardMinimum in src/tui/mission-card.ts); one line shows below it", expect: [/LIT/u, /WORK/u, /1\/3/u] };
+
+/** A surface with `narrow` (and `compact`) is drawn once more below the size limit that its `limit` names. */
 export const HUD_SURFACES = [
-  { id: "v1-card", host: "v1", slot: "app_bottom (the band)", draw: "card", expect: card([/WORK/u, /ctx 34%/u, /⎇ main/u]), narrow: { columns: 72, limit: "the full card needs 72 columns of card width (src/tui/mission-card.ts:15)", expect: card() } },
+  { id: "v1-card", host: "v1", slot: "app_bottom (the band)", draw: "card", expect: card([/WORK/u, /ctx 34%/u, /⎇ main/u]), narrow: cardNarrow, compact: cardCompact },
   { id: "v1-chip", host: "v1", slot: "session_prompt_right", draw: "chip", expect: [/LIT/u, /WORK/u, /1\/3/u], narrow: { columns: 120, chipColumns: 80, limit: "the chip steps down as the prompt row narrows (src/tui/mission-text.ts chipBudget)", expect: [/1\/3/u] } },
   { id: "v1-panel", host: "v1", slot: "sidebar_content", draw: "panel", expect: [/LIT ▸ WORK/u, /1\/3 tasks/u, /interview/u, /Add tests/u] },
   { id: "v1-home", host: "v1", slot: "home_bottom", draw: "home", expect: [/lit ready/u, /last: Spanish greeting/u, /✓ 3\/3/u] },
-  { id: "v2-card", host: "v2", slot: "app", hostNote: "inside opencode2 this card is unproven: it was not visible on 2.2.5 (plans/2026-11-01-oc2-hud/report.md) and no capture of the current v2 card in the host exists, so treat it as a silent no-op there", draw: "card", expect: card([/WORK/u, /ctx 34%/u, /⎇ main/u]), narrow: { columns: 72, limit: "the full card needs 72 columns of card width (src/tui/mission-card.ts:15)", expect: card() } },
+  { id: "v2-card", host: "v2", slot: "app", hostNote: "inside opencode2 this card is unproven: it was not visible on 2.2.5 (plans/2026-11-01-oc2-hud/report.md) and no capture of the current v2 card in the host exists; the plugin claims slot `app` on session routes and, when the host does not draw that slot, shows no card and no message (doctor prints the reason under hud.openCode2)", draw: "card", expect: card([/WORK/u, /ctx 34%/u, /⎇ main/u]), narrow: cardNarrow, compact: cardCompact },
   { id: "v2-chip", host: "v2", slot: "prompt.footer.status", draw: "footer", footerColumns: 120, expect: [/LIT IGNITED · lit-loop/u, /WORK/u, /1\/3/u], narrow: { columns: 120, footerColumns: 100, limit: "the footer line steps down below about 110 columns (src/v2/tui-footer.ts)", expect: [/1\/3/u] } },
   { id: "v2-chip-sidebar", host: "v2", slot: "prompt.footer.status, sidebar assumed open (more than 120 columns)", draw: "footer", footerColumns: 160, expect: [/LIT IGNITED · lit-loop/u, /1\/3/u] },
   { id: "v2-panel", host: "v2", slot: "sidebar.content", draw: "panel", expect: [/LIT ▸ WORK/u, /1\/3 tasks/u, /interview/u, /Add tests/u] },
@@ -37,8 +40,14 @@ export const HUD_SILENT_NO_OPS = [
   "home line: draws nothing when the project has no earlier mission (homeLine returns an empty line)",
   "v2 footer: only the ignition mark when no lit view is active, and nothing when fewer than 2 cells are free",
   "band: off when the plugin option band is false; the OpenCode 1 home screen never has a card (session routes only)",
-  "full card and sunset: only on a dark theme with truecolor and NO_COLOR unset, otherwise the plain card (the 256color capture shows it)"
+  "full card and sunset: only on a dark theme on a terminal that announces truecolor or 256 colours, with NO_COLOR unset and, on Apple Terminal, a background hint; otherwise the plain card, and below 40 columns of card width one compact line (doctor's hud.line says which and why)",
+  "v2 footer (prompt.footer.status): draws nothing below about 70 columns, where the host row has no room beside its own spinner and figures; the card or its one-line form shows instead"
 ];
+
+/** The captures of one surface: the three colour modes, then the narrow and the compact size when it has them. */
+function variantsOf(surface) {
+  return [...HUD_MODES.map((mode) => ({ mode })), ...(surface.narrow === undefined ? [] : [{ mode: "narrow", narrow: surface.narrow }]), ...(surface.compact === undefined ? [] : [{ mode: "compact", narrow: surface.compact }])];
+}
 
 export function hudPlan(hostKeys) {
   const surfaces = HUD_SURFACES.filter((surface) => hostKeys.includes(surface.host));
@@ -50,9 +59,13 @@ export function hudPlan(hostKeys) {
     columns: HUD_COLUMNS,
     rows: HUD_ROWS,
     modes: HUD_MODES,
-    captures: surfaces.reduce((sum, surface) => sum + HUD_MODES.length + (surface.narrow === undefined ? 0 : 1), 0),
+    captures: surfaces.reduce((sum, surface) => sum + variantsOf(surface).length, 0),
     renderer: "dist/tui/*.js and dist/v2/tui-footer.js (run `npm run build` first); a private tmux server prints the ANSI; headless Chrome makes the PNGs",
-    surfaces: surfaces.map(({ id, host, slot, narrow }) => ({ id, host, slot, needsHostTurn: false, ...(narrow === undefined ? {} : { narrow: { windowColumns: narrow.columns, drawnForColumns: narrow.chipColumns ?? narrow.footerColumns ?? narrow.columns, below: narrow.limit } }) })),
+    surfaces: surfaces.map(({ id, host, slot, narrow, compact }) => ({
+      id, host, slot, needsHostTurn: false,
+      ...(narrow === undefined ? {} : { narrow: { windowColumns: narrow.columns, drawnForColumns: narrow.chipColumns ?? narrow.footerColumns ?? narrow.columns, below: narrow.limit } }),
+      ...(compact === undefined ? {} : { compact: { windowColumns: compact.columns, below: compact.limit } })
+    })),
     silentNoOps: HUD_SILENT_NO_OPS
   };
 }
@@ -61,23 +74,24 @@ export function hudPlan(hostKeys) {
 
 const channels = (hex) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
 
-/** The xterm-256 index nearest to a #rrggbb colour (the 6x6x6 cube or the grey ramp). */
-export function nearest256(hex) {
+/**
+ * The xterm-256 index of a #rrggbb colour that is exactly a palette entry (the 6x6x6 cube or the grey ramp), else
+ * undefined. A 256-colour capture keeps every other colour as the 24-bit sequence the product handed over, so a
+ * product that does not stay inside the palette fails the judge instead of being converted here.
+ */
+export function exact256(hex) {
   const [r, g, b] = channels(hex);
-  const level = (value) => (value < 48 ? 0 : value < 115 ? 1 : Math.min(5, Math.floor((value - 35) / 40)));
   const steps = [0, 95, 135, 175, 215, 255];
-  const [qr, qg, qb] = [level(r), level(g), level(b)];
-  const cube = 16 + 36 * qr + 6 * qg + qb;
-  const grey = Math.max(0, Math.min(23, Math.round(((r + g + b) / 3 - 8) / 10)));
-  const greyValue = 8 + grey * 10;
-  const distance = (x, y, z) => (r - x) ** 2 + (g - y) ** 2 + (b - z) ** 2;
-  return distance(steps[qr], steps[qg], steps[qb]) <= distance(greyValue, greyValue, greyValue) ? cube : 232 + grey;
+  const [qr, qg, qb] = [r, g, b].map((value) => steps.indexOf(value));
+  if (qr >= 0 && qg >= 0 && qb >= 0) return 16 + 36 * qr + 6 * qg + qb;
+  return r === g && g === b && r >= 8 && r <= 238 && (r - 8) % 10 === 0 ? 232 + (r - 8) / 10 : undefined;
 }
 
 function sgr(segment, depth) {
   const colour = (hex, base) => {
     if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/iu.test(hex)) return "";
-    if (depth === 256) return `${base}8;5;${nearest256(hex)}`;
+    const index = depth === 256 ? exact256(hex) : undefined;
+    if (index !== undefined) return `${base}8;5;${index}`;
     const [r, g, b] = channels(hex);
     return `${base}8;2;${r};${g};${b}`;
   };
@@ -114,7 +128,9 @@ function paletteFor(b, mode) {
   const env = mode === "256color" ? { TERM: "xterm-256color" } : { COLORTERM: "truecolor", TERM: "xterm-256color" };
   const glyphs = mode === "no-icon-font" ? { LITOPENCODE_GLYPHS: "square" } : { LITOPENCODE_GLYPHS: "round" };
   const round = b.roundCaps(glyphs, () => false);
-  return { ...base, ...(b.synthwaveBadgeAllowed(env, "dark") ? { synthwave: true } : {}), round };
+  const look = b.hudLook(env, "dark");
+  const depth = look.palette256 ? { palette256: true, ...(base.panel === undefined ? {} : { panel: b.nearest256Hex(base.panel) }) } : {};
+  return { ...base, ...depth, ...(look.synthwave ? { synthwave: true } : {}), round };
 }
 
 function panelLines(b, panel) {
@@ -134,9 +150,11 @@ function panelLines(b, panel) {
 }
 
 function drawSurface(b, session, surface, mode, narrow) {
-  const palette = paletteFor(b, mode === "narrow" ? "truecolor" : mode);
+  const palette = paletteFor(b, mode === "narrow" || mode === "compact" ? "truecolor" : mode);
   const columns = narrow === undefined ? HUD_COLUMNS : narrow.columns;
-  const pad = (line, width) => [{ text: " ".repeat(Math.max(0, width - b.lineWidth(line))), fg: palette.text }, ...line];
+  // The blanks the host row puts around a line carry the row's own ink, in the palette's depth.
+  const ink = b.depthLine([{ text: " ", fg: palette.text }], palette)[0].fg;
+  const pad = (line, width) => [{ text: " ".repeat(Math.max(0, width - b.lineWidth(line))), fg: ink }, ...line];
   if (surface.draw === "card") {
     return b.missionCard({
       view: session.view, frame: session.frame, busy: true, motion: true, rows: HUD_ROWS, threads: session.threads,
@@ -157,7 +175,7 @@ function drawSurface(b, session, surface, mode, narrow) {
   }
   if (surface.draw === "panel") return panelLines(b, b.missionPanel(session.view, session.frame, palette));
   const line = b.homeLine(session.last, palette, Math.min(69, columns - 10));
-  return [[{ text: " ".repeat(Math.max(0, Math.floor((columns - b.lineWidth(line)) / 2))), fg: palette.text }, ...line]];
+  return [[{ text: " ".repeat(Math.max(0, Math.floor((columns - b.lineWidth(line)) / 2))), fg: ink }, ...line]];
 }
 
 /** Every capture the surfaces call for, as ANSI text with the window width it is printed in; no tmux, no files. */
@@ -166,13 +184,13 @@ export async function renderCaptures(distDir, hostKeys) {
   const session = sampleSession(builders);
   const captures = [];
   for (const surface of HUD_SURFACES.filter((candidate) => hostKeys.includes(candidate.host))) {
-    const variants = [...HUD_MODES.map((mode) => ({ mode })), ...(surface.narrow === undefined ? [] : [{ mode: "narrow", narrow: surface.narrow }])];
-    for (const variant of variants) {
+    for (const variant of variantsOf(surface)) {
       const lines = drawSurface(builders, session, surface, variant.mode, variant.narrow);
       const depth = variant.mode === "256color" ? 256 : 24;
       captures.push({
         surface: surface.id,
         slot: surface.slot,
+        kind: surface.draw,
         hostNote: surface.hostNote,
         mode: variant.mode,
         columns: variant.narrow === undefined ? HUD_COLUMNS : Math.min(HUD_COLUMNS, variant.narrow.columns),
@@ -188,11 +206,54 @@ export async function renderCaptures(distDir, hostKeys) {
 
 export const stripSgr = (text) => text.replace(/\u001b\[[0-9;:?]*[ -/]*[@-~]/gu, "");
 
-/** PASS: not empty, every expected field is on screen, and the colour depth is the mode's. */
-export function judgeCapture({ mode, expect, ansi, text }) {
+/** Display width of a printed line: two cells for wide and emoji characters, none for combining marks and joiners. */
+export function displayWidth(line) {
+  let width = 0;
+  for (const char of line) {
+    const code = char.codePointAt(0);
+    if (code < 0x20 || (code >= 0x300 && code <= 0x36f) || code === 0x200d || (code >= 0xfe00 && code <= 0xfe0f)) continue;
+    const wide = (code >= 0x1f680 && code <= 0x1f6ff) || (code >= 0x1100 && code <= 0x115f) || (code >= 0x2e80 && code <= 0xa4cf && code !== 0x303f) || (code >= 0xac00 && code <= 0xd7a3) || (code >= 0xf900 && code <= 0xfaff) || (code >= 0xfe30 && code <= 0xfe4f) || (code >= 0xff00 && code <= 0xff60) || (code >= 0xffe0 && code <= 0xffe6) || (code >= 0x1f300 && code <= 0x1f64f) || (code >= 0x1f900 && code <= 0x1f9ff);
+    width += wide ? 2 : 1;
+  }
+  return width;
+}
+
+/**
+ * What a capture must look like whatever its colours: no line wider than the window, one LIT badge per card and per
+ * row of a panel, chip or footer, and a closed frame (every row opens and closes with a frame character and the corners stand
+ * in one column). Returns the first fault, or undefined. `columns` and `kind` come from the capture; a fixture without
+ * them is judged on colours and fields only.
+ */
+function structureFault({ text, columns, kind }) {
+  if (columns === undefined) return undefined;
+  const lines = text.split("\n").filter((line) => line.trim() !== "");
+  const wider = lines.find((line) => displayWidth(line) > columns);
+  if (wider !== undefined) return `a line is ${displayWidth(wider)} cells wide in a ${columns}-column window: ${wider.trim().slice(0, 40)}`;
+  const badge = /(?<![A-Za-z])LIT(?![A-Za-z])/gu;
+  // A card is one badge in all; the sidebar panel's title edge and its header row are two sections, each counted alone.
+  const badges = kind === "card" ? (text.match(badge) ?? []).length : Math.max(0, ...lines.map((line) => (line.match(badge) ?? []).length));
+  if (badges > 1) return `the LIT badge is drawn ${badges} times`;
+  if (kind === "card" || kind === "panel") {
+    const framed = lines.some((line) => /^[╭│╰]/u.test(line));
+    if (framed) {
+      const open = lines.find((line) => !/^[╭│╰]/u.test(line));
+      if (open !== undefined) return `a frame row does not open with a frame character: ${open.trim().slice(0, 40)}`;
+      const shut = lines.find((line) => !/[╮│╯]$/u.test(line));
+      if (shut !== undefined) return `a frame row does not close with a frame character (a stray fragment after the last column): ${shut.trim().slice(-40)}`;
+      const sizes = new Set(lines.map(displayWidth));
+      if (sizes.size > 1) return `the frame's rows are ${[...sizes].join(" and ")} cells wide, so a corner is off its column`;
+    }
+  }
+  return undefined;
+}
+
+/** PASS: not empty, every expected field is on screen, the frame and widths are clean, and the colour depth is the mode's. */
+export function judgeCapture({ mode, expect, ansi, text, columns, kind }) {
   if (text.trim() === "") return { verdict: "FAIL", reason: "the surface drew nothing (empty capture)" };
   const missing = expect.filter((field) => !field.test(text)).map(String);
   if (missing.length > 0) return { verdict: "FAIL", reason: `expected fields missing from the text: ${missing.join(", ")}` };
+  const fault = structureFault({ text, columns, kind });
+  if (fault !== undefined) return { verdict: "FAIL", reason: fault };
   const truecolor = /\u001b\[[0-9;]*\b38;2;/u.test(ansi);
   const palette256 = /\u001b\[[0-9;]*\b38;5;/u.test(ansi);
   if (mode === "256color") {
@@ -367,7 +428,7 @@ export async function runHud(run, opts, hostKeys) {
     }
     fs.writeFileSync(path.join(opts.out, `${name}.ansi`), shown.ansi);
     fs.writeFileSync(path.join(opts.out, `${name}.txt`), shown.text);
-    const judged = judgeCapture({ mode: capture.mode, expect: capture.expect, ansi: shown.ansi, text: shown.text });
+    const judged = judgeCapture({ mode: capture.mode, expect: capture.expect, ansi: shown.ansi, text: shown.text, columns: capture.columns, kind: capture.kind });
     const rows = shown.text.split("\n").length;
     const html = `<!doctype html><meta charset="utf-8"><style>${pageCss(fontFile)}</style><div class="win">${ansiToHtml(shown.ansi, wide)}</div>`;
     const png = `${name}.png`;

@@ -15,6 +15,7 @@ import {
   chipSparkCells,
   chipSparkWidth,
   crumb,
+  depthLine,
   fade,
   gaugeTrack,
   lineWidth,
@@ -431,7 +432,7 @@ export function statusCard(input: CardInputs, palette: MissionPalette, width: nu
     ...rows.map(row),
     edge(rainbow === undefined ? bottom : bottom.flatMap((segment) => (segment.text.startsWith("ctx ") ? rainbowText(segment.text, rainbow, 120) : [segment])), true)
   ];
-  return card.map((line) => [...roundPills(line, palette)]);
+  return card.map((line) => depthLine([...roundPills(line, palette)], palette));
 }
 
 export type BandCard = { readonly title: string; readonly border: string; readonly rows: readonly Line[] };
@@ -463,5 +464,5 @@ export function bandCard(view: MissionView, frame: MotionFrame, palette: Mission
     ]);
   }
   while (rows.length < cardRows) rows.push([]);
-  return { title: panel.title, border: panel.border, rows: rows.slice(0, cardRows) };
+  return { title: panel.title, border: panel.border, rows: rows.slice(0, cardRows).map((row) => depthLine(row, palette)) };
 }

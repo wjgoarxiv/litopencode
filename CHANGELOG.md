@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+- HUD: on a terminal that announces 256 colours the card, its sunset and the badge pill are drawn in the same places in colours that are exact 256-colour palette entries, instead of the plain card; Apple Terminal, whose default profile is light, keeps the plain card unless `COLORFGBG` says dark, and a terminal that announces no colour depth keeps the theme's own colours. The narrow card no longer keeps a stray fragment of the sea after its last word. Below 42 columns the card is one clean line (badge, stage, count) instead of a clipped frame. `litopencode doctor` prints a `HUD:` line with the form your terminal gets and why, and under OpenCode 2 a note on where the card is claimed.
+
 ## 1.0.58 - 2026-11-30
 
 - A bare `lit` request for a plot or chart of measured data can now plan `lit-scientific-visualization` as a normal companion, and the model may load it the same way as the other moved skills. The plan line no longer says "user types /…".

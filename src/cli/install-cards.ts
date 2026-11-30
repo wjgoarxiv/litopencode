@@ -10,7 +10,7 @@ import { agentPointer } from "./agent-guide.ts";
 import { wrapValue } from "./install-report.ts";
 import { fontFolders, iconFontInstalled, roundCaps, type GlyphChoice } from "../round-glyphs.ts";
 import { cubeIndex } from "../synthwave-mark.ts";
-import { cellWidth, gradientAt, stripControls, truncateCells } from "../tui/mission-text.ts";
+import { cellWidth, gradientAt, lightAppearance, stripControls, truncateCells } from "../tui/mission-text.ts";
 
 type Ink = { readonly fg?: string; readonly bg?: string; readonly bold?: boolean; readonly dim?: boolean };
 type Span = readonly [text: string, ink?: Ink];
@@ -120,11 +120,7 @@ function asciiLocale(env: NodeJS.ProcessEnv): boolean {
   return locale !== "" && !/utf-?8/iu.test(locale);
 }
 
-/** True where the terminal says its background is light; most say nothing, and a terminal is dark by default. */
-export function lightAppearance(env: Readonly<Record<string, string | undefined>>): boolean {
-  const back = /;(\d+)$/u.exec(env.COLORFGBG ?? "")?.[1];
-  return back === "7" || back === "15";
-}
+export { lightAppearance };
 
 /** Cards need a person at a terminal: two TTYs, raw mode, room to draw, no CI, no prompt hook in the environment. */
 export function cardsTerminal({ stdin, stdout, env }: CardTerminal): boolean {

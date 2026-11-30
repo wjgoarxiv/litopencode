@@ -6,7 +6,7 @@
 import { activationDiscipline } from "../activation-probe.ts";
 import type { MissionView } from "../tui/mission-model.ts";
 import type { MotionFrame } from "../tui/mission-motion.ts";
-import { cellWidth, chipLine, lineWidth, type ChipTier, type Line, type MissionPalette } from "../tui/mission-text.ts";
+import { cellWidth, chipLine, depthLine, lineWidth, type ChipTier, type Line, type MissionPalette } from "../tui/mission-text.ts";
 
 /** The session sidebar, which a wide terminal is taken to have open (the setting is not readable by a plugin). */
 export const sidebarCells = 42;
@@ -37,6 +37,10 @@ const flameWidth = 2;
 
 /** The footer line for `budget` cells, as segments; empty when not even the flame fits. */
 export function footerStatus(input: FooterInput): Line {
+  return depthLine(footerSegments(input), input.palette);
+}
+
+function footerSegments(input: FooterInput): Line {
   const { palette, budget } = input;
   const discipline = activationDiscipline(input.name);
   const mark = (text: string): Line => [{ text, fg: palette.primary, bold: true }];

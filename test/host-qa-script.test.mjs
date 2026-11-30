@@ -553,6 +553,25 @@ test("the HUD judge passes a capture only when it is not empty, shows its fields
   assert.equal(fixture("truecolor", truecolor.replace("🔥", "")).verdict, "PASS", "the icon-font glyph is fine outside the no-icon-font mode");
 });
 
+const frameWidth = 34;
+const frameRow = (open, body, close, fill) => `${open}${body}${fill.repeat(frameWidth - hud.displayWidth(open + body + close))}${close}`;
+const framed = [frameRow("╭─ ", "🔥 LIT · lit-task ", "╮", "─"), frameRow("│ ", "interview – plan – WORK 1/3", "│", " "), frameRow("╰─ ", "ctx 34% ", "╯", "─")];
+const judgeFrame = (lines, extra = {}) => hud.judgeCapture({ mode: "truecolor", expect: [/lit-task/u], ansi: "\u001b[38;2;1;2;3mx\u001b[0m", text: `${lines.join("\n")}\n`, columns: frameWidth, kind: "card", ...extra });
+
+test("the HUD judge fails a stray fragment, a corner off its column, a second badge and a line wider than the window", () => {
+  assert.equal(judgeFrame(framed).verdict, "PASS");
+  assert.match(judgeFrame([framed[0], `${framed[1].slice(0, -1)}  -.  -~~~- .--`, framed[2]], { columns: 50 }).reason, /does not close with a frame character/u);
+  assert.match(judgeFrame([framed[0], framed[1].replace(/ │$/u, "│"), framed[2]]).reason, /corner is off its column/u);
+  assert.match(judgeFrame([framed[0], framed[1].replace("plan", "LIT"), framed[2]]).reason, /LIT badge is drawn 2 times/u);
+  assert.equal(judgeFrame([framed[0], framed[1].replace("plan", "LIT "), framed[2]], { kind: "panel" }).verdict, "PASS", "a panel's title edge and header row are separate sections");
+  assert.match(judgeFrame([framed[0], framed[1].replace("plan – WORK", "LIT LIT"), framed[2]], { kind: "panel" }).reason, /LIT badge is drawn 2 times/u, "but a section never shows it twice");
+  assert.match(judgeFrame(framed, { columns: 30 }).reason, /34 cells wide in a 30-column window/u);
+  assert.match(judgeFrame([framed[0], "interview", framed[2]]).reason, /does not open with a frame character/u);
+  assert.equal(judgeFrame(["🔥 LIT lit-task 1/3"], { kind: "card", columns: 30 }).verdict, "PASS", "the compact one-line card has no frame to check");
+  assert.match(judgeFrame(["🔥 LIT lit-task 🔥 LIT"], { kind: "footer", columns: 30 }).reason, /LIT badge is drawn 2 times/u);
+  assert.equal(hud.displayWidth("🔥 LIT 문서"), 11);
+});
+
 test("a renderer-only capture is BLOCKED 'renderer only' under its host slot, and a failing renderer stays FAIL", () => {
   const capture = { slot: "app", hostNote: "inside opencode2 this card is unproven" };
   const blockedOnly = hud.rendererOnly(capture, { verdict: "PASS", reason: "fields present" });
@@ -561,14 +580,19 @@ test("a renderer-only capture is BLOCKED 'renderer only' under its host slot, an
   assert.deepEqual(hud.rendererOnly(capture, { verdict: "FAIL", reason: "empty" }), { verdict: "FAIL", reason: "empty" });
 });
 
-test("colour conversion keeps the nearest 256 index and the colour depth of the line", () => {
-  assert.equal(hud.nearest256("#000000"), 16);
-  assert.equal(hud.nearest256("#ffffff"), 231);
-  assert.equal(hud.nearest256("#808080"), 244);
-  assert.equal(hud.nearest256("#ff0000"), 196);
+test("a 256-colour capture names palette entries as they are and keeps any other colour as the 24-bit sequence the product handed over", () => {
+  assert.equal(hud.exact256("#000000"), 16);
+  assert.equal(hud.exact256("#ffffff"), 231);
+  assert.equal(hud.exact256("#808080"), 244);
+  assert.equal(hud.exact256("#ff0000"), 196);
+  assert.equal(hud.exact256("#080808"), 232);
+  assert.equal(hud.exact256("#eeeeee"), 255);
+  assert.equal(hud.exact256("#123456"), undefined);
+  assert.equal(hud.exact256("#0a0a0a"), undefined);
   const line = [{ text: "A", fg: "#ff0000", bg: "#00ff00", bold: true }, { text: "B", fg: "#123456" }];
   assert.equal(hud.lineToAnsi(line, 24), "\u001b[1;38;2;255;0;0;48;2;0;255;0mA\u001b[0m\u001b[38;2;18;52;86mB\u001b[0m\n");
-  assert.match(hud.lineToAnsi(line, 256), /^\u001b\[1;38;5;196;48;5;46mA\u001b\[0m\u001b\[38;5;\d+mB\u001b\[0m\n$/u);
+  assert.equal(hud.lineToAnsi(line, 256), "\u001b[1;38;5;196;48;5;46mA\u001b[0m\u001b[38;2;18;52;86mB\u001b[0m\n", "a colour outside the palette is not converted for the product");
+  assert.equal(hud.judgeCapture({ mode: "256color", expect: [/B/u], ansi: hud.lineToAnsi(line, 256), text: "AB\n" }).verdict, "FAIL", "so the judge catches it");
   assert.match(hud.ansiToHtml("\u001b[38;2;255;0;0mR\u001b[0m 한\n", (ch) => (ch === "한" ? 2 : 1)), /<span class="c" style="color:#ff0000">R<\/span>.*<span class="c w">한<\/span>/u);
 });
 
@@ -578,18 +602,21 @@ test("every surface of the product's own builders draws in every mode, and the m
   assert.equal(captures.length, hud.hudPlan(["v1", "v2"]).captures);
   assert.deepEqual([...new Set(captures.map((capture) => capture.surface))], hud.HUD_SURFACES.map((surface) => surface.id));
   for (const capture of captures) {
-    const judgedCapture = hud.judgeCapture({ mode: capture.mode, expect: capture.expect, ansi: capture.ansi, text: hud.stripSgr(capture.ansi) });
+    const judgedCapture = hud.judgeCapture({ mode: capture.mode, expect: capture.expect, ansi: capture.ansi, text: hud.stripSgr(capture.ansi), columns: capture.columns, kind: capture.kind });
     assert.equal(judgedCapture.verdict, "PASS", `${capture.surface}/${capture.mode}: ${judgedCapture.reason}`);
     assert.equal(hud.rendererOnly(capture, judgedCapture).verdict, "BLOCKED", `${capture.surface}/${capture.mode} shows no host surface`);
   }
   const text = (surface, mode) => hud.stripSgr(captures.find((capture) => capture.surface === surface && capture.mode === mode).ansi);
   assert.match(text("v1-card", "truecolor"), //u, "round ends where an icon font is assumed");
   assert.doesNotMatch(text("v1-card", "no-icon-font"), /[-]/u);
-  assert.doesNotMatch(text("v1-card", "256color"), /[▁▂▃▄▅▆▇]{6}/u, "no sunset below truecolor");
-  assert.match(text("v1-card", "truecolor"), /[▁▂▃▄▅▆▇]{6}/u, "the sunset on a dark truecolor terminal");
+  for (const mode of ["truecolor", "256color"]) assert.match(text("v1-card", mode), /[▁▂▃▄▅▆▇]{6}/u, `the sunset on a dark ${mode} terminal`);
+  assert.equal(text("v1-card", "256color").split("\n")[0], text("v1-card", "truecolor").split("\n")[0], "the same card in 256 colours");
+  assert.doesNotMatch(text("v1-card", "narrow"), /[▁▂▃▄▅▆▇]{3}|-~~~|~~-/u, "no stray wave on the narrow card");
+  assert.equal(text("v1-card", "compact").trim().split("\n").length, 1, "one line below the card's limit");
+  assert.match(text("v1-card", "compact"), /LIT.*WORK.*1\/3/u);
   assert.match(text("v2-chip", "narrow"), /1\/3/u);
   assert.doesNotMatch(text("v2-chip", "narrow"), /WORK/u, "the footer line shrinks to the small chip");
-  assert.match(captures.find((capture) => capture.surface === "v2-card").hostNote, /silent no-op/u);
+  assert.match(captures.find((capture) => capture.surface === "v2-card").hostNote, /no card and no message/u);
 });
 
 test("--dry lists every HUD surface, its modes, that none needs a host turn and that none shows a host surface", () => {
@@ -599,7 +626,7 @@ test("--dry lists every HUD surface, its modes, that none needs a host turn and 
   assert.match(plan.verdictRule, /BLOCKED "renderer only"/u);
   assert.deepEqual(plan.modes, ["truecolor", "256color", "no-icon-font"]);
   assert.ok(plan.surfaces.every((surface) => surface.needsHostTurn === false));
-  assert.equal(plan.captures, plan.surfaces.reduce((sum, surface) => sum + 3 + (surface.narrow === undefined ? 0 : 1), 0));
+  assert.equal(plan.captures, plan.surfaces.reduce((sum, surface) => sum + 3 + (surface.narrow === undefined ? 0 : 1) + (surface.compact === undefined ? 0 : 1), 0));
   assert.ok(plan.silentNoOps.length >= 3);
   assert.deepEqual(JSON.parse(dry("--host", "v1").stdout).hud.surfaces.map((surface) => surface.id), hud.HUD_SURFACES.filter((surface) => surface.host === "v1").map((surface) => surface.id));
 });

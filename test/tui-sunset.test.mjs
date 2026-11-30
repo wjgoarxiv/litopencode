@@ -188,9 +188,9 @@ test("few cells change between two frames, so the terminal gets a light stream",
 // The OpenCode 2 host, with a stand-in runtime and recorded intervals.
 process.env.LITOPENCODE_GLYPHS = "basic";
 async function host({ env = {}, status = "idle", options = {}, themeMode = "dark", motion = true }, run) {
-  const saved = { COLORTERM: process.env.COLORTERM, NO_COLOR: process.env.NO_COLOR, TERM: process.env.TERM };
+  const saved = { COLORTERM: process.env.COLORTERM, NO_COLOR: process.env.NO_COLOR, TERM: process.env.TERM, TERM_PROGRAM: process.env.TERM_PROGRAM, COLORFGBG: process.env.COLORFGBG };
   const apply = (values) => { for (const [key, value] of Object.entries(values)) if (value === undefined) delete process.env[key]; else process.env[key] = value; };
-  apply({ COLORTERM: "truecolor", NO_COLOR: undefined, TERM: "xterm-256color", ...env });
+  apply({ COLORTERM: "truecolor", NO_COLOR: undefined, TERM: "xterm-256color", TERM_PROGRAM: undefined, COLORFGBG: undefined, ...env });
   const real = { set: globalThis.setInterval, clear: globalThis.clearInterval };
   const timers = new Map();
   let ids = 0;
@@ -265,7 +265,7 @@ test("motion off, NO_COLOR, fewer colours, a light theme or no band run no scene
   for (const [setup, drawn] of [
     [{ motion: false }, true],
     [{ env: { NO_COLOR: "1" } }, false],
-    [{ env: { COLORTERM: undefined } }, false],
+    [{ env: { COLORTERM: undefined, TERM: "xterm" } }, false],
     [{ themeMode: "light" }, false],
     [{ options: { band: false } }, undefined]
   ]) {
@@ -274,4 +274,18 @@ test("motion off, NO_COLOR, fewer colours, a light theme or no band run no scene
       if (drawn !== undefined) assert.equal(/▆/u.test(rows().join("\n")), drawn, JSON.stringify(setup));
     });
   }
+});
+
+test("a terminal that announces 256 colours runs the same scene timer and draws the same sun, in palette colours only", async () => {
+  const levels = [0, 95, 135, 175, 215, 255];
+  const onPalette = (ink) => {
+    const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(ink.slice(at, at + 2), 16));
+    return [r, g, b].every((value) => levels.includes(value)) || (r === g && g === b && r >= 8 && r <= 238 && (r - 8) % 10 === 0);
+  };
+  await host({ status: "running", env: { COLORTERM: undefined, TERM: "xterm-256color" } }, async ({ rows, bandTimers }) => {
+    assert.deepEqual(bandTimers().map((timer) => timer.ms), [sceneTickMs]);
+    assert.match(rows().join("\n"), /▆/u, "the sun stands");
+    const inks = new Set(rows().flatMap((row) => [...row.matchAll(/#[0-9a-f]{6}/gu)].map((match) => match[0])));
+    assert.ok(inks.size > 0 && [...inks].every(onPalette), "every ink is an entry of the 256-colour palette");
+  });
 });

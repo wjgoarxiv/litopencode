@@ -40,7 +40,7 @@ import { activeSkillLook, turnGlow, waitingOnYou } from "../tui/mission-looks.ts
 import { rainbowActive, rainbowAllowed, rainbowAt, rainbowShows, rainbowTickMs } from "../tui/mission-rainbow.ts";
 import { sceneTickMs, type Scene } from "../tui/mission-sunset.ts";
 import { threadLineCount, threadsOf } from "../tui/mission-threads.ts";
-import { homeLine, missionPanel, paletteFromTheme, panelWidth, synthwaveBadgeAllowed, type LastMission, type Line, type MissionPalette } from "../tui/mission-text.ts";
+import { homeLine, hudLook, missionPanel, nearest256Hex, paletteFromTheme, panelWidth, type LastMission, type Line, type MissionPalette } from "../tui/mission-text.ts";
 import { createRuntimePaths } from "../state.ts";
 import { footerBudget, footerStatus, sidebarCells } from "./tui-footer.ts";
 import { createNoticeTail } from "./notices.ts";
@@ -201,7 +201,9 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
 
   const palette = (): MissionPalette => {
     const base = paletteFromV2Theme(context.theme, context.themeMode);
-    return synthwaveBadgeAllowed(process.env, context.themeMode) ? { ...base, synthwave: true, round: roundGlyphs() } : base;
+    const look = hudLook(process.env, context.themeMode);
+    const depth = look.palette256 ? { palette256: true, ...(base.panel === undefined ? {} : { panel: nearest256Hex(base.panel) }) } : {};
+    return { ...base, ...depth, ...(look.synthwave ? { synthwave: true, round: roundGlyphs() } : {}) };
   };
 
   function span(segment: Line[number]): unknown {
@@ -257,7 +259,7 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
   function syncBandTimer(): void {
     if (disposed) return;
     const entries = [...sessions.values()];
-    const scene = band.enabled && colorAllowed && synthwaveBadgeAllowed(process.env, context.themeMode) && entries.some((entry) => entry.card.busy);
+    const scene = band.enabled && colorAllowed && hudLook(process.env, context.themeMode).synthwave && entries.some((entry) => entry.card.busy);
     const every = scene ? sceneTickMs : entries.some(bandStepping) ? rainbowTickMs : undefined;
     if (every === bandEvery) return;
     if (bandTimer !== undefined) clearInterval(bandTimer);
