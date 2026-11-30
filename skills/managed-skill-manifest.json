@@ -374,7 +374,7 @@
         },
         {
           "path": "scripts/core.mjs",
-          "sha256": "c237695aa44185e948fbd43eaccf71c15e264311325d06563d8d06b74af1e560"
+          "sha256": "33a11b1e710884e6fa85e0b50766352dcddee091b9de3112a54d97b29001e0d7"
         },
         {
           "path": "scripts/detect.mjs",

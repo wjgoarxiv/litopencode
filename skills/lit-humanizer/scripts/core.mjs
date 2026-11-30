@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const VALID_LANGS = new Set(['ko', 'en', 'code']);
@@ -23,8 +24,19 @@ export function parseRules(raw) {
   });
 }
 
+// An absolute path is judged from its project root down, so a project that lives under a folder named plans, evidence
+// or .lit-something is still scanned. The root is the nearest folder above the file that holds a .git; with none,
+// or for a relative path, the whole path counts.
+function belowProjectRoot(file) {
+  if (!path.isAbsolute(file)) return file;
+  for (let folder = path.dirname(file); ; folder = path.dirname(folder)) {
+    if (existsSync(path.join(folder, '.git'))) return path.relative(folder, file);
+    if (path.dirname(folder) === folder) return file;
+  }
+}
+
 function isInternalPath(file) {
-  const segments = path.normalize(file).split(/[\\/]+/);
+  const segments = path.normalize(belowProjectRoot(file)).split(/[\\/]+/);
   const plansAt = segments.indexOf('plans');
   if (plansAt >= 0 && segments[plansAt + 1] === 'lit-humanizer-canonical') return false;
   return segments.some((segment) => segment === 'plans' || segment === 'evidence' ||
