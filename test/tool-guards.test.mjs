@@ -374,6 +374,12 @@ test("the interface-folder signal reads the path inside the project, so the fold
   // A path outside the project, and a call without a project, keep reading the path as given.
   assert.deepEqual(ids("/elsewhere/ui/tool.go", "/srv/ui/proj"), ["frontend-ui-ux", "visual-qa"]);
   assert.deepEqual(ids("/app/server/main.go", undefined), ["frontend-ui-ux", "visual-qa"]);
+  // The root as spelled: a trailing slash, a sibling folder that starts with the root's name, Windows separators, other case.
+  assert.deepEqual(ids("/srv/ui/proj/server/main.go", "/srv/ui/proj/"), ["comment-checker", "lit-burnoff-file"]);
+  assert.deepEqual(ids("/srv/ui/proj2/server/main.go", "/srv/ui/proj"), ["frontend-ui-ux", "visual-qa"]);
+  assert.deepEqual(ids("c:/srv/ui/proj/server/main.go", "C:\\srv\\ui\\proj"), ["comment-checker", "lit-burnoff-file"]);
+  assert.deepEqual(ids("C:\\srv\\ui\\proj\\server\\main.go", "C:\\srv\\ui\\proj"), ["comment-checker", "lit-burnoff-file"]);
+  assert.deepEqual(ids("/srv/ui/proj/server/main.go", "/SRV/UI/PROJ"), ["comment-checker", "lit-burnoff-file"]);
   // The extension signal does not depend on the root, and the path shown to the model stays as given.
   assert.deepEqual(ids("/srv/ui/proj/server/view.css", "/srv/ui/proj"), ["frontend-ui-ux", "visual-qa"]);
   assert.match(postEditSkillRoutes(["/srv/ui/proj/app/page.go"], "/srv/ui/proj")[0].line, /\/srv\/ui\/proj\/app\/page\.go/u);

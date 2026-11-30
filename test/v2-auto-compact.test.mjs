@@ -74,6 +74,23 @@ async function crossAndSaveHandoff(dir, fake, body = "Next step: row 3.") {
 }
 
 const digestIn = async (fake) => (await fake.run("session", "context", context())).system.map((part) => part.text).filter((text) => text.includes("<auto-handoff-digest"));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The digest is armed by an event the plugin handles asynchronously, so a test polls for it (bounded) and, to claim
+// there is none, keeps looking for a while instead of a few ticks.
+async function untilDigest(fake) {
+  const deadline = Date.now() + 5000;
+  for (;;) {
+    const found = await digestIn(fake);
+    if (found.length > 0) return found;
+    if (Date.now() >= deadline) throw new Error("timed out waiting for the handoff digest");
+    await sleep(5);
+  }
+}
+
+async function noDigestFor(fake, ms) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(10)) assert.deepEqual(await digestIn(fake), []);
+}
 
 test("a marked handoff at the next idle makes the plugin call session.compact once, then the saved handoff reloads once", async () => {
   await withHost({}, async (dir, fake) => {
@@ -86,12 +103,11 @@ test("a marked handoff at the next idle makes the plugin call session.compact on
     await settle();
     assert.equal(fake.prompts.length, 1, "one handoff request and no loop");
     assert.deepEqual((await noticeMessages(dir)).filter((message) => message.startsWith("Handoff saved")), [compacting], "the toast says it is compacting and does not ask for /compact");
-    const digests = await digestIn(fake);
+    const digests = await untilDigest(fake);
     assert.equal(digests.length, 1);
     assert.match(digests[0], /Next step: row 3\./u);
     fake.emit(event("session.compaction.ended", { sessionID: "ses_root" }));
-    await settle();
-    assert.deepEqual(await digestIn(fake), [], "the digest is added once, the compaction's own end does not add it again");
+    await noDigestFor(fake, 300);
   });
 });
 
@@ -104,14 +120,13 @@ test("a refused session.compact shows the /compact reminder once, and the handof
     assert.equal(fake.compactions.length, 1, "the call was made once and not retried");
     const handoffNotices = (await noticeMessages(dir)).filter((message) => message.startsWith("Handoff saved"));
     assert.deepEqual(handoffNotices, [compacting, reminder], "the reminder appears once, after the failed call");
-    assert.deepEqual(await digestIn(fake), [], "nothing is reloaded before any compaction happened");
+    await noDigestFor(fake, 200);
     emitTurn(fake, 500, "msg_a3");
-    await settle();
+    await sleep(300);
     assert.equal(fake.compactions.length, 1, "later idles do not call it again");
     assert.equal((await noticeMessages(dir)).filter((message) => message === reminder).length, 1, "the reminder is not repeated");
     fake.emit(event("session.compaction.ended", { sessionID: "ses_root" }));
-    await settle();
-    const digests = await digestIn(fake);
+    const digests = await untilDigest(fake);
     assert.equal(digests.length, 1, "the host's own compaction brings the handoff back");
     assert.match(digests[0], /Next step: row 3\./u);
   });
@@ -136,9 +151,9 @@ test("a compaction that ends before the request cancels the pending crossing: no
     fake.emit(event("session.step.ended", { sessionID: "ses_root", assistantMessageID: "msg_a1", finish: "stop", cost: 0, tokens: tokens(500) }));
     fake.emit(event("session.compaction.ended", { sessionID: "ses_root" }));
     fake.emit(event("session.execution.succeeded", { sessionID: "ses_root" }));
-    await settle();
-    await settle();
-    assert.equal(fake.prompts.length, 0);
+    // The request this guards against takes a polled wait to show up (the first test waits for it the same way), so
+    // "no request" is claimed only after a bounded wait much longer than that: a request would end the wait early.
+    await assert.rejects(until(() => fake.prompts.length > 0, 1500), /timed out/u, "no handoff request follows the compaction");
     assert.equal(fake.compactions.length, 0);
   });
 });
