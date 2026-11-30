@@ -188,15 +188,24 @@ export function mutatedFilePaths(args: unknown): readonly string[] {
   return [];
 }
 
+// The folder signal reads the path inside the project: a project that lives under `ui/`, or at `/app`, is not
+// an interface edit for every file in it. A relative path, a path outside the project and a call without a
+// project keep reading the path as given.
+function insideProject(slashPath: string, projectRoot: string | undefined): string {
+  if (projectRoot === undefined) return slashPath;
+  const root = projectRoot.replaceAll("\\", "/").replace(/\/+$/u, "");
+  return root !== "" && slashPath.toLowerCase().startsWith(`${root.toLowerCase()}/`) ? slashPath.slice(root.length + 1) : slashPath;
+}
+
 // Name only the skills whose trigger condition the edit actually met, and say which condition fired.
 // An edit that matches nothing stays silent: a generic sentence on every edit is what trains a reader
 // to ignore the surface entirely.
-export function postEditSkillRoutes(filePaths: readonly string[]): readonly PostEditSkillRoute[] {
+export function postEditSkillRoutes(filePaths: readonly string[], projectRoot?: string): readonly PostEditSkillRoute[] {
   const routePath = (filePath: string): string => filePath.replaceAll("\\", "/");
   const sourcePaths = filePaths.filter((filePath) => sourceExtensions.has(path.posix.extname(routePath(filePath)).toLowerCase()));
   const interfacePaths = filePaths.filter(
     (filePath) => {
-      const normalized = `/${routePath(filePath).toLowerCase()}`;
+      const normalized = `/${insideProject(routePath(filePath), projectRoot).toLowerCase()}`;
       return interfaceExtensions.has(path.posix.extname(normalized)) || interfaceSegments.some((segment) => normalized.includes(segment));
     }
   );
@@ -245,11 +254,11 @@ export function postEditSkillRoutes(filePaths: readonly string[]): readonly Post
 }
 
 // The only post-edit surface this plugin has: tool.execute.after for the host edit/write tools.
-export function applyLitOpenCodePostEditHook(input: ToolGuardRequest, output: ToolGuardAfterOutput): void {
+export function applyLitOpenCodePostEditHook(input: ToolGuardRequest, output: ToolGuardAfterOutput, projectRoot?: string): void {
   if (input.tool !== "edit" && input.tool !== "write") return;
   if (!isNonEmptyText(input.sessionID) || !isNonEmptyText(input.callID)) return;
 
-  const routes = postEditSkillRoutes(mutatedFilePaths(input.args));
+  const routes = postEditSkillRoutes(mutatedFilePaths(input.args), projectRoot);
   if (routes.length === 0) return;
 
   const block = routes.map((route) => route.line).join("\n");

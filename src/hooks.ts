@@ -60,7 +60,7 @@ export function createToolExecuteAfterHook(options: ToolExecuteAfterHookOptions 
     options.autopilot?.afterTool(input);
     if (options.projectRoot !== undefined) await markLiveness(options.projectRoot, input.sessionID, "alive");
     applyLitOpenCodeToolAfterHook(input, output);
-    applyLitOpenCodePostEditHook(input, output);
+    applyLitOpenCodePostEditHook(input, output, options.projectRoot);
 
     const activationAction = input.tool === "lit" ? "activate"
       : input.tool === "litwork" || input.tool === "start-work" ? "start"

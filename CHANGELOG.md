@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+- The hint after an edit that names the interface skills now reads a file's path inside the project. A project that lives at `/app`, or under a folder named `ui`, `pages`, `styles`, `components` or `app`, no longer gets that hint for every file it edits; a folder with one of those names inside the project still does.
+
 ## 1.0.59 - 2026-12-01
 
 - The LIT card now looks the same on a 256-colour terminal as on a truecolor one: the same sunset, badge and bars, drawn in colours that are exact entries of the 256-colour palette on every surface, instead of the plain card. A terminal that announces no colour depth keeps the theme's own colours, as before.

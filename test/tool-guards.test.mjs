@@ -359,6 +359,38 @@ test("post-edit hook names comment-checker and lit-burnoff-file when a source fi
   assert.deepEqual(manyFiles.map((route) => route.skillId), ["comment-checker", "lit-burnoff"]);
 });
 
+test("the interface-folder signal reads the path inside the project, so the folders above the project never count", () => {
+  const ids = (file, root) => postEditSkillRoutes([file], root).map((route) => route.skillId);
+  // A project that itself lives under ui/, or at /app, is not an interface edit for every file in it.
+  assert.deepEqual(ids("/srv/ui/proj/server/main.go", "/srv/ui/proj"), ["comment-checker", "lit-burnoff-file"]);
+  assert.deepEqual(ids("/app/server/main.go", "/app"), ["comment-checker", "lit-burnoff-file"]);
+  assert.deepEqual(ids("/app/README.md", "/app"), []);
+  assert.deepEqual(ids("/work/pages/site/lib/util.py", "/work/pages/site"), ["comment-checker", "lit-burnoff-file"]);
+  // Folders inside the project still are the signal, in an absolute or a relative path.
+  assert.deepEqual(ids("/srv/ui/proj/app/page.go", "/srv/ui/proj"), ["frontend-ui-ux", "visual-qa"]);
+  assert.deepEqual(ids("/app/app/page.go", "/app"), ["frontend-ui-ux", "visual-qa"]);
+  assert.deepEqual(ids("app/page.go", "/srv/ui/proj"), ["frontend-ui-ux", "visual-qa"]);
+  assert.deepEqual(ids("/srv/ui/proj/src/components/panel.go", "/srv/ui/proj"), ["frontend-ui-ux", "visual-qa"]);
+  // A path outside the project, and a call without a project, keep reading the path as given.
+  assert.deepEqual(ids("/elsewhere/ui/tool.go", "/srv/ui/proj"), ["frontend-ui-ux", "visual-qa"]);
+  assert.deepEqual(ids("/app/server/main.go", undefined), ["frontend-ui-ux", "visual-qa"]);
+  // The extension signal does not depend on the root, and the path shown to the model stays as given.
+  assert.deepEqual(ids("/srv/ui/proj/server/view.css", "/srv/ui/proj"), ["frontend-ui-ux", "visual-qa"]);
+  assert.match(postEditSkillRoutes(["/srv/ui/proj/app/page.go"], "/srv/ui/proj")[0].line, /\/srv\/ui\/proj\/app\/page\.go/u);
+  // The hook takes the root the plugin was loaded with.
+  const output = postEditOutput();
+  applyLitOpenCodePostEditHook({ tool: "edit", sessionID: "s", callID: "c", args: { filePath: "/srv/ui/proj/server/main.go" } }, output, "/srv/ui/proj");
+  assert.deepEqual(output.metadata.litopencodePostEditSkills.map((entry) => entry.skillId), ["comment-checker", "lit-burnoff-file"]);
+});
+
+test("the plugin's after-hook passes its project root to the post-edit signal on both hosts", async () => {
+  const { createToolExecuteAfterHook } = await import("../src/index.ts");
+  const after = createToolExecuteAfterHook({ projectRoot: "/srv/ui/proj" });
+  const output = postEditOutput();
+  await after({ tool: "edit", sessionID: "s", callID: "c", args: { filePath: "/srv/ui/proj/server/main.go" } }, output);
+  assert.deepEqual(output.metadata.litopencodePostEditSkills.map((entry) => entry.skillId), ["comment-checker", "lit-burnoff-file"]);
+});
+
 test("actual post-edit hook keeps hostile source paths as inert serialized data", async () => {
   await withTempDir(async (root) => {
     // Given: an extension-valid path whose control characters could otherwise create instruction or
