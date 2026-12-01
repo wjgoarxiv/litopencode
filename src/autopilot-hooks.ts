@@ -80,7 +80,9 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
   /** Throws to refuse the call; a parked step also reaches the park ping. */
   /** Any error inside the guard propagates, and the host refuses the call on a throw: the guard fails closed. */
   async function beforeTool(call: ToolCall, args: unknown): Promise<void> {
-    if (!shellTools.has(call.tool) && !fileTools.has(call.tool) && !laneTools.has(call.tool)) return;
+    // `litwork goal-propose` dry-runs its check, which is a command run: it takes the shell guard's verdict like a bash call.
+    const goalCheck = call.tool === "litwork" && isRecord(args) && args.action === "goal-propose" && typeof args.check === "string" && args.check.trim() !== "";
+    if (!goalCheck && !shellTools.has(call.tool) && !fileTools.has(call.tool) && !laneTools.has(call.tool)) return;
     const owner = await ownerFor(call.sessionID);
     if (owner === undefined) return;
     const record = isRecord(args) ? args : {};
@@ -103,7 +105,7 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
       return;
     }
     const cwd = typeof record.workdir === "string" ? record.workdir : typeof record.cwd === "string" ? record.cwd : options.directory;
-    const result = await autopilot.guardShell({ sessionID: call.sessionID, ownerSessionID: owner, command: record.command, cwd });
+    const result = await autopilot.guardShell({ sessionID: call.sessionID, ownerSessionID: owner, command: goalCheck ? record.check : record.command, cwd });
     if (result.kind === "deny") {
       if (result.parked !== undefined) {
         try {

@@ -44,6 +44,23 @@ test("C-4: a patch that touches the run's state or .git is refused, and a patch 
   }
 });
 
+test("while a run is live the goal-propose check goes through the shell guard: what it would park is refused, anything else is not its business", async () => {
+  const run = await started(["- [ ] 1. row"]);
+  try {
+    const call = (id) => ({ tool: "litwork", sessionID, callID: id });
+    const propose = (check) => ({ action: "goal-propose", check, objective: "make it pass" });
+    await assert.rejects(run.runtime.beforeTool(call("g1"), propose("npm run release")), /parked \[X\]/u);
+    await assert.rejects(run.runtime.beforeTool(call("g2"), propose("node ../../outside/tool.mjs --out=/tmp/x")), /parked|refused/u);
+    const state = JSON.parse(fs.readFileSync(run.runtime.autopilot.stateFile, "utf8"));
+    assert.equal(state.parked.some((step) => step.command === "npm run release"), true, "the refused check is listed for the user like any parked step");
+    await run.runtime.beforeTool(call("g3"), { action: "status" });
+    await run.runtime.beforeTool(call("g4"), { action: "goal-propose", objective: "no check given" });
+    await run.runtime.beforeTool({ tool: "litwork", sessionID: "ses_unrelated", callID: "g5" }, propose("npm run release"));
+  } finally {
+    run.cleanup();
+  }
+});
+
 async function inboxOf(runtime) {
   for (let turn = 0; turn < 4; turn += 1) {
     const decision = await runtime.turnEnd(sessionID);

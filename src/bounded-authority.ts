@@ -281,6 +281,12 @@ const bookkeepingEvents = new Set<LifecycleEventType>([
   "work.parked-denied"
 ]);
 const progressFenceInfo = "litopencode-progress";
+
+/** The fence fields as the prompts the model loads state them; `parseFencedProgress` below is the only other place they live. */
+export const progressFenceFormat =
+  "A progress fence opens with three backticks and the info string `litopencode-progress`, holds one JSON object and closes with three backticks on their own line: " +
+  '{"schemaVersion":3,"workId":"<workId from the lifecycle receipt>","revision":<number from the receipt or the latest continuation>,"progressId":"<a new short id for each checkpoint>","summary":"<one line, at most 2048 characters>"}' +
+  ' and, only to name a genuinely new boundary the grants do not cover, "boundary":{"action":"read"|"write"|"execute","root":"<a folder path>"}.';
 const maxProgressEnvelopeBytes = 65_536;
 const lockOwnerFileName = "owner.json";
 

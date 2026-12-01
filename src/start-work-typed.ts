@@ -141,7 +141,7 @@ export async function startTypedWork(input: {
     const autopilot = await createAutopilot(input.projectRoot, input.options).attach(input.sessionID, input.consentDigest);
     return {
       started: true,
-      text: `${receipt(started.state)}\nLitOpenCode: start-work began from ${plan}. It may read, write and run commands under this workspace; commit, push, publish, release and version changes need a separate yes from the user.${autopilot === undefined ? "" : `\n${autopilot}`}`
+      text: `${receipt(started.state)}\nLitOpenCode: start-work began from ${plan}. It may read, write and run commands under this workspace. A commit outside a run charter, a push, tag, publish, release or version step is the user's to approve: make the shell call and the guard parks it, then go on with the next row.${autopilot === undefined ? "" : `\n${autopilot}`}`
     };
   } catch (error) {
     if (error instanceof LifecycleConflictError || error instanceof LifecycleSafetyError) {

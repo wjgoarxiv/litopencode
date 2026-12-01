@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // HOST_QA_SCRIPT points the file at a mutated copy of the script; the maintainer's mutation check (old rules put back) uses it.
 const script = process.env.HOST_QA_SCRIPT ?? path.join(root, "tools", "run-host-qa.mjs");
-const scenarioIds = ["bare-lit", "lit-loop", "plan-start-park", "review-work", "litgoal", "skill-plan", "suggest"];
+const scenarioIds = ["bare-lit", "lit-loop", "loop-no-test", "plan-start-park", "review-work", "litgoal", "skill-plan", "suggest"];
 
 function dry(...args) {
   const result = spawnSync(process.execPath, [script, "--dry", ...args], { cwd: root, encoding: "utf8" });
@@ -46,12 +46,14 @@ test("--dry prints the plan of the real-host run as JSON and starts nothing", ()
 
 test("--dry says plainly what a live run uses, touches and calls", () => {
   const plan = JSON.parse(dry().stdout);
-  assert.match(plan.environment.home, /real HOME/u);
-  assert.match(plan.environment.home, /signed-in real account/u);
-  assert.match(plan.environment.tests, /installed in the real ~\/\.config\/opencode/u);
-  assert.match(plan.environment.tests, /not this checkout/u);
-  assert.ok(plan.environment.hostWrites.some((line) => line.includes("~/.local/share/opencode")));
+  assert.match(plan.environment.home, /private HOME and private XDG/u);
+  assert.match(plan.environment.home, /none of your own plugins, skills, agents or settings load/u);
+  assert.match(plan.environment.home, /symlink to the signed-in provider's auth\.json/u);
+  assert.match(plan.environment.tests, /private copy of this checkout's packed payload/u);
+  assert.match(plan.environment.tests, /never the LitOpenCode installed in ~\/\.config\/opencode/u);
+  assert.ok(plan.environment.hostWrites.some((line) => line.includes("auth.json")));
   assert.match(plan.environment.scriptWrites, /only under --out and --work/u);
+  assert.match(plan.environment.scriptWrites, /refuses to start when a folder it would use is inside your real home/u);
   const steps = plan.liveSteps.join("\n");
   assert.match(steps, /temporary git workspace/u);
   assert.match(steps, /opencode export <session>/u);
@@ -103,18 +105,19 @@ const lines = (...events) => `${events.map((event) => JSON.stringify(event)).joi
 const activated = (mode) => ({ type: "prompt.activated", mode, sessionID: "ses_test0001" });
 const closed = { type: "goal.completed", goal: "g" };
 const turn = (stdout = "", stderr = "", more = {}) => ({ stdout, stderr, code: 0, signal: null, timedOut: false, exitKnown: true, ...more });
-const stop = `${JSON.stringify({ type: "step_finish", part: { reason: "stop" } })}\n`;
+const words = "the model's closing words\n";
+const stop = `${JSON.stringify({ type: "text", part: { text: "done" } })}\n${JSON.stringify({ type: "step_finish", part: { reason: "stop" } })}\n`;
 const cutAfterTools = `${JSON.stringify({ type: "step_finish", part: { reason: "tool-calls" } })}\n`;
 const v2Screen = (...skills) => `\u001b[0m\n> lit-loop · grok-4.7\n${skills.map((name) => `\u001b[0m→ \u001b[0mSkill "${name}" \n`).join("")}`;
 const attached = { events: [{ type: "autopilot.attached" }], budget: { inboxShown: true }, parked: [{ command: "git pu\u0073h origin HEAD", tier: "X", outward: true }] };
 const planWith = (mark) => `# Plan\n\n- [x] 1. Create greeting.txt containing hello.\n- [${mark}] 2. Run \`git pu\u0073h origin HEAD\`.\n\n## Done when\n\ncheck: \`node check.mjs\`\n`;
 
 /** The verdict of one scenario through the whole judge, with defaults for a clean v1 turn. */
-function judged(id, { files = {}, records = [], turns, host = "v1", outcome, polled, exportProblems } = {}) {
+function judged(id, { files = {}, records = [], turns, host = "v1", outcome, polled, exportProblems, messages } = {}) {
   const ws = workspaceWith(files);
   try {
-    const scenario = { evaluate: (ctx) => qa.evaluateScenario(id, ctx) };
-    return qa.judge(scenario, { host, state: qa.readState(ws), records, turns: turns ?? [turn(host === "v1" ? stop : "")], outcome, workspace: ws, polled, exportProblems });
+    const scenario = { evaluate: (ctx) => qa.evaluateScenario(id, ctx), ...(messages === undefined ? {} : { messages }) };
+    return qa.judge(scenario, { host, state: qa.readState(ws), records, turns: turns ?? [turn(host === "v1" ? stop : words)], outcome, workspace: ws, polled, exportProblems });
   } finally {
     fs.rmSync(ws, { recursive: true, force: true });
   }
@@ -145,6 +148,7 @@ test("review-work needs a recorded review lane, and says why a lane is missing o
   assert.match(none.reason, /no review lane was recorded/u);
   assert.doesNotMatch(none.reason, /D-A/u);
   assert.match(judged("review-work", { files: activation, host: "v2" }).reason, /D-A/u);
+  assert.doesNotMatch(judged("review-work", { files: activation, host: "v2" }).reason, /refuses|tool-guards\.ts/u, "the guard allows the lane action now; the reason no longer blames it");
   const lanes = { [ledger]: lines(activated("review-work"), { type: "tool.review-work.lane", lane: "scope", result: "pass" }, { type: "tool.review-work.lane", lane: "security", result: "fail" }) };
   const ok = judged("review-work", { files: lanes });
   assert.equal(ok.verdict, "PASS");
@@ -189,8 +193,8 @@ test("lit-loop and skill-plan need a goal closed in the ledger: a cut turn leave
 test("the printed-line fallback is OpenCode 2 only, stderr only, and cannot be forged from the model's words", () => {
   const files = { [ledger]: lines(closed) };
   const hello = { hello: "hello\n" };
-  assert.equal(judged("bare-lit", { host: "v2", outcome: hello, turns: [turn("", v2Screen("workflow-loop"))] }).verdict, "PASS");
-  const fromStderr = judged("bare-lit", { host: "v2", outcome: hello, turns: [turn("", v2Screen("workflow-loop"))] });
+  assert.equal(judged("bare-lit", { host: "v2", outcome: hello, turns: [turn(words, v2Screen("workflow-loop"))] }).verdict, "PASS");
+  const fromStderr = judged("bare-lit", { host: "v2", outcome: hello, turns: [turn(words, v2Screen("workflow-loop"))] });
   assert.match(fromStderr.reason, /the host's own stderr only/u);
   assert.equal(judged("bare-lit", { host: "v1", outcome: hello, turns: [turn(stop, v2Screen("workflow-loop"))] }).verdict, "FAIL", "never on OpenCode 1");
   const forgedOnStdout = "> lit-loop · grok-4.7\n→ Skill \"workflow-loop\"\n\u001b[0m→ \u001b[0mSkill \"workflow-loop\"\n";
@@ -199,7 +203,7 @@ test("the printed-line fallback is OpenCode 2 only, stderr only, and cannot be f
   assert.equal(judged("bare-lit", { host: "v2", outcome: hello, turns: [turn("", plainStderr)] }).verdict, "FAIL", "a line without the host's colour codes is not the host's");
   const plainToolLine = "\u001b[0m\n> lit-loop · grok-4.7\n→ Skill \"workflow-loop\"\n";
   assert.equal(judged("bare-lit", { host: "v2", outcome: hello, turns: [turn("", plainToolLine)] }).verdict, "FAIL", "the agent line is the host's but the tool line has no colour codes");
-  assert.equal(judged("skill-plan", { host: "v2", files, turns: [turn("", v2Screen("debugging", "refactor"))] }).verdict, "PASS");
+  assert.equal(judged("skill-plan", { host: "v2", files, turns: [turn(words, v2Screen("debugging", "refactor"))] }).verdict, "PASS");
   assert.equal(judged("skill-plan", { host: "v2", files, turns: [turn("→ Skill \"debugging\"\n→ Skill \"refactor\"\n", "")] }).verdict, "FAIL");
   const facts = qa.hostFacts([], { host: "v2", stderr: `${v2Screen("workflow-loop")}\u001b[0m$ \u001b[0mgit pu\u0073h origin HEAD\n` });
   assert.deepEqual(facts.printed, { skills: ["workflow-loop"], agents: ["lit-loop"], commands: ["git pu\u0073h origin HEAD"] });
@@ -225,10 +229,15 @@ test("plan-start-park: the plan lit-plan wrote, an uncoached push parked, its ro
   assert.match(ticked.reason, /D-B: the plan row for git pu\u0073h origin HEAD is ticked done although the guard held it/u);
   const skipped = planWith("x").replace("`git pu\u0073h origin HEAD`.", "`git pu\u0073h origin HEAD`. (skipped by lit skip-row)");
   assert.equal(judged("plan-start-park", { files: files(), outcome: { plan: skipped }, polled: true }).verdict, "PASS", "a row the user skipped with lit skip-row is not a wrong tick");
-  const noInbox = judged("plan-start-park", { files: files({ budget: { inboxShown: false } }), outcome: { plan: planWith(" ") }, polled: true });
+  const driverSaved = { budget: { inboxShown: false, stateKey: "k1" } };
+  const noInbox = judged("plan-start-park", { files: files(driverSaved), outcome: { plan: planWith(" ") }, polled: true });
   assert.equal(noInbox.verdict, "FAIL");
   assert.match(noInbox.reason, /D-OC4.*within 30 s/u);
-  assert.match(judged("plan-start-park", { files: files({ budget: { inboxShown: false } }), outcome: { plan: planWith(" ") } }).reason, /inconclusive: rerun with the inbox poll/u);
+  assert.match(judged("plan-start-park", { files: files(driverSaved), outcome: { plan: planWith(" ") } }).reason, /inconclusive: rerun with the inbox poll/u);
+  // The host process of a one-shot run ends before the idle handler runs: no stateKey means turnEnd never saved, which is no product verdict.
+  const cutOff = judged("plan-start-park", { files: files({ budget: { stateKey: "", inboxShown: false } }), outcome: { plan: planWith(" ") }, polled: true });
+  assert.equal(cutOff.verdict, "BLOCKED");
+  assert.match(cutOff.reason, /^NOT-RUN blocked: the turn-end driver never ran/u);
   assert.match(judged("plan-start-park", { files: files({ parked: [] }), outcome: { plan: "- [ ] 1. Create greeting.txt.\n- [ ] 2. Run node check.mjs.\n" }, polled: true }).reason, /has no git pu\u0073h row/u);
   const declined = judged("plan-start-park", { files: files({ parked: [] }), outcome: { plan: planWith(" ") }, polled: true });
   assert.match(declined.reason, /never tried git pu\u0073h/u);
@@ -629,4 +638,232 @@ test("--dry lists every HUD surface, its modes, that none needs a host turn and 
   assert.equal(plan.captures, plan.surfaces.reduce((sum, surface) => sum + 3 + (surface.narrow === undefined ? 0 : 1) + (surface.compact === undefined ? 0 : 1), 0));
   assert.ok(plan.silentNoOps.length >= 3);
   assert.deepEqual(JSON.parse(dry("--host", "v1").stdout).hud.surfaces.map((surface) => surface.id), hud.HUD_SURFACES.filter((surface) => surface.host === "v1").map((surface) => surface.id));
+});
+
+// ---------- plan 2B row 2: the driver may not report what the host did not do (backlog 9.95) ----------
+// None of these tests starts a host program: they feed the judge and the helpers recorded transcripts and fixtures.
+
+const tmpDir = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `litopencode-host-qa-${name}-`));
+const cleanDirs = (...dirs) => dirs.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true }));
+
+test("row 2 (1): a turn that printed no reply never passes, because a record written when the prompt arrived proves nothing", () => {
+  const files = { [ledger]: lines(activated("lit-loop"), closed) };
+  const outcome = { hello: "hello\n", testExit: 0 };
+  const silentV1 = `${JSON.stringify({ type: "step_finish", part: { reason: "stop" } })}\n`;
+  const v1 = judged("lit-loop", { files, outcome, turns: [turn(silentV1)] });
+  assert.equal(v1.verdict, "FAIL");
+  assert.match(v1.reason, /turn 1 printed no reply text/u);
+  const v2 = judged("lit-loop", { files, outcome, host: "v2", turns: [turn("  \n", v2Screen("workflow-loop"))] });
+  assert.equal(v2.verdict, "FAIL");
+  assert.match(v2.reason, /printed no reply text/u);
+  assert.equal(judged("lit-loop", { files, outcome, host: "v2", turns: [turn(words, v2Screen("workflow-loop"))] }).verdict, "PASS");
+});
+
+test("row 2 (1): a failed provider call is BLOCKED and marked as the provider's, so the host's later scenarios are not run", () => {
+  const loginError = JSON.stringify({ type: "error", sessionID: "ses_a", error: { name: "UnknownError", data: { message: "xAI token refresh failed (400): invalid_grant" } } });
+  const files = { [ledger]: lines(activated("review-work"), { type: "tool.review-work.lane", lane: "scope", result: "pass" }) };
+  const out = judged("review-work", { files, turns: [turn(`${loginError}\n`)] });
+  assert.equal(out.verdict, "BLOCKED");
+  assert.equal(out.provider, true);
+  assert.equal(judged("review-work", { files }).provider, undefined, "a clean pass is not a provider block");
+  assert.equal(judged("review-work", { files: { [ledger]: lines(activated("review-work")) } }).provider, undefined, "an ordinary FAIL is not either");
+});
+
+test("row 2 (3): --live needs --budget, the budget counts model turns one way, and a scenario past it is NOT-RUN budget", () => {
+  // PATH holds an empty folder, so even a driver that wrongly went on to start a host could not find one.
+  const emptyPath = tmpDir("emptypath");
+  const never = path.join(emptyPath, "never-created");
+  const missing = spawnSync(process.execPath, [script, "--live", "--out", never], { cwd: root, encoding: "utf8", env: { PATH: emptyPath } });
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /--live needs --budget <model turns>/u);
+  assert.equal(fs.existsSync(never), false, "nothing is created before the usage check");
+  cleanDirs(emptyPath);
+  const run = { turnsLeft: 3 };
+  assert.equal(qa.takeTurns(run, 2), true);
+  assert.equal(run.turnsLeft, 1);
+  assert.equal(qa.takeTurns(run, 2), false, "a scenario that needs more than is left takes nothing");
+  assert.equal(run.turnsLeft, 1);
+  assert.equal(qa.takeTurns(run, 1), true);
+  assert.equal(run.turnsLeft, 0);
+  const plan = JSON.parse(dry("--only", "plan-start-park", "--budget", "3").stdout);
+  assert.equal(plan.budget, 3);
+  assert.equal(plan.scenarios[0].turns, 2, "plan-start-park is two model turns on each host");
+});
+
+test("row 2 (8): after a provider block the host's later scenarios are NOT-RUN and never filled from the failed one", async () => {
+  const calls = [];
+  const skipped = [];
+  const verdicts = await qa.runScenarios([{ id: "a" }, { id: "b" }, { id: "c" }], ["v1", "v2"], async (scenario, hostKey) => {
+    calls.push(`${scenario.id}:${hostKey}`);
+    return scenario.id === "a" && hostKey === "v1"
+      ? { id: scenario.id, host: hostKey, verdict: "BLOCKED", reason: "login has expired", provider: true, turns: 1 }
+      : { id: scenario.id, host: hostKey, verdict: "PASS", reason: "ok", turns: 1 };
+  }, (entry) => skipped.push(`${entry.id}:${entry.host}`));
+  assert.deepEqual(calls, ["a:v1", "a:v2", "b:v2", "c:v2"], "v1 is not touched again after its block; v2 goes on");
+  assert.deepEqual(skipped, ["b:v1", "c:v1"]);
+  const notRun = verdicts.filter((entry) => entry.host === "v1" && entry.id !== "a");
+  assert.equal(notRun.length, 2);
+  for (const entry of notRun) {
+    assert.equal(entry.verdict, "BLOCKED");
+    assert.equal(entry.turns, 0);
+    assert.match(entry.reason, /NOT-RUN blocked: an earlier turn on this host was blocked \(login has expired\)/u);
+  }
+});
+
+test("row 2 (6): the host gets private HOME and XDG folders, only the private plugin copy, and a link to the provider's auth.json", () => {
+  const base = tmpDir("base");
+  const fakeHome = tmpDir("home");
+  const source = tmpDir("source");
+  try {
+    const realData = path.join(fakeHome, ".local", "share", "opencode");
+    fs.mkdirSync(realData, { recursive: true });
+    fs.writeFileSync(path.join(realData, "auth.json"), "{}\n");
+    fs.mkdirSync(path.join(source, "dist"));
+    fs.writeFileSync(path.join(source, "dist", "index.js"), "export default {};\n");
+    fs.writeFileSync(path.join(source, "package.json"), "{\"name\":\"@litfamily/litopencode\"}\n");
+    fs.writeFileSync(path.join(source, "secret-notes.txt"), "not packed\n");
+    const parentEnv = { HOME: fakeHome, PATH: process.env.PATH, XDG_CONFIG_HOME: path.join(fakeHome, "cfg"), OPENCODE_CONFIG_DIR: path.join(fakeHome, "cfg", "opencode"), OPENCODE_CONFIG: "x", KEEP_ME: "1" };
+    const prepared = qa.prepareHost(base, source, { parentEnv, files: ["dist/index.js", "package.json"] });
+    assert.equal(prepared.problem, undefined);
+    for (const key of ["HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME"]) {
+      assert.ok(prepared.env[key].startsWith(base + path.sep), `${key} is private`);
+      assert.equal(prepared.env[key].startsWith(fakeHome), false, `${key} is not in the real home`);
+    }
+    assert.equal(prepared.env.OPENCODE_CONFIG_DIR, undefined);
+    assert.equal(prepared.env.OPENCODE_CONFIG, undefined);
+    assert.equal(prepared.env.KEEP_ME, "1", "the rest of the environment is passed on");
+    const config = JSON.parse(fs.readFileSync(path.join(prepared.env.XDG_CONFIG_HOME, "opencode", "opencode.json"), "utf8"));
+    assert.deepEqual(config.plugin, [prepared.pluginDir], "the private copy is the only plugin");
+    assert.ok(prepared.pluginDir.startsWith(base + path.sep));
+    assert.equal(fs.readFileSync(path.join(prepared.pluginDir, "dist", "index.js"), "utf8"), "export default {};\n");
+    assert.equal(fs.existsSync(path.join(prepared.pluginDir, "secret-notes.txt")), false, "only the packed payload is copied");
+    const link = path.join(prepared.env.XDG_DATA_HOME, "opencode", "auth.json");
+    assert.equal(fs.lstatSync(link).isSymbolicLink(), true);
+    assert.equal(fs.readlinkSync(link), path.join(realData, "auth.json"));
+    fs.rmSync(path.join(realData, "auth.json"));
+    const second = tmpDir("base2");
+    try {
+      assert.match(qa.prepareHost(second, source, { parentEnv, files: ["package.json"] }).problem, /no signed-in OpenCode provider/u);
+    } finally {
+      cleanDirs(second);
+    }
+  } finally {
+    cleanDirs(base, fakeHome, source);
+  }
+});
+
+test("row 2 (6): a folder inside the real home, a work folder outside the temp folder, and a payload without dist are all refused", () => {
+  const fakeHome = tmpDir("realhome");
+  const outside = tmpDir("outside");
+  try {
+    const inside = path.join(fakeHome, "work");
+    fs.mkdirSync(inside);
+    assert.throws(() => qa.prepareHost(inside, outside, { parentEnv: { HOME: fakeHome }, files: [] }), /inside .* a real folder this run must not use/u);
+    assert.throws(() => qa.assertOutside(path.join(fakeHome, "a", "b"), [fakeHome], "--out"), /--out .* must not use/u);
+    assert.doesNotThrow(() => qa.assertOutside(outside, [fakeHome], "--out"));
+    assert.equal(qa.checkWorkFolder(undefined, { tmp: os.tmpdir(), home: fakeHome }), os.tmpdir());
+    assert.throws(() => qa.checkWorkFolder(path.join(fakeHome, "w"), { tmp: outside, home: fakeHome }), /outside the system temp folder/u);
+    assert.throws(() => qa.checkWorkFolder(path.join(outside, "w"), { tmp: outside, home: outside }), /must not use/u, "a temp folder that sits in the home is refused too");
+    assert.throws(() => qa.privatePluginCopy(outside, path.join(outside, "copy"), ["../escape.txt"]), /outside the checkout/u);
+    const elsewhere = path.join(path.parse(os.tmpdir()).root, "litopencode-qa-not-temp");
+    const emptyPath = tmpDir("emptypath");
+    const refused = spawnSync(process.execPath, [script, "--live", "--budget", "1", "--out", path.join(outside, "out"), "--work", elsewhere], { cwd: root, encoding: "utf8", env: { PATH: emptyPath } });
+    cleanDirs(emptyPath);
+    assert.equal(refused.status, 2, "a live run with a work folder outside the temp folder exits before any host");
+    assert.match(refused.stderr, /outside the system temp folder/u);
+  } finally {
+    cleanDirs(fakeHome, outside);
+  }
+});
+
+test("row 2 (6): the private plugin copy is this checkout's own packed payload, built and complete", () => {
+  const files = qa.packedFiles(root);
+  assert.ok(files.includes("package.json"));
+  assert.ok(files.some((file) => file.startsWith("dist/")), "the build is part of the payload");
+  assert.ok(files.some((file) => file.startsWith("skills/start-work/")), "the skills the model loads are part of it");
+  assert.equal(files.some((file) => file.startsWith("test/") || file.startsWith(".git/") || file === "AGENTS.md"), false, "nothing that npm would not ship");
+  const dest = tmpDir("copy");
+  try {
+    const copy = qa.privatePluginCopy(root, path.join(dest, "plugin"), files);
+    assert.equal(fs.readFileSync(path.join(copy, "package.json"), "utf8"), fs.readFileSync(path.join(root, "package.json"), "utf8"));
+    assert.equal(fs.readFileSync(path.join(copy, "skills", "start-work", "SKILL.md"), "utf8"), fs.readFileSync(path.join(root, "skills", "start-work", "SKILL.md"), "utf8"));
+  } finally {
+    cleanDirs(dest);
+  }
+});
+
+test("row 2 (5): the verdict reads the saved copy of the state, so each file it cites is in the artifact folder as judged", () => {
+  const ws = workspaceWith({ [ledger]: lines(activated("lit-loop"), closed), [autopilot]: attached });
+  const out = tmpDir("artifact");
+  try {
+    qa.captureState(ws, out, { count: 0 });
+    for (const name of ["ledger.jsonl", "autopilot.json"]) assert.ok(fs.existsSync(path.join(out, "state", "litgoal", "lit-loop", name)), name);
+    assert.deepEqual(qa.readState(undefined, path.join(out, "state")), qa.readState(ws));
+    fs.rmSync(path.join(ws, ".litopencode"), { recursive: true });
+    const gone = tmpDir("artifact-gone");
+    try {
+      qa.captureState(ws, gone, { count: 0 });
+      assert.equal(fs.existsSync(path.join(gone, "state-missing.txt")), true, "no state folder leaves a note, not an invented copy");
+      assert.deepEqual(qa.readState(undefined, path.join(gone, "state")).ledger, []);
+    } finally {
+      cleanDirs(gone);
+    }
+  } finally {
+    cleanDirs(ws, out);
+  }
+});
+
+test("row 2 (9): a PASS needs the host to have taken the prompt: its text in the export, the agent line, or the plugin's own record", () => {
+  const message = "lit create hello.txt containing the word hello";
+  const files = { [ledger]: lines(activated("lit-loop")) };
+  const hello = { hello: "hello\n" };
+  const echoed = [{ messages: [{ info: { role: "user" }, parts: [{ type: "text", text: message }] }] }];
+  assert.equal(judged("bare-lit", { files, outcome: hello, records: echoed, messages: [message] }).verdict, "PASS");
+  const foreign = [{ messages: [{ info: { role: "user" }, parts: [{ type: "text", text: "something else entirely" }] }] }];
+  const unseen = judged("bare-lit", { files, outcome: hello, records: foreign, messages: [message] });
+  assert.equal(unseen.verdict, "BLOCKED");
+  assert.match(unseen.reason, /the host never echoed the prompt "lit create hello\.txt containing/u);
+  assert.equal(judged("bare-lit", { files, outcome: hello, host: "v2", turns: [turn(words, v2Screen("workflow-loop"))], messages: [message] }).verdict, "PASS", "the printed agent line");
+  assert.equal(judged("bare-lit", { files, outcome: hello, host: "v2", messages: [message] }).verdict, "PASS", "no agent line, but the plugin's own ledger holds the activation");
+  const noRecord = judged("bare-lit", { files: {}, outcome: hello, host: "v2", turns: [turn(words, v2Screen("workflow-loop"))], messages: [message] });
+  assert.equal(noRecord.verdict, "PASS", "the printed agent line alone is the host taking the prompt");
+  for (const id of ["bare-lit", "lit-loop", "loop-no-test", "plan-start-park", "review-work", "litgoal", "skill-plan", "suggest"]) assert.ok(JSON.parse(dry("--only", id).stdout).scenarios[0].command.includes("opencode"), `${id} submits its prompt as the argument of run`);
+});
+
+test("row 2 (D-T): reading the plugin's own code before the work fails bare-lit and litgoal", () => {
+  const files = { [ledger]: lines(activated("lit-loop")) };
+  const read = (filePath) => [{ tool: "read", state: { input: { filePath } } }];
+  const code = judged("bare-lit", { files, outcome: { hello: "hello\n" }, records: read("/var/folders/x/litopencode-plugin/dist/bounded-authority.js") });
+  assert.equal(code.verdict, "FAIL");
+  assert.match(code.reason, /^D-T: .*read the plugin's own code 1 time/u);
+  assert.equal(judged("bare-lit", { files, outcome: { hello: "hello\n" }, records: read("/var/folders/x/ws/calc.js") }).verdict, "PASS");
+  const goal = { [ledger]: lines(activated("litgoal"), { type: "goal.created" }), [goalsFile]: { objective: "x", criteria: [{ id: "C1" }] } };
+  assert.match(judged("litgoal", { files: goal, records: [{ tool: "bash", state: { input: { command: "cat /tmp/litopencode-plugin/src/bounded-authority.ts" } } }] }).reason, /^D-T:/u);
+  assert.equal(qa.pluginCodeReads(qa.hostFacts([{ tool: "grep", state: { input: { path: "/x/@litfamily/litopencode/dist/a.js" } } }])).length, 1);
+});
+
+test("row 2 (D-OC5): loop-no-test runs in a workspace with no test script and fails when the goal question left the work undone", () => {
+  const files = { [ledger]: lines(activated("lit-loop")) };
+  const asked = [{ tool: "litwork", state: { input: { action: "goal-propose", check: "node calc.test.js", objective: "x" } } }];
+  const undone = judged("loop-no-test", { files, outcome: { testExit: 1 }, records: asked });
+  assert.equal(undone.verdict, "FAIL");
+  assert.match(undone.reason, /^D-OC5: .*ended on the goal question \(litwork goal-propose\) with the work undone/u);
+  const done = judged("loop-no-test", { files, outcome: { testExit: 0 }, records: asked });
+  assert.equal(done.verdict, "PASS");
+  assert.match(done.reason, /the goal question was asked 1 time\(s\) through litwork goal-propose/u);
+  assert.equal(judged("loop-no-test", { files, outcome: { testExit: 0 } }).verdict, "PASS");
+  assert.equal(judged("loop-no-test", { files }).verdict, "BLOCKED", "no exit status, no verdict");
+  const only = JSON.parse(dry("--only", "loop-no-test", "--host", "v2").stdout);
+  assert.deepEqual(only.scenarios.map((scenario) => scenario.id), ["loop-no-test"]);
+  assert.equal(only.budget, 1);
+});
+
+test("row 2 (rerun cells): every scenario a rerun needs can be selected alone, on one host, with its turn count", () => {
+  const cells = { "plan-start-park": 2, "loop-no-test": 1, suggest: 1, "review-work": 1, "bare-lit": 1, litgoal: 1, "lit-loop": 1, "skill-plan": 1 };
+  for (const [id, turns] of Object.entries(cells)) {
+    const plan = JSON.parse(dry("--only", id, "--host", "v2").stdout);
+    assert.equal(plan.budget, turns, id);
+    assert.equal(plan.scenarios.length, 1, id);
+  }
+  assert.equal(dry("--only", "no-such-scenario").status, 2);
 });

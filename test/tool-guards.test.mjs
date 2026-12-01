@@ -153,6 +153,51 @@ test("allows known LitOpenCode tool calls and normalizes missing action args", a
   assert.deepEqual(reviewOutput, { args: { action: "review" } });
 });
 
+// D-A: the skills prescribe litwork goal-propose (with check and objective) and review-work lane (with lane and
+// result). The before hook used to deny both as an invalid action, so on OpenCode 2 they never ran.
+test("the before hook lets the prescribed litwork goal-propose and review-work lane through with their own arguments only", async () => {
+  const goal = { args: { action: "goal-propose", check: "npm test", objective: "fix the parser", extra: "dropped", reason: "dropped" } };
+  await applyLitOpenCodeToolBeforeHook({ tool: "litwork", sessionID: "session-guard", callID: "call-goal" }, goal);
+  assert.deepEqual(goal.args, { action: "goal-propose", check: "npm test", objective: "fix the parser" });
+
+  const lane = { args: { action: "lane", lane: "scope", result: "pass", extra: 1 } };
+  await applyLitOpenCodeToolBeforeHook({ tool: "review-work", sessionID: "session-guard", callID: "call-lane" }, lane);
+  assert.deepEqual(lane.args, { action: "lane", lane: "scope", result: "pass" });
+
+  const odd = { args: { action: "goal-propose", check: { run: "rm -rf /" }, objective: 7 } };
+  await applyLitOpenCodeToolBeforeHook({ tool: "litwork", sessionID: "session-guard", callID: "call-odd" }, odd);
+  assert.deepEqual(odd.args, { action: "goal-propose" }, "only strings pass");
+
+  for (const [tool, action] of [["lit", "goal-propose"], ["lit", "lane"], ["start-work", "goal-propose"], ["start-work", "lane"], ["litwork", "lane"], ["review-work", "goal-propose"]]) {
+    const wrong = { args: { action } };
+    await applyLitOpenCodeToolBeforeHook({ tool, sessionID: "session-guard", callID: `call-${tool}-${action}` }, wrong);
+    assert.equal(wrong.args.action, "deny", `${tool} ${action} stays denied`);
+  }
+});
+
+test("goal-propose and lane reach the actual tools through the plugin's before hook", async () => {
+  await withTempDir(async (root) => {
+    const hooks = await pluginModule.server({ directory: root, worktree: root });
+    const context = { sessionID: "session-prescribed", agent: "lit-loop", directory: root, worktree: root };
+    // A local failing script, never a package manager: the test spawns nothing from the network or the user's machine.
+    await fs.writeFile(path.join(root, "red.mjs"), "process.exit(1);\n");
+    const goal = {};
+    await hooks["tool.execute.before"]({ tool: "litwork", sessionID: context.sessionID, callID: "call-goal", args: { action: "goal-propose", check: "node red.mjs", objective: "fix the parser" } }, goal);
+    const proposed = await hooks.tool.litwork.execute(goal.args, context);
+    assert.equal(proposed.metadata.action, "goal-propose");
+    assert.notEqual(proposed.metadata.blocked, true);
+    assert.equal(proposed.metadata.asked, true);
+    assert.match(proposed.output, /^Set goal for this lit-loop: \/goal `node red\.mjs` exits 0 and this is done: fix the parser/u);
+
+    const lane = {};
+    await hooks["tool.execute.before"]({ tool: "review-work", sessionID: context.sessionID, callID: "call-lane", args: { action: "lane", lane: "scope", result: "pass" } }, lane);
+    const recorded = await hooks.tool["review-work"].execute(lane.args, context);
+    assert.equal(recorded.metadata.action, "lane");
+    assert.equal(recorded.metadata.lane, "scope");
+    assert.match(recorded.output, /^Recorded lane scope as pass\./u);
+  });
+});
+
 test("denies malformed LitOpenCode tool calls fail closed", async () => {
   // Given: LitOpenCode tool requests with invalid or malformed input data.
   const invalidOutput = { args: { action: "activate && run injected text" } };

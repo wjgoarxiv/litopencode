@@ -5,7 +5,7 @@ import { litOpenCodeRuntimeSkills } from "./skills.ts";
 
 export type LitOpenCodeToolId = "lit" | "litwork" | "start-work" | "review-work";
 
-export type LitOpenCodeToolAction = "activate" | "start" | "review" | "status";
+export type LitOpenCodeToolAction = "activate" | "start" | "review" | "status" | "goal-propose" | "lane";
 
 export type ToolGuardDecision = "allow" | "deny" | "ignore" | "post-processed";
 
@@ -35,16 +35,24 @@ export type ToolGuardMarker = {
 type GuardedArgs = {
   readonly action: LitOpenCodeToolAction | "deny";
   readonly reason?: string;
+  readonly [field: string]: unknown;
 };
 
 const managedToolIds = ["lit", "litwork", "start-work", "review-work"] as const;
 
 const allowedActionsByTool = Object.freeze({
   lit: ["activate", "status"],
-  litwork: ["start", "status"],
+  litwork: ["start", "status", "goal-propose"],
   "start-work": ["start", "status"],
-  "review-work": ["review", "status"]
+  "review-work": ["review", "status", "lane"]
 } satisfies Record<LitOpenCodeToolId, readonly LitOpenCodeToolAction[]>);
+
+// The one action of each tool that carries arguments of its own, by name; every other argument is dropped, and
+// only a string passes, so the guard still hands the tool nothing it did not describe.
+const carriedArgsByAction: Readonly<Partial<Record<LitOpenCodeToolAction, readonly string[]>>> = Object.freeze({
+  "goal-propose": ["check", "objective"],
+  lane: ["lane", "result"]
+});
 
 const defaultActionByTool = Object.freeze({
   lit: "activate",
@@ -83,8 +91,13 @@ function deniedArgs(reason: string): GuardedArgs {
   };
 }
 
-function allowedArgs(action: LitOpenCodeToolAction): GuardedArgs {
-  return { action };
+function allowedArgs(action: LitOpenCodeToolAction, rawArgs?: Record<string, unknown>): GuardedArgs {
+  const carried: Record<string, string> = {};
+  for (const name of carriedArgsByAction[action] ?? []) {
+    const value = rawArgs?.[name];
+    if (typeof value === "string") carried[name] = value;
+  }
+  return { action, ...carried };
 }
 
 function parseAfterAction(tool: LitOpenCodeToolId, args: unknown): LitOpenCodeToolAction | "deny" {
@@ -145,7 +158,7 @@ export function applyLitOpenCodeToolBeforeHook(input: ToolGuardRequest, output: 
     return;
   }
 
-  output.args = allowedArgs(action);
+  output.args = allowedArgs(action, rawArgs as Record<string, unknown> | undefined);
 }
 
 // Extensions that carry code. Editing one of these is what makes a post-edit skill relevant at all.

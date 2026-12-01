@@ -7,6 +7,7 @@ import { Message } from "@opencode/ai";
 import { detectChatActivationMode, promptForChatActivationMode } from "../src/activation-routing.ts";
 import { createBoundedAuthorityLifecycle } from "../src/bounded-authority.ts";
 import { captureKnowledgeEvent, reviewKnowledgeRecord } from "../src/knowledge.ts";
+import { createLitGoalOperations } from "../src/ledger.ts";
 import { readerFacingCommunicationContract } from "../src/reader-facing-output.ts";
 import { setupLitOpenCodeServer } from "../src/v2/server.ts";
 import { createFakeV2Context, until } from "../test-support/opencode-v2-fake.mjs";
@@ -101,6 +102,26 @@ test("agent request settings that OpenCode 2 does not send yet ride the context 
     assert.equal(typeof event.options.reasoningEffort, "string");
     const preset = await fake.run("session", "context", { ...context("ses_root", "lit-loop"), options: { reasoningEffort: "low" } });
     assert.equal(preset.options.reasoningEffort, "low");
+  });
+});
+
+// D-OC6: OpenCode 1 leaves a synthetic part marked typed:"suggestion"; OpenCode 2 has no parts, so a fired rule
+// leaves the same mark on the prompt's metadata and one ledger line a test or a QA script can read.
+test("a prompt that fires a suggestion rule leaves a mark and one suggestion.offered ledger line, a catalog-only prompt leaves none", async () => {
+  await withSession(async (dir, fake) => {
+    const admitted = await fake.run("session", "prompt", prompt("plot the numbers in results.csv as a line chart"));
+    assert.equal(admitted.metadata?.litopencode?.typed, "suggestion");
+    const event = await fake.run("session", "context", context());
+    assert.ok(event.system.some((part) => /may fit this request[\s\S]*lit-scientific-visualization/u.test(part.text)), "the note still reaches the model");
+    const events = await createLitGoalOperations(dir).read();
+    const offered = events.filter((entry) => entry.type === "suggestion.offered");
+    assert.equal(offered.length, 1);
+    assert.deepEqual(offered[0].rules, ["lit-scientific-visualization"]);
+    assert.equal(offered[0].sessionID, "ses_root");
+    assert.equal(JSON.stringify(offered[0]).includes("results.csv"), false, "the user's text is not stored");
+    const plain = await fake.run("session", "prompt", prompt("what does this function return?", "ses_root", "msg_2"));
+    assert.equal(plain.metadata, undefined);
+    assert.equal((await createLitGoalOperations(dir).read()).filter((entry) => entry.type === "suggestion.offered").length, 1);
   });
 });
 

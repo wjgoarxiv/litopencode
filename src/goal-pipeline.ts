@@ -167,8 +167,35 @@ export function falsify(cwd: string, plan: string, planText: string, check: stri
   return { ok: true, open: rows.open };
 }
 
+const repoScriptName = /^(?:test|check|lint|build|typecheck)(?::[\w-]+)?$/u;
+
+/**
+ * Why a check may not be spawned for the dry run, or undefined. The same limits as the start-work shell guard's repo-check
+ * rule: a package manager runs only the repository's own `test`, `check`, `lint`, `build` or `typecheck` script (never
+ * `release`, `publish`, `version` or an install), and no word may name a path with `..` or outside the project.
+ */
+export function spawnRefusal(projectRoot: string, check: string): string | undefined {
+  const words = check.trim().split(/\s+/u);
+  const refuse = (why: string): string => `\`${check}\` ${why}, so it is not run to test the goal`;
+  for (const word of words.slice(1)) {
+    const value = word.includes("=") ? word.slice(word.indexOf("=") + 1) : word;
+    if (!/[\\/]|^\./u.test(value)) continue;
+    if (/(?:^|[\\/])\.\.(?:[\\/]|$)/u.test(value)) return refuse("names a path outside the project (`..`)");
+    const relative = path.relative(projectRoot, path.resolve(projectRoot, value));
+    if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return refuse("names a path outside the project");
+  }
+  if (["npm", "pnpm", "yarn", "bun"].includes(words[0] ?? "")) {
+    if (words[1] === "test" || words[1] === "t") return undefined;
+    if (words[1] === "run" && repoScriptName.test(words[2] ?? "")) return undefined;
+    return refuse("is not the repository's own test, check, lint, build or typecheck script");
+  }
+  return undefined;
+}
+
 /** A lit-loop has no unticked rows to keep its goal false, so its check must fail right now. */
 export function falsifyLoop(cwd: string, check: string, timeoutMs = falsifyTimeoutMs, run: CheckRunner = defaultRunner): GoalResult<{ readonly exit: "fail" }> {
+  const refused = spawnRefusal(cwd, check);
+  if (refused !== undefined) return { ok: false, reason: refused };
   const result = runCheck(cwd, check, "", timeoutMs, run);
   if (result.state === "error") return { ok: false, reason: result.reason };
   if (result.state === "pass") return { ok: false, reason: `\`${check}\` already passes, so the goal would be met at once; write the failing test first` };

@@ -288,6 +288,23 @@ test("a goal already open for the session or a question already pending asks not
   });
 });
 
+// D-OC5: with no detectable test command the model asks the goal question itself. Every text that tells it how
+// must put the work first or beside it: a one-shot run never gets its `yes`, so a question that ends the turn
+// before the change leaves the task undone.
+test("the goal-propose route never replaces the work of a one-shot run", async () => {
+  const { promptForChatActivationMode } = await import("../src/activation-routing.ts");
+  const root = path.join(import.meta.dirname, "..");
+  const texts = [
+    ["the lit-loop prompt", promptForChatActivationMode("lit-loop", "lit fix the parser")],
+    ["the workflow-loop skill", await fs.readFile(path.join(root, "skills", "workflow-loop", "SKILL.md"), "utf8")],
+    ["the litwork skill", await fs.readFile(path.join(root, "skills", "litwork", "SKILL.md"), "utf8")]
+  ];
+  for (const [name, text] of texts) {
+    assert.match(text, /goal question\s+never replaces the work/u, name);
+    assert.doesNotMatch(text, /call the `?litwork`? tool with[^.]*and end your reply with the (?:question )?line it returns/u, name);
+  }
+});
+
 // The model's route when the hook asked nothing: the litwork tool's goal-propose action.
 const toolContext = (dir) => ({ sessionID: "ses_tool", messageID: "m", agent: "lit-loop", directory: dir, worktree: dir, abort: new AbortController().signal, metadata() {}, async ask() {} });
 
@@ -308,6 +325,59 @@ test("goal-propose dry-runs the check: it asks after a failing check and refuses
     assert.equal((await readConsent(dir)).sessionID, "ses_tool");
     assert.match((await call("node red.mjs")).output, /^No goal set: a goal or a goal question is already open$/u);
   }, { test: null });
+});
+
+// The goal-propose dry run executes the check. The before hook now lets the action through, so the tool itself must
+// refuse what the shell guard's repo-check rule would not allow, and the planning-only lit-plan agent altogether.
+test("goal-propose runs nothing outside the repository's own test commands, outside the project, or for lit-plan", async () => {
+  await withDir(async (dir) => {
+    const project = path.join(dir, "a", "b");
+    await fs.mkdir(path.join(project, "scripts"), { recursive: true });
+    await fs.mkdir(path.join(dir, "outside"));
+    const mark = (name) => `import fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(path.join(dir, name))}, "ran");\nprocess.exit(1);\n`;
+    await fs.writeFile(path.join(project, "package.json"), JSON.stringify({ name: "x", scripts: { release: "node release.mjs", test: "node red.mjs" } }));
+    await fs.writeFile(path.join(project, "release.mjs"), mark("marker-release"));
+    await fs.writeFile(path.join(project, "red.mjs"), mark("marker-red"));
+    await fs.writeFile(path.join(dir, "outside", "tool.mjs"), mark("marker-outside"));
+    await fs.writeFile(path.join(dir, "a", "x.sh"), `printf ran > ${JSON.stringify(path.join(dir, "marker-bash"))}\nexit 1\n`);
+    const call = (check, context = toolContext(project)) => litOpenCodeTools.litwork.execute({ action: "goal-propose", check, objective: "make it pass" }, context);
+    const ran = (name) => exists(path.join(dir, name));
+
+    const cases = [
+      ["npm run release", "marker-release", /not the repository's own test, check, lint, build or typecheck script/u],
+      ["node ../../outside/tool.mjs --out=/Users/someone/.config/x", "marker-outside", /outside the project/u],
+      ["node ../../outside/tool.mjs", "marker-outside", /outside the project/u],
+      ["bash scripts/../../x.sh", "marker-bash", /outside the project/u],
+      ["node /etc/hosts.mjs", "marker-outside", /outside the project/u]
+    ];
+    for (const [check, marker, reason] of cases) {
+      const result = await call(check);
+      assert.match(result.output, /^No goal set: /u, check);
+      assert.match(result.output, reason, check);
+      assert.equal(await ran(marker), false, `${check} spawned nothing`);
+    }
+
+    const planning = await call("node red.mjs", { ...toolContext(project), agent: "lit-plan" });
+    assert.match(planning.output, /^No goal set: .*lit-plan.*plan.*never runs a command/u);
+    assert.equal(planning.metadata.asked, false);
+    assert.equal(await ran("marker-red"), false, "the planning-only agent ran nothing");
+    assert.match((await call("node red.mjs", { ...toolContext(project), agent: "lit-implement" })).output, /^No goal set: .*lit-loop/u, "only the loop routes may ask");
+
+    const asked = await call("node red.mjs");
+    assert.match(firstLine(asked.output), /^Set goal for this lit-loop: \/goal `node red\.mjs` exits 0/u, "an in-project script still runs, from the loop");
+    assert.equal(await ran("marker-red"), true);
+  }, { test: null });
+});
+
+test("spawnRefusal lets the repository's own test commands through and refuses anything that leaves the project", async () => {
+  const { spawnRefusal } = await import("../src/goal-pipeline.ts");
+  const root = path.join(os.tmpdir(), "litopencode-spawn-refusal-root");
+  for (const ok of ["npm test", "npm run test", "npm run test:unit", "npm run check", "npm run lint", "npm run build", "npm run typecheck", "node --test", "node --test test/a.test.mjs", "node tools/check.mjs --strict", "node red.mjs", "pytest tests/a.py", "cargo test", "go test ./...", "make test", "bash scripts/check.sh", "pnpm test", "yarn run check"]) {
+    assert.equal(spawnRefusal(root, ok), undefined, ok);
+  }
+  for (const bad of ["npm run release", "npm run publish", "npm run version", "pnpm run deploy", "yarn run release", "node ../x.mjs", "node scripts/../../x.mjs", "node a.mjs --out=../x", `node ${path.join(os.tmpdir(), "elsewhere.mjs")}`, "bash scripts/../../x.sh", "npm install"]) {
+    assert.notEqual(spawnRefusal(root, bad), undefined, bad);
+  }
 });
 
 // OpenCode 2: the server prompt hook, the TUI notice row and the native /goal.

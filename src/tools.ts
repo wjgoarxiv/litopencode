@@ -101,7 +101,7 @@ export const litworkTool = tool({
   description: "Start or inspect a durable loop only when the user asks for persistent tracking or the task needs multi-turn resumption; do not call for bounded work. The goal-propose action turns one failing check into the lit-loop goal question.",
   args: {
     action: actionSchema("LitOpenCode work action. Supported values: start, status, goal-propose."),
-    check: actionSchema("goal-propose only: the failing test command that proves the objective, for example `npm test`."),
+    check: actionSchema("goal-propose only: the failing test command that proves the objective, for example `npm test`. A package manager runs only the repository's own test, check, lint, build or typecheck script, and no path may leave the project."),
     objective: actionSchema("goal-propose only: the objective the loop should finish, in one line.")
   },
   async execute(args, context): Promise<ToolResult> {
@@ -131,7 +131,12 @@ export const litworkTool = tool({
         const root = projectRootFromContext(context);
         const check = typeof args.check === "string" ? args.check : "";
         const objective = typeof args.objective === "string" ? args.objective : "";
-        const open = readIntent(root, context.sessionID) !== undefined || hasPendingConsent(root);
+        // The dry run executes the check, so only the loop routes (the lit-loop agent) may ask: lit-plan is planning-only and never runs a command.
+        if (context.agent !== "lit-loop") {
+          const why = context.agent === "lit-plan" ? "lit-plan is a planning-only agent and never runs a command, so it cannot dry-run a goal check" : "only the lit-loop routes may ask the goal question, because its dry run executes the check";
+          return { title: "LitOpenCode lit-loop goal question", output: questionForModel({ line: goalStatus.skipped(why) }), metadata: { command: "litwork", action, asked: false } };
+        }
+        const open =readIntent(root, context.sessionID) !== undefined || hasPendingConsent(root);
         const asked = open
           ? { line: goalStatus.skipped("a goal or a goal question is already open") }
           : proposeLoopGoal({ projectRoot: root, check, objective, sessionID: context.sessionID });

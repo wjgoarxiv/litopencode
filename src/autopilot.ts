@@ -14,6 +14,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import {
   createBoundedAuthorityLifecycle,
+  progressFenceFormat,
   type BoundedAuthorityOptions,
   type BoundedAuthorityState,
   type ParkedBoundary
@@ -271,7 +272,8 @@ function answerBlock(input: { readonly boundaries: boolean; readonly nB: number;
 
 export const continuationRules = [
   "Mark a row `BLOCKED: <reason>` on an indented line when an answer from the user can unblock it, or `IMPOSSIBLE: <reason>` when none can, then move on to the next row instead of ending the turn to ask.",
-  "A refused shell step is parked for the user's answer: continue with the next row and do not retry it.",
+  "A row that needs a push, tag, publish, release or version step is not a BLOCKED row: make the shell call anyway and the guard parks it as an [X] step with its command and folder, the inbox lists it for the user's `lit approve x`, and you go on with the next row; do not write `BLOCKED:` for it and do not skip it unasked.",
+  "A refused or parked shell step is the user's to answer: continue with the next row and do not retry it.",
   "If you truly must wait on the user, start the reply with `WAITING-ON-USER:` and stop."
 ].join(" ");
 
@@ -398,12 +400,12 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       if (consentDigest !== undefined && current !== null && consentDigest !== current) {
         lines.push("The plan's `Scope roots:` or `Run charter:` lines changed after the approval question, so this run has the project grants only and no charter. Tell the user so in one line.");
       } else if (plan?.facts.charter !== undefined) {
-        lines.push(`Run charter approved with this start: ${codeSpan(plan.facts.charter.line)}. It allows local commits on that branch in that repository only; never push, tag, publish, reset or a version bump.`);
+        lines.push(`Run charter approved with this start: ${codeSpan(plan.facts.charter.line)}. It allows local commits on that branch in that repository only. A push, tag, publish, reset or version bump is not part of it: make that call and the guard parks it for the user.`);
       }
       if (plan?.facts.doneCheck !== undefined && !isAllowlistedCheck(plan.facts.doneCheck)) {
         lines.push(`The Done-when check ${codeSpan(plan.facts.doneCheck)} is not an allowlisted check (only \`node <script>\` with plain arguments runs), so this run cannot close by itself until that line changes.`);
       }
-      lines.push(continuationRules);
+      lines.push(continuationRules, progressFenceFormat);
       return lines.join("\n");
     });
   }

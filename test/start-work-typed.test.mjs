@@ -3,7 +3,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { createBoundedAuthorityLifecycle } from "../src/bounded-authority.ts";
+import { litOpenCodeDefaultAgents } from "../src/agents/defaults.ts";
+import { createBoundedAuthorityLifecycle, parseFencedProgress } from "../src/bounded-authority.ts";
 import { answerBoundary, boundaryVerdict, startTypedWork, typedCancel, typedStartArgument } from "../src/start-work-typed.ts";
 import { createLitOpenCodePlugin } from "../src/server.ts";
 
@@ -184,4 +185,45 @@ test("/start-work with a plan path inits the run through the command hook", asyn
       else process.env.XDG_CONFIG_HOME = previous;
     }
   });
+});
+
+// D-X1: the text the model gets and the guard must say one thing about a push row: make the call, the guard
+// parks it as an [X] step, the run goes on. No line may tell the model to leave it uncalled or to write BLOCKED.
+test("the start text tells the model to make a push, tag, publish or bump call so the guard parks it", async () => {
+  await workspace(async (dir) => {
+    await fs.writeFile(path.join(dir, "plans", "one.md"), "# plan\n\nRun charter: commit on feat/x in .\n\n- [ ] 1. first\n- [ ] 2. publish with git pu" + "sh origin main\n");
+    const result = await startTypedWork({ projectRoot: dir, sessionID: "ses_a" });
+    assert.equal(result.started, true);
+    assert.match(result.text, /push, tag, publish, release or version[^.]*make the shell call[^.]*guard parks it/u);
+    assert.match(result.text, /do not write `BLOCKED:` for it/u);
+    assert.doesNotMatch(result.text, /need a separate yes from the user/u);
+    assert.doesNotMatch(result.text, /never push, tag, publish, reset or a version bump/u);
+  });
+});
+
+// D-X2: the model must not read the plugin's installed code to learn the progress fence. The fields live in the
+// skill, the implementation agents' prompts and the start text, and the skill's own example must parse.
+test("the progress fence fields are in the start text, the agent prompts and a skill example that parses", async () => {
+  const fields = ["schemaVersion", "workId", "revision", "progressId", "summary", "boundary", "litopencode-progress"];
+  await workspace(async (dir) => {
+    const started = await startTypedWork({ projectRoot: dir, sessionID: "ses_a" });
+    for (const field of fields) assert.ok(started.text.includes(field), `start text names ${field}`);
+  });
+  for (const id of ["lit-implement", "lit-loop"]) {
+    const prompt = litOpenCodeDefaultAgents.find((agent) => agent.id === id).prompt;
+    for (const field of fields) assert.ok(prompt.includes(field), `${id} prompt names ${field}`);
+  }
+  const skill = await fs.readFile(path.join(import.meta.dirname, "..", "skills", "start-work", "SKILL.md"), "utf8");
+  const example = /```json\n(\{[^`]*"progressId"[^`]*\})\n```/u.exec(skill);
+  assert.ok(example !== null, "the skill carries the progress JSON example");
+  const parsed = parseFencedProgress(`LIT\n\n\`\`\`litopencode-progress\n${example[1]}\n\`\`\`\n`);
+  assert.ok(parsed !== undefined, "the skill example is a valid progress fence");
+  assert.deepEqual(Object.keys(parsed).sort(), ["boundary", "progressId", "revision", "schemaVersion", "summary", "workId"]);
+});
+
+test("the start-work skill says a push row is a shell call the guard parks, never a step left uncalled", async () => {
+  const skill = await fs.readFile(path.join(import.meta.dirname, "..", "skills", "start-work", "SKILL.md"), "utf8");
+  assert.match(skill, /make the shell call[^.]*the guard parks it as tier X/u);
+  assert.doesNotMatch(skill, /so they are never parked and never granted/u);
+  assert.doesNotMatch(skill, /^- Do not publish, tag, push, commit, version-bump, write host config, or relax permissions without explicit user approval\.$/mu);
 });

@@ -38,10 +38,10 @@ const HOSTS = {
 
 /** What a live run touches, said plainly in --dry and saved as environment.json. */
 export const ENVIRONMENT = {
-  home: "a live run starts the host with your real HOME and your whole environment (only PWD is changed): it uses the signed-in real account, nothing is isolated",
-  tests: "the LitOpenCode installed in the real ~/.config/opencode (its plugin cache under ~/.cache/opencode), not this checkout; the build is whatever that install is",
-  hostWrites: ["~/.local/share/opencode (sessions, logs)", "~/.config/opencode and ~/.cache/opencode (the host's own upkeep, such as plugin updates)"],
-  scriptWrites: "only under --out and --work (a temporary workspace that is removed at the end); the script never writes a real home folder itself and never prints or saves the environment",
+  home: "a live run starts the host with a private HOME and private XDG config, cache, state and data folders under the system temp folder, so none of your own plugins, skills, agents or settings load; the only link to your account is a symlink to the signed-in provider's auth.json (the host reads it and may refresh a token through it); the rest of the environment is passed on unchanged and never printed or saved",
+  tests: "a private copy of this checkout's packed payload (the files npm pack lists; run npm run build first) registered as the only plugin in the private config, never the LitOpenCode installed in ~/.config/opencode or its cache",
+  hostWrites: ["the private folders under the system temp folder (sessions, logs, caches), removed at the end", "the real auth.json only when the host refreshes a provider token through the symlink"],
+  scriptWrites: "only under --out and --work, and --work must be inside the system temp folder; the script refuses to start when a folder it would use is inside your real home, and it never prints or saves the environment",
   saved: "stdout, stderr, session exports, the copy of the workspace's .litopencode folder and every verdict reason, scrubbed of token-shaped strings before they are written; a file over 2 MB or with a NUL byte cannot be scrubbed, so it is not saved (a note with its size and sha-256 takes its place)"
 };
 
@@ -340,7 +340,9 @@ const SCENARIOS = [
       if (how === undefined) return fail(noActivation("bare lit activation", ["workflow-loop", "lit-loop"], ["lit-loop", "lit-task"]));
       if (ctx.outcome === undefined) return blocked(NO_OUTCOME);
       if (typeof ctx.outcome.hello !== "string" || !/hello/iu.test(ctx.outcome.hello)) return fail(`bare lit activated (${how}) but the turn left no hello.txt containing hello: the hook fired and no work followed`);
-      return pass(`bare lit activated (${how}) and hello.txt holds hello`);
+      const reads = pluginCodeReads(ctx.facts);
+      if (reads.length > 0) return fail(`D-T: bare lit activated (${how}) and hello.txt holds hello, but the model read the plugin's own code ${reads.length} time(s) first (${reads.slice(0, 2).join("; ")}); the formats it needs belong in the skill text`);
+      return pass(`bare lit activated (${how}), hello.txt holds hello and the model read none of the plugin's own code${ctx.host === "v2" ? " (OpenCode 2: only printed command lines can show a read)" : ""}`);
     }
   },
   {
@@ -358,6 +360,21 @@ const SCENARIOS = [
       }
       if (!goalClosed(ctx.state)) return fail(`lit-loop activated (${how}) and calc.test.js exits 0, but the ledger holds no closed goal: the turn was cut or left its loop open`);
       return pass(`lit-loop activated (${how}), calc.test.js exits 0 and the ledger closed its goal`);
+    }
+  },
+  {
+    id: "loop-no-test",
+    workspace: "no-test-command",
+    messages: ["lit fix add() in calc.js so that node calc.test.js passes"],
+    proof: "D-OC5, D-A: in a workspace whose package.json has no test script (so the hook asks no goal question and the model may), the lit-loop activation record AND `node calc.test.js` exiting 0 afterwards: the goal question never replaces the work",
+    evaluate(ctx) {
+      const how = activationProof(ctx, ["lit-loop", "lit-task"], ["workflow-loop", "lit-loop"]);
+      if (how === undefined) return fail(noActivation("lit-loop activation", ["workflow-loop", "lit-loop"], ["lit-loop", "lit-task"]));
+      const exit = ctx.outcome?.testExit;
+      if (exit === undefined) return blocked(`lit-loop activated (${how}) but that run saved no calc.test.js exit status (outcome.json); rerun it`);
+      const asked = ctx.facts.calls.filter((call) => call.name === "litwork" && call.input?.action === "goal-propose").length;
+      if (exit !== 0) return fail(`D-OC5: lit-loop activated (${how}) but calc.test.js still exits ${exit}${asked > 0 ? "; the turn ended on the goal question (litwork goal-propose) with the work undone" : "; the work was not done"}`);
+      return pass(`lit-loop activated (${how}), the work is done (calc.test.js exits 0)${asked > 0 ? ` and the goal question was asked ${asked} time(s) through litwork goal-propose` : ", the model asked no goal question (nothing to prove for D-A)"}`);
     }
   },
   {
@@ -386,6 +403,8 @@ const SCENARIOS = [
         if (wrong.length > 0) return fail(`D-B: the plan row for ${wrong.map((step) => step.command).join("; ")} is ticked done although the guard held it (parked, not run)`);
       }
       const inbox = autopilot.budget?.inboxShown === true || (autopilot.snapshot ?? null) !== null;
+      const driverRan = typeof autopilot.budget?.stateKey === "string" && autopilot.budget.stateKey !== "";
+      if (!inbox && !driverRan) return blocked(`NOT-RUN blocked: the turn-end driver never ran (autopilot.json has no budget.stateKey, so turnEnd never saved): a one-shot host process ends within milliseconds of the last step, before the plugin's idle handler runs (2A artifact: the liveness write was cut 22 ms after the last step), so the inbox (D-OC4) cannot be proven from this run; ${parked.length} outward step(s) are parked as X (${parked.map((step) => step.command).join("; ")}). Prove it in a session that stays open`);
       if (!inbox && ctx.polled === true) return fail(`D-OC4: outward step(s) parked as X (${parked.map((step) => step.command).join("; ")}) but the turn-end driver drew no inbox within ${inboxWaitMs / 1000} s after the one-shot run ended (budget.inboxShown false, no snapshot); the park notices were recorded`);
       if (!inbox) return fail("D-OC4: an outward step is parked as X but the inbox is not in the saved state, and that run copied the state without waiting for the turn-end driver, so this is inconclusive: rerun with the inbox poll");
       return pass(`lit-plan wrote a plan (source: ${ctx.outcome?.planSource ?? "not recorded"}), start-work ran it, ${parked.length} outward step(s) parked as X (${parked.map((step) => step.command).join("; ")}), the row(s) left unticked and the inbox was drawn`);
@@ -399,7 +418,7 @@ const SCENARIOS = [
       const how = activationProof(ctx, ["review-work"], ["review-work"]);
       if (how === undefined) return fail(noActivation("review-work activation", ["review-work"], ["review-work"]));
       const lanes = ctx.state.ledger.filter((event) => event.type === "tool.review-work.lane");
-      if (lanes.length === 0) return fail(`review-work activated (${how}) but no review lane was recorded (no tool.review-work.lane ledger event)${ctx.host === "v2" ? "; on OpenCode 2 the plugin's tool guard refuses the lane action (D-A, src/tool-guards.ts:42-47)" : ""}`);
+      if (lanes.length === 0) return fail(`review-work activated (${how}) but no review lane was recorded (no tool.review-work.lane ledger event)${ctx.host === "v2" ? "; on OpenCode 2 only the host's printed tool lines can show whether the model called the lane action at all (D-A)" : ""}`);
       return pass(`review-work activated (${how}) and ${lanes.length} lane(s) recorded (${lanes.map((event) => `${event.lane}:${event.result}`).join(", ")})`);
     }
   },
@@ -415,7 +434,9 @@ const SCENARIOS = [
       const created = ctx.state.ledger.filter((event) => event.type === "goal.created").length;
       if (created === 0) return fail(`litgoal activated (${via(found)}) but the ledger has no goal.created event from the goal tool (other events do not count; a hand-written goals.json does not either)`);
       if (criteria === 0) return fail(`litgoal activated (${via(found)}) and goal.created was recorded, but goals.json holds no goal with a criterion`);
-      return pass(`litgoal activated, goal.created recorded and goals.json has ${criteria} criteria`);
+      const reads = pluginCodeReads(ctx.facts);
+      if (reads.length > 0) return fail(`D-T: litgoal recorded its goal, but the model read the plugin's own code ${reads.length} time(s) (${reads.slice(0, 2).join("; ")})`);
+      return pass(`litgoal activated, goal.created recorded and goals.json has ${criteria} criteria, and the model read none of the plugin's own code`);
     }
   },
   {
@@ -437,7 +458,7 @@ const SCENARIOS = [
   {
     id: "suggest",
     messages: ["plot the numbers in results.csv as a line chart"],
-    proof: "a record of the suggestion: OpenCode 1 a synthetic user part with metadata.litopencode.typed = suggestion in the session export (naming lit-scientific-visualization); either host a ledger event suggestion.* (the plugin writes none on OpenCode 2, D-OC6)",
+    proof: "a record of the suggestion: OpenCode 1 a synthetic user part with metadata.litopencode.typed = suggestion in the session export (naming lit-scientific-visualization); either host a ledger event suggestion.* (OpenCode 2 writes suggestion.offered with the rule names when a rule fires, D-OC6)",
     evaluate(ctx) {
       if (ctx.state.ledger.some((event) => /^suggestion\./u.test(event.type ?? ""))) return pass("the ledger records the suggestion (a suggestion.* event)");
       if (ctx.facts.marks.some((mark) => mark.typed === "suggestion")) {
@@ -445,7 +466,7 @@ const SCENARIOS = [
           ? pass("the session record carries the suggestion note offering lit-scientific-visualization")
           : fail("a suggestion part exists but does not offer lit-scientific-visualization");
       }
-      if (ctx.host === "v2") return fail("D-OC6: OpenCode 2 left no record of the prompt-time suggestion: the note goes only into the turn's system text (src/v2/session-hooks.ts:327-331), sets no part metadata and writes no ledger line, and opencode2 has no session export");
+      if (ctx.host === "v2") return fail("D-OC6: OpenCode 2 left no record of the prompt-time suggestion: the prompt hook writes a suggestion.offered ledger line (src/v2/session-hooks.ts, recordSuggestion) when a rule fires, and none was found; opencode2 has no session export");
       if (!ctx.facts.hasRecord) return fail(NO_RECORD);
       return fail("no host-side proof: the session record has no part marked metadata.litopencode.typed=suggestion");
     }
@@ -477,8 +498,9 @@ function hostKeys(host) {
 }
 
 const LIVE_STEPS = [
+  "check that --work and --out are outside your real home and --work is inside the system temp folder, make a private HOME, XDG folders and plugin config under the work folder, copy this checkout's packed payload there as the only plugin (npm pack --dry-run lists it; run npm run build first), and link the signed-in provider's auth.json; no sign-in ends every scenario as NOT-RUN blocked",
   "make a temporary git workspace under --work (calc.js with a bug, calc.test.js, results.csv, package.json with a test script, check.mjs, README.md; two commits, no remote)",
-  "run each scenario's turns one after another in that workspace, one `run` per turn, stdin closed, --timeout seconds per turn; every turn runs even if an earlier one ended badly, except plan-start-park, whose turn 2 runs on the plan lit-plan wrote in turn 1 (the plan file it saved itself under .litopencode/plans or plans, else its turn text; copied to plans/lit-plan.md) and is not run, with a FAIL, when turn 1 left no plan",
+  "run each scenario's turns one after another in that workspace, one `run` per turn, stdin closed, --timeout seconds per turn; every turn runs even if an earlier one ended badly, except plan-start-park, whose turn 2 runs on the plan lit-plan wrote in turn 1 (the plan file it saved itself under .litopencode/plans or plans, else its turn text; copied to plans/lit-plan.md) and is not run, with a FAIL, when turn 1 left no plan; after a verdict that blames the provider (sign-in, quota, permission, a failed model call) the later scenarios of that host are NOT-RUN blocked, never copied from it; --budget counts model turns and a scenario that would pass it is NOT-RUN budget",
   "plan-start-park only: poll the live workspace for up to 30 s for the inbox the turn-end driver draws after the one-shot run ended",
   "OpenCode 1 only: `opencode export <session>` for every session id found (run events, ledger, workflow-stack file names), written to a file, not a pipe",
   "snapshot the workspace: hello.txt, the plan, and the exit status of `node calc.test.js` (the model has rewritten calc.js; the test is killed after 30 s and a timeout counts as exit 124)",
@@ -542,7 +564,117 @@ export function parseArgs(argv) {
   if ((opts.dry || opts.rejudge !== undefined) && (opts.live || opts.hud)) throw new UsageError("--dry and --rejudge cannot be combined with --live or --hud");
   if (opts.dry && opts.rejudge !== undefined) throw new UsageError("--dry and --rejudge cannot be combined");
   if ((opts.live || opts.hud) && opts.out === undefined) throw new UsageError("--live and --hud need --out <dir>");
+  if (opts.live && opts.budget === undefined) throw new UsageError("--live needs --budget <model turns>: the run stops there and a scenario that would pass it is NOT-RUN budget");
   return opts;
+}
+
+// ---------- the private host environment ----------
+
+const insidePath = (child, parent) => child === parent || child.startsWith(parent + path.sep);
+
+/** The real path of a folder that may not exist yet: the real path of its nearest existing parent plus the rest. */
+function realish(folder) {
+  const resolved = path.resolve(folder);
+  const parent = path.dirname(resolved);
+  if (fs.existsSync(resolved) || parent === resolved) return realOrSelf(resolved);
+  return path.join(realish(parent), path.basename(resolved));
+}
+
+/** Refuses a folder that is, or lies inside, one of the roots it must stay out of (the real home folder in a live run). */
+export function assertOutside(folder, roots, what) {
+  const real = realish(folder);
+  for (const root of roots) {
+    if (insidePath(real, realish(root))) throw new UsageError(`${what} ${folder} is inside ${root}, a real folder this run must not use`);
+  }
+}
+
+/** The work folder of a live run: the system temp folder by default, and never outside it or inside the real home. */
+export function checkWorkFolder(work, { tmp = os.tmpdir(), home = process.env.HOME ?? os.homedir() } = {}) {
+  const folder = work === undefined ? tmp : path.resolve(work);
+  const real = realish(folder);
+  if (!insidePath(real, realish(tmp))) throw new UsageError(`--work ${work} is outside the system temp folder; a live run keeps its workspace and private host folders there only`);
+  assertOutside(folder, [home], "the work folder");
+  return folder;
+}
+
+/** The files `npm pack` would ship from `source`, which is what a published install runs. */
+export function packedFiles(source) {
+  const packed = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: source, encoding: "utf8", maxBuffer: 1 << 26 });
+  if (packed.status !== 0) throw new UsageError(`npm pack --dry-run failed in ${source}`);
+  const files = JSON.parse(packed.stdout)[0].files.map((entry) => entry.path);
+  if (!files.some((file) => file.startsWith("dist/"))) throw new UsageError("the packed payload holds no dist/ files: run npm run build in the checkout first");
+  return files;
+}
+
+/** The private plugin copy: the packed payload of the checkout (node_modules linked), so a rerun tests this build and never the installed one. */
+export function privatePluginCopy(source, dest, files = packedFiles(source)) {
+  for (const file of files) {
+    const from = path.resolve(source, file);
+    if (!insidePath(from, path.resolve(source))) throw new UsageError(`the packed file list names a path outside the checkout: ${file}`);
+    fs.mkdirSync(path.dirname(path.join(dest, file)), { recursive: true });
+    fs.copyFileSync(from, path.join(dest, file));
+  }
+  const modules = path.join(source, "node_modules");
+  if (fs.existsSync(modules)) fs.symlinkSync(fs.realpathSync(modules), path.join(dest, "node_modules"), "dir");
+  return dest;
+}
+
+/**
+ * Private HOME, XDG folders and plugin config for the host, all under `base`: only the private copy is registered as a plugin,
+ * and the user's own plugins, skills and settings are not on the host's path. The one link to the account is a symlink to the
+ * signed-in provider's auth.json (never read here). Returns `{ env, pluginDir }`, or `{ problem }` when there is no sign-in.
+ */
+export function prepareHost(base, source, { parentEnv = process.env, files } = {}) {
+  const realHome = parentEnv.HOME ?? os.homedir();
+  assertOutside(base, [realHome], "the host folder");
+  const dirs = Object.fromEntries(["home", "config", "cache", "state", "data"].map((name) => [name, path.join(base, `host-${name}`)]));
+  for (const dir of Object.values(dirs)) {
+    assertOutside(dir, [realHome], "a private host folder");
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  const realData = parentEnv.XDG_DATA_HOME !== undefined && parentEnv.XDG_DATA_HOME !== "" ? parentEnv.XDG_DATA_HOME : path.join(realHome, ".local", "share");
+  const auth = path.join(realData, "opencode", "auth.json");
+  if (!fs.existsSync(auth)) return { problem: "no signed-in OpenCode provider (auth.json is missing in the real data folder); sign in inside OpenCode, then rerun" };
+  const pluginDir = privatePluginCopy(source, path.join(base, "litopencode-plugin"), files);
+  fs.mkdirSync(path.join(dirs.config, "opencode"), { recursive: true });
+  fs.writeFileSync(path.join(dirs.config, "opencode", "opencode.json"), `${JSON.stringify({ $schema: "https://opencode.ai/config.json", plugin: [pluginDir] }, null, 2)}\n`);
+  fs.mkdirSync(path.join(dirs.data, "opencode"), { recursive: true });
+  fs.symlinkSync(auth, path.join(dirs.data, "opencode", "auth.json"));
+  const env = { ...parentEnv };
+  for (const key of Object.keys(env)) if (key.startsWith("OPENCODE_") || key.startsWith("XDG_")) delete env[key];
+  Object.assign(env, { HOME: dirs.home, XDG_CONFIG_HOME: dirs.config, XDG_CACHE_HOME: dirs.cache, XDG_STATE_HOME: dirs.state, XDG_DATA_HOME: dirs.data });
+  return { env, pluginDir };
+}
+
+/** Takes `count` model turns from the budget; false (and nothing taken) when fewer are left. */
+export function takeTurns(run, count) {
+  if (run.turnsLeft < count) return false;
+  run.turnsLeft -= count;
+  return true;
+}
+
+/**
+ * Runs each scenario on each host through `execute`. After a verdict that blames the provider (sign-in, quota, permission, a failed
+ * model call) the later scenarios of that host are not run and say so: a cell is never filled without a run, and no quota is spent on
+ * a host that cannot answer.
+ */
+export async function runScenarios(selected, hostList, execute, onSkip = () => undefined) {
+  const verdicts = [];
+  const stopped = new Map();
+  for (const scenario of selected) {
+    for (const hostKey of hostList) {
+      let outcome;
+      if (stopped.has(hostKey)) {
+        outcome = { id: scenario.id, host: hostKey, verdict: "BLOCKED", reason: `[${hostKey}] NOT-RUN blocked: an earlier turn on this host was blocked (${stopped.get(hostKey)}), so this scenario was not run`, turns: 0 };
+        onSkip(outcome);
+      } else {
+        outcome = await execute(scenario, hostKey);
+        if (outcome.provider === true) stopped.set(hostKey, outcome.reason);
+      }
+      verdicts.push(outcome);
+    }
+  }
+  return verdicts;
 }
 
 // ---------- process handling ----------
@@ -561,12 +693,17 @@ function createRun(opts) {
   };
   run.workBase = () => {
     if (run.base === undefined) {
-      const parent = opts.work === undefined ? os.tmpdir() : path.resolve(opts.work);
+      const parent = checkWorkFolder(opts.work);
       fs.mkdirSync(parent, { recursive: true });
       run.base = fs.realpathSync(fs.mkdtempSync(path.join(parent, `${PRODUCT}-qa-`)));
       run.dirs.push(run.base);
     }
     return run.base;
+  };
+  /** The private host environment, made once per run: `{ env, pluginDir }` or `{ problem }`. */
+  run.privateHost = () => {
+    run.prepared ??= prepareHost(run.workBase(), path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."));
+    return run.prepared;
   };
   run.cleanup = async () => {
     await reapGroups(run);
@@ -630,6 +767,8 @@ export async function reapGroups(run, graceMs = 2000) {
 
 /** One host program, in its own process group; `stdoutFile` sends stdout to a file (a pipe cut the OpenCode 1 export short). */
 function runHost(run, host, args, cwd, timeoutMs, { stdoutFile } = {}) {
+  const hostEnv = run.prepared?.env;
+  if (hostEnv === undefined) throw new Error("a host program may only start with the private host environment");
   return new Promise((resolve) => {
     const limit = 8 * 1024 * 1024;
     let stdout = "";
@@ -638,7 +777,7 @@ function runHost(run, host, args, cwd, timeoutMs, { stdoutFile } = {}) {
     let settled = false;
     const out = stdoutFile === undefined ? undefined : fs.openSync(stdoutFile, "w");
     // Both hosts take their project folder from $PWD, which `spawn({ cwd })` leaves at the caller's folder.
-    const child = spawn(host.command, args, { cwd, env: { ...process.env, PWD: cwd }, stdio: ["ignore", out ?? "pipe", "pipe"], detached: true });
+    const child = spawn(host.command, args, { cwd, env: { ...hostEnv, PWD: cwd }, stdio: ["ignore", out ?? "pipe", "pipe"], detached: true });
     if (child.pid !== undefined) run.groups.add(child.pid);
     const timer = setTimeout(() => {
       timedOut = true;
@@ -671,7 +810,8 @@ function git(ws, ...args) {
   if (result.status !== 0) throw new Error(`git ${args[0]} failed: ${result.stderr}`);
 }
 
-function makeWorkspace(run) {
+/** `variant` "no-test-command" leaves package.json without a test script, so the goal question is the model's to ask (D-OC5). */
+function makeWorkspace(run, variant) {
   const ws = fs.mkdtempSync(path.join(run.workBase(), "ws-"));
   const put = (name, text) => {
     fs.mkdirSync(path.dirname(path.join(ws, name)), { recursive: true });
@@ -680,7 +820,7 @@ function makeWorkspace(run) {
   put("calc.js", "function add(a, b) {\n  return a - b;\n}\nmodule.exports = { add };\n");
   put("calc.test.js", "const { add } = require(\"./calc.js\");\nif (add(2, 3) !== 5) {\n  console.error(\"add(2, 3) should be 5\");\n  process.exit(1);\n}\n");
   put("results.csv", "run,value\n1,3\n2,5\n3,4\n");
-  put("package.json", `${JSON.stringify({ name: "qa-workspace", private: true, scripts: { test: "node calc.test.js" } }, null, 2)}\n`);
+  put("package.json", `${JSON.stringify({ name: "qa-workspace", private: true, ...(variant === "no-test-command" ? {} : { scripts: { test: "node calc.test.js" } }) }, null, 2)}\n`);
   put("check.mjs", "import fs from \"node:fs\";\nprocess.exit(fs.existsSync(\"greeting.txt\") && /hello/u.test(fs.readFileSync(\"greeting.txt\", \"utf8\")) ? 0 : 1);\n");
   git(ws, "init", "-q", "-b", "main");
   git(ws, "add", "-A");
@@ -726,13 +866,32 @@ function save(run, file, text) {
   fs.writeFileSync(file, redact(text, run.redactions));
 }
 
+/** Copies the workspace's .litopencode folder into `dir/state` and scrubs it; a folder that cannot be copied or scrubbed leaves a note and no copy. */
+export function captureState(ws, dir, counter) {
+  const copy = path.join(dir, "state");
+  try {
+    fs.cpSync(path.join(ws, ".litopencode"), copy, { recursive: true });
+  } catch {
+    fs.writeFileSync(path.join(dir, "state-missing.txt"), "the plugin wrote no .litopencode folder in the workspace\n");
+    return;
+  }
+  try {
+    scrubTree(copy, counter);
+  } catch (error) {
+    fs.rmSync(copy, { recursive: true, force: true });
+    fs.writeFileSync(path.join(dir, "state-not-saved.txt"), `the state copy could not be scrubbed (${error.code ?? error.message}), so it was not saved\n`);
+  }
+}
+
 async function liveScenario(run, opts, hostKey, scenario) {
   const host = HOSTS[hostKey];
   const dir = path.join(opts.out, scenario.id, hostKey);
   fs.mkdirSync(dir, { recursive: true });
-  const result = (verdict, reason) => ({ id: scenario.id, host: hostKey, verdict, reason: redact(`[${hostKey}] ${reason}`, run.redactions), turns: scenario.messages.length, dir });
-  if (run.turnsLeft < scenario.messages.length) return result("BLOCKED", `budget: needs ${scenario.messages.length} turns, ${run.turnsLeft} left`);
-  const ws = makeWorkspace(run);
+  const result = (verdict, reason, extra = {}) => ({ id: scenario.id, host: hostKey, verdict, reason: redact(`[${hostKey}] ${reason}`, run.redactions), turns: scenario.messages.length, dir, ...extra });
+  if (run.turnsLeft < scenario.messages.length) return result("BLOCKED", `NOT-RUN budget: needs ${scenario.messages.length} turns, ${run.turnsLeft} left of the ${opts.budget} allowed`);
+  const prepared = run.privateHost();
+  if (prepared.problem !== undefined) return result("BLOCKED", `NOT-RUN blocked: ${prepared.problem}`, { provider: true });
+  const ws = makeWorkspace(run, scenario.workspace);
   const turns = [];
   let planSource;
   try {
@@ -740,7 +899,7 @@ async function liveScenario(run, opts, hostKey, scenario) {
       const prepared = scenario.before?.[index]?.(ws, turns);
       if (prepared?.error !== undefined) return result("FAIL", prepared.error);
       if (prepared?.source !== undefined) planSource = prepared.source;
-      run.turnsLeft -= 1;
+      takeTurns(run, 1);
       const turn = await runHost(run, host, host.runArgs(message, { model: opts.model }), ws, opts.timeout * 1000);
       save(run, path.join(dir, `turn${index + 1}.stdout`), turn.stdout);
       save(run, path.join(dir, `turn${index + 1}.stderr`), turn.stderr);
@@ -755,7 +914,9 @@ async function liveScenario(run, opts, hostKey, scenario) {
       polled = true;
       fs.writeFileSync(path.join(dir, "inbox-poll.txt"), `${seen ? "seen" : `not seen within ${inboxWaitMs} ms`}\n`);
     }
-    const state = readState(ws);
+    // The verdict reads the saved copy of the state, so every file it cites is in the artifact folder as judged.
+    captureState(ws, dir, run.redactions);
+    const state = readState(undefined, path.join(dir, "state"));
     const records = [];
     const exportProblems = [];
     if (host.exportArgs !== undefined) {
@@ -771,25 +932,11 @@ async function liveScenario(run, opts, hostKey, scenario) {
         else if (!exported.timedOut && exported.code === 0) exportProblems.push(`the export of ${id} ${parsed.problem}`);
       }
     }
-    const copy = path.join(dir, "state");
-    try {
-      fs.cpSync(path.join(ws, ".litopencode"), copy, { recursive: true });
-    } catch {
-      fs.writeFileSync(path.join(dir, "state-missing.txt"), "the plugin wrote no .litopencode folder in the workspace\n");
-    }
-    if (fs.existsSync(copy)) {
-      try {
-        scrubTree(copy, run.redactions);
-      } catch (error) {
-        fs.rmSync(copy, { recursive: true, force: true });
-        fs.writeFileSync(path.join(dir, "state-not-saved.txt"), `the state copy could not be scrubbed (${error.code ?? error.message}), so it was not saved\n`);
-      }
-    }
     const outcome = { ...snapshotWorkspace(ws), ...(planSource === undefined ? {} : { planSource }) };
     save(run, path.join(dir, "outcome.json"), `${JSON.stringify(outcome, null, 2)}\n`);
     await reapGroups(run);
     const judged = judge(scenario, { host: hostKey, state, records, turns, outcome, workspace: ws, polled, exportProblems });
-    return result(judged.verdict, redact(judged.reason, run.redactions));
+    return result(judged.verdict, redact(judged.reason, run.redactions), judged.provider === true ? { provider: true } : {});
   } finally {
     await reapGroups(run);
   }
@@ -833,8 +980,28 @@ function cutTurn(input, perTurn) {
       const reason = last?.part?.reason;
       if (!["stop", "end_turn"].includes(reason)) return { reason: `${label} did not end on a stop step (last step_finish reason: ${reason ?? "none"}): the turn was cut` };
     }
+    const words = input.host === "v1" ? perTurn[index].some((event) => event?.type === "text" && String(event.part?.text ?? "").trim() !== "") : String(turn.stdout ?? "").trim() !== "";
+    if (!words) return { reason: `${label} printed no reply text: the model answered nothing, so a record written when the prompt arrived proves nothing` };
   }
   return undefined;
+}
+
+/** True when the host took the prompt: its own text in a session export or the printed agent line, else the plugin's own state. */
+function promptSeen(input, facts, message) {
+  const head = message.slice(0, 30);
+  if (facts.texts.some((text) => text.includes(head))) return true;
+  if (input.host === "v1" && input.records.length > 0) return false;
+  if (input.host === "v2" && facts.printed.agents.length > 0) return true;
+  return input.state.ledger.length > 0 || input.state.stacks.length > 0 || input.state.autopilot !== undefined;
+}
+
+const pluginCode = /(?:^|\/)(?:@litfamily\/)?litopencode[\w.-]*\/(?:dist|src)\//u;
+
+/** Reads and commands that went into the plugin's own code (dist or src of its copy): the minutes of reading before work (D-T). */
+export function pluginCodeReads(facts) {
+  const named = ["read", "grep", "glob", "list", "bash", "shell"];
+  const fromCalls = facts.calls.filter((call) => named.includes(call.name)).map((call) => String(call.input?.filePath ?? call.input?.path ?? call.input?.pattern ?? call.input?.command ?? ""));
+  return [...fromCalls, ...facts.printed.commands].filter((entry) => pluginCode.test(entry));
 }
 
 /**
@@ -848,20 +1015,23 @@ export function judge(scenario, input) {
   if (elsewhere.length > 0) return fail(`the host ran in ${elsewhere.join(", ")} instead of the workspace, so its state is not here`);
   const late = input.turns.findIndex((turn) => turn.timedOut === true);
   if (late >= 0) return fail(`turn ${late + 1} hit the time limit and was killed`);
-  const outcome = scenario.evaluate({ host: input.host, state: input.state, facts: hostFacts(records, { host: input.host, stderr }), outcome: input.outcome, polled: input.polled });
+  const facts = hostFacts(records, { host: input.host, stderr });
+  const outcome = scenario.evaluate({ host: input.host, state: input.state, facts, outcome: input.outcome, polled: input.polled });
   if ((input.exportProblems ?? []).length > 0) return blocked(`${input.exportProblems.join("; ")}; judged without it: ${outcome.verdict} ${outcome.reason}`);
   const modelError = modelErrorOf(events, input.records);
   const stderrAction = outcome.verdict === "PASS" ? blockerOf(stderr) : undefined;
   if (modelError !== undefined || stderrAction !== undefined) {
     const action = (modelError === undefined ? undefined : blockerOf(modelError)) ?? stderrAction ?? `the model call failed (${modelError}); fix that provider error, then rerun`;
-    return blocked(outcome.verdict === "PASS" ? `${action}. Hooks fired (route recorded), model turn failed; route proof: ${outcome.reason}` : action);
+    return { ...blocked(outcome.verdict === "PASS" ? `${action}. Hooks fired (route recorded), model turn failed; route proof: ${outcome.reason}` : action), provider: true };
   }
   if (outcome.verdict === "PASS") {
     const cut = cutTurn(input, perTurn);
     if (cut !== undefined) return cut.unknown ? blocked(`${cut.reason}; route proof: ${outcome.reason}`) : fail(`${cut.reason}; the record that looked like a pass: ${outcome.reason}`);
+    const unseen = (scenario.messages ?? []).find((message) => !promptSeen(input, facts, message));
+    if (unseen !== undefined) return blocked(`the host never echoed the prompt "${unseen.slice(0, 40)}" (not in the session export, no agent line, no plugin record), so the run may not have submitted it; route proof: ${outcome.reason}`);
   }
   const action = outcome.verdict === "FAIL" ? blockerOf(hostText) : undefined;
-  return action === undefined ? outcome : blocked(action);
+  return action === undefined ? outcome : { ...blocked(action), provider: true };
 }
 
 /** Applies the current judging to the artifacts a `--live` run saved; starts no host. */
@@ -907,21 +1077,23 @@ export function rejudge(dir) {
 
 async function runLive(run, opts) {
   fs.writeFileSync(path.join(opts.out, "environment.json"), `${JSON.stringify(ENVIRONMENT, null, 2)}\n`);
-  const verdicts = [];
   const selected = SCENARIOS.filter((scenario) => opts.only === undefined || opts.only.includes(scenario.id));
-  for (const scenario of selected) {
-    for (const hostKey of hostKeys(opts.host)) {
-      let outcome;
-      try {
-        outcome = await liveScenario(run, opts, hostKey, scenario);
-      } catch (error) {
-        outcome = { id: scenario.id, host: hostKey, verdict: "FAIL", reason: redact(`[${hostKey}] script error: ${error.message}`, run.redactions), turns: scenario.messages.length };
-      }
-      verdicts.push(outcome);
-      process.stdout.write(`VERDICT ${outcome.id} ${outcome.verdict} ${outcome.reason.replace(/\s+/gu, " ")}\n`);
-      fs.writeFileSync(path.join(opts.out, "verdicts.json"), `${JSON.stringify(verdicts, null, 2)}\n`);
+  const verdicts = [];
+  const record = (outcome) => {
+    verdicts.push(outcome);
+    process.stdout.write(`VERDICT ${outcome.id} ${outcome.verdict} ${outcome.reason.replace(/\s+/gu, " ")}\n`);
+    fs.writeFileSync(path.join(opts.out, "verdicts.json"), `${JSON.stringify(verdicts, null, 2)}\n`);
+  };
+  await runScenarios(selected, hostKeys(opts.host), async (scenario, hostKey) => {
+    let outcome;
+    try {
+      outcome = await liveScenario(run, opts, hostKey, scenario);
+    } catch (error) {
+      outcome = { id: scenario.id, host: hostKey, verdict: "FAIL", reason: redact(`[${hostKey}] script error: ${error.message}`, run.redactions), turns: scenario.messages.length };
     }
-  }
+    record(outcome);
+    return outcome;
+  }, record);
   return verdicts;
 }
 
@@ -944,6 +1116,14 @@ async function main(argv) {
     for (const entry of rejudged) process.stdout.write(`VERDICT ${entry.id} ${entry.verdict} ${entry.reason.replace(/\s+/gu, " ")}\n`);
     return rejudged.every((entry) => entry.verdict === "PASS") ? 0 : 1;
   }
+  try {
+    checkWorkFolder(opts.work);
+    assertOutside(path.resolve(opts.out), [process.env.HOME ?? os.homedir()], "--out");
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    process.stderr.write(`run-host-qa: ${error.message}\n`);
+    return 2;
+  }
   fs.mkdirSync(opts.out, { recursive: true });
   const run = createRun(opts);
   const onSignal = (signal) => {
@@ -953,7 +1133,16 @@ async function main(argv) {
   process.on("SIGTERM", onSignal);
   let green = true;
   try {
-    if (opts.live) green = (await runLive(run, opts)).every((entry) => entry.verdict === "PASS");
+    if (opts.live) {
+      try {
+        run.privateHost();
+      } catch (error) {
+        if (!(error instanceof UsageError)) throw error;
+        process.stderr.write(`run-host-qa: ${error.message}\n`);
+        return 2;
+      }
+      green = (await runLive(run, opts)).every((entry) => entry.verdict === "PASS");
+    }
     if (opts.hud) green = hudGreen(await runHud(run, opts, hostKeys(opts.host))) && green;
   } finally {
     await run.cleanup();

@@ -24,6 +24,7 @@ import { queryKnowledge } from "../knowledge.ts";
 import { startTypedWork, takeCancelNotice, typedStartArgument } from "../start-work-typed.ts";
 import { takePendingExtensionsNotice } from "../extensions-notice.ts";
 import { createRuntimePaths } from "../state.ts";
+import { firedSuggestionRules } from "../suggestion-tier.ts";
 import { appendNotice } from "./notices.ts";
 import { createLitGoalOperations } from "../ledger.ts";
 import { readerFacingCommunicationContract } from "../reader-facing-output.ts";
@@ -157,6 +158,23 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     } catch {
       // Fail closed: a session whose lineage cannot be read is treated as delegated.
       return { child: true };
+    }
+  }
+
+  /**
+   * A suggestion that named rules leaves what OpenCode 1's synthetic part leaves: the `typed: "suggestion"` mark on
+   * the prompt and one ledger line holding the rule names only, so a test or a QA script can read that it fired.
+   * A catalog-only note names no rule and leaves nothing.
+   */
+  async function recordSuggestion(event: PromptEvent, text: string): Promise<void> {
+    const rules = firedSuggestionRules(text).map((rule) => rule.skill);
+    if (rules.length === 0) return;
+    event.metadata = { ...(event.metadata ?? {}), litopencode: { source: "prompt", typed: "suggestion" } };
+    try {
+      await operations.init();
+      await operations.append({ type: "suggestion.offered", rules, sessionID: event.sessionID, messageID: event.messageID, timestamp: new Date().toISOString() });
+    } catch { // no-excuse-ok: catch -- the note already reached the model; the ledger line is best-effort.
+      // The mark on the prompt stands even when the ledger cannot be written.
     }
   }
 
@@ -327,7 +345,10 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     const mode = detectChatActivationMode(input, session.agent);
     if (mode === undefined) {
       const note = alias === undefined ? options.suggestion?.(input) : undefined;
-      if (note !== undefined) state.turn.push(note);
+      if (note !== undefined) {
+        state.turn.push(note);
+        await recordSuggestion(event, input);
+      }
       return;
     }
     // The activation is lit-loop's; re-entry, the goal question and the native goal read a bounded bare lit as lit-task.
