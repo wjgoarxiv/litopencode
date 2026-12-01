@@ -6,6 +6,10 @@ The current removal candidate has retired the Skill Observer and skill-learning 
 project-local learning records are inert and may be deleted; no other state is affected. Installed
 users need a patch release to stop receiving the old behavior.
 
+## 1.0.60 Release Scope
+
+- Fixes: the interface-skill hint after an edit reads the file's path inside the project, so a project under `app` or `ui` gets no hint for every edit; the humanizer judges internal paths (`plans`, `evidence`, `.lit…`, handoff files) from the project root down, and a `.git` inside an internal folder does not make it a project root; the one-time lit-adhd next step is taken by a rename, so two prompts at the same moment cannot both act on it. Maintainers only: the CI placeholder guard scan runs in `npm test` and fails when a scanned folder is missing.
+
 ## 1.0.59 Release Scope
 
 - HUD fixes: the card, sunset and badge pill are drawn on a terminal that announces 256 colours, in exact 256-palette colours on every surface; a terminal that announces nothing keeps the theme's colours; Apple Terminal keeps the plain card unless `COLORFGBG` says dark (`COLORFGBG=15;0`); no stray wave on the narrow card; one clean line below 42 columns; `litopencode doctor` prints a `HUD:` line. The real-host QA script (`npm run qa:host`) is repository-only and not packed. Publish note: the CI placeholder guard scans `.github`, `package.json`, `src` and `test` for release-command words, so tests spell them split or escaped.

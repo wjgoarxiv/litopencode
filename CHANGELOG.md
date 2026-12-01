@@ -5,9 +5,12 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+## 1.0.60 - 2026-12-01
+
 - The hint after an edit that names the interface skills now reads a file's path inside the project. A project that lives at `/app`, or under a folder named `ui`, `pages`, `styles`, `components` or `app`, no longer gets that hint for every file it edits; a folder with one of those names inside the project still does.
-- The humanizer now judges which files are internal (plans, evidence, ledgers, handoff files, `.lit…` state folders) from the project root down. A project that lives under a folder with one of those names used to be skipped silently, with no scan and no block; it is scanned now, while its own `plans/` and state folders stay skipped. Without a `.git` above the file the whole path counts, as before.
+- The humanizer now judges which files are internal (plans, evidence, ledgers, handoff files, `.lit…` state folders) from the project root down. A project that lives under a folder with one of those names used to be skipped silently, with no scan and no block; it is scanned now, while its own `plans/` and state folders stay skipped. A `.git` placed inside `plans/`, `evidence/` or a `.lit…` folder does not make that folder a project root. Without a `.git` above the file the whole path counts, as before.
 - The one-time next step that the lit-adhd brief leaves for `go` is now taken by exactly one caller. Two prompts arriving at the same moment could both read it and both act on it.
+- For maintainers only, not packed: `npm test` now runs the CI placeholder guard scan, so a release command spelled in one piece fails locally, and the CI step fails when a scanned folder is missing; new tests cover OpenCode 2 compaction after a marked handoff.
 
 ## 1.0.59 - 2026-12-01
 
