@@ -568,3 +568,14 @@ test("agent-roster carries the parallel-lane coordination rules and is described
   assert.match(description, /about to be split across several lanes|fans out/i);
   assert.doesNotMatch(description, /^Trigger when the user asks for agent-roster/);
 });
+
+test("the two primary execution agents get room for a long run, on both hosts' step fields", () => {
+  // OpenCode stops an agent at its step cap and asks for a summary. A cap of 24 cut ordinary
+  // lit-loop and start-work runs off in the middle; the cap stays as a runaway guard only.
+  const byId = new Map(litOpenCodeAgents.map((agent) => [agent.id, agent]));
+  for (const id of ["lit-loop", "lit-implement"]) assert.ok(byId.get(id).maxSteps >= 200, `${id}: ${byId.get(id).maxSteps}`);
+  const target = {};
+  registerLitOpenCodeAgents(target, defaultGlobalConfigFile());
+  for (const id of ["lit-loop", "lit-implement"]) assert.ok(target.agent[id].maxSteps >= 200, `${id} as registered`);
+  assert.equal(byId.get("lit-plan").maxSteps, 12, "the planner keeps its short cap");
+});

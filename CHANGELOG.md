@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+- The `lit-loop` and `lit-implement` agents now get 200 steps in one request, up from 24. OpenCode stops an agent at its step limit and asks it for a summary, so a longer task was cut off in the middle. The limit is still there to stop an agent that runs in circles.
+
 ## 1.0.60 - 2026-12-01
 
 - The hint after an edit that names the interface skills now reads a file's path inside the project. A project that lives at `/app`, or under a folder named `ui`, `pages`, `styles`, `components` or `app`, no longer gets that hint for every file it edits; a folder with one of those names inside the project still does.

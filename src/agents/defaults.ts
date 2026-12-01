@@ -97,7 +97,7 @@ export const litOpenCodeDefaultAgents = Object.freeze([
     prompt: litLoopPrompt,
     tools: workerTools,
     color: "#FF5A1F",
-    maxSteps: 24
+    maxSteps: 200
   },
   {
     id: "lit-plan",
@@ -123,6 +123,6 @@ export const litOpenCodeDefaultAgents = Object.freeze([
     prompt: litImplementPrompt,
     tools: workerTools,
     color: "#FB923C",
-    maxSteps: 24
+    maxSteps: 200
   },
 ] satisfies readonly LitOpenCodeAgent[]);
