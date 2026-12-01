@@ -6,6 +6,10 @@ The current removal candidate has retired the Skill Observer and skill-learning 
 project-local learning records are inert and may be deleted; no other state is affected. Installed
 users need a patch release to stop receiving the old behavior.
 
+## 1.0.61 Release Scope
+
+- Step limit: the `lit-loop`, `lit-implement`, `lit-forge` and `lit-persistence-runner` agents get 200 steps in one request instead of 24, so a long run is not cut off in the middle; the limit stays as a guard against an agent that runs in circles. Other agents keep their own limits.
+
 ## 1.0.60 Release Scope
 
 - Fixes: the interface-skill hint after an edit reads the file's path inside the project, so a project under `app` or `ui` gets no hint for every edit; the humanizer judges internal paths (`plans`, `evidence`, `.lit…`, handoff files) from the project root down, and a `.git` inside an internal folder does not make it a project root; the one-time lit-adhd next step is taken by a rename, so two prompts at the same moment cannot both act on it. Maintainers only: the CI placeholder guard scan runs in `npm test` and fails when a scanned folder is missing.

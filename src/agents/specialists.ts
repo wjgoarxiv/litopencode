@@ -158,7 +158,7 @@ export const litOpenCodeSpecialistAgents = Object.freeze([
     prompt: litForgePrompt,
     tools: workerTools,
     color: "#22C55E",
-    maxSteps: 24
+    maxSteps: 200
   },
   {
     id: "lit-oracle",
@@ -327,7 +327,7 @@ export const litOpenCodeSpecialistAgents = Object.freeze([
     prompt: litPersistenceRunnerPrompt,
     tools: reviewTools,
     color: "#EA580C",
-    maxSteps: 24
+    maxSteps: 200
   },
   {
     id: "lit-ideator",

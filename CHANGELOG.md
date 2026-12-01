@@ -5,7 +5,9 @@ are tracked separately from this product history.
 
 ## Unreleased
 
-- The `lit-loop` and `lit-implement` agents now get 200 steps in one request, up from 24. OpenCode stops an agent at its step limit and asks it for a summary, so a longer task was cut off in the middle. The limit is still there to stop an agent that runs in circles.
+## 1.0.61 - 2026-12-01
+
+- The `lit-loop`, `lit-implement`, `lit-forge` and `lit-persistence-runner` agents now get 200 steps in one request, up from 24. OpenCode stops an agent at its step limit and asks it for a summary, so a longer task was cut off in the middle. The limit is still there to stop an agent that runs in circles.
 
 ## 1.0.60 - 2026-12-01
 
