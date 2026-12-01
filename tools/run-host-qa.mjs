@@ -31,7 +31,9 @@ const HOSTS = {
   },
   v2: {
     command: "opencode2",
-    runArgs: (message, { model }) => ["run", ...(model ? ["--model", model] : []), message],
+    // --standalone ("Run with a private server instead of the background service", opencode2 run --help): the run starts its own
+    // server under the private HOME and never meets the port of the service you already run.
+    runArgs: (message, { model }) => ["run", "--standalone", ...(model ? ["--model", model] : []), message],
     exportArgs: undefined
   }
 };
@@ -485,6 +487,23 @@ const BLOCKER_PATTERNS = [
   [/no (?:providers?|models?) (?:configured|available)|select (?:a )?provider/iu, "no model provider is set up in OpenCode; connect one, then rerun"]
 ];
 
+const SERVICE_PORT_TAKEN = /Managed service port \d+ on [\w.:]+ is already in use/u;
+const SERVICE_PORT_WHY = "the OpenCode 2 background service could not start because its port is taken by a service that is already running (yours; this script never stops it)";
+
+/** True when the saved plugin state holds a ledger line or a workflow-stack file: the plugin ran, so the host did start. */
+export const stateTouched = (state) => (state?.ledger ?? []).length > 0 || (state?.stacks ?? []).length > 0;
+
+/**
+ * Why a host's stderr says it never started a turn, or undefined. Only the host's own line about its taken service port
+ * counts, and only for a turn that printed nothing and left no plugin state: a server that exits after the model spoke, or
+ * after the plugin wrote its ledger, is a product failure and goes through the normal verdict. Stdout is the model's.
+ */
+export function hostStartFailure(turn, touched = false) {
+  if (typeof turn?.stderr !== "string" || turn.code === 0 || touched) return undefined;
+  if (typeof turn.stdout === "string" && turn.stdout.trim() !== "") return undefined;
+  return SERVICE_PORT_TAKEN.test(turn.stderr) ? SERVICE_PORT_WHY : undefined;
+}
+
 export function blockerOf(text) {
   for (const [pattern, action] of BLOCKER_PATTERNS) if (pattern.test(text)) return action;
   return undefined;
@@ -905,6 +924,8 @@ async function liveScenario(run, opts, hostKey, scenario) {
       save(run, path.join(dir, `turn${index + 1}.stderr`), turn.stderr);
       fs.writeFileSync(path.join(dir, `turn${index + 1}.exit.json`), `${JSON.stringify({ code: turn.code ?? null, signal: turn.signal ?? null, timedOut: turn.timedOut })}\n`);
       if (turn.spawnError !== undefined) return result("BLOCKED", `${host.command} cannot start (${turn.spawnError}); put it on PATH`);
+      const notStarted = hostStartFailure(turn, index === 0 && stateTouched(readState(ws)));
+      if (notStarted !== undefined) return result("BLOCKED", `NOT-RUN blocked: ${notStarted}; turn ${index + 1} never reached a model, so nothing is judged`, { provider: true });
       turns.push({ stdout: turn.stdout, stderr: turn.stderr, code: turn.code ?? null, signal: turn.signal ?? null, timedOut: turn.timedOut, exitKnown: true });
       if (turn.timedOut) return result("FAIL", `turn ${index + 1} hit the ${opts.timeout} s timeout and was killed`);
     }
@@ -1013,6 +1034,9 @@ export function judge(scenario, input) {
   const records = [...events, ...input.records];
   const elsewhere = input.workspace === undefined ? [] : foreignDirectories(records, input.workspace);
   if (elsewhere.length > 0) return fail(`the host ran in ${elsewhere.join(", ")} instead of the workspace, so its state is not here`);
+  const touched = input.turns.length === 1 && stateTouched(input.state);
+  const notStarted = input.turns.map((turn) => hostStartFailure(turn, touched)).find((reason) => reason !== undefined);
+  if (notStarted !== undefined) return { ...blocked(`NOT-RUN blocked: ${notStarted}; a turn never reached a model, so nothing is judged`), provider: true };
   const late = input.turns.findIndex((turn) => turn.timedOut === true);
   if (late >= 0) return fail(`turn ${late + 1} hit the time limit and was killed`);
   const facts = hostFacts(records, { host: input.host, stderr });

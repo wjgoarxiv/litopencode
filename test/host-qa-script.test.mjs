@@ -858,6 +858,52 @@ test("row 2 (D-OC5): loop-no-test runs in a workspace with no test script and fa
   assert.equal(only.budget, 1);
 });
 
+// The stderr a live OpenCode 2 turn printed on 2026-12-01 when the maintainer's own background service held the default port
+// (scrubbed: the user name is replaced). Every v2 turn of that run ended like this, before any model call.
+const servicePortStderr = [
+  "\u001b[91m\u001b[1mError: \u001b[0mServer process exited with code 1",
+  "Error: Managed service port 49374 on 127.0.0.1 is already in use by PID 4242 (/Users/<user>/.local/share/opencode2-cli/node_modules/@opencode/cli/bin/opencode.exe serve --service). Configure another port with `opencode service set port <port>` and start the service again.",
+  "    at <anonymous> (/$bunfs/root/chunk-jr8c3nzw.js:3:7550) {",
+  "  [cause]: ServeError: ",
+  "    [cause]: Error: Failed to start server. Is port 49374 in use?",
+  "}"
+].join("\n");
+
+test("row 12 (v2 start failure): a host that never started is NOT-RUN blocked, never FAIL, and stops that host's later scenarios", () => {
+  const dead = (stderr = servicePortStderr) => turn("", stderr, { code: 1 });
+  assert.match(qa.hostStartFailure(dead()), /background service could not start because its port is taken/u);
+  assert.equal(qa.hostStartFailure(turn("Managed service port 49374 on 127.0.0.1 is already in use", "", { code: 1 })), undefined, "stdout is the model's and never counts");
+  assert.equal(qa.hostStartFailure(turn(words, servicePortStderr, { code: 0 })), undefined, "a turn that exited 0 started");
+  assert.equal(qa.hostStartFailure(turn("", "\u001b[0m→ \u001b[0mSkill \"x\"\n", { code: 1 })), undefined, "an ordinary failure is not a start failure");
+  for (const [id, files] of [["suggest", {}], ["plan-start-park", {}], ["loop-no-test", {}], ["bare-lit", {}]]) {
+    const out = judged(id, { host: "v2", files, turns: [dead()], messages: ["x"] });
+    assert.equal(out.verdict, "BLOCKED", id);
+    assert.match(out.reason, /^NOT-RUN blocked: the OpenCode 2 background service could not start/u, id);
+    assert.equal(out.provider, true, `${id} stops the rest of the host`);
+  }
+});
+
+test("row 12 (v2 start failure): a turn that spoke, left plugin state or only shows a generic server error is judged, never hidden as NOT-RUN", () => {
+  const crashed = "Error: Server process exited with code 1\n";
+  assert.equal(qa.hostStartFailure(turn(words, servicePortStderr, { code: 1 })), undefined, "the model spoke, so the host started");
+  assert.equal(qa.hostStartFailure(turn("", servicePortStderr, { code: 1 }), true), undefined, "the plugin wrote state, so the host started");
+  assert.equal(qa.hostStartFailure(turn("", crashed, { code: 1 })), undefined, "a server that exits is not the taken service port");
+  assert.equal(qa.hostStartFailure(turn("", "Error: Failed to start server. Is port 51111 in use?", { code: 1 })), undefined);
+  assert.equal(qa.stateTouched({ ledger: [{ event: "prompt.activated" }], stacks: [] }), true);
+  assert.equal(qa.stateTouched({ ledger: [], stacks: [] }), false);
+  for (const turns of [[turn(words, crashed, { code: 1 })], [turn("", crashed, { code: 1 })]]) {
+    const out = judged("suggest", { host: "v2", turns, messages: ["x"] });
+    assert.notEqual(out.verdict, "BLOCKED", "a crashed server is a verdict of its own");
+    assert.notEqual(out.provider, true, "and it does not silence the later scenarios");
+  }
+});
+
+test("row 12 (v2 start failure): OpenCode 2 runs with --standalone, a private server under the private HOME", () => {
+  const plan = JSON.parse(dry("--host", "v2", "--model", "openai/gpt-6-luna").stdout);
+  for (const scenario of plan.scenarios) assert.match(scenario.commands.v2, /^opencode2 run --standalone --model openai\/gpt-6-luna /u, scenario.id);
+  assert.doesNotMatch(JSON.stringify(JSON.parse(dry("--host", "v1").stdout).scenarios), /--standalone/u, "OpenCode 1 has no such flag");
+});
+
 test("row 2 (rerun cells): every scenario a rerun needs can be selected alone, on one host, with its turn count", () => {
   const cells = { "plan-start-park": 2, "loop-no-test": 1, suggest: 1, "review-work": 1, "bare-lit": 1, litgoal: 1, "lit-loop": 1, "skill-plan": 1 };
   for (const [id, turns] of Object.entries(cells)) {
