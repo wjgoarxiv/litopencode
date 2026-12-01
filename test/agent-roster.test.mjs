@@ -12,6 +12,7 @@ import {
 } from "../src/agents.ts";
 import { litTool, litworkTool, reviewWorkTool, startWorkTool } from "../src/tools.ts";
 import { defaultGlobalConfigFile, mergeConfigs } from "../src/config.ts";
+import { planLitAgents } from "../src/v2/agents.ts";
 import { diagnoseModelRoutes } from "../src/model-route-policy.ts";
 
 const guardedTokens = [
@@ -569,15 +570,23 @@ test("agent-roster carries the parallel-lane coordination rules and is described
   assert.doesNotMatch(description, /^Trigger when the user asks for agent-roster/);
 });
 
-test("the long-running execution agents get room for a long run, on both hosts' step fields", () => {
-  // OpenCode stops an agent at its step cap and asks for a summary. A cap of 24 cut ordinary
-  // lit-loop and start-work runs off in the middle; the cap stays as a runaway guard only.
+test("the two primary agents have no step limit; the long background specialists keep a high one", () => {
+  // OpenCode stops an agent at its step limit and asks for a summary. The user watches the two
+  // primary agents and can stop them, so they carry no limit; a background specialist keeps one.
   const byId = new Map(litOpenCodeAgents.map((agent) => [agent.id, agent]));
-  const longRunning = ["lit-loop", "lit-implement", "lit-forge", "lit-persistence-runner"];
-  for (const id of longRunning) assert.ok(byId.get(id).maxSteps >= 200, `${id}: ${byId.get(id).maxSteps}`);
+  const unlimited = ["lit-loop", "lit-implement"];
+  const longRunning = ["lit-forge", "lit-persistence-runner"];
   const target = {};
   registerLitOpenCodeAgents(target, defaultGlobalConfigFile());
-  for (const id of longRunning) assert.ok(target.agent[id].maxSteps >= 200, `${id} as registered`);
-  for (const agent of litOpenCodeSpecialistAgents) if (!longRunning.includes(agent.id)) assert.ok(agent.maxSteps < 200, `${agent.id} keeps its own cap`);
-  assert.equal(byId.get("lit-plan").maxSteps, 12, "the planner keeps its short cap");
+  for (const id of unlimited) {
+    assert.equal(byId.get(id).maxSteps, undefined, `${id} declares no limit`);
+    assert.equal("maxSteps" in target.agent[id], false, `${id} is registered without the field`);
+    assert.equal("steps" in planLitAgents(defaultGlobalConfigFile()).agents.get(id), false, `${id} on OpenCode 2`);
+  }
+  for (const id of longRunning) {
+    assert.ok(byId.get(id).maxSteps >= 200, `${id}: ${byId.get(id).maxSteps}`);
+    assert.ok(target.agent[id].maxSteps >= 200, `${id} as registered`);
+  }
+  for (const agent of litOpenCodeSpecialistAgents) if (!longRunning.includes(agent.id)) assert.ok(agent.maxSteps < 200, `${agent.id} keeps its own limit`);
+  assert.equal(byId.get("lit-plan").maxSteps, 12, "the planner keeps its short limit");
 });

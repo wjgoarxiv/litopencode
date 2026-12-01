@@ -18,7 +18,8 @@ export type LitOpenCodeAgent = {
   readonly prompt: string;
   readonly tools: readonly AgentToolId[];
   readonly color: string;
-  readonly maxSteps: number;
+  /** Omitted means no step limit: the host then lets the agent run until it finishes or the user stops it. */
+  readonly maxSteps?: number;
 };
 
 export type OpenCodeAgentConfig = {
@@ -27,7 +28,7 @@ export type OpenCodeAgentConfig = {
   readonly mode: OpenCodeAgentMode;
   readonly tools: Record<string, boolean>;
   readonly color: string;
-  readonly maxSteps: number;
+  readonly maxSteps?: number;
   readonly model?: string;
   readonly variant?: string;
   readonly reasoningEffort?: ReasoningEffort;

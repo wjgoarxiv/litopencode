@@ -6,6 +6,10 @@ The current removal candidate has retired the Skill Observer and skill-learning 
 project-local learning records are inert and may be deleted; no other state is affected. Installed
 users need a patch release to stop receiving the old behavior.
 
+## 1.0.62 Release Scope
+
+- Step limit: `lit-loop` and `lit-implement` carry no step limit at all (the field is omitted on both OpenCode 1 and OpenCode 2), because you watch these two and can stop them yourself; the background specialists `lit-forge` and `lit-persistence-runner` keep 200, and the other specialists keep their own limits.
+
 ## 1.0.61 Release Scope
 
 - Step limit: the `lit-loop`, `lit-implement`, `lit-forge` and `lit-persistence-runner` agents get 200 steps in one request instead of 24, so a long run is not cut off in the middle; the limit stays as a guard against an agent that runs in circles. Other agents keep their own limits.

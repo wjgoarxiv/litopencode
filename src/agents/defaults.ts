@@ -96,8 +96,7 @@ export const litOpenCodeDefaultAgents = Object.freeze([
     summary: "Recommended primary execution-loop agent for LitOpenCode work: implements, verifies, and records durable progress.",
     prompt: litLoopPrompt,
     tools: workerTools,
-    color: "#FF5A1F",
-    maxSteps: 200
+    color: "#FF5A1F"
   },
   {
     id: "lit-plan",
@@ -122,7 +121,6 @@ export const litOpenCodeDefaultAgents = Object.freeze([
     summary: "Recommended primary implementation agent for approved LitOpenCode plans: executes /start-work without redesigning scope.",
     prompt: litImplementPrompt,
     tools: workerTools,
-    color: "#FB923C",
-    maxSteps: 200
+    color: "#FB923C"
   },
 ] satisfies readonly LitOpenCodeAgent[]);

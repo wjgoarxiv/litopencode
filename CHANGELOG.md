@@ -5,6 +5,10 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+## 1.0.62 - 2026-12-01
+
+- The two primary agents, `lit-loop` and `lit-implement`, no longer have a step limit. You watch these two and can stop them yourself, and a limit of any size cut a long task off in the middle. The background specialists `lit-forge` and `lit-persistence-runner` keep their limit of 200, so one that runs in circles out of sight still stops.
+
 ## 1.0.61 - 2026-12-01
 
 - The `lit-loop`, `lit-implement`, `lit-forge` and `lit-persistence-runner` agents now get 200 steps in one request, up from 24. OpenCode stops an agent at its step limit and asks it for a summary, so a longer task was cut off in the middle. The limit is still there to stop an agent that runs in circles.

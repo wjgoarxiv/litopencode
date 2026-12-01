@@ -347,7 +347,7 @@ export function toOpenCodeAgentConfig(
     mode: agent.mode === "primary" ? "all" : "subagent",
     tools: mergeTools(agent, override.tools),
     color: agent.color,
-    maxSteps: agent.maxSteps,
+    ...(agent.maxSteps === undefined ? {} : { maxSteps: agent.maxSteps }),
     ...modelFields(override),
     ...(Object.keys(permission).length > 0 ? { permission } : {})
   };
