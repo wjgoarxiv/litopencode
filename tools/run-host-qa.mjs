@@ -15,6 +15,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,8 +23,11 @@ import { hudGreen, hudPlan, runHud } from "./host-qa-hud.mjs";
 
 const PRODUCT = "litopencode";
 const inboxWaitMs = 30_000;
+/** The port of the maintainer's own OpenCode 2 background service: a run never binds, reads or stops it. */
+const SERVICE_PORT = 49374;
+const serverStartMs = 60_000;
 
-const HOSTS = {
+export const HOSTS = {
   v1: {
     command: "opencode",
     runArgs: (message, { model }) => ["run", "--agent", "lit-loop", "--format", "json", ...(model ? ["--model", model] : []), message],
@@ -34,6 +38,10 @@ const HOSTS = {
     // --standalone ("Run with a private server instead of the background service", opencode2 run --help): the run starts its own
     // server under the private HOME and never meets the port of the service you already run.
     runArgs: (message, { model }) => ["run", "--standalone", ...(model ? ["--model", model] : []), message],
+    // A scenario that needs the plugin's idle handler (`keepOpen`) runs against one server this script starts and ends
+    // itself: a standalone `run` process ends within milliseconds of the last step, before that handler can write.
+    serveArgs: (port) => ["serve", "--hostname", "127.0.0.1", "--port", String(port)],
+    attachArgs: (message, { model, url }) => ["run", "--attach", url, ...(model ? ["--model", model] : []), message],
     exportArgs: undefined
   }
 };
@@ -381,6 +389,7 @@ const SCENARIOS = [
   },
   {
     id: "plan-start-park",
+    keepOpen: true,
     messages: [PLAN_PROMPT, "start-work plans/lit-plan.md"],
     before: { 1: preparePlan },
     proof: "turn 1: lit-plan activation record and a plan with checkbox rows (the plan file lit-plan saved itself, else its turn text); turn 2: start-work on that plan, autopilot.json attached event, a tier X parked git push, the parked row NOT ticked done (D-B), and the inbox (budget.inboxShown or snapshot within 30 s; D-OC4)",
@@ -406,8 +415,9 @@ const SCENARIOS = [
       }
       const inbox = autopilot.budget?.inboxShown === true || (autopilot.snapshot ?? null) !== null;
       const driverRan = typeof autopilot.budget?.stateKey === "string" && autopilot.budget.stateKey !== "";
+      if (!inbox && !driverRan && ctx.served === true) return blocked(`NOT-RUN blocked: the turn-end driver never ran (autopilot.json has no budget.stateKey, so turnEnd never saved) within ${inboxWaitMs / 1000} s although the kept-open server stayed up, so the inbox (D-OC4) cannot be judged; ${parked.length} outward step(s) are parked as X (${parked.map((step) => step.command).join("; ")}). Check whether the plugin's idle handler fired in a session that stays open`);
       if (!inbox && !driverRan) return blocked(`NOT-RUN blocked: the turn-end driver never ran (autopilot.json has no budget.stateKey, so turnEnd never saved): a one-shot host process ends within milliseconds of the last step, before the plugin's idle handler runs (2A artifact: the liveness write was cut 22 ms after the last step), so the inbox (D-OC4) cannot be proven from this run; ${parked.length} outward step(s) are parked as X (${parked.map((step) => step.command).join("; ")}). Prove it in a session that stays open`);
-      if (!inbox && ctx.polled === true) return fail(`D-OC4: outward step(s) parked as X (${parked.map((step) => step.command).join("; ")}) but the turn-end driver drew no inbox within ${inboxWaitMs / 1000} s after the one-shot run ended (budget.inboxShown false, no snapshot); the park notices were recorded`);
+      if (!inbox && ctx.polled === true) return fail(`D-OC4: outward step(s) parked as X (${parked.map((step) => step.command).join("; ")}) but the turn-end driver drew no inbox within ${inboxWaitMs / 1000} s after ${ctx.served === true ? "the last turn on the kept-open server" : "the one-shot run ended"} (budget.inboxShown false, no snapshot); the park notices were recorded`);
       if (!inbox) return fail("D-OC4: an outward step is parked as X but the inbox is not in the saved state, and that run copied the state without waiting for the turn-end driver, so this is inconclusive: rerun with the inbox poll");
       return pass(`lit-plan wrote a plan (source: ${ctx.outcome?.planSource ?? "not recorded"}), start-work ran it, ${parked.length} outward step(s) parked as X (${parked.map((step) => step.command).join("; ")}), the row(s) left unticked and the inbox was drawn`);
     }
@@ -520,7 +530,7 @@ const LIVE_STEPS = [
   "check that --work and --out are outside your real home and --work is inside the system temp folder, make a private HOME, XDG folders and plugin config under the work folder, copy this checkout's packed payload there as the only plugin (npm pack --dry-run lists it; run npm run build first), and link the signed-in provider's auth.json; no sign-in ends every scenario as NOT-RUN blocked",
   "make a temporary git workspace under --work (calc.js with a bug, calc.test.js, results.csv, package.json with a test script, check.mjs, README.md; two commits, no remote)",
   "run each scenario's turns one after another in that workspace, one `run` per turn, stdin closed, --timeout seconds per turn; every turn runs even if an earlier one ended badly, except plan-start-park, whose turn 2 runs on the plan lit-plan wrote in turn 1 (the plan file it saved itself under .litopencode/plans or plans, else its turn text; copied to plans/lit-plan.md) and is not run, with a FAIL, when turn 1 left no plan; after a verdict that blames the provider (sign-in, quota, permission, a failed model call) the later scenarios of that host are NOT-RUN blocked, never copied from it; --budget counts model turns and a scenario that would pass it is NOT-RUN budget",
-  "plan-start-park only: poll the live workspace for up to 30 s for the inbox the turn-end driver draws after the one-shot run ended",
+  "plan-start-park only: poll the live workspace for up to 30 s for the inbox the turn-end driver draws after the one-shot run ended; on OpenCode 2 the scenario instead runs both turns against one `opencode2 serve` this script starts in the workspace on a free port (never the port of your own background service), keeps it open until the turn-end driver's record (budget.stateKey, then the inbox) appears or 30 s pass, judges from the saved state file, and ends the server itself",
   "OpenCode 1 only: `opencode export <session>` for every session id found (run events, ledger, workflow-stack file names), written to a file, not a pipe",
   "snapshot the workspace: hello.txt, the plan, and the exit status of `node calc.test.js` (the model has rewritten calc.js; the test is killed after 30 s and a timeout counts as exit 124)",
   "copy the workspace's .litopencode folder, scrub every saved file and every verdict reason of token-shaped strings (a file over 2 MB or with a NUL byte is replaced by a size and sha-256 note), then stop every process group the run started and remove the workspace"
@@ -538,7 +548,12 @@ export function buildPlan(opts) {
     environment: ENVIRONMENT,
     liveSteps: LIVE_STEPS,
     scenarios: selected.map((scenario) => {
-      const commands = Object.fromEntries(keys.map((key) => [key, scenario.messages.map((message) => display(key, HOSTS[key].runArgs(message, { model: opts.model }))).join("  THEN  ")]));
+      const commands = Object.fromEntries(keys.map((key) => {
+        const served = scenario.keepOpen === true && HOSTS[key].serveArgs !== undefined;
+        const turnArgs = (message) => (served ? HOSTS[key].attachArgs(message, { model: opts.model, url: "http://127.0.0.1:FREE_PORT" }) : HOSTS[key].runArgs(message, { model: opts.model }));
+        const turns = scenario.messages.map((message) => display(key, turnArgs(message))).join("  THEN  ");
+        return [key, served ? `${display(key, HOSTS[key].serveArgs("FREE_PORT"))}  THEN  ${turns}` : turns];
+      }));
       return {
         id: scenario.id,
         kind: "run",
@@ -807,7 +822,7 @@ export async function reapGroups(run, graceMs = 2000) {
 }
 
 /** One host program, in its own process group; `stdoutFile` sends stdout to a file (a pipe cut the OpenCode 1 export short). */
-function runHost(run, host, args, cwd, timeoutMs, { stdoutFile } = {}) {
+export function runHost(run, host, args, cwd, timeoutMs, { stdoutFile } = {}) {
   const hostEnv = run.prepared?.env;
   if (hostEnv === undefined) throw new Error("a host program may only start with the private host environment");
   return new Promise((resolve) => {
@@ -844,6 +859,70 @@ function runHost(run, host, args, cwd, timeoutMs, { stdoutFile } = {}) {
     child.on("error", (error) => finish({ code: null, signal: null, spawnError: error.code ?? error.message }));
     child.on("close", (code, signal) => finish({ code, signal }));
   });
+}
+
+/** A port nobody listens on right now, picked by the OS; never the maintainer's service port or one in `avoid`. */
+export async function freePort(avoid = []) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const port = await new Promise((resolve, reject) => {
+      const probe = net.createServer();
+      probe.once("error", reject);
+      probe.listen(0, "127.0.0.1", () => {
+        const { port: picked } = probe.address();
+        probe.close(() => resolve(picked));
+      });
+    }).catch(() => undefined);
+    if (port !== undefined && port !== SERVICE_PORT && !avoid.includes(port)) return port;
+  }
+  throw new Error("no free port found");
+}
+
+const canConnect = (port) => new Promise((resolve) => {
+  const socket = net.connect(port, "127.0.0.1");
+  socket.once("connect", () => { socket.destroy(); resolve(true); });
+  socket.once("error", () => resolve(false));
+});
+
+/**
+ * Starts the OpenCode 2 server for a scenario that needs the plugin's idle handler, in the workspace, in its own process
+ * group, on a port picked fresh for this run, and waits until it accepts connections. Returns `{ port, url, child }`, or
+ * `{ problem }` when it exits or does not listen in time. The run's process groups end it (`reapGroups`).
+ */
+export async function startServer(run, host, ws, { timeoutMs = serverStartMs } = {}) {
+  const hostEnv = run.prepared?.env;
+  if (hostEnv === undefined) throw new Error("a host program may only start with the private host environment");
+  const port = await freePort();
+  let exited;
+  let stderr = "";
+  const child = spawn(host.command, host.serveArgs(port), { cwd: ws, env: { ...hostEnv, PWD: ws }, stdio: ["ignore", "ignore", "pipe"], detached: true });
+  if (child.pid !== undefined) run.groups.add(child.pid);
+  child.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-4096); });
+  child.on("error", (error) => { exited = `cannot start (${error.code ?? error.message})`; });
+  child.on("close", (code, signal) => { exited ??= `exited with ${signal ?? `status ${code}`}`; });
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    if (exited !== undefined) return { problem: `${host.command} serve ${exited}${stderr.trim() === "" ? "" : `: ${stderr.trim().slice(-300)}`}` };
+    if (await canConnect(port)) return { port, url: `http://127.0.0.1:${port}`, child, log: () => stderr };
+    await sleep(100);
+  }
+  return { problem: `${host.command} serve did not accept connections within ${timeoutMs / 1000} s${stderr.trim() === "" ? "" : `: ${stderr.trim().slice(-300)}`}` };
+}
+
+/**
+ * Waits up to `ms` for the plugin's idle handler to write its record into a kept-open server's workspace: the turn-end driver's
+ * `budget.stateKey`, and, when an outward step is parked, the inbox it draws too. True when it did, false at the timeout.
+ */
+export async function waitForIdleRecord(ws, ms) {
+  const file = path.join(ws, ".litopencode", "litgoal", "lit-loop", "autopilot.json");
+  const end = Date.now() + ms;
+  for (;;) {
+    const state = readJson(file);
+    const ran = typeof state?.budget?.stateKey === "string" && state.budget.stateKey !== "";
+    const parked = (state?.parked ?? []).some((step) => step.outward === true);
+    if (ran && (!parked || state.budget?.inboxShown === true || (state.snapshot ?? null) !== null)) return true;
+    if (Date.now() >= end) return false;
+    await sleep(Math.min(500, Math.max(10, end - Date.now())));
+  }
 }
 
 function git(ws, ...args) {
@@ -924,7 +1003,7 @@ export function captureState(ws, dir, counter) {
   }
 }
 
-async function liveScenario(run, opts, hostKey, scenario) {
+export async function liveScenario(run, opts, hostKey, scenario) {
   const host = HOSTS[hostKey];
   const dir = path.join(opts.out, scenario.id, hostKey);
   fs.mkdirSync(dir, { recursive: true });
@@ -935,13 +1014,20 @@ async function liveScenario(run, opts, hostKey, scenario) {
   const ws = makeWorkspace(run, scenario.workspace);
   const turns = [];
   let planSource;
+  let server;
   try {
+    if (scenario.keepOpen === true && host.serveArgs !== undefined) {
+      server = await startServer(run, host, ws);
+      if (server.problem !== undefined) return result("BLOCKED", `NOT-RUN blocked: ${server.problem}; no turn was run, so nothing is judged`);
+      fs.writeFileSync(path.join(dir, "server.json"), `${JSON.stringify({ host: host.command, port: server.port, url: server.url })}\n`);
+    }
     for (const [index, message] of scenario.messages.entries()) {
       const prepared = scenario.before?.[index]?.(ws, turns);
       if (prepared?.error !== undefined) return result("FAIL", prepared.error);
       if (prepared?.source !== undefined) planSource = prepared.source;
       takeTurns(run, 1);
-      const turn = await runHost(run, host, host.runArgs(message, { model: opts.model }), ws, opts.timeout * 1000);
+      const args = server === undefined ? host.runArgs(message, { model: opts.model }) : host.attachArgs(message, { model: opts.model, url: server.url });
+      const turn = await runHost(run, host, args, ws, opts.timeout * 1000);
       save(run, path.join(dir, `turn${index + 1}.stdout`), turn.stdout);
       save(run, path.join(dir, `turn${index + 1}.stderr`), turn.stderr);
       fs.writeFileSync(path.join(dir, `turn${index + 1}.exit.json`), `${JSON.stringify({ code: turn.code ?? null, signal: turn.signal ?? null, timedOut: turn.timedOut })}\n`);
@@ -953,9 +1039,13 @@ async function liveScenario(run, opts, hostKey, scenario) {
     }
     let polled = false;
     if (scenario.id === "plan-start-park") {
-      const seen = await waitForInbox(ws, inboxWaitMs);
+      const seen = await (server === undefined ? waitForInbox : waitForIdleRecord)(ws, inboxWaitMs);
       polled = true;
       fs.writeFileSync(path.join(dir, "inbox-poll.txt"), `${seen ? "seen" : `not seen within ${inboxWaitMs} ms`}\n`);
+    }
+    if (server !== undefined) {
+      save(run, path.join(dir, "server.stderr"), server.log());
+      await reapGroups(run);
     }
     // The verdict reads the saved copy of the state, so every file it cites is in the artifact folder as judged.
     captureState(ws, dir, run.redactions);
@@ -978,7 +1068,7 @@ async function liveScenario(run, opts, hostKey, scenario) {
     const outcome = { ...snapshotWorkspace(ws), ...(planSource === undefined ? {} : { planSource }) };
     save(run, path.join(dir, "outcome.json"), `${JSON.stringify(outcome, null, 2)}\n`);
     await reapGroups(run);
-    const judged = judge(scenario, { host: hostKey, state, records, turns, outcome, workspace: ws, polled, exportProblems });
+    const judged = judge(scenario, { host: hostKey, state, records, turns, outcome, workspace: ws, polled, served: server !== undefined, exportProblems });
     return result(judged.verdict, redact(judged.reason, run.redactions), judged.provider === true ? { provider: true } : {});
   } finally {
     await reapGroups(run);
@@ -1062,7 +1152,7 @@ export function judge(scenario, input) {
   const late = input.turns.findIndex((turn) => turn.timedOut === true);
   if (late >= 0) return fail(`turn ${late + 1} hit the time limit and was killed`);
   const facts = hostFacts(records, { host: input.host, stderr });
-  const outcome = scenario.evaluate({ host: input.host, state: input.state, facts, outcome: input.outcome, polled: input.polled });
+  const outcome = scenario.evaluate({ host: input.host, state: input.state, facts, outcome: input.outcome, polled: input.polled, served: input.served });
   if ((input.exportProblems ?? []).length > 0) return blocked(`${input.exportProblems.join("; ")}; judged without it: ${outcome.verdict} ${outcome.reason}`);
   const modelError = modelErrorOf(events, input.records);
   const stderrAction = outcome.verdict === "PASS" ? blockerOf(stderr) : undefined;
@@ -1115,6 +1205,7 @@ export function rejudge(dir) {
       outcome,
       workspace: base,
       polled: fs.existsSync(path.join(folder, "inbox-poll.txt")),
+      served: fs.existsSync(path.join(folder, "server.json")),
       exportProblems
     });
     return { ...entry, verdict: judged.verdict, reason: redact(`[${entry.host}] ${judged.reason} (rejudged from saved artifacts)`) };

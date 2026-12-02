@@ -36,7 +36,7 @@ The request that loaded this pointer. Nothing else is read.
 
 | Mode | Reply |
 | --- | --- |
-| Direct request | Asked to build, restyle or audit an interface: say it moved, give the four install lines, stop. Build no page from this pointer. |
+| Direct request | Asked to build, restyle or audit an interface: say it moved, give the one line `litopencode extensions install frontend-ui-ux --yes` and https://github.com/wjgoarxiv/wjgoarxiv-skills, stop; the four manual lines only if asked. Build no page from this pointer. |
 | Inside a larger task | Inside lit-loop or an approved plan that changes a web interface: name the missing skill once, do the work that is not interface work, and report the interface slice as unverified, because there is no page probe without the installed skill. |
 
 ## #contract.procedure
@@ -54,7 +54,7 @@ With `XDG_CONFIG_HOME` set, use `$XDG_CONFIG_HOME/opencode/` for `~/.config/open
 
 ## #contract.outputs
 
-A short reply: where the skill went and the four install lines.
+A short reply: where the skill went, the one line `litopencode extensions install frontend-ui-ux --yes` and the shelf URL; the four manual lines only when the user asks for them.
 
 ## #contract.output_channels
 

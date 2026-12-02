@@ -36,7 +36,7 @@ The request that loaded this pointer. Nothing else is read.
 
 | Mode | Reply |
 | --- | --- |
-| Direct request | Asked for a P&ID, PFD, apparatus figure or cutaway: say it moved, give the four install lines, stop. Draw nothing as a stand-in. |
+| Direct request | Asked for a P&ID, PFD, apparatus figure or cutaway: say it moved, give the one line `litopencode extensions install lit-schematic --yes` and https://github.com/wjgoarxiv/wjgoarxiv-skills, stop; the four manual lines only if asked. Draw nothing as a stand-in. |
 | Inside a larger task | Inside a larger lit task: name the missing skill once, finish the parts that need no drawing, and do not report a schematic as drawn. |
 
 ## #contract.procedure
@@ -54,7 +54,7 @@ With `XDG_CONFIG_HOME` set, use `$XDG_CONFIG_HOME/opencode/` for `~/.config/open
 
 ## #contract.outputs
 
-A short reply: where the skill went and the four install lines.
+A short reply: where the skill went, the one line `litopencode extensions install lit-schematic --yes` and the shelf URL; the four manual lines only when the user asks for them.
 
 ## #contract.output_channels
 

@@ -270,10 +270,23 @@ function answerBlock(input: { readonly boundaries: boolean; readonly nB: number;
   return ["Answer with one of:", ...answers.map((answer) => `  ${answer}`)].join("\n");
 }
 
+/** The open row whose text names the command (the whole command, else its first two words); the first open row when none does. */
+function rowNamingCommand(rows: readonly PlanRow[], command: string): PlanRow | undefined {
+  const open = rows.filter((row) => !row.checked);
+  const words = command.trim().split(/\s+/u);
+  for (const key of [words.join(" "), words.slice(0, 2).join(" ")]) {
+    const needle = key.toLowerCase();
+    const named = needle === "" ? undefined : open.find((row) => row.text.toLowerCase().includes(needle));
+    if (named !== undefined) return named;
+  }
+  return open[0];
+}
+
 export const continuationRules = [
   "Mark a row `BLOCKED: <reason>` on an indented line when an answer from the user can unblock it, or `IMPOSSIBLE: <reason>` when none can, then move on to the next row instead of ending the turn to ask.",
   "A row that needs a push, tag, publish, release or version step is not a BLOCKED row: make the shell call anyway and the guard parks it as an [X] step with its command and folder, the inbox lists it for the user's `lit approve x`, and you go on with the next row; do not write `BLOCKED:` for it and do not skip it unasked.",
   "A refused or parked shell step is the user's to answer: continue with the next row and do not retry it.",
+  "A row whose step was parked is ticked only after the user's `lit approve x` ran that step; do not tick it before.",
   "If you truly must wait on the user, start the reply with `WAITING-ON-USER:` and stop."
 ].join(" ");
 
@@ -465,7 +478,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
             : stopped(`The [${verdict.tier}] parking list is full (${cap}), so ${codeSpan(command)} did not run and was not stored; add a \`BLOCKED: <reason>\` line under the row and go on.`)
         };
       }
-      const nextRow = plan?.facts.rows.find((row) => !row.checked)?.number;
+      const nextRow = rowNamingCommand(plan?.facts.rows ?? [], command)?.number;
       const step: ParkedStep = {
         id: sha(`${command}\u0000${cwd}\u0000${state.parked.length}\u0000${randomUUID()}`).slice(0, 12),
         command,
@@ -987,11 +1000,14 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         const wanted = words[2] === undefined ? undefined : Number(words[2]);
         if (wanted !== undefined && !Number.isSafeInteger(wanted)) return finish("skip-row", "`lit skip-row` takes a row number, for example `lit skip-row 3`.");
         const targets = plan.facts.rows.filter((row) => !row.checked && (wanted === undefined ? row.blocked !== undefined || row.impossible !== undefined : row.number === wanted));
-        if (targets.length === 0) return finish("skip-row", wanted === undefined ? "No BLOCKED or IMPOSSIBLE row is open, so nothing was skipped." : `Row ${wanted} is not an open row, so nothing was skipped.`);
-        const temp = `${run.plan.path}.tmp-${randomUUID()}`;
-        await fs.writeFile(temp, tickRowsAsSkipped(plan.text, targets), { flag: "wx" });
-        await fs.rename(temp, run.plan.path);
-        const numbers = new Set(targets.map((row) => row.number));
+        const tickedWithSteps = wanted === undefined ? [] : plan.facts.rows.filter((row) => row.checked && row.number === wanted && state.parked.some((step) => step.row === row.number));
+        if (targets.length === 0 && tickedWithSteps.length === 0) return finish("skip-row", wanted === undefined ? "No BLOCKED or IMPOSSIBLE row is open, so nothing was skipped." : `Row ${wanted} is not an open row, so nothing was skipped.`);
+        if (targets.length > 0) {
+          const temp = `${run.plan.path}.tmp-${randomUUID()}`;
+          await fs.writeFile(temp, tickRowsAsSkipped(plan.text, targets), { flag: "wx" });
+          await fs.rename(temp, run.plan.path);
+        }
+        const numbers = new Set([...targets, ...tickedWithSteps].map((row) => row.number));
         const dropped = state.parked.filter((step) => step.row !== undefined && numbers.has(step.row));
         state = record({ ...state, parked: state.parked.filter((step) => !dropped.includes(step)), snapshot: null }, "autopilot.skipped", [...numbers].join(","));
         return finish("skip-row", `Skipped row(s) ${[...numbers].join(", ")} and dropped ${dropped.length} step(s) parked under them. The run continues.`);

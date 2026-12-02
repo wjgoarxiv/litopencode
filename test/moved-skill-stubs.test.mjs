@@ -55,6 +55,18 @@ for (const { id, family, made } of moved) {
     for (const pattern of privatePath) assert.doesNotMatch(stub, pattern);
   });
 
+  test(`${id} reply leads with the one extensions install line and gives the four manual lines only on request`, () => {
+    const stub = stubOf(id);
+    const oneLine = `\`litopencode extensions install ${id} --yes\``;
+    const direct = stub.split("\n").find((line) => line.startsWith("| Direct request |"));
+    assert.ok(direct.includes(oneLine), "the direct-request row names the one-line install");
+    assert.ok(direct.includes("https://github.com/wjgoarxiv/wjgoarxiv-skills"), "and the shelf URL");
+    assert.doesNotMatch(direct, /give the four install lines/u);
+    const outputs = stub.split("## #contract.outputs")[1].split("## #contract.output_channels")[0];
+    assert.ok(outputs.includes(oneLine));
+    assert.match(outputs, /four manual lines only when the user asks/u);
+  });
+
   test(`${id} pointer is SKILL.md alone, small, and installs as SKILL.md only`, () => {
     const files = walk(path.join(root, "skills", id)).map((file) => path.relative(path.join(root, "skills", id), file));
     assert.deepEqual(files, ["SKILL.md"]);
@@ -223,8 +235,8 @@ for (const [prompt, mode, id] of routes) {
     assert.match(text, /wjgoarxiv-skills/u, "names where the skill went");
     assert.ok(text.includes(installLine(id)), "the injected context carries the install line");
     for (const pattern of leftovers) assert.doesNotMatch(text, pattern, `${prompt}: ${pattern}`);
-    // A bare lit now carries the lit-loop activation (about 7.3 KB) around the pointer; other routes stay within 5 KB.
-    assert.ok(Buffer.byteLength(text) <= (mode === "lit-loop" ? 8192 : 5120), `${Buffer.byteLength(text)} bytes`);
+    // A bare lit now carries the lit-loop activation (about 7.3 KB) around the pointer; other routes stay within 5.5 KB (the one-line install reply added about 280 bytes to the longest id).
+    assert.ok(Buffer.byteLength(text) <= (mode === "lit-loop" ? 8192 : 5632), `${Buffer.byteLength(text)} bytes`);
   });
 }
 

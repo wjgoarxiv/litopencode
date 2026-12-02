@@ -181,7 +181,7 @@ export const litOpenCodeRuntimeSkills = Object.freeze([
     title: "Doctor Installer",
     summary: "Use the CLI to install the plugin into OpenCode, manage litopencode.json routes, or preview mutations without writing files.",
     featureIds: ["doctor-install"],
-    discovery: "Run npm exec --package @litfamily/litopencode -- litopencode install, litopencode doctor, or litopencode install --dry-run.",
+    discovery: "Run npm exec --package @litfamily/litopencode@latest -- litopencode install, litopencode doctor, or litopencode install --dry-run.",
     safety: [
       "Default installation delegates to the OpenCode plugin installer; custom roots write the version-pinned opencode.json plugin entry.",
       "The installer creates litopencode.json only when missing and preserves existing agent route settings.",

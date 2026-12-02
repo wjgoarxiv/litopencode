@@ -165,6 +165,7 @@ async function inspectPlugin(root: string, metadata: { readonly name: string; re
   readonly configured: string | null;
   readonly present: boolean;
   readonly ok: boolean;
+  readonly note?: string;
   readonly error?: string;
 }> {
   const expected = pluginSpec(metadata);
@@ -184,14 +185,34 @@ async function inspectPlugin(root: string, metadata: { readonly name: string; re
     if (configured === null && isLitOpenCodeEntry(entry)) configured = id;
   }
 
+  const pinned = configured?.startsWith(`${metadata.name}@`) === true ? configured.slice(metadata.name.length + 1) : undefined;
+  const note = !present && pinned !== undefined && isNewerVersion(pinned, metadata.version)
+    ? `This package is ${metadata.version}, the configured plugin is ${pinned}: run ${updateNow}`
+    : undefined;
+
   return {
     path: openCodeConfig.path,
     expected,
     configured,
     present,
     ok: present && openCodeConfig.error === undefined,
+    ...(note === undefined ? {} : { note }),
     ...(openCodeConfig.error === undefined ? {} : { error: openCodeConfig.error })
   };
+}
+
+function isNewerVersion(candidate: string, running: string): boolean {
+  const parts = (value: string): number[] | undefined => {
+    const match = /^(\d+)\.(\d+)\.(\d+)/u.exec(value);
+    return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])];
+  };
+  const a = parts(candidate);
+  const b = parts(running);
+  if (a === undefined || b === undefined) return false;
+  for (let index = 0; index < 3; index += 1) {
+    if (a[index] !== b[index]) return a[index] > b[index];
+  }
+  return false;
 }
 
 /**

@@ -65,6 +65,18 @@ test("install is a dry run until --yes, then copies one clean extension with a r
   });
 });
 
+test("D-ALL1: a stale pointer's fix names the latest package, not a possibly older global copy", () => {
+  sandbox(({ cli, root, target }) => {
+    assert.equal(cli(["install", "--root", root], { XDG_CONFIG_HOME: path.join(root, "..", "elsewhere") }).status, 0);
+    const pointer = path.join(target("lit-docx"), "SKILL.md");
+    writeFileSync(pointer, `${readFileSync(pointer, "utf8")}\nfrom an older version\n`);
+    const check = JSON.parse(cli(["extensions", "check", "--json"]).stdout);
+    const issue = check.needsAction.find((entry) => entry.id === "lit-docx" && /another LitOpenCode version/u.test(entry.problem));
+    assert.ok(issue, JSON.stringify(check.needsAction));
+    assert.equal(issue.fix, "npm exec --package @litfamily/litopencode@latest -- litopencode install");
+  });
+});
+
 test("install over the pointer and a user file moves the folder whole aside and leaves one live copy that litopencode install keeps", () => {
   sandbox(({ cli, clone, target, backups, root }) => {
     assert.equal(cli(["install", "--root", root], { XDG_CONFIG_HOME: path.join(root, "..", "elsewhere") }).status, 0);

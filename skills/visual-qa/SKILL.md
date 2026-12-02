@@ -36,7 +36,7 @@ The request that loaded this pointer. Nothing else is read.
 
 | Mode | Reply |
 | --- | --- |
-| Direct request | Asked to check how a surface looks or behaves: say it moved, give the four install lines, stop. Claim no PASS and no FAIL. |
+| Direct request | Asked to check how a surface looks or behaves: say it moved, give the one line `litopencode extensions install visual-qa --yes` and https://github.com/wjgoarxiv/wjgoarxiv-skills, stop; the four manual lines only if asked. Claim no PASS and no FAIL. |
 | Inside a larger task | Inside a workflow or a review: record visual-qa as missing and give no visual verdict. |
 
 ## #contract.procedure
@@ -54,7 +54,7 @@ With `XDG_CONFIG_HOME` set, use `$XDG_CONFIG_HOME/opencode/` for `~/.config/open
 
 ## #contract.outputs
 
-A short reply: where the skill went and the four install lines.
+A short reply: where the skill went, the one line `litopencode extensions install visual-qa --yes` and the shelf URL; the four manual lines only when the user asks for them.
 
 ## #contract.output_channels
 

@@ -450,7 +450,7 @@ export const litOpenCodeFeatures = Object.freeze([
       },
       {
         kind: "cli",
-        id: "npm exec --package @litfamily/litopencode -- litopencode install",
+        id: "npm exec --package @litfamily/litopencode@latest -- litopencode install",
         surface: "litopencode CLI install command",
         description: "Delegates default setup to OpenCode's plugin installer, creates litopencode.json when missing, preserves existing route config, or previews both mutations with --dry-run."
       },

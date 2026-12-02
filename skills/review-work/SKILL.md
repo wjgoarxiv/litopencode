@@ -66,7 +66,7 @@ Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class
 - A route-aware response that names the selected LitOpenCode surface and the mode, plan review or work review, in its first line.
 - For a plan review, findings plus exactly one `PASS`, `ITERATE`, or `NEEDS-CONTEXT` verdict; revise only when needed and never implement.
 - A concise list of actions taken or a read-only guidance packet when no mutation was approved.
-- Evidence references: node --test test/litwork.test.mjs, node --test test/runtime-skills.test.mjs, node --test test/docs.test.mjs.
+- Evidence references: the project's own tests and checks for the surface that changed, run in that project, with each command and its exit code quoted, plus one real-surface probe of the route a user touches; this package's own test files are not evidence about another project.
 - In work review, a DoneClaim only after tests plus at least one real-surface probe support it.
 - If blocked, a single precise blocker and the smallest requested unblocker.
 

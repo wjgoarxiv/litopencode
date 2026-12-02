@@ -40,6 +40,7 @@ import { activeSkillLook, turnGlow, waitingOnYou } from "../tui/mission-looks.ts
 import { rainbowActive, rainbowAllowed, rainbowAt, rainbowShows, rainbowTickMs } from "../tui/mission-rainbow.ts";
 import { sceneTickMs, type Scene } from "../tui/mission-sunset.ts";
 import { threadLineCount, threadsOf } from "../tui/mission-threads.ts";
+import { createPollGate, entryBusy } from "../tui/mission-poll.ts";
 import { homeLine, hudLook, missionPanel, nearest256Hex, paletteFromTheme, panelWidth, type LastMission, type Line, type MissionPalette } from "../tui/mission-text.ts";
 import { createRuntimePaths } from "../state.ts";
 import { footerBudget, footerStatus, sidebarCells } from "./tui-footer.ts";
@@ -183,6 +184,7 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
     intervalMs: limitsPollMs,
     onChange: () => setRevision(revision() + 1)
   });
+  const gate = createPollGate(ledgerPollMs);
   const noticeTail = createNoticeTail(root === undefined ? "" : createRuntimePaths(root).noticesFile);
 
   // The provider of the session's latest assistant message decides whether the Go allowance applies to it.
@@ -422,7 +424,7 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
   function syncPoll(): void {
     if (disposed) return;
     const active = [...sessions.values()].some((entry) => entry.view.active);
-    if (active && pollTimer === undefined) pollTimer = setInterval(refreshTracked, ledgerPollMs);
+    if (active && pollTimer === undefined) pollTimer = setInterval(pollTick, ledgerPollMs);
     if (!active && pollTimer !== undefined) {
       clearInterval(pollTimer);
       pollTimer = undefined;
@@ -432,13 +434,26 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
   function refreshTracked(): void {
     refreshTimer = undefined;
     if (disposed) return;
+    const startedAt = Date.now();
     for (const sessionID of tracked) refresh(sessionID);
     showServerNotices();
+    gate.record(startedAt, Date.now());
     syncPoll();
   }
 
+  // The tick refreshes at once while a turn, a tool, a waiting prompt, a lane or the rewind look can move the card, and
+  // otherwise every 15 s. The notices file is one lstat, so a tick that skips the refresh still reads it.
+  function pollTick(): void {
+    if (disposed) return;
+    const now = Date.now();
+    if (gate.due([...sessions.values()].some((entry) => entryBusy(entry, rainbowOn(entry, now))), now)) refreshTracked();
+    else showServerNotices();
+  }
+
   function scheduleRefresh(): void {
-    if (!disposed && refreshTimer === undefined) refreshTimer = setTimeout(refreshTracked, refreshDelayMs);
+    if (disposed) return;
+    gate.noteEvent(Date.now());
+    if (refreshTimer === undefined) refreshTimer = setTimeout(refreshTracked, refreshDelayMs);
   }
 
   // A session is tracked from its first render. Its existing history raises no toast; only a lit mark

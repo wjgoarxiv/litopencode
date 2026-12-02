@@ -49,7 +49,7 @@ Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class
 
 | Mode | Enter when | Allowed surfaces | Required behavior | Exit criteria |
 | --- | --- | --- | --- | --- |
-| `route` | Run npm exec --package @litfamily/litopencode -- litopencode install, litopencode doctor, or litopencode install --dry-run. | litopencode CLI doctor command, litopencode CLI install command, LitOpenCode route config and OpenCode config hook, node bin/litopencode.cjs install, node bin/litopencode.cjs doctor, litopencode.json route config, skills/doctor-installer/SKILL.md | Select the matching LitOpenCode guidance and preserve static-documentation boundaries. | The intended skill, command, hook, tool, or route is identified with evidence. |
+| `route` | Run npm exec --package @litfamily/litopencode@latest -- litopencode install, litopencode doctor, or litopencode install --dry-run. | litopencode CLI doctor command, litopencode CLI install command, LitOpenCode route config and OpenCode config hook, node bin/litopencode.cjs install, node bin/litopencode.cjs doctor, litopencode.json route config, skills/doctor-installer/SKILL.md | Select the matching LitOpenCode guidance and preserve static-documentation boundaries. | The intended skill, command, hook, tool, or route is identified with evidence. |
 | `execute` | The user explicitly approved implementation or the surface is already an execution surface. | Approved OpenCode agents, tools, and repository commands. | Apply minimum-first changes, protect unrelated files, and keep evidence checkpoints. | Tests and real-surface probes pass or a precise blocker is reported. |
 | `review` | A DoneClaim, release claim, or completion claim is about to be made. | Review-work, targeted tests, scanners, CLI probes, package checks. | Challenge scope, outputs, evidence, safety, and cleanup. | Findings are resolved or listed as risks/limitations. |
 | `blocked` | Required approval, credentials, host capability, or evidence is missing. | Read-only reporting only. | Stop without inventing success and state the smallest unblocker. | User supplies the missing decision/evidence or scope changes. |
@@ -127,7 +127,7 @@ Use this LitOpenCode skill when a contributor needs the static CLI health and in
 ## OpenCode Surfaces
 
 - CLI: `litopencode doctor`
-- CLI: `npm exec --package @litfamily/litopencode -- litopencode install`
+- CLI: `npm exec --package @litfamily/litopencode@latest -- litopencode install`
 - CLI: `litopencode install --dry-run`
 - CLI: `litopencode install --yolo`
 - CLI: `litopencode install --permission-mode balanced`
@@ -178,7 +178,7 @@ Dry-run evidence is especially important in OpenCode because users may have pers
 
 ## Packed Surface Verification
 
-The local source CLI can pass while the packed package fails if `bin`, `exports`, build output, native skills, or command files are missing. For installer changes, pair source tests with package checks. `npm run build` proves TypeScript compiled. `npm pack --dry-run --json` or the payload guard proves expected files are shipped. A temp install or binary probe may be needed when the change affects `npm exec --package @litfamily/litopencode -- litopencode install`, `doctor`, or `fetch-public`.
+The local source CLI can pass while the packed package fails if `bin`, `exports`, build output, native skills, or command files are missing. For installer changes, pair source tests with package checks. `npm run build` proves TypeScript compiled. `npm pack --dry-run --json` or the payload guard proves expected files are shipped. A temp install or binary probe may be needed when the change affects `npm exec --package @litfamily/litopencode@latest -- litopencode install`, `doctor`, or `fetch-public`.
 
 Do not leave package archives or temp install directories in the repository. If verification needs an external temp directory, use an approved temporary location and remove it afterward. The cleanup receipt should say what was removed and whether any ignored evidence remains.
 

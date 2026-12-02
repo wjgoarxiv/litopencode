@@ -269,7 +269,7 @@ export async function inspectExtensions(root: string, workDir: string = process.
       needsAction.push({ id: entry.id, problem: `The receipt's source ${entry.receipt.source} no longer exists.`, fix: `litopencode extensions update ${entry.id} --yes` });
     }
     if (await pointerIsStale(entry)) {
-      needsAction.push({ id: entry.id, problem: `The ${entry.id} pointer is from another LitOpenCode version.`, fix: "litopencode install" });
+      needsAction.push({ id: entry.id, problem: `The ${entry.id} pointer is from another LitOpenCode version.`, fix: "npm exec --package @litfamily/litopencode@latest -- litopencode install" });
     }
   }
   for (const stage of await leftoverStages(skillsRoot)) {

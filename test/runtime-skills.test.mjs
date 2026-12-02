@@ -272,7 +272,7 @@ test("visible skills corpus covers runtime feature parity", async () => {
     ["litresearch", ["litresearch", "/lit-research"]],
     ["reference-benchmark-claims", ["reference-benchmark-claims", "benchmarkGateAllowsStrongClaim"]],
     ["native-goal-verdict", ["native-goal-verdict", ".litopencode/litgoal"]],
-    ["doctor-installer", ["doctor-install", "npm exec --package @litfamily/litopencode -- litopencode install"]],
+    ["doctor-installer", ["doctor-install", "npm exec --package @litfamily/litopencode@latest -- litopencode install"]],
     ["search-workflow-ideas", ["search-workflow-ideas", "public-route-fallback"]],
     ["lit-fetch", ["lit-fetch", "fetchPublicSource"]],
     ["release-guardrails", ["guardrails", "check:pack-payload"]],

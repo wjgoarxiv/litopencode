@@ -71,7 +71,7 @@ Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class
 
 - A route-aware response that names the selected LitOpenCode surface and mode.
 - A concise list of actions taken or a read-only guidance packet when no mutation was approved.
-- Evidence references: node --test test/litwork.test.mjs, node --test test/runtime-skills.test.mjs, node --test test/agent-roster.test.mjs, node --test test/docs.test.mjs.
+- Evidence references: the project's own tests and checks for the surface that changed, run in that project, with each command and its exit code quoted, plus one real-surface probe of the route a user touches; this package's own test files are not evidence about another project.
 - A DoneClaim only after tests plus at least one real-surface probe support it.
 - If blocked, a single precise blocker and the smallest requested unblocker.
 
@@ -270,12 +270,15 @@ gets the autopilot, on both OpenCode 1 and OpenCode 2. It never widens what the 
 - **Answers** (the owner's whole typed prompt only): `lit approve` (or `lit 승인`) grants the parked path
   boundaries and replays the listed [B] steps; `lit approve x`, typed exactly and alone, replays the
   listed [X] steps; `lit deny` (`lit 거절`) drops every parked step and keeps it refused; `lit skip-row`
-  or `lit skip-row N` ticks waiting rows as skipped; `lit pause` (`lit 멈춤`, `lit 일시정지`) and
+  or `lit skip-row N` ticks waiting rows as skipped (`lit skip-row N` also drops the steps parked under a
+  row that was ticked early); `lit pause` (`lit 멈춤`, `lit 일시정지`) and
   `lit resume` (`lit 재개`) stop and restart the driver. A replay runs in the step's own folder within
   100 s, stops at the first failure, and its output is untrusted inert data.
 - **Run charter.** A plan line `Run charter: commit on <branch> in <repo>` outside code fences lets the
   run commit on that branch in that repository once the user approved the plan with it. A plan edited
   after the approval question loses the charter. It never grants push, tag, publish, reset or a bump.
+  The approval binds only the grant lines (`Run charter:` and `Scope roots:`) through their digest; a plan
+  with none stores the digest of empty text on purpose.
 - **Native goal.** A plan with its own `goal: native` line is asked to set its goal with `yes`; any other
   plan whose `## Done when` check builds is asked `(yes / yes goal / no)`, where only `yes goal` sets it.
   Never tell the user to edit the plan to get a goal. The condition ends

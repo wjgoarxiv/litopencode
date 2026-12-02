@@ -31,14 +31,14 @@ function helpText(): string {
     agentHelpLine,
     "",
     "Quick start:",
-    "  npm exec --package @litfamily/litopencode -- litopencode install",
-    "  npm exec --package @litfamily/litopencode -- litopencode fetch-public https://example.com --json",
-    "  npm exec --package @litfamily/litopencode -- litopencode install --permission-prompt",
-    "  npm exec --package @litfamily/litopencode -- litopencode install --permission-mode balanced",
-    "  npm exec --package @litfamily/litopencode -- litopencode install --yolo",
-    `  npm exec --package @litfamily/litopencode -- litopencode install --provider openai --model ${defaultOpenAiRoutes.lead.model} --effort ${defaultOpenAiRoutes.lead.effort}`,
-    `  npm exec --package @litfamily/litopencode -- litopencode install --provider openai --model ${defaultOpenAiRoutes.helper.model} --effort ${defaultOpenAiRoutes.helper.effort}`,
-    `  npm exec --package @litfamily/litopencode -- litopencode install --provider openai --model ${defaultOpenAiRoutes.helper.model} --effort high`,
+    "  npm exec --package @litfamily/litopencode@latest -- litopencode install",
+    "  npm exec --package @litfamily/litopencode@latest -- litopencode fetch-public https://example.com --json",
+    "  npm exec --package @litfamily/litopencode@latest -- litopencode install --permission-prompt",
+    "  npm exec --package @litfamily/litopencode@latest -- litopencode install --permission-mode balanced",
+    "  npm exec --package @litfamily/litopencode@latest -- litopencode install --yolo",
+    `  npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model ${defaultOpenAiRoutes.lead.model} --effort ${defaultOpenAiRoutes.lead.effort}`,
+    `  npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model ${defaultOpenAiRoutes.helper.model} --effort ${defaultOpenAiRoutes.helper.effort}`,
+    `  npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model ${defaultOpenAiRoutes.helper.model} --effort high`,
     "",
     "Usage:",
     "  litopencode install [--dry-run] [--root <dir>] --provider <openai|xai> --model <id> [--effort <e>] [--subagent-model <provider/id>] [--subagent-effort <e>] [--yolo]",
@@ -155,8 +155,13 @@ function helpText(): string {
   ].join("\n");
 }
 
+function asksForVersion(argv: readonly string[]): boolean {
+  return argv.length === 1 && (argv[0] === "--version" || argv[0] === "-v");
+}
+
 export async function runCli(argv: readonly string[] = process.argv.slice(2), options: RunCliOptions = {}): Promise<CliResult> {
   if (asksForAgentGuide(argv)) return { exitCode: 0, stdout: agentGuide() };
+  if (asksForVersion(argv)) return { exitCode: 0, stdout: (await readPackageMetadata()).version };
   // The extensions verbs keep their own flags, so they are parsed apart from the installer's.
   if (argv[0] === "extensions") return await runExtensionsCommand(argv.slice(1));
   let parsed: ParsedArgs;
@@ -251,6 +256,10 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   // The guide comes before anything that could draw, ask, start a program or write.
   if (asksForAgentGuide(argv)) {
     process.stdout.write(`${agentGuide()}\n`);
+    return;
+  }
+  if (asksForVersion(argv)) {
+    process.stdout.write(`${(await readPackageMetadata()).version}\n`);
     return;
   }
   const installProgress = shouldDrawInstallCards(argv) ? createCardInstallTui(process, cardGlyphs(argv)) : shouldRenderInstallTui(argv) ? createInstallTui() : undefined;

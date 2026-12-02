@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { MONO_ROWS } from "../src/synthwave-data.ts";
 import { test } from "node:test";
-import { runCli } from "../test-support/cli-fixture.ts";
+import { packageVersion, runCli } from "../test-support/cli-fixture.ts";
 
 test("help flag prints usage", () => {
   const result = runCli(["--help"], { env: { ...process.env, LC_ALL: "en_US.UTF-8", TERM: "xterm-256color", COLUMNS: "80" } });
@@ -12,7 +12,8 @@ test("help flag prints usage", () => {
   assert.doesNotMatch(result.stdout, /[█▀▄░]|\u001b/u);
   assert.doesNotMatch(result.stdout, /🔥  l  i  t  opencode/u);
   assert.match(result.stdout, /litopencode/);
-  assert.match(result.stdout, /npm exec --package @litfamily\/litopencode -- litopencode install/);
+  assert.match(result.stdout, /npm exec --package @litfamily\/litopencode@latest -- litopencode install/);
+  assert.doesNotMatch(result.stdout, /--package @litfamily\/litopencode --/);
   assert.match(result.stdout, /doctor/);
   assert.match(result.stdout, /install \[--dry-run\]/);
   assert.match(result.stdout, /--provider <openai\|xai> --model <id>/);
@@ -27,6 +28,15 @@ test("help flag prints usage", () => {
   assert.match(result.stdout, /fetch-public/);
   assert.match(result.stdout, /schema-3 bounded-authority lifecycle/i);
   assert.match(result.stdout, /\/start-work init\|resume\|cancel\|complete\|status/);
+});
+
+test("--version and -v print the package version and exit 0", () => {
+  for (const flag of ["--version", "-v"]) {
+    const result = runCli([flag], { env: { ...process.env, LC_ALL: "en_US.UTF-8", TERM: "dumb" } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), packageVersion);
+    assert.equal(result.stderr, "");
+  }
 });
 
 test("help uses the plain LIT · opencode line for non-UTF-8 and dumb terminals", () => {

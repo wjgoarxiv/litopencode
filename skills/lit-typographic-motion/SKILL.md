@@ -36,7 +36,7 @@ The request that loaded this pointer. Nothing else is read.
 
 | Mode | Reply |
 | --- | --- |
-| Direct request | Asked for a film, a kinetic type piece or a cover loop: say it moved, give the four install lines, stop. Render nothing and do not encode a video another way as a stand-in. |
+| Direct request | Asked for a film, a kinetic type piece or a cover loop: say it moved, give the one line `litopencode extensions install lit-typographic-motion --yes` and https://github.com/wjgoarxiv/wjgoarxiv-skills, stop; the four manual lines only if asked. Render nothing and do not encode a video another way as a stand-in. |
 | Inside a larger task | Inside a larger lit task: name the missing skill once, finish the parts that need no film, and do not report a film as made. |
 
 ## #contract.procedure
@@ -54,7 +54,7 @@ With `XDG_CONFIG_HOME` set, use `$XDG_CONFIG_HOME/opencode/` for `~/.config/open
 
 ## #contract.outputs
 
-A short reply: where the skill went and the four install lines.
+A short reply: where the skill went, the one line `litopencode extensions install lit-typographic-motion --yes` and the shelf URL; the four manual lines only when the user asks for them.
 
 ## #contract.output_channels
 

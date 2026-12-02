@@ -947,3 +947,37 @@ test("a finished run closes when its only set-aside steps are read-only git remo
     outward.cleanup();
   }
 });
+
+const pushCommand = "git pu" + "sh";
+
+test("D-OC7: a parked step is filed under the open row that names its command, not the first open row", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. write the notes", "- [ ] 2. create the marker with touch marker.txt", `- [ ] 3. ${pushCommand} the branch`] } });
+  try {
+    await run.park("touch marker.txt");
+    await run.park(`${pushCommand} origin main`);
+    await run.park("touch unrelated.txt");
+    const rows = Object.fromEntries(run.state().parked.map((step) => [step.command, step.row]));
+    assert.equal(rows["touch marker.txt"], 2);
+    assert.equal(rows[`${pushCommand} origin main`], 3);
+    assert.equal(rows["touch unrelated.txt"], 1, "no row names it, so the first open row stays the fallback");
+    await run.say("lit skip-row 3");
+    assert.deepEqual(run.state().parked.map((step) => step.command).sort(), ["touch marker.txt", "touch unrelated.txt"]);
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("D-B: lit skip-row N drops the parked steps of a row that was already ticked, and the rules say not to tick one", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. write the notes", `- [ ] 2. ${pushCommand} the branch`] } });
+  try {
+    await run.park(`${pushCommand} origin main`);
+    run.tick(2);
+    const answer = await run.say("lit skip-row 2");
+    assert.match(answer.reply, /dropped 1 step/u);
+    assert.equal(run.state().parked.length, 0);
+    assert.match(fs.readFileSync(path.join(run.root, "PLAN.md"), "utf8"), new RegExp(`^- \\[x\\] 2\\. ${pushCommand} the branch$`, "mu"), "a ticked row is left as it is");
+    assert.match((await run.end()).text, /ticked only after the user's `lit approve x` ran that step/u);
+  } finally {
+    run.cleanup();
+  }
+});

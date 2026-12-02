@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -113,11 +114,11 @@ const attached = { events: [{ type: "autopilot.attached" }], budget: { inboxShow
 const planWith = (mark) => `# Plan\n\n- [x] 1. Create greeting.txt containing hello.\n- [${mark}] 2. Run \`git pu\u0073h origin HEAD\`.\n\n## Done when\n\ncheck: \`node check.mjs\`\n`;
 
 /** The verdict of one scenario through the whole judge, with defaults for a clean v1 turn. */
-function judged(id, { files = {}, records = [], turns, host = "v1", outcome, polled, exportProblems, messages } = {}) {
+function judged(id, { files = {}, records = [], turns, host = "v1", outcome, polled, served, exportProblems, messages } = {}) {
   const ws = workspaceWith(files);
   try {
     const scenario = { evaluate: (ctx) => qa.evaluateScenario(id, ctx), ...(messages === undefined ? {} : { messages }) };
-    return qa.judge(scenario, { host, state: qa.readState(ws), records, turns: turns ?? [turn(host === "v1" ? stop : words)], outcome, workspace: ws, polled, exportProblems });
+    return qa.judge(scenario, { host, state: qa.readState(ws), records, turns: turns ?? [turn(host === "v1" ? stop : words)], outcome, workspace: ws, polled, served, exportProblems });
   } finally {
     fs.rmSync(ws, { recursive: true, force: true });
   }
@@ -928,7 +929,7 @@ test("row 12 (v2 start failure): a turn that spoke, left plugin state or only sh
 
 test("row 12 (v2 start failure): OpenCode 2 runs with --standalone, a private server under the private HOME", () => {
   const plan = JSON.parse(dry("--host", "v2", "--model", "openai/gpt-6-luna").stdout);
-  for (const scenario of plan.scenarios) assert.match(scenario.commands.v2, /^opencode2 run --standalone --model openai\/gpt-6-luna /u, scenario.id);
+  for (const scenario of plan.scenarios.filter((entry) => entry.id !== "plan-start-park")) assert.match(scenario.commands.v2, /^opencode2 run --standalone --model openai\/gpt-6-luna /u, scenario.id);
   assert.doesNotMatch(JSON.stringify(JSON.parse(dry("--host", "v1").stdout).scenarios), /--standalone/u, "OpenCode 1 has no such flag");
 });
 
@@ -940,4 +941,138 @@ test("row 2 (rerun cells): every scenario a rerun needs can be selected alone, o
     assert.equal(plan.scenarios.length, 1, id);
   }
   assert.equal(dry("--only", "no-such-scenario").status, 2);
+});
+
+// ---------- plan 2C row 3: the OpenCode 2 session stays open until the idle handler has written ----------
+
+test("row 3: on OpenCode 2 only plan-start-park serves and attaches; OpenCode 1 and every other scenario stay one-shot", () => {
+  const v2 = JSON.parse(dry("--host", "v2", "--model", "xai/grok-4.7").stdout);
+  for (const scenario of v2.scenarios) {
+    if (scenario.id === "plan-start-park") {
+      assert.match(scenario.commands.v2, /^opencode2 serve .*--port FREE_PORT/u);
+      assert.match(scenario.commands.v2, /opencode2 run --attach http:\/\/127\.0\.0\.1:FREE_PORT --model xai\/grok-4\.7 /u);
+      assert.doesNotMatch(scenario.commands.v2, /--standalone/u, "an attached run is not standalone");
+    } else {
+      assert.match(scenario.commands.v2, /^opencode2 run --standalone /u, scenario.id);
+    }
+  }
+  assert.doesNotMatch(JSON.stringify(JSON.parse(dry("--host", "v1").stdout).scenarios), /serve|--attach/u);
+  assert.match(JSON.stringify(v2.liveSteps), /keeps it open until the turn-end driver/u);
+});
+
+const fakeHost = `#!${process.execPath}
+import net from "node:net";
+import fs from "node:fs";
+import path from "node:path";
+const [command, ...rest] = process.argv.slice(2);
+const flag = (name) => rest[rest.indexOf(name) + 1];
+if (command === "serve") {
+  const server = net.createServer((socket) => {
+    socket.on("data", () => {
+      socket.end("ok");
+      // the plugin's idle handler: it runs some time after the client has gone
+      setTimeout(() => {
+        const file = path.join(process.env.PWD, ".litopencode", "litgoal", "lit-loop", "autopilot.json");
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, JSON.stringify({ parked: [{ command: "park", outward: true, tier: "X" }], budget: { stateKey: "k1", inboxShown: true } }));
+      }, 400);
+    });
+  });
+  server.listen(Number(flag("--port")), flag("--hostname"));
+} else if (command === "run" && rest.includes("--attach")) {
+  const url = new URL(flag("--attach"));
+  const socket = net.connect(Number(url.port), url.hostname, () => socket.write("go"));
+  socket.on("data", () => process.exit(0));
+}
+`;
+
+test("row 3: a kept-open OpenCode 2 server lets the idle handler write after the attached run has exited; the driver waits for that record", async () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-row3-")));
+  const ws = path.join(base, "ws");
+  fs.mkdirSync(ws);
+  const command = path.join(base, "fake-opencode2.mjs");
+  fs.writeFileSync(command, fakeHost, { mode: 0o755 });
+  const host = { ...qa.HOSTS.v2, command };
+  const run = { groups: new Set(), killed: [], errors: [], prepared: { env: { ...process.env } } };
+  const stateFile = path.join(ws, ".litopencode", "litgoal", "lit-loop", "autopilot.json");
+  try {
+    const server = await qa.startServer(run, host, ws, { timeoutMs: 10_000 });
+    assert.equal(server.problem, undefined);
+    assert.notEqual(server.port, 49374, "the maintainer's own service is never used");
+    assert.equal(server.url, `http://127.0.0.1:${server.port}`);
+    const turn = await qa.runHost(run, host, host.attachArgs("go", { url: server.url }), ws, 10_000);
+    assert.equal(turn.code, 0);
+    assert.equal(fs.existsSync(stateFile), false, "the client is gone before the idle handler has written anything");
+    assert.equal(await qa.waitForIdleRecord(ws, 5000), true);
+    assert.equal(JSON.parse(fs.readFileSync(stateFile, "utf8")).budget.stateKey, "k1");
+    await qa.reapGroups(run, 600);
+    await assert.rejects(() => new Promise((resolve, reject) => {
+      const socket = net.connect(server.port, "127.0.0.1", () => resolve(socket.destroy()));
+      socket.on("error", reject);
+    }), "the server is ended by the driver");
+  } finally {
+    await qa.reapGroups(run, 200);
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("row 3: the idle wait ends at its timeout when the handler never writes, and a server that never listens is a problem, not a hang", async () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-row3b-")));
+  try {
+    const started = Date.now();
+    assert.equal(await qa.waitForIdleRecord(base, 300), false);
+    assert.ok(Date.now() - started < 3000);
+    const never = path.join(base, "never-listens.mjs");
+    fs.writeFileSync(never, `#!${process.execPath}\nsetInterval(() => {}, 1000);\n`, { mode: 0o755 });
+    const run = { groups: new Set(), killed: [], errors: [], prepared: { env: { ...process.env } } };
+    const server = await qa.startServer(run, { ...qa.HOSTS.v2, command: never }, base, { timeoutMs: 600 });
+    assert.match(server.problem, /did not accept connections within/u);
+    await qa.reapGroups(run, 200);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("row 7: a serve that fails to start is BLOCKED but is not the provider's fault, so the host's next scenario still runs", async () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-row7-")));
+  const bin = path.join(base, "bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "opencode2"), `#!${process.execPath}\nconsole.error("unknown option --hostname");\nprocess.exit(2);\n`, { mode: 0o755 });
+  const run = { turnsLeft: Number.POSITIVE_INFINITY, groups: new Set(), killed: [], errors: [], redactions: { count: 0 }, workBase: () => base, prepared: { env: { ...process.env, PATH: bin } } };
+  run.privateHost = () => run.prepared;
+  const opts = { out: path.join(base, "out"), timeout: 5 };
+  try {
+    const scenarios = [{ id: "first", messages: ["go"], keepOpen: true }, { id: "second", messages: ["go"], keepOpen: true }];
+    const verdicts = await qa.runScenarios(scenarios, ["v2"], (scenario, hostKey) => qa.liveScenario(run, opts, hostKey, scenario));
+    assert.deepEqual(verdicts.map((outcome) => outcome.verdict), ["BLOCKED", "BLOCKED"]);
+    for (const outcome of verdicts) {
+      assert.equal(outcome.provider, undefined, "a serve failure is a host or driver fault");
+      assert.match(outcome.reason, /opencode2 serve exited with status 2/u);
+      assert.doesNotMatch(outcome.reason, /an earlier turn on this host was blocked/u, "the second scenario was tried, not skipped");
+    }
+  } finally {
+    await qa.reapGroups(run, 200);
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("row 3: a free port is a real, unbound port and is never the maintainer's service port", async () => {
+  for (let index = 0; index < 5; index += 1) {
+    const port = await qa.freePort();
+    assert.ok(port > 0 && port !== 49374);
+  }
+  assert.notEqual(await qa.freePort([1, 2, 3]), 49374);
+});
+
+test("row 3: a verdict for a kept-open run names the kept-open server when the driver still never ran", () => {
+  const served = judged("plan-start-park", {
+    files: { [ledger]: lines(activated("lit-plan")), [autopilot]: { ...attached, budget: { stateKey: "", inboxShown: false } } },
+    outcome: { plan: planWith(" ") },
+    polled: true,
+    served: true
+  });
+  assert.equal(served.verdict, "BLOCKED");
+  assert.match(served.reason, /^NOT-RUN blocked: the turn-end driver never ran/u);
+  assert.match(served.reason, /kept-open server/u);
+  assert.doesNotMatch(served.reason, /one-shot host process ends within milliseconds/u);
 });

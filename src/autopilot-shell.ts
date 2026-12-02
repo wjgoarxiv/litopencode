@@ -872,15 +872,19 @@ function repoCheckAllowed(words: readonly Word[], cwd: string, ctx: ShellContext
 }
 
 // The helper scripts that LitOpenCode's own skills tell the model to run in the middle of a run: the
-// lit-adhd board, the lit-team packet, the lit-hijack gate and the lit-plan scaffold. The installer ships
-// them in the installed skills folder, which sits outside the project and so outside every grant. Exactly
-// these files at exactly that place run like a granted script; any other file there, a link in their
-// place, or a copy elsewhere is an ordinary script and parks. Arguments still face the grants.
+// lit-adhd board, the lit-team packet, the lit-hijack gate and the lit-plan scaffold, plus two read-only
+// checks (the ultra-brainstorm cost line and the lit-humanizer detector; test/own-helper-read-only.test.mjs
+// proves each one reads only). The installer ships them in the installed skills folder, which sits outside
+// the project and so outside every grant. Exactly these files at exactly that place run like a granted
+// script; any other file there, a link in their place, or a copy elsewhere is an ordinary script and parks.
+// Arguments still face the grants. The browser-drive probe is left out: it starts the user's own driver.
 const ownHelperScripts: readonly (readonly [skill: string, script: string])[] = [
   ["lit-adhd", "rewind.mjs"],
   ["lit-team", "team.mjs"],
   ["lit-hijack", "hijack.mjs"],
-  ["lit-plan", "scaffold-plan.mjs"]
+  ["lit-plan", "scaffold-plan.mjs"],
+  ["ultra-brainstorm", "estimate.mjs"],
+  ["lit-humanizer", "detect.mjs"]
 ];
 
 function isOwnHelperScript(script: string, cwd: string, ctx: ShellContext): boolean {

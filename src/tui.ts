@@ -18,6 +18,7 @@ import { activeSkillLook, turnGlow, waitingOnYou } from "./tui/mission-looks.ts"
 import { rainbowActive, rainbowAllowed, rainbowAt, rainbowShows, rainbowTickMs } from "./tui/mission-rainbow.ts";
 import { sceneTickMs, type Scene } from "./tui/mission-sunset.ts";
 import { threadLineCount, threadsOf } from "./tui/mission-threads.ts";
+import { createPollGate, entryBusy } from "./tui/mission-poll.ts";
 import { roundGlyphs } from "./round-glyphs.ts";
 import { readPackageMetadata } from "./cli/json.ts";
 import { readInstalledVersions, restartVersion } from "./restart-notice.ts";
@@ -64,6 +65,7 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
   const notify = readNotifyOptions(options);
   const readLedger = createLedgerReader();
   const readWork = createWorkReader();
+  const gate = createPollGate(ledgerPollMs);
   const sessions = new Map<string, SessionEntry>();
   const tracked: string[] = [];
   const [revision, setRevision] = createSignal(0);
@@ -267,15 +269,24 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
 
   function refreshTracked(): void {
     refreshTimer = undefined;
+    const startedAt = Date.now();
     for (const sessionID of tracked) refresh(sessionID);
+    gate.record(startedAt, Date.now());
     syncPoll();
   }
 
-  // Ledger writes from a terminal or another session fire no TUI event, so an active mission
-  // re-reads goals.json (one lstat while unchanged) every two seconds. Idle sessions do not poll.
+  // The tick refreshes at once while a turn, a tool, a waiting prompt, a lane or the rewind look can move the card,
+  // and otherwise every 15 s.
+  function pollTick(): void {
+    const now = Date.now();
+    if (gate.due([...sessions.values()].some((entry) => entryBusy(entry, rainbowOn(entry, now))), now)) refreshTracked();
+  }
+
+  // Ledger writes from a terminal or another session fire no TUI event, so an active mission re-reads
+  // goals.json every two seconds while something moves and every 15 s while it sits idle. Sessions that never used `lit` do not poll.
   function syncPoll(): void {
     const active = [...sessions.values()].some((entry) => entry.view.active || entry.card.threads !== undefined);
-    if (active && pollTimer === undefined) pollTimer = setInterval(refreshTracked, ledgerPollMs);
+    if (active && pollTimer === undefined) pollTimer = setInterval(pollTick, ledgerPollMs);
     if (!active && pollTimer !== undefined) {
       clearInterval(pollTimer);
       pollTimer = undefined;
@@ -283,6 +294,7 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
   }
 
   function scheduleRefresh(): void {
+    gate.noteEvent(Date.now());
     if (refreshTimer === undefined) refreshTimer = setTimeout(refreshTracked, refreshDelayMs);
   }
 
