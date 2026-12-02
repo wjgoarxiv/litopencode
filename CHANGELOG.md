@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+## 1.0.63 - 2026-12-02
+
 - For maintainers only, not packed: the real-host QA script takes `--sign-in-data <folder>`, a data folder in the system temp folder that you signed in to once (for example `opencode2 auth login --standalone xai` with `XDG_DATA_HOME` pointing there). The host then uses that folder instead of a link to your own `auth.json`, and the provider key variables of your shell (`*_API_KEY`) are left out, so only that sign-in is used. OpenCode 2 keeps some sign-ins outside `auth.json`, which the old link could not reach. A folder outside the temp folder or inside your home is refused.
 - A start-work plan row that needs a push, tag, publish, release or version step is no longer left undone or marked `BLOCKED:` by the model. The start text, the continuation, the charter note and the skill now all say the same thing: make the shell call, the guard parks it with its command and folder as an `[X]` step for your `lit approve x`, and the run goes on with the next row.
 - The start text, the implementation agents and the start-work skill now spell out the `litopencode-progress` fence (`schemaVersion`, `workId`, `revision`, `progressId`, `summary` and an optional `boundary`), with an example that the tests parse, so the model no longer reads the plugin's installed code to find the format.
