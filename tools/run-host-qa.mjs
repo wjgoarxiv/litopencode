@@ -3,7 +3,7 @@
 // `lit` behaviour from what the host and the plugin wrote down, never from a sentence the model said.
 //
 //   --dry                                   print the plan as JSON; starts nothing, writes nothing
-//   --live --out <dir> [--budget n] [--only id[,id]] [--work dir] [--host v1|v2|both] [--model id] [--timeout s]
+//   --live --out <dir> [--budget n] [--only id[,id]] [--work dir] [--host v1|v2|both] [--model id] [--timeout s] [--sign-in-data dir]
 //   --hud  --out <dir> [--host v1|v2|both] [--work dir]   draws every HUD surface with no host (tools/host-qa-hud.mjs)
 //   --rejudge <out-dir>                     judge the artifacts of an earlier --live run again; starts no host
 //
@@ -554,7 +554,7 @@ export function buildPlan(opts) {
 
 export function parseArgs(argv) {
   const opts = { host: "both", dry: false, live: false, hud: false, timeout: 360 };
-  const takes = new Set(["--out", "--budget", "--only", "--work", "--host", "--model", "--timeout", "--rejudge"]);
+  const takes = new Set(["--out", "--budget", "--only", "--work", "--host", "--model", "--timeout", "--rejudge", "--sign-in-data"]);
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--dry" || arg === "--live" || arg === "--hud") {
@@ -616,6 +616,17 @@ export function checkWorkFolder(work, { tmp = os.tmpdir(), home = process.env.HO
   return folder;
 }
 
+/**
+ * A `--sign-in-data` folder: a data folder the user signed in to once (`opencode2 auth login` with XDG_DATA_HOME pointing
+ * there). It must sit inside the system temp folder and outside the real home, like the work folder.
+ */
+export function checkSignInData(folder, { tmp = os.tmpdir(), home = process.env.HOME ?? os.homedir() } = {}) {
+  const resolved = path.resolve(folder);
+  if (!insidePath(realish(resolved), realish(tmp))) throw new UsageError(`--sign-in-data ${folder} is outside the system temp folder`);
+  assertOutside(resolved, [home], "the sign-in folder");
+  return resolved;
+}
+
 /** The files `npm pack` would ship from `source`, which is what a published install runs. */
 export function packedFiles(source) {
   const packed = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: source, encoding: "utf8", maxBuffer: 1 << 26 });
@@ -641,26 +652,36 @@ export function privatePluginCopy(source, dest, files = packedFiles(source)) {
 /**
  * Private HOME, XDG folders and plugin config for the host, all under `base`: only the private copy is registered as a plugin,
  * and the user's own plugins, skills and settings are not on the host's path. The one link to the account is a symlink to the
- * signed-in provider's auth.json (never read here). Returns `{ env, pluginDir }`, or `{ problem }` when there is no sign-in.
+ * signed-in provider's auth.json (never read here). With `signInData` the host uses that private signed-in data folder instead
+ * (OpenCode 2 keeps some sign-ins in its database, not in auth.json), and the shell's provider key variables are dropped so
+ * only that sign-in is used. Returns `{ env, pluginDir }`, or `{ problem }` when there is no sign-in.
  */
-export function prepareHost(base, source, { parentEnv = process.env, files } = {}) {
+export function prepareHost(base, source, { parentEnv = process.env, files, signInData } = {}) {
   const realHome = parentEnv.HOME ?? os.homedir();
   assertOutside(base, [realHome], "the host folder");
+  if (signInData !== undefined) assertOutside(signInData, [realHome], "the sign-in folder");
   const dirs = Object.fromEntries(["home", "config", "cache", "state", "data"].map((name) => [name, path.join(base, `host-${name}`)]));
+  if (signInData !== undefined) {
+    if (!fs.existsSync(path.join(signInData, "opencode"))) return { problem: `no OpenCode sign-in in --sign-in-data ${signInData} (it has no opencode folder); sign in there first` };
+    dirs.data = fs.realpathSync(signInData);
+  }
   for (const dir of Object.values(dirs)) {
     assertOutside(dir, [realHome], "a private host folder");
     fs.mkdirSync(dir, { recursive: true });
   }
   const realData = parentEnv.XDG_DATA_HOME !== undefined && parentEnv.XDG_DATA_HOME !== "" ? parentEnv.XDG_DATA_HOME : path.join(realHome, ".local", "share");
   const auth = path.join(realData, "opencode", "auth.json");
-  if (!fs.existsSync(auth)) return { problem: "no signed-in OpenCode provider (auth.json is missing in the real data folder); sign in inside OpenCode, then rerun" };
+  if (signInData === undefined && !fs.existsSync(auth)) return { problem: "no signed-in OpenCode provider (auth.json is missing in the real data folder); sign in inside OpenCode, then rerun" };
   const pluginDir = privatePluginCopy(source, path.join(base, "litopencode-plugin"), files);
   fs.mkdirSync(path.join(dirs.config, "opencode"), { recursive: true });
   fs.writeFileSync(path.join(dirs.config, "opencode", "opencode.json"), `${JSON.stringify({ $schema: "https://opencode.ai/config.json", plugin: [pluginDir] }, null, 2)}\n`);
-  fs.mkdirSync(path.join(dirs.data, "opencode"), { recursive: true });
-  fs.symlinkSync(auth, path.join(dirs.data, "opencode", "auth.json"));
+  if (signInData === undefined) {
+    fs.mkdirSync(path.join(dirs.data, "opencode"), { recursive: true });
+    fs.symlinkSync(auth, path.join(dirs.data, "opencode", "auth.json"));
+  }
   const env = { ...parentEnv };
   for (const key of Object.keys(env)) if (key.startsWith("OPENCODE_") || key.startsWith("XDG_")) delete env[key];
+  if (signInData !== undefined) for (const key of Object.keys(env)) if (/_API_KEY$/u.test(key)) delete env[key];
   Object.assign(env, { HOME: dirs.home, XDG_CONFIG_HOME: dirs.config, XDG_CACHE_HOME: dirs.cache, XDG_STATE_HOME: dirs.state, XDG_DATA_HOME: dirs.data });
   return { env, pluginDir };
 }
@@ -721,7 +742,8 @@ function createRun(opts) {
   };
   /** The private host environment, made once per run: `{ env, pluginDir }` or `{ problem }`. */
   run.privateHost = () => {
-    run.prepared ??= prepareHost(run.workBase(), path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."));
+    const signInData = opts["sign-in-data"] === undefined ? undefined : checkSignInData(opts["sign-in-data"]);
+    run.prepared ??= prepareHost(run.workBase(), path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), { signInData });
     return run.prepared;
   };
   run.cleanup = async () => {

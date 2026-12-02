@@ -752,6 +752,34 @@ test("row 2 (6): the host gets private HOME and XDG folders, only the private pl
   }
 });
 
+test("--sign-in-data: the host uses a private signed-in data folder, drops provider key variables, and never links the real auth.json", () => {
+  const base = tmpDir("base-signin");
+  const fakeHome = tmpDir("home-signin");
+  const source = tmpDir("source-signin");
+  const signIn = tmpDir("signin");
+  try {
+    assert.equal(qa.parseArgs(["--live", "--out", "/x", "--budget", "1", "--sign-in-data", signIn])["sign-in-data"], signIn);
+    fs.writeFileSync(path.join(source, "package.json"), "{\"name\":\"@litfamily/litopencode\"}\n");
+    const parentEnv = { HOME: fakeHome, PATH: process.env.PATH, OPENAI_API_KEY: "stale", XAI_API_KEY: "x", ANTHROPIC_API_KEY: "y", KEEP_ME: "1" };
+    assert.match(qa.prepareHost(base, source, { parentEnv, files: ["package.json"], signInData: signIn }).problem, /no OpenCode sign-in in --sign-in-data/u, "an empty folder is not a sign-in");
+    fs.mkdirSync(path.join(signIn, "opencode"));
+    const prepared = qa.prepareHost(tmpDir("base-signin2"), source, { parentEnv, files: ["package.json"], signInData: signIn });
+    assert.equal(prepared.problem, undefined, "no real auth.json is needed");
+    assert.equal(prepared.env.XDG_DATA_HOME, fs.realpathSync(signIn));
+    assert.equal(fs.existsSync(path.join(signIn, "opencode", "auth.json")), false, "nothing is linked into the sign-in folder");
+    for (const key of ["OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY"]) assert.equal(prepared.env[key], undefined, `${key} is dropped`);
+    assert.equal(prepared.env.KEEP_ME, "1");
+    assert.equal(prepared.env.HOME.startsWith(fakeHome), false);
+    const inHome = path.join(fakeHome, "signin");
+    fs.mkdirSync(path.join(inHome, "opencode"), { recursive: true });
+    assert.throws(() => qa.prepareHost(tmpDir("base-signin3"), source, { parentEnv, files: ["package.json"], signInData: inHome }), /a real folder this run must not use/u);
+    assert.throws(() => qa.checkSignInData(signIn, { tmp: path.join(signIn, "elsewhere"), home: fakeHome }), /outside the system temp folder/u);
+    assert.equal(qa.checkSignInData(signIn, { tmp: os.tmpdir(), home: fakeHome }), path.resolve(signIn));
+  } finally {
+    cleanDirs(base, fakeHome, source, signIn);
+  }
+});
+
 test("row 2 (6): a folder inside the real home, a work folder outside the temp folder, and a payload without dist are all refused", () => {
   const fakeHome = tmpDir("realhome");
   const outside = tmpDir("outside");
