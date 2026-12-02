@@ -693,3 +693,51 @@ test("lows: jq -L is refused, never parked, so lit approve x cannot replay it; g
     p.cleanup();
   }
 });
+
+test("F1: the skills' own helper scripts run during a run from the installed skills folder, a copy elsewhere still parks", () => {
+  const p = project(["read", "write", "execute"]);
+  const configHome = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-shell-config-")));
+  const previousConfig = process.env.XDG_CONFIG_HOME;
+  const previousDir = process.env.OPENCODE_CONFIG_DIR;
+  process.env.XDG_CONFIG_HOME = configHome;
+  delete process.env.OPENCODE_CONFIG_DIR;
+  const skills = path.join(configHome, "opencode", "skills");
+  const plant = (base, id, file) => {
+    fs.mkdirSync(path.join(base, id, "scripts"), { recursive: true });
+    fs.writeFileSync(path.join(base, id, "scripts", file), "process.exit(0);\n");
+    return path.join(base, id, "scripts", file);
+  };
+  try {
+    const own = [["lit-adhd", "rewind.mjs"], ["lit-team", "team.mjs"], ["lit-hijack", "hijack.mjs"], ["lit-plan", "scaffold-plan.mjs"]]
+      .map(([id, file]) => plant(skills, id, file));
+    for (const script of own) {
+      assert.equal(classifyShellCommand(`node ${script} --brief --lang en`, p.ctx()).kind, "allow", script);
+    }
+    // The same files placed anywhere but the installed skills folder are ordinary scripts outside the grants.
+    for (const [id, file] of [["lit-adhd", "rewind.mjs"], ["lit-team", "team.mjs"]]) {
+      const copy = plant(path.join(p.outside, "skills"), id, file);
+      assert.equal(kindOf(classifyShellCommand(`node ${copy} --brief`, p.ctx())), "park-X", copy);
+    }
+    // Only the named helpers: another file in an own skill, or a helper under the wrong skill, still parks.
+    plant(skills, "lit-adhd", "planted.mjs");
+    plant(skills, "lit-team", "rewind.mjs");
+    for (const script of [path.join(skills, "lit-adhd", "scripts", "planted.mjs"), path.join(skills, "lit-team", "scripts", "rewind.mjs")]) {
+      assert.equal(kindOf(classifyShellCommand(`node ${script}`, p.ctx())), "park-X", script);
+    }
+    // A link in the helper's place resolves outside the folder and does not run; arguments still face the grants.
+    const linked = path.join(skills, "lit-hijack", "scripts", "hijack.mjs");
+    fs.rmSync(linked);
+    fs.symlinkSync(path.join(p.outside, "other.mjs"), linked);
+    fs.writeFileSync(path.join(p.outside, "other.mjs"), "process.exit(0);\n");
+    assert.notEqual(classifyShellCommand(`node ${linked} check`, p.ctx()).kind, "allow", "a link");
+    assert.notEqual(classifyShellCommand(`node ${own[0]} --out ${path.join(p.outside, "x.json")}`, p.ctx()).kind, "allow", "an argument outside the grants");
+    // Without an execute grant a script does not run, helper or not.
+    assert.notEqual(classifyShellCommand(`node ${own[0]}`, project(["read", "write"]).ctx()).kind, "allow", "no execute grant");
+  } finally {
+    if (previousConfig === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = previousConfig;
+    if (previousDir !== undefined) process.env.OPENCODE_CONFIG_DIR = previousDir;
+    fs.rmSync(configHome, { recursive: true, force: true });
+    p.cleanup();
+  }
+});

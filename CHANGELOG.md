@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+- During a start-work run, the helper scripts that LitOpenCode's own skills ask the model to run (the `lit-adhd` board `rewind.mjs`, `lit-team`'s `team.mjs`, `lit-hijack`'s `hijack.mjs` and `lit-plan`'s `scaffold-plan.mjs`) now run from the installed skills folder on OpenCode 1 and OpenCode 2, as long as the run holds an execute grant. Before, the shell guard parked them as tier X, so a run stalled at the first step that needs the board, the team packet, the hijack gate or the plan scaffold. Only those four files at that exact place are covered; a copy anywhere else, another file in the skills folder, or a link in their place still parks or is refused, and every path in the arguments still has to sit inside the grants.
+
 ## 1.0.63 - 2026-12-02
 
 - For maintainers only, not packed: the real-host QA script takes `--sign-in-data <folder>`, a data folder in the system temp folder that you signed in to once (for example `opencode2 auth login --standalone xai` with `XDG_DATA_HOME` pointing there). The host then uses that folder instead of a link to your own `auth.json`, and the provider key variables of your shell (`*_API_KEY`) are left out, so only that sign-in is used. OpenCode 2 keeps some sign-ins outside `auth.json`, which the old link could not reach. A folder outside the temp folder or inside your home is refused.

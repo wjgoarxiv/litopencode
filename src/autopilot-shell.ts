@@ -871,11 +871,33 @@ function repoCheckAllowed(words: readonly Word[], cwd: string, ctx: ShellContext
   return tail[0] === "--" && plainTail(tail.slice(1));
 }
 
+// The helper scripts that LitOpenCode's own skills tell the model to run in the middle of a run: the
+// lit-adhd board, the lit-team packet, the lit-hijack gate and the lit-plan scaffold. The installer ships
+// them in the installed skills folder, which sits outside the project and so outside every grant. Exactly
+// these files at exactly that place run like a granted script; any other file there, a link in their
+// place, or a copy elsewhere is an ordinary script and parks. Arguments still face the grants.
+const ownHelperScripts: readonly (readonly [skill: string, script: string])[] = [
+  ["lit-adhd", "rewind.mjs"],
+  ["lit-team", "team.mjs"],
+  ["lit-hijack", "hijack.mjs"],
+  ["lit-plan", "scaffold-plan.mjs"]
+];
+
+function isOwnHelperScript(script: string, cwd: string, ctx: ShellContext): boolean {
+  const target = resolveTarget(cwd, script);
+  if (!target.exists || target.dangling || target.isDirectory) return false;
+  return defaultRunPathContext(ctx.projectRoot, cwd).configDirs.some((dir) => {
+    const folder = resolveTarget(dir, ".").real;
+    return ownHelperScripts.some(([skill, file]) => foldCase(target.real) === foldCase(path.join(folder, "skills", skill, "scripts", file)));
+  });
+}
+
 function nodeScriptAllowed(words: readonly Word[], cwd: string, ctx: ShellContext): boolean {
   if (words[0]?.text !== "node") return false;
   const script = words[1];
   if (script === undefined || script.text.startsWith("-")) return false;
-  const paths = [script.text, ...words.slice(2).flatMap((word) => {
+  const helper = isOwnHelperScript(script.text, cwd, ctx);
+  const paths = [...(helper ? [] : [script.text]), ...words.slice(2).flatMap((word) => {
     if (word.text.startsWith("-")) {
       const value = word.text.includes("=") ? word.text.slice(word.text.indexOf("=") + 1) : "";
       return /^[./]|\//u.test(value) ? [value] : [];
