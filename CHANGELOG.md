@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+## 1.0.64 - 2026-12-02
+
 - During a start-work run, the helper scripts that LitOpenCode's own skills ask the model to run (the `lit-adhd` board `rewind.mjs`, `lit-team`'s `team.mjs`, `lit-hijack`'s `hijack.mjs` and `lit-plan`'s `scaffold-plan.mjs`) now run from the installed skills folder on OpenCode 1 and OpenCode 2, as long as the run holds an execute grant. Before, the shell guard parked them as tier X, so a run stalled at the first step that needs the board, the team packet, the hijack gate or the plan scaffold. Only those four files at that exact place are covered; a copy anywhere else, another file in the skills folder, or a link in their place still parks or is refused, and every path in the arguments still has to sit inside the grants.
 
 ## 1.0.63 - 2026-12-02
