@@ -968,8 +968,14 @@ import path from "node:path";
 const [command, ...rest] = process.argv.slice(2);
 const flag = (name) => rest[rest.indexOf(name) + 1];
 if (command === "serve") {
+  // OpenCode 2.2.5 protects its server: a run must send the same OPENCODE_PASSWORD the server started with.
+  const password = process.env.OPENCODE_PASSWORD ?? "";
   const server = net.createServer((socket) => {
-    socket.on("data", () => {
+    socket.on("data", (data) => {
+      if (password === "" || String(data) !== password) {
+        socket.end("denied");
+        return;
+      }
       socket.end("ok");
       // the plugin's idle handler: it runs some time after the client has gone
       setTimeout(() => {
@@ -986,8 +992,12 @@ if (command === "serve") {
   process.exit(1);
 } else if (command === "run" && rest.includes("--server")) {
   const url = new URL(flag("--server"));
-  const socket = net.connect(Number(url.port), url.hostname, () => socket.write("go"));
-  socket.on("data", () => process.exit(0));
+  if (!process.env.OPENCODE_PASSWORD) {
+    process.stderr.write("Error: Server at " + url.origin + " requires a password; set OPENCODE_PASSWORD\\n");
+    process.exit(1);
+  }
+  const socket = net.connect(Number(url.port), url.hostname, () => socket.write(process.env.OPENCODE_PASSWORD));
+  socket.on("data", (data) => process.exit(String(data) === "ok" ? 0 : 1));
 }
 `;
 
@@ -1005,7 +1015,10 @@ test("row 3: a kept-open OpenCode 2 server lets the idle handler write after the
     assert.equal(server.problem, undefined);
     assert.notEqual(server.port, 49374, "the maintainer's own service is never used");
     assert.equal(server.url, `http://127.0.0.1:${server.port}`);
-    const turn = await qa.runHost(run, host, host.attachArgs("go", { url: server.url }), ws, 10_000);
+    assert.match(server.password, /^[0-9a-f]{48}$/u, "a fresh password for this server only");
+    const refused = await qa.runHost(run, host, host.attachArgs("go", { url: server.url }), ws, 10_000);
+    assert.equal(refused.code, 1, "without the server's password the run is refused, as OpenCode 2.2.5 does");
+    const turn = await qa.runHost(run, host, host.attachArgs("go", { url: server.url }), ws, 10_000, { env: { OPENCODE_PASSWORD: server.password } });
     assert.equal(turn.code, 0);
     assert.equal(fs.existsSync(stateFile), false, "the client is gone before the idle handler has written anything");
     assert.equal(await qa.waitForIdleRecord(ws, 5000), true);

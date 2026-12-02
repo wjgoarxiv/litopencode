@@ -13,7 +13,7 @@
 // so it is written to a file here); `opencode2 run` prints plain text (tool lines on stderr, the model's words on
 // stdout) and `opencode2 export` only prints the usage text. Each is isolated in HOSTS, hostFacts() and readTurns().
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -823,7 +823,7 @@ export async function reapGroups(run, graceMs = 2000) {
 }
 
 /** One host program, in its own process group; `stdoutFile` sends stdout to a file (a pipe cut the OpenCode 1 export short). */
-export function runHost(run, host, args, cwd, timeoutMs, { stdoutFile } = {}) {
+export function runHost(run, host, args, cwd, timeoutMs, { stdoutFile, env: extraEnv } = {}) {
   const hostEnv = run.prepared?.env;
   if (hostEnv === undefined) throw new Error("a host program may only start with the private host environment");
   return new Promise((resolve) => {
@@ -834,7 +834,7 @@ export function runHost(run, host, args, cwd, timeoutMs, { stdoutFile } = {}) {
     let settled = false;
     const out = stdoutFile === undefined ? undefined : fs.openSync(stdoutFile, "w");
     // Both hosts take their project folder from $PWD, which `spawn({ cwd })` leaves at the caller's folder.
-    const child = spawn(host.command, args, { cwd, env: { ...hostEnv, PWD: cwd }, stdio: ["ignore", out ?? "pipe", "pipe"], detached: true });
+    const child = spawn(host.command, args, { cwd, env: { ...hostEnv, ...extraEnv, PWD: cwd }, stdio: ["ignore", out ?? "pipe", "pipe"], detached: true });
     if (child.pid !== undefined) run.groups.add(child.pid);
     const timer = setTimeout(() => {
       timedOut = true;
@@ -893,9 +893,12 @@ export async function startServer(run, host, ws, { timeoutMs = serverStartMs } =
   const hostEnv = run.prepared?.env;
   if (hostEnv === undefined) throw new Error("a host program may only start with the private host environment");
   const port = await freePort();
+  // OpenCode 2.2.5 asks every client of a served instance for OPENCODE_PASSWORD. This one is made for this run, handed
+  // only to the server and its attached runs, and never written anywhere.
+  const password = randomBytes(24).toString("hex");
   let exited;
   let stderr = "";
-  const child = spawn(host.command, host.serveArgs(port), { cwd: ws, env: { ...hostEnv, PWD: ws }, stdio: ["ignore", "ignore", "pipe"], detached: true });
+  const child = spawn(host.command, host.serveArgs(port), { cwd: ws, env: { ...hostEnv, PWD: ws, OPENCODE_PASSWORD: password }, stdio: ["ignore", "ignore", "pipe"], detached: true });
   if (child.pid !== undefined) run.groups.add(child.pid);
   child.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-4096); });
   child.on("error", (error) => { exited = `cannot start (${error.code ?? error.message})`; });
@@ -903,7 +906,7 @@ export async function startServer(run, host, ws, { timeoutMs = serverStartMs } =
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     if (exited !== undefined) return { problem: `${host.command} serve ${exited}${stderr.trim() === "" ? "" : `: ${stderr.trim().slice(-300)}`}` };
-    if (await canConnect(port)) return { port, url: `http://127.0.0.1:${port}`, child, log: () => stderr };
+    if (await canConnect(port)) return { port, url: `http://127.0.0.1:${port}`, child, password, log: () => stderr };
     await sleep(100);
   }
   return { problem: `${host.command} serve did not accept connections within ${timeoutMs / 1000} s${stderr.trim() === "" ? "" : `: ${stderr.trim().slice(-300)}`}` };
@@ -1028,7 +1031,7 @@ export async function liveScenario(run, opts, hostKey, scenario) {
       if (prepared?.source !== undefined) planSource = prepared.source;
       takeTurns(run, 1);
       const args = server === undefined ? host.runArgs(message, { model: opts.model }) : host.attachArgs(message, { model: opts.model, url: server.url });
-      const turn = await runHost(run, host, args, ws, opts.timeout * 1000);
+      const turn = await runHost(run, host, args, ws, opts.timeout * 1000, { env: server === undefined ? undefined : { OPENCODE_PASSWORD: server.password } });
       save(run, path.join(dir, `turn${index + 1}.stdout`), turn.stdout);
       save(run, path.join(dir, `turn${index + 1}.stderr`), turn.stderr);
       fs.writeFileSync(path.join(dir, `turn${index + 1}.exit.json`), `${JSON.stringify({ code: turn.code ?? null, signal: turn.signal ?? null, timedOut: turn.timedOut })}\n`);
