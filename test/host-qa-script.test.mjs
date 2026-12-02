@@ -950,13 +950,14 @@ test("row 3: on OpenCode 2 only plan-start-park serves and attaches; OpenCode 1 
   for (const scenario of v2.scenarios) {
     if (scenario.id === "plan-start-park") {
       assert.match(scenario.commands.v2, /^opencode2 serve .*--port FREE_PORT/u);
-      assert.match(scenario.commands.v2, /opencode2 run --attach http:\/\/127\.0\.0\.1:FREE_PORT --model xai\/grok-4\.7 /u);
+      // OpenCode 2.2.5 `run --help`: a run reaches a given server with --server <url>; it has no --attach flag.
+      assert.match(scenario.commands.v2, /opencode2 run --server http:\/\/127\.0\.0\.1:FREE_PORT --model xai\/grok-4\.7 /u);
       assert.doesNotMatch(scenario.commands.v2, /--standalone/u, "an attached run is not standalone");
     } else {
       assert.match(scenario.commands.v2, /^opencode2 run --standalone /u, scenario.id);
     }
   }
-  assert.doesNotMatch(JSON.stringify(JSON.parse(dry("--host", "v1").stdout).scenarios), /serve|--attach/u);
+  assert.doesNotMatch(JSON.stringify(JSON.parse(dry("--host", "v1").stdout).scenarios), /serve|--server/u);
   assert.match(JSON.stringify(v2.liveSteps), /keeps it open until the turn-end driver/u);
 });
 
@@ -980,7 +981,11 @@ if (command === "serve") {
   });
   server.listen(Number(flag("--port")), flag("--hostname"));
 } else if (command === "run" && rest.includes("--attach")) {
-  const url = new URL(flag("--attach"));
+  // the real OpenCode 2 refuses the flag: "Unrecognized flag: --attach in command opencode run"
+  process.stderr.write("ERROR\\n  Unrecognized flag: --attach in command opencode run\\n");
+  process.exit(1);
+} else if (command === "run" && rest.includes("--server")) {
+  const url = new URL(flag("--server"));
   const socket = net.connect(Number(url.port), url.hostname, () => socket.write("go"));
   socket.on("data", () => process.exit(0));
 }

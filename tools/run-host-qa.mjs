@@ -41,7 +41,8 @@ export const HOSTS = {
     // A scenario that needs the plugin's idle handler (`keepOpen`) runs against one server this script starts and ends
     // itself: a standalone `run` process ends within milliseconds of the last step, before that handler can write.
     serveArgs: (port) => ["serve", "--hostname", "127.0.0.1", "--port", String(port)],
-    attachArgs: (message, { model, url }) => ["run", "--attach", url, ...(model ? ["--model", model] : []), message],
+    // OpenCode 2 (2.2.5) reaches a given server with `run --server <url>`; it has no --attach flag.
+    attachArgs: (message, { model, url }) => ["run", "--server", url, ...(model ? ["--model", model] : []), message],
     exportArgs: undefined
   }
 };
