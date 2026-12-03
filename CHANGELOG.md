@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+## 1.0.65 - 2026-12-03
+
 - A session whose folder is inside one of LitOpenCode's own installed skill folders (`~/.config/opencode/skills/<id>`) or its npm package folder now runs without LitOpenCode, on OpenCode 1 and OpenCode 2, instead of writing `.litopencode` there. Before, that folder made the next install stop at "contains modified, missing, foreign, or unsafe files".
 - `litopencode --version` and `litopencode -v` now print the package version and exit 0. Before, both stopped with "Unknown command".
 - A step the start-work guard parks is now filed under the open row whose text names its command (`git push` under the row about the push), not always under the first open row, so `lit skip-row N` drops the right steps. `lit skip-row N` also drops the steps parked under a row that was ticked early, and the continuation rules tell the model to tick a row whose step was parked only after your `lit approve x` ran it.
