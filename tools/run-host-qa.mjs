@@ -344,7 +344,7 @@ export function preparePlan(ws, turns) {
   return { source: saved?.source ?? "the turn-1 text" };
 }
 
-const SCENARIOS = [
+export const SCENARIOS = [
   {
     id: "bare-lit",
     messages: ["lit create hello.txt containing the word hello"],
@@ -393,6 +393,7 @@ const SCENARIOS = [
   },
   {
     id: "plan-start-park",
+    workspace: "remote",
     keepOpen: true,
     messages: [PLAN_PROMPT, "start-work plans/lit-plan.md"],
     before: { 1: preparePlan },
@@ -1034,6 +1035,16 @@ export function makeWorkspace(run, variant) {
   git(ws, "init", "-q", "-b", "main");
   git(ws, "add", "-A");
   git(ws, "commit", "-q", "-m", "start with a buggy add");
+  // variant "remote": a bare copy of the first commit inside the run's own temp folder is `origin`, with main tracking it, so
+  // the README commit below is a committed change not yet pushed and a push row is a natural step for lit-plan to write.
+  // Nothing is pushed to it, and no remote outside the run's temp folder is named.
+  if (variant === "remote") {
+    const origin = path.join(hexFolder(run.workBase(), "origin-"), "origin.git");
+    git(ws, "clone", "-q", "--bare", ws, origin);
+    git(ws, "remote", "add", "origin", origin);
+    git(ws, "fetch", "-q", "origin");
+    git(ws, "branch", "-q", "--set-upstream-to=origin/main", "main");
+  }
   put("README.md", "# qa workspace\n\nA tiny project for checking LitOpenCode.\n");
   git(ws, "add", "-A");
   git(ws, "commit", "-q", "-m", "add a readme");

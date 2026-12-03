@@ -1228,6 +1228,29 @@ test("9.144: every temp folder the driver names is lowercase hex after its fixed
   }
 });
 
+test("9.149: the plan-start-park workspace has an origin inside the run's temp folder and a clean committed tree, so a push row is natural; the others have no remote", () => {
+  const work = tmpDir("origin-work");
+  try {
+    const run = qa.createRun({ work });
+    const base = run.workBase();
+    const sh = (cwd, ...args) => spawnSync("git", args, { cwd, encoding: "utf8" });
+    const scenario = qa.SCENARIOS.find((entry) => entry.id === "plan-start-park");
+    assert.equal(scenario.workspace, "remote");
+    const ws = qa.makeWorkspace(run, scenario.workspace);
+    const url = sh(ws, "remote", "get-url", "origin").stdout.trim();
+    assert.ok(url.startsWith(`${base}${path.sep}`), `origin sits inside the run's temp folder: ${url}`);
+    assert.equal(sh(ws, "status", "--porcelain").stdout, "", "the tree is clean");
+    assert.equal(sh(ws, "rev-parse", "--abbrev-ref", "@{u}").stdout.trim(), "origin/main", "main tracks origin");
+    assert.equal(sh(ws, "rev-list", "--count", "origin/main..main").stdout.trim(), "1", "the seed change is committed and not pushed yet");
+    assert.equal(sh(ws, "--git-dir", url, "rev-parse", "--is-bare-repository").stdout.trim(), "true");
+    for (const variant of ["default", "no-test-command"]) {
+      assert.equal(sh(qa.makeWorkspace(run, variant), "remote").stdout.trim(), "", `${variant} has no remote`);
+    }
+  } finally {
+    cleanDirs(work);
+  }
+});
+
 test("9.144: an external_directory rejection naming the workspace in other letter case is reported as that cause", () => {
   const ws = workspaceWith({ [ledger]: lines(activated("bare-lit")) });
   try {
