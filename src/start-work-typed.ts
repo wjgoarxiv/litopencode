@@ -40,7 +40,10 @@ export function typedStartArgument(text: string): string | undefined {
   return planFile.test(argument) ? argument : undefined;
 }
 
-async function singleOpenPlan(projectRoot: string): Promise<string | undefined> {
+/** The sentence that opens a typed start-work: the user's typed command is the approval, so the first open row starts now. */
+export const typedStartApproval = "Typing `/start-work <plan>` is the user's approval of that plan. Start its first open row now; do not ask for approval.";
+
+async function openPlans(projectRoot: string): Promise<string[]> {
   const open: string[] = [];
   for (const directory of planDirectories) {
     let names: string[];
@@ -56,14 +59,15 @@ async function singleOpenPlan(projectRoot: string): Promise<string | undefined> 
       if (openRow.test(await fs.readFile(file, "utf8"))) open.push(path.join(directory, name));
     }
   }
-  return open.length === 1 ? open[0] : undefined;
+  return open;
 }
 
 async function resolvePlan(projectRoot: string, explicit: string | undefined): Promise<string | undefined> {
   if (explicit !== undefined && explicit !== "") return explicit;
   const durable = await resolveLatestDurablePlan(projectRoot).catch(() => undefined);
   if (durable !== undefined) return durable.relativePath;
-  return singleOpenPlan(projectRoot);
+  const open = await openPlans(projectRoot);
+  return open.length === 1 ? open[0] : undefined;
 }
 
 /** The plan's own `Scope roots:` lines, granted at start so the run never pauses for a folder the plan named. */
@@ -113,7 +117,10 @@ export async function startTypedWork(input: {
   try {
     const plan = await resolvePlan(input.projectRoot, input.plan);
     if (plan === undefined) {
-      return { started: false, quiet: true, text: "LitOpenCode: no approved plan was found to start. Name one, for example start-work plans/my-plan.md, or approve a plan with lit-plan first." };
+      const text = "LitOpenCode: no approved plan was found to start. Name one, for example start-work plans/my-plan.md, or approve a plan with lit-plan first.";
+      const open = await openPlans(input.projectRoot);
+      if (open.length < 2) return { started: false, quiet: true, text };
+      return { started: false, text: `${text} These plans have open rows: ${open.join(", ")}. Ask the user which one, or tell them to type /start-work <plan>.` };
     }
     const state = await currentState(lifecycle);
     if (state !== undefined && state.status !== "cancelled" && state.status !== "completed") {
@@ -141,7 +148,7 @@ export async function startTypedWork(input: {
     const autopilot = await createAutopilot(input.projectRoot, input.options).attach(input.sessionID, input.consentDigest);
     return {
       started: true,
-      text: `${receipt(started.state)}\nLitOpenCode: start-work began from ${plan}. It may read, write and run commands under this workspace. A commit outside a run charter, a push, tag, publish, release or version step is the user's to approve: make the shell call and the guard parks it, then go on with the next row.${autopilot === undefined ? "" : `\n${autopilot}`}`
+      text: `${typedStartApproval}\nPlan to work: ${plan}\n${receipt(started.state)}\nLitOpenCode: start-work began from ${plan}. It may read, write and run commands under this workspace. A commit outside a run charter, a push, tag, publish, release or version step is the user's to approve: make the shell call and the guard parks it, then go on with the next row.${autopilot === undefined ? "" : `\n${autopilot}`}`
     };
   } catch (error) {
     if (error instanceof LifecycleConflictError || error instanceof LifecycleSafetyError) {

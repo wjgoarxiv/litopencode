@@ -898,6 +898,7 @@ function isOwnHelperScript(script: string, cwd: string, ctx: ShellContext): bool
 
 function nodeScriptAllowed(words: readonly Word[], cwd: string, ctx: ShellContext): boolean {
   if (words[0]?.text !== "node") return false;
+  if (words.length === 2 && (words[1].text === "-v" || words[1].text === "--version")) return true;
   const script = words[1];
   if (script === undefined || script.text.startsWith("-")) return false;
   const helper = isOwnHelperScript(script.text, cwd, ctx);
@@ -1157,6 +1158,30 @@ function parked(tier: "B" | "X", reason: string, outward: boolean, hold?: string
   return { kind: "park", tier, reason, outward, ...(hold === undefined ? {} : { hold }) };
 }
 
+/** `git ls-remote` with only a listing flag and one plain remote name: no URL, no `ext::`, no `--upload-pack`, no global `-c`. */
+function isLsRemoteStep(segment: Segment): boolean {
+  const words = segment.words;
+  if (segment.pipes.length > 0 || segment.redirects.length > 0 || words[0]?.text !== "git" || words[1]?.text !== "ls-remote") return false;
+  const rest = words.slice(2).map((word) => word.text);
+  const flags = rest.filter((text) => text.startsWith("-"));
+  const names = rest.filter((text) => !text.startsWith("-"));
+  return flags.every((flag) => /^(?:--heads|--tags|--refs|-q|--quiet|--exit-code)$/u.test(flag)) && names.length === 1 && /^[\w.@-]+$/u.test(names[0]);
+}
+
+const lsRemoteReason = "it asks the remote which refs exist and changes nothing; go on with the next step of the row (for example the push, which parks on its own)";
+
+/** One `git ls-remote <name>` among `&&` steps that are readers or plain `echo` labels parks as B; any other step leaves the old verdict. */
+function lsRemoteChain(segments: readonly Segment[], cwd: string, ctx: ShellContext): ShellVerdict | undefined {
+  if (segments.length > 8 || segments.filter(isLsRemoteStep).length !== 1) return undefined;
+  for (const segment of segments) {
+    if (segmentHold(segment) !== undefined || segment.redirects.length > 0) return undefined;
+    if (isLsRemoteStep(segment)) continue;
+    if (segment.words[0]?.text === "echo" && segment.pipes.length === 0) continue;
+    if (segment.words[0]?.text === "cd" || classifySegment(segment, cwd, ctx).kind !== "allow") return undefined;
+  }
+  return parked("B", lsRemoteReason, false);
+}
+
 function outwardText(command: string, ctx: ShellContext): boolean {
   const lexed = lex(command);
   const split = splitSegments(lexed.tokens);
@@ -1193,6 +1218,10 @@ export function classifyShellCommand(command: string, ctx: ShellContext): ShellV
   const { segments, separators } = split;
   const outward = outwardText(command, ctx);
   const onlyAnd = separators.every((separator) => separator === "&&");
+  if (onlyAnd) {
+    const listing = lsRemoteChain(segments, ctx.cwd, ctx);
+    if (listing !== undefined) return listing;
+  }
 
   if (!onlyAnd || segments.length > 4) {
     let cwd = ctx.cwd;

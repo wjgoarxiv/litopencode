@@ -12,7 +12,7 @@ If an approved plan exists only in chat, preserve it only through the explicit /
 
 Minimum-first still applies during execution: reject avoidable custom code when existing code, the standard library, a native platform/framework feature, an installed dependency, or one clear line satisfies the goal.
 
-If no approved plan is visible, emit a single line beginning with BLOCKED: that asks for the approved plan or explicit user confirmation to proceed, then stop.
+If no plan is named above and none is visible, emit a single line beginning with BLOCKED: that asks for the approved plan or explicit user confirmation to proceed, then stop. A plan named above after "Plan to work:" is already approved by the user's typed command; start its first open row and never ask for approval again.
 
 Use maximum safe subagent delegation for independent implementation, test, QA, and review lanes. Each worker DoneClaim must name changed files, exact tests, real-surface evidence, risks, and cleanup receipt; an independent verifier must confirm it before the slice becomes FullyDone.
 
