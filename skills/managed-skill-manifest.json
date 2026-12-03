@@ -88,7 +88,7 @@
         },
         {
           "path": "scripts/rewind.mjs",
-          "sha256": "21c61a3d2cc9ab30f6519365175c31a5202710df22ff4d0b3dee4d8aa1714eeb"
+          "sha256": "d0a5f8288e8f53655ea5823ef1b1ef91104437df2e53154c31b3ad978d9c6faa"
         },
         {
           "path": "scripts/verdict.mjs",
@@ -433,7 +433,7 @@
       "canonicalFiles": [
         {
           "path": "scripts/scaffold-plan.mjs",
-          "sha256": "3c79d897d2e0e7b350d4933e93648e80150fb6eaff05ccfb98e75d2d741994f0"
+          "sha256": "6fd0163c04ac35aed030497489e3a34c147fda65978bf877a6f0c95156d73bd4"
         }
       ]
     },
@@ -745,7 +745,7 @@
       "canonicalFiles": [
         {
           "path": "scripts/team.mjs",
-          "sha256": "be0c1a3393590ee0d44cfa2955b8067537df46839d32f6cbdf3d53cbea0f4248"
+          "sha256": "97af0f01c38c33009199c06b9f167637a3d58ee321b244199ac97032b91c8247"
         }
       ]
     }

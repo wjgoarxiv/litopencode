@@ -14,11 +14,42 @@
 // Resume-safe: an existing draft is never overwritten. Re-running reports the existing path and
 // exits 0, so a replayed step cannot destroy work in progress.
 
+import { existsSync, realpathSync } from "node:fs";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 
 const draftRoot = path.join(".litopencode", "plans");
+
+// A project folder inside a folder LitOpenCode installed (a skill folder under the OpenCode config root, or its
+// npm package folder) must stay clean: the installer stops on a skill folder that holds a file it did not ship.
+// Same rule as `insideInstallFolder` in the plugin's src/state.ts, repeated here because a skill script ships alone.
+function insideInstallFolder(candidate) {
+  const places = (target) => {
+    const resolved = path.resolve(target);
+    try {
+      return [resolved, realpathSync(resolved)];
+    } catch {
+      return [resolved];
+    }
+  };
+  const configHome = process.env.XDG_CONFIG_HOME;
+  const home = process.env.HOME;
+  const configRoot = configHome ? path.join(configHome, "opencode") : path.join(home ? home : os.homedir(), ".config", "opencode");
+  for (const location of places(candidate)) {
+    const segments = location.split(path.sep);
+    for (let index = 0; index + 2 < segments.length; index += 1) {
+      if (segments[index] === "node_modules" && segments[index + 1] === "@litfamily" && segments[index + 2] === "litopencode") return true;
+    }
+    for (const base of places(configRoot)) {
+      const relative = path.relative(path.join(base, "skills"), location);
+      if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) continue;
+      if (existsSync(path.join(base, "skills", relative.split(path.sep)[0], "SKILL.md"))) return true;
+    }
+  }
+  return false;
+}
 const artifactRoot = "plans";
 
 // Only column-zero rows in the two exact handoff sections are active grammar. Fenced, nested, and
@@ -228,6 +259,10 @@ async function runCheck(file) {
 async function runScaffold(rawSlug, options) {
   const slug = slugify(rawSlug);
   if (slug === "") return usage("slug must contain at least one alphanumeric character");
+  if (insideInstallFolder(process.cwd())) {
+    console.error(`scaffold-plan: refusing to write a draft in ${process.cwd()}: it is inside LitOpenCode's own install folder; run it from your project folder`);
+    return 2;
+  }
 
   const draftFile = path.join(draftRoot, `${slug}.md`);
   const existing = await fs.readFile(draftFile, "utf8").catch(() => undefined);

@@ -5,9 +5,9 @@
 // that `go` follows (only with --write-next) and the look cursor the verdict card compares against (only
 // with --write-cursor). Zero dependencies: Node built-ins, git on PATH.
 import { execFileSync } from "node:child_process";
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { CURSOR_SCHEMA, nextCursor, renderVerdict } from "./verdict.mjs";
 
@@ -748,8 +748,42 @@ export function recommend({ groups, sessionID, herdr = [] }) {
   return { kind: "none", sessionID, text: "No earlier session or open plan here: say what to start.", say: {} };
 }
 
+// A project folder inside a folder LitOpenCode installed (a skill folder under the OpenCode config root, or its
+// npm package folder) must stay clean: the installer stops on a skill folder that holds a file it did not ship.
+// Same rule as `insideInstallFolder` in the plugin's src/state.ts, repeated here because a skill script ships alone.
+function insideInstallFolder(candidate) {
+  const places = (target) => {
+    const resolved = resolve(target);
+    try {
+      return [resolved, realpathSync(resolved)];
+    } catch {
+      return [resolved];
+    }
+  };
+  const configHome = process.env.XDG_CONFIG_HOME;
+  const home = process.env.HOME;
+  const configRoot = configHome ? join(configHome, "opencode") : join(home ? home : homedir(), ".config", "opencode");
+  for (const location of places(candidate)) {
+    const segments = location.split(sep);
+    for (let index = 0; index + 2 < segments.length; index += 1) {
+      if (segments[index] === "node_modules" && segments[index + 1] === "@litfamily" && segments[index + 2] === "litopencode") return true;
+    }
+    for (const base of places(configRoot)) {
+      const inside = relative(join(base, "skills"), location);
+      if (inside === "" || inside.startsWith("..") || isAbsolute(inside)) continue;
+      if (existsSync(join(base, "skills", inside.split(sep)[0], "SKILL.md"))) return true;
+    }
+  }
+  return false;
+}
+
+function assertOutsideInstallFolder(root) {
+  if (insideInstallFolder(root)) throw new Error(`refusing to write adhd state in ${resolve(root)}: it is inside LitOpenCode's own install folder; run it from your project folder`);
+}
+
 export function writeNext(root, record) {
   if (!SAFE_SESSION.test(record.sessionID)) return false;
+  assertOutsideInstallFolder(root);
   const dir = join(root, ".litopencode", "adhd");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `next-${record.sessionID}.json`);
@@ -1230,6 +1264,7 @@ export function readCursor(root) {
 }
 
 export function writeCursor(root, cursor) {
+  assertOutsideInstallFolder(root);
   const file = cursorFile(root);
   mkdirSync(join(root, ".litopencode", "adhd"), { recursive: true });
   try {

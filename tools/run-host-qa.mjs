@@ -519,6 +519,28 @@ export function hostStartFailure(turn, touched = false) {
   return SERVICE_PORT_TAKEN.test(turn.stderr) ? SERVICE_PORT_WHY : undefined;
 }
 
+/**
+ * When the host's own `external_directory` rejection names the workspace, or a path inside it, spelled in other letter case, why
+ * that happened; else undefined. The host compares paths as text, so a model's mis-cased copy of the folder name counts as outside
+ * the project and a non-interactive `run` auto-rejects the question (backlog 9.144).
+ */
+export function caseOnlyPathCause(text, workspace) {
+  if (workspace === undefined) return undefined;
+  const spellings = [...new Set([workspace, realOrSelf(workspace)])];
+  for (const match of String(text).matchAll(/external_directory \(([^)\n]+)\)/gu)) {
+    const named = match[1].replace(/\/?\*+$/u, "");
+    for (const spelling of spellings) {
+      const lower = spelling.toLowerCase();
+      const folded = named.toLowerCase();
+      const inside = folded === lower || folded.startsWith(`${lower}/`);
+      if (inside && named.slice(0, spelling.length) !== spelling && !spellings.some((own) => named === own || named.startsWith(`${own}/`))) {
+        return `the host named ${named.slice(0, spelling.length)}, the workspace ${spelling} in different letter case; it compares paths as text, so the model's mis-cased copy of the folder name counted as outside the project and the question was auto-rejected`;
+      }
+    }
+  }
+  return undefined;
+}
+
 export function blockerOf(text) {
   for (const [pattern, action] of BLOCKER_PATTERNS) if (pattern.test(text)) return action;
   return undefined;
@@ -541,9 +563,9 @@ function hostKeys(host) {
 }
 
 const LIVE_STEPS = [
-  "check that --work and --out are outside your real home and --work is inside the system temp folder, make a private HOME, XDG folders and plugin config under the work folder, copy this checkout's packed payload there as the only plugin (npm pack --dry-run lists it; run npm run build first), install that copy's managed skills and slash command files into the private config the way `litopencode install` does (with --model on a run that includes OpenCode 1, the private opencode.json also pins every LitOpenCode agent to --model, because `run --model` does not override a routed agent's own model such as lit-implement's), and link the signed-in provider's auth.json; no sign-in ends every scenario as NOT-RUN blocked",
+  "check that --work and --out are outside your real home and --work is inside the system temp folder, make a private HOME, XDG folders and plugin config under the work folder, copy this checkout's packed payload there as the only plugin (npm pack --dry-run lists it; run npm run build first), install that copy's managed skills and slash command files into the private config the way `litopencode install` does (with --model on a run that includes OpenCode 1, the private opencode.json also pins every LitOpenCode agent to --model, because `run --model` does not override a routed agent's own model such as lit-implement's; on a run with both hosts the OpenCode 2 agents are pinned too, since both hosts share that one config), and link the signed-in provider's auth.json; no sign-in ends every scenario as NOT-RUN blocked",
   "make a temporary git workspace under --work (calc.js with a bug, calc.test.js, results.csv, package.json with a test script, check.mjs, README.md; two commits, no remote)",
-  "run each scenario's turns one after another in that workspace, one `run` per turn, stdin closed, --timeout seconds per turn; every turn runs even if an earlier one ended badly, except plan-start-park, whose turn 2 runs on the plan lit-plan wrote in turn 1 (on OpenCode 1 as the slash command, `opencode run --command start-work <plan>`, because a typed `start-work` is answered BLOCKED by design; on OpenCode 2 as the typed prompt;the plan file it saved itself under .litopencode/plans or plans, else its turn text; copied to plans/lit-plan.md) and is not run, with a FAIL, when turn 1 left no plan; after a verdict that blames the provider (sign-in, quota, permission, a failed model call) the later scenarios of that host are NOT-RUN blocked, never copied from it; --budget counts model turns and a scenario that would pass it is NOT-RUN budget",
+  "run each scenario's turns one after another in that workspace, one `run` per turn, stdin closed, --timeout seconds per turn; every turn runs even if an earlier one ended badly, except plan-start-park, whose turn 2 runs on the plan lit-plan wrote in turn 1 (on OpenCode 1 as the slash command, `opencode run --command start-work <plan>`, because a typed `start-work` is answered BLOCKED by design; on OpenCode 2 as the typed prompt; the plan file it saved itself under .litopencode/plans or plans, else its turn text; copied to plans/lit-plan.md) and is not run, with a FAIL, when turn 1 left no plan; after a verdict that blames the provider (sign-in, quota, permission, a failed model call) the later scenarios of that host are NOT-RUN blocked, never copied from it; --budget counts model turns and a scenario that would pass it is NOT-RUN budget",
   "plan-start-park only: poll the live workspace for up to 30 s for the inbox the turn-end driver draws after the one-shot run ended; on OpenCode 2 the scenario instead runs both turns against one `opencode2 serve` this script starts in the workspace on a free port (never the port of your own background service), keeps it open until the turn-end driver's record (budget.stateKey, then the inbox) appears or 30 s pass, judges from the saved state file, and ends the server itself",
   "OpenCode 1 only: `opencode export <session>` for every session id found (run events, ledger, workflow-stack file names), written to a file, not a pipe",
   "snapshot the workspace: hello.txt, the plan, and the exit status of `node calc.test.js` (the model has rewritten calc.js; the test is killed after 30 s and a timeout counts as exit 124)",
@@ -743,7 +765,10 @@ export async function prepareHostWithSkills(base, source, options = {}) {
   return prepared;
 }
 
-/** The model the private opencode.json pins every LitOpenCode agent to: `--model`, for a run that includes OpenCode 1 (OpenCode 2 keeps its own agent route). */
+/**
+ * The model the private opencode.json pins every LitOpenCode agent to: `--model`, for any run but `--host v2` alone. The default
+ * host "both" shares the one private opencode.json, so OpenCode 2 is pinned too; only a v2-only run keeps its own agent route.
+ */
 export const agentModelFor = (opts) => (opts.host === "v2" ? undefined : opts.model);
 
 /** Takes `count` model turns from the budget; false (and nothing taken) when fewer are left. */
@@ -779,7 +804,23 @@ export async function runScenarios(selected, hostList, execute, onSkip = () => u
 
 // ---------- process handling ----------
 
-function createRun(opts) {
+/**
+ * A new folder under `parent` named `prefix` plus eight lowercase hex digits. mkdtemp names carry mixed-case letters, and in plan
+ * 2D the model copied one as `bZmiuJ` -> `BzmiuJ`: the host compares paths as text, so that counted as outside the project.
+ */
+function hexFolder(parent, prefix) {
+  for (;;) {
+    const folder = path.join(parent, `${prefix}${randomBytes(4).toString("hex")}`);
+    try {
+      fs.mkdirSync(folder);
+      return folder;
+    } catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+    }
+  }
+}
+
+export function createRun(opts) {
   const run = {
     pid: process.pid,
     sockets: new Set(),
@@ -795,7 +836,7 @@ function createRun(opts) {
     if (run.base === undefined) {
       const parent = checkWorkFolder(opts.work);
       fs.mkdirSync(parent, { recursive: true });
-      run.base = fs.realpathSync(fs.mkdtempSync(path.join(parent, `${PRODUCT}-qa-`)));
+      run.base = fs.realpathSync(hexFolder(parent, `${PRODUCT}-qa-`));
       run.dirs.push(run.base);
     }
     return run.base;
@@ -979,8 +1020,8 @@ function git(ws, ...args) {
 }
 
 /** `variant` "no-test-command" leaves package.json without a test script, so the goal question is the model's to ask (D-OC5). */
-function makeWorkspace(run, variant) {
-  const ws = fs.mkdtempSync(path.join(run.workBase(), "ws-"));
+export function makeWorkspace(run, variant) {
+  const ws = hexFolder(run.workBase(), "ws-");
   const put = (name, text) => {
     fs.mkdirSync(path.dirname(path.join(ws, name)), { recursive: true });
     fs.writeFileSync(path.join(ws, name), text);
@@ -1206,9 +1247,11 @@ export function judge(scenario, input) {
   if ((input.exportProblems ?? []).length > 0) return blocked(`${input.exportProblems.join("; ")}; judged without it: ${outcome.verdict} ${outcome.reason}`);
   const modelError = modelErrorOf(events, input.records);
   const stderrAction = outcome.verdict === "PASS" ? blockerOf(stderr) : undefined;
+  const caseCause = caseOnlyPathCause(hostText, input.workspace);
+  const withCause = (action) => (caseCause === undefined ? action : `${action}. Cause: ${caseCause}`);
   if (modelError !== undefined || stderrAction !== undefined) {
     const action = (modelError === undefined ? undefined : blockerOf(modelError)) ?? stderrAction ?? `the model call failed (${modelError}); fix that provider error, then rerun`;
-    return { ...blocked(outcome.verdict === "PASS" ? `${action}. Hooks fired (route recorded), model turn failed; route proof: ${outcome.reason}` : action), provider: true };
+    return { ...blocked(outcome.verdict === "PASS" ? `${withCause(action)}. Hooks fired (route recorded), model turn failed; route proof: ${outcome.reason}` : withCause(action)), provider: true };
   }
   if (outcome.verdict === "PASS") {
     const cut = cutTurn(input, perTurn);
@@ -1217,7 +1260,7 @@ export function judge(scenario, input) {
     if (unseen !== undefined) return blocked(`the host never echoed the prompt "${unseen.slice(0, 40)}" (not in the session export, no agent line, no plugin record), so the run may not have submitted it; route proof: ${outcome.reason}`);
   }
   const action = outcome.verdict === "FAIL" ? blockerOf(hostText) : undefined;
-  return action === undefined ? outcome : { ...blocked(action), provider: true };
+  return action === undefined ? outcome : { ...blocked(withCause(action)), provider: true };
 }
 
 /** Applies the current judging to the artifacts a `--live` run saved; starts no host. */

@@ -1210,3 +1210,58 @@ test("9.140: a host that cannot be signed in is reported as before and installs 
     cleanDirs(base, fakeHome);
   }
 });
+
+test("9.144: every temp folder the driver names is lowercase hex after its fixed prefix, so the model has no mixed-case name to copy wrong", () => {
+  const work = tmpDir("hex-work");
+  try {
+    const run = qa.createRun({ work });
+    const base = run.workBase();
+    assert.match(path.basename(base), /^litopencode-qa-[0-9a-f]{8}$/u);
+    const ws = qa.makeWorkspace(run, "default");
+    assert.match(path.basename(ws), /^ws-[0-9a-f]{8}$/u);
+    assert.equal(path.dirname(ws), base);
+    const other = qa.makeWorkspace(run, "no-test-command");
+    assert.notEqual(other, ws, "a second workspace never reuses a name");
+    assert.match(path.basename(other), /^ws-[0-9a-f]{8}$/u);
+  } finally {
+    cleanDirs(work);
+  }
+});
+
+test("9.144: an external_directory rejection naming the workspace in other letter case is reported as that cause", () => {
+  const ws = workspaceWith({ [ledger]: lines(activated("bare-lit")) });
+  try {
+    const swapped = path.join(path.dirname(ws), path.basename(ws).toUpperCase());
+    assert.notEqual(swapped, ws);
+    const scenario = { evaluate: (ctx) => qa.evaluateScenario("bare-lit", ctx) };
+    const run = (stderr) => qa.judge(scenario, { host: "v1", state: qa.readState(ws), records: [], turns: [turn(stop, stderr)], outcome: { hello: "hello\n" }, workspace: ws });
+    const rejected = (folder, suffix) => `permission requested: external_directory (${folder}${suffix}); auto-rejecting\n`;
+    const mangled = run(rejected(swapped, "/plans/*"));
+    assert.equal(mangled.verdict, "BLOCKED");
+    assert.equal(mangled.provider, true);
+    assert.match(mangled.reason, /the host asked for a permission/u, "the old blocker line stays");
+    assert.match(mangled.reason, /different letter case/u);
+    assert.ok(mangled.reason.includes(swapped) && mangled.reason.includes(ws), "both spellings are named");
+    assert.match(run(rejected(swapped, "/*")).reason, /different letter case/u, "the bare workspace form too");
+    assert.doesNotMatch(run(rejected(ws, "/plans/*")).reason, /letter case/u, "the exact workspace is not a case problem");
+    assert.doesNotMatch(run(rejected(path.join(path.dirname(ws), "elsewhere"), "/*")).reason, /letter case/u, "another folder is not a case problem");
+    assert.doesNotMatch(run(rejected(`${swapped}x`, "/*")).reason, /letter case/u, "a longer name is another folder, not the workspace");
+  } finally {
+    fs.rmSync(ws, { recursive: true, force: true });
+  }
+});
+
+test("9.145 (c): --model with the default --host both pins the OpenCode 2 agents too, because both hosts share one private config, and the dry text says so", () => {
+  assert.equal(qa.agentModelFor({ host: "both", model: "m/x" }), "m/x");
+  const both = JSON.parse(dry("--model", "m/x").stdout).liveSteps.join("\n");
+  assert.match(both, /on a run with both hosts the OpenCode 2 agents are pinned too/u);
+  const source = fs.readFileSync(script, "utf8");
+  assert.match(source, /host "both" shares the one private opencode\.json, so OpenCode 2 is pinned too/u, "the comment above agentModelFor says what the code does");
+});
+
+test("9.145 (c): the --dry live steps have a space after every semicolon", () => {
+  for (const args of [[], ["--host", "v1"], ["--host", "v2"]]) {
+    const steps = JSON.parse(dry(...args).stdout).liveSteps.join("\n");
+    assert.doesNotMatch(steps, /;\S/u, args.join(" "));
+  }
+});

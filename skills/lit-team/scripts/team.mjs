@@ -10,6 +10,7 @@
 //   node team.mjs archive <slug>
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -38,6 +39,39 @@ export function pickDistribution({ slices, sameFiles = false, similar = false, w
   return { distribution: "subagents", line: `Team: ${slices} subagents through the task tool, one brief each${fallback}; I check and merge them.` };
 }
 
+// A project folder inside a folder LitOpenCode installed (a skill folder under the OpenCode config root, or its
+// npm package folder) must stay clean: the installer stops on a skill folder that holds a file it did not ship.
+// Same rule as `insideInstallFolder` in the plugin's src/state.ts, repeated here because a skill script ships alone.
+function insideInstallFolder(candidate) {
+  const places = (target) => {
+    const resolved = path.resolve(target);
+    try {
+      return [resolved, fs.realpathSync(resolved)];
+    } catch {
+      return [resolved];
+    }
+  };
+  const configHome = process.env.XDG_CONFIG_HOME;
+  const home = process.env.HOME;
+  const configRoot = configHome ? path.join(configHome, "opencode") : path.join(home ? home : os.homedir(), ".config", "opencode");
+  for (const location of places(candidate)) {
+    const segments = location.split(path.sep);
+    for (let index = 0; index + 2 < segments.length; index += 1) {
+      if (segments[index] === "node_modules" && segments[index + 1] === "@litfamily" && segments[index + 2] === "litopencode") return true;
+    }
+    for (const base of places(configRoot)) {
+      const relative = path.relative(path.join(base, "skills"), location);
+      if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) continue;
+      if (fs.existsSync(path.join(base, "skills", relative.split(path.sep)[0], "SKILL.md"))) return true;
+    }
+  }
+  return false;
+}
+
+function assertOutsideInstallFolder(root) {
+  if (insideInstallFolder(root)) throw new Error(`refusing to write team state in ${path.resolve(root)}: it is inside LitOpenCode's own install folder; run it from your project folder`);
+}
+
 function teamDir(root, slug) {
   if (!safeName.test(slug)) throw new Error("slug must be lowercase letters, digits and dashes");
   return path.join(root, ".litopencode", "team", slug);
@@ -58,6 +92,7 @@ function writePacket(dir, packet) {
 export function initTeam(root, slug, { goal, distribution, now = Date.now() }) {
   if (typeof goal !== "string" || goal.trim() === "") throw new Error("--goal is required");
   if (!DISTRIBUTIONS.includes(distribution)) throw new Error(`--distribution must be one of ${DISTRIBUTIONS.join(", ")}`);
+  assertOutsideInstallFolder(root);
   const dir = teamDir(root, slug);
   if (fs.existsSync(path.join(dir, "packet.json"))) throw new Error(`team ${slug} already exists; pick another slug or archive it`);
   fs.mkdirSync(path.join(dir, "members"), { recursive: true });
@@ -72,6 +107,7 @@ export function addMember(root, slug, name, { task, deliverable, scope, verify, 
   for (const [key, value] of Object.entries({ task, deliverable, scope, verify })) {
     if (typeof value !== "string" || value.trim() === "") throw new Error(`--${key} is required`);
   }
+  assertOutsideInstallFolder(root);
   const dir = teamDir(root, slug);
   const packet = readPacket(dir);
   if (packet.members.some((member) => member.name === name)) throw new Error(`member ${name} already exists`);
@@ -126,6 +162,7 @@ export function teamStatus(root, slug, { stallMin = DEFAULT_STALL_MIN, now = Dat
 }
 
 export function archiveTeam(root, slug, { now = Date.now() } = {}) {
+  assertOutsideInstallFolder(root);
   const dir = teamDir(root, slug);
   const status = teamStatus(root, slug, { now });
   const receipt = { schema: "litopencode.team-receipt/v1", slug, archivedAt: new Date(now).toISOString(), members: status.members };

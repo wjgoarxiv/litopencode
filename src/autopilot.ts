@@ -670,7 +670,10 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       }
       const afterFence = state;
       const plan = await readPlan(run);
-      if (plan === undefined) return { kind: "silent", reason: "the plan file cannot be read" };
+      if (plan === undefined) {
+        if (fenceQueued) await saveState(afterFence);
+        return { kind: "silent", reason: "the plan file cannot be read" };
+      }
       const { facts } = plan;
       const lanes = input.lanes ?? [];
       const now = input.now ?? Date.now();
@@ -730,6 +733,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
                   trustedUser: true
                 });
               } catch {
+                if (fenceQueued) await saveState(afterFence);
                 return { kind: "silent", reason: "the lifecycle refused completion" };
               }
               const reason = command === undefined ? "it has no Done-when check" : `${codeSpan(command)} passed`;

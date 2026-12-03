@@ -191,6 +191,58 @@ test("9.141: OpenCode 2 asks for the inbox after a fence (its continuation runs 
   }
 });
 
+async function waitForFile(file, ms = 10_000) {
+  const until = Date.now() + ms;
+  while (!fs.existsSync(file)) {
+    if (Date.now() > until) throw new Error(`${file} never appeared`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
+test("9.145 (d): a fenced turn end whose plan cannot be read still marks the fence as seen, so the next turn end is not silenced by it", async () => {
+  const run = await start();
+  try {
+    await fenceContinued(run);
+    const plan = fs.readFileSync(path.join(run.root, "PLAN.md"), "utf8");
+    fs.rmSync(path.join(run.root, "PLAN.md"));
+    const unreadable = await run.end({ continuationMayHaveRun: true });
+    assert.equal(unreadable.kind, "silent");
+    assert.match(unreadable.reason, /plan file cannot be read/u);
+    assert.equal(run.state().fenceSeen, "fence-1", "the fence is marked as seen on the early return too");
+    fs.writeFileSync(path.join(run.root, "PLAN.md"), plan);
+    const next = await run.end({ continuationMayHaveRun: true });
+    assert.equal(next.kind, "continue", "the continuation of this stop is not lost to a fence that was already accounted for");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("9.145 (d): a fenced turn end whose completion the lifecycle refuses still marks the fence as seen", async () => {
+  const scripts = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-autopilot-gate-")));
+  const started = path.join(scripts, "started");
+  const go = path.join(scripts, "go");
+  const node = path.join(scripts, "node-gate.sh");
+  // The Done-when check waits here, so the lifecycle can change under the driver between its read and its completion.
+  fs.writeFileSync(node, `#!/bin/sh\ntouch '${started}'\nwhile [ ! -f '${go}' ]; do sleep 0.02; done\nexit 0\n`, { mode: 0o755 });
+  const run = await start({ plan: { rows: ["- [x] 1. first row", "- [x] 2. second row"] }, autopilot: { nodeBinary: node } });
+  try {
+    await fenceContinued(run);
+    const pending = run.end({ continuationMayHaveRun: true });
+    await waitForFile(started);
+    const live = await run.lifecycle.read();
+    const parked = await run.lifecycle.pause({ schemaVersion: 3, requestId: "pause-1", workId: live.workId, sessionID, expectedRevision: live.revision, boundary: { action: "write", root: scripts } });
+    assert.equal(parked.outcome, "applied", "a folder outside the run's grants is parked, which moves the revision");
+    fs.writeFileSync(go, "");
+    const refused = await pending;
+    assert.equal(refused.kind, "silent");
+    assert.match(refused.reason, /lifecycle refused completion/u);
+    assert.equal(run.state().fenceSeen, "fence-1", "the fence is marked as seen on the early return too");
+  } finally {
+    run.cleanup();
+    fs.rmSync(scripts, { recursive: true, force: true });
+  }
+});
+
 test("S-A1-04: a failing check keeps the run open with one block naming the check and its exit status", async () => {
   const run = await start({ checkSource: "process.exit(3);\n" });
   try {
