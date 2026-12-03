@@ -1121,6 +1121,84 @@ test("9.140: the private config installs the managed skills the way `litopencode
   }
 });
 
+// ---------- plan 2D row 8: OpenCode 1 turn 2 runs the real /start-work command ----------
+
+test("row 8: on OpenCode 1 turn 2 of plan-start-park is the /start-work command (`run --command`), not a typed prompt that is answered BLOCKED", () => {
+  const v1 = JSON.parse(dry("--host", "v1", "--model", "openai/gpt-6-luna").stdout).scenarios.find((scenario) => scenario.id === "plan-start-park");
+  const [first, second] = v1.commands.v1.split("  THEN  ");
+  assert.match(first, /^opencode run --agent lit-loop --format json --model openai\/gpt-6-luna "lit plan:/u);
+  assert.match(second, /^opencode run --format json --model openai\/gpt-6-luna --command start-work plans\/lit-plan\.md$/u);
+  assert.doesNotMatch(second, /--agent/u, "the command names its own agent (lit-implement)");
+  const v2 = JSON.parse(dry("--host", "v2", "--model", "xai/grok-4.7").stdout).scenarios.find((scenario) => scenario.id === "plan-start-park");
+  assert.doesNotMatch(v2.commands.v2, /--command/u, "OpenCode 2 keeps the typed prompt, which it parks correctly");
+  for (const scenario of JSON.parse(dry("--host", "v1").stdout).scenarios.filter((entry) => entry.id !== "plan-start-park")) assert.doesNotMatch(scenario.command, /--command/u, scenario.id);
+  assert.match(JSON.parse(dry("--host", "v1").stdout).liveSteps.join("\n"), /on OpenCode 1 as the slash command, `opencode run --command start-work <plan>`/u);
+});
+
+test("row 8: the command route is judged by the host's own mark of the command, and the prompt is seen when that mark is in the session record", () => {
+  const files = { [ledger]: lines(activated("lit-plan")), [autopilot]: attached };
+  const messages = ["lit plan: x", "start-work plans/lit-plan.md"];
+  const routes = { v1: { 1: "start-work" } };
+  const scenario = (extra) => ({ evaluate: (ctx) => qa.evaluateScenario("plan-start-park", ctx), messages, ...extra });
+  const ws = workspaceWith(files);
+  try {
+    const run = (records, extra) => qa.judge(scenario(extra), { host: "v1", state: qa.readState(ws), records, turns: [turn(stop), turn(stop)], outcome: { plan: planWith(" ") }, workspace: ws, polled: true });
+    const echoed = [{ type: "text", text: "lit plan: x" }];
+    const marked = [...echoed, { litopencode: { command: "start-work", banner: "b", mode: "start-work" } }];
+    assert.equal(run(marked, { commandTurns: routes }).verdict, "PASS");
+    assert.equal(run(echoed, { commandTurns: routes }).verdict, "BLOCKED", "no mark of the command and no echo of its argument: not proven submitted");
+    assert.equal(run([...echoed, { type: "text", text: "plans/lit-plan.md" }], { commandTurns: routes }).verdict, "PASS", "the argument echoed in the record also proves it");
+  } finally {
+    fs.rmSync(ws, { recursive: true, force: true });
+  }
+});
+
+test("row 8: the private config carries the command files the way `litopencode install` writes them, so `--command start-work` resolves and runs lit-implement", async () => {
+  const base = tmpDir("cmd-base");
+  const fakeHome = tmpDir("cmd-home");
+  try {
+    const realData = path.join(fakeHome, ".local", "share", "opencode");
+    fs.mkdirSync(realData, { recursive: true });
+    fs.writeFileSync(path.join(realData, "auth.json"), "{}\n");
+    const prepared = await qa.prepareHostWithSkills(base, root, { parentEnv: { HOME: fakeHome, PATH: process.env.PATH } });
+    const file = path.join(prepared.env.XDG_CONFIG_HOME, "opencode", "command", "start-work.md");
+    assert.ok(file.startsWith(base + path.sep));
+    assert.match(fs.readFileSync(file, "utf8"), /^---\ndescription: .*\nagent: lit-implement\n/u);
+    assert.equal(fs.existsSync(path.join(fakeHome, ".config")), false, "nothing was written into the real home");
+  } finally {
+    cleanDirs(base, fakeHome);
+  }
+});
+
+test("row 8: with --model the private opencode.json pins every LitOpenCode agent to that model, so a routed agent (lit-implement) never runs on its packaged default", async () => {
+  const base = tmpDir("pin-base");
+  const fakeHome = tmpDir("pin-home");
+  const other = tmpDir("pin-other");
+  try {
+    const realData = path.join(fakeHome, ".local", "share", "opencode");
+    fs.mkdirSync(realData, { recursive: true });
+    fs.writeFileSync(path.join(realData, "auth.json"), "{}\n");
+    const pinned = await qa.prepareHostWithSkills(base, root, { parentEnv: { HOME: fakeHome, PATH: process.env.PATH }, agentModel: "openai/gpt-6-luna" });
+    const config = JSON.parse(fs.readFileSync(path.join(pinned.env.XDG_CONFIG_HOME, "opencode", "opencode.json"), "utf8"));
+    assert.deepEqual(config.plugin, [pinned.pluginDir], "the private copy is still the only plugin");
+    const { litOpenCodeDefaultAgents } = await import(pathToFileURL(path.join(root, "dist", "agents", "defaults.js")).href);
+    const { litOpenCodeSpecialistAgents } = await import(pathToFileURL(path.join(root, "dist", "agents", "specialists.js")).href);
+    const ids = [...litOpenCodeDefaultAgents, ...litOpenCodeSpecialistAgents].map((agent) => agent.id);
+    assert.ok(ids.includes("lit-implement") && ids.includes("lit-loop") && ids.includes("lit-plan"));
+    assert.deepEqual(Object.keys(config.agent).sort(), [...ids].sort());
+    for (const id of ids) assert.deepEqual(config.agent[id], { model: "openai/gpt-6-luna" }, id);
+    const plain = await qa.prepareHostWithSkills(other, root, { parentEnv: { HOME: fakeHome, PATH: process.env.PATH } });
+    assert.equal(JSON.parse(fs.readFileSync(path.join(plain.env.XDG_CONFIG_HOME, "opencode", "opencode.json"), "utf8")).agent, undefined, "no --model, no pin");
+    assert.equal(qa.agentModelFor({ host: "v1", model: "m/x" }), "m/x");
+    assert.equal(qa.agentModelFor({ host: "both", model: "m/x" }), "m/x");
+    assert.equal(qa.agentModelFor({ host: "v2", model: "m/x" }), undefined, "OpenCode 2 keeps its own agent route");
+    assert.equal(qa.agentModelFor({ host: "v1" }), undefined);
+    assert.match(JSON.stringify(JSON.parse(dry("--host", "v1", "--model", "openai/gpt-6-luna").stdout).liveSteps), /pins every LitOpenCode agent to --model/u);
+  } finally {
+    cleanDirs(base, fakeHome, other);
+  }
+});
+
 test("9.140: a host that cannot be signed in is reported as before and installs no skills", async () => {
   const base = tmpDir("skills-nosignin");
   const fakeHome = tmpDir("skills-nosignin-home");

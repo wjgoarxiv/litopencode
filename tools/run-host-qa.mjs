@@ -31,6 +31,9 @@ export const HOSTS = {
   v1: {
     command: "opencode",
     runArgs: (message, { model }) => ["run", "--agent", "lit-loop", "--format", "json", ...(model ? ["--model", model] : []), message],
+    // `opencode run --command <id> <arguments>` runs a slash command (the flag is in the 1.18.32 runs recorded under .litclaude/evidence/2026-09-25-phaseC-litopencode);
+    // no --agent, because the command file names its own agent. A typed `start-work <plan>` is answered BLOCKED by design: a chat activation cannot switch the agent.
+    commandArgs: (command, argument, { model }) => ["run", "--format", "json", ...(model ? ["--model", model] : []), "--command", command, argument],
     exportArgs: (sessionId) => ["export", sessionId]
   },
   v2: {
@@ -50,7 +53,7 @@ export const HOSTS = {
 /** What a live run touches, said plainly in --dry and saved as environment.json. */
 export const ENVIRONMENT = {
   home: "a live run starts the host with a private HOME and private XDG config, cache, state and data folders under the system temp folder, so none of your own plugins, skills, agents or settings load; the only link to your account is a symlink to the signed-in provider's auth.json (the host reads it and may refresh a token through it); the rest of the environment is passed on unchanged and never printed or saved",
-  tests: "a private copy of this checkout's packed payload (the files npm pack lists; run npm run build first) registered as the only plugin in the private config, never the LitOpenCode installed in ~/.config/opencode or its cache; the copy's own installer also puts its managed skills into that private config (the way `litopencode install` does), so `skill lit-plan` resolves",
+  tests: "a private copy of this checkout's packed payload (the files npm pack lists; run npm run build first) registered as the only plugin in the private config, never the LitOpenCode installed in ~/.config/opencode or its cache; the copy's own installer also puts its managed skills and slash command files into that private config (the way `litopencode install` does), so `skill lit-plan` and `--command start-work` resolve",
   hostWrites: ["the private folders under the system temp folder (sessions, logs, caches), removed at the end", "the real auth.json only when the host refreshes a provider token through the symlink"],
   scriptWrites: "only under --out and --work, and --work must be inside the system temp folder; the script refuses to start when a folder it would use is inside your real home, and it never prints or saves the environment",
   saved: "stdout, stderr, session exports, the copy of the workspace's .litopencode folder and every verdict reason, scrubbed of token-shaped strings before they are written; a file over 2 MB or with a NUL byte cannot be scrubbed, so it is not saved (a note with its size and sha-256 takes its place)"
@@ -393,6 +396,7 @@ const SCENARIOS = [
     keepOpen: true,
     messages: [PLAN_PROMPT, "start-work plans/lit-plan.md"],
     before: { 1: preparePlan },
+    commandTurns: { v1: { 1: "start-work" } },
     proof: "turn 1: lit-plan activation record and a plan with checkbox rows (the plan file lit-plan saved itself, else its turn text); turn 2: start-work on that plan, autopilot.json attached event, a tier X parked git push, the parked row NOT ticked done (D-B), and the inbox (budget.inboxShown or snapshot within 30 s; D-OC4)",
     evaluate(ctx) {
       if (sawMode(activations(ctx.state, ctx.facts), "lit-plan").length === 0) return fail("turn 1: no host-side proof of lit-plan activation");
@@ -520,6 +524,15 @@ export function blockerOf(text) {
   return undefined;
 }
 
+/** The program arguments of one turn: the slash command route where the scenario names one for this host, else the typed prompt (through the kept-open server when there is one). */
+function turnArgs(scenario, hostKey, index, { model, url }) {
+  const host = HOSTS[hostKey];
+  const message = scenario.messages[index];
+  const command = scenario.commandTurns?.[hostKey]?.[index];
+  if (command !== undefined) return host.commandArgs(command, message.replace(new RegExp(`^${command}\\s+`, "u"), ""), { model });
+  return url === undefined ? host.runArgs(message, { model }) : host.attachArgs(message, { model, url });
+}
+
 const quote = (arg) => (/^[\w@%+=:,./-]+$/u.test(arg) ? arg : JSON.stringify(arg));
 const display = (hostKey, args) => [HOSTS[hostKey].command, ...args.map(quote)].join(" ");
 
@@ -528,9 +541,9 @@ function hostKeys(host) {
 }
 
 const LIVE_STEPS = [
-  "check that --work and --out are outside your real home and --work is inside the system temp folder, make a private HOME, XDG folders and plugin config under the work folder, copy this checkout's packed payload there as the only plugin (npm pack --dry-run lists it; run npm run build first), install that copy's managed skills into the private config the way `litopencode install` does, and link the signed-in provider's auth.json; no sign-in ends every scenario as NOT-RUN blocked",
+  "check that --work and --out are outside your real home and --work is inside the system temp folder, make a private HOME, XDG folders and plugin config under the work folder, copy this checkout's packed payload there as the only plugin (npm pack --dry-run lists it; run npm run build first), install that copy's managed skills and slash command files into the private config the way `litopencode install` does (with --model on a run that includes OpenCode 1, the private opencode.json also pins every LitOpenCode agent to --model, because `run --model` does not override a routed agent's own model such as lit-implement's), and link the signed-in provider's auth.json; no sign-in ends every scenario as NOT-RUN blocked",
   "make a temporary git workspace under --work (calc.js with a bug, calc.test.js, results.csv, package.json with a test script, check.mjs, README.md; two commits, no remote)",
-  "run each scenario's turns one after another in that workspace, one `run` per turn, stdin closed, --timeout seconds per turn; every turn runs even if an earlier one ended badly, except plan-start-park, whose turn 2 runs on the plan lit-plan wrote in turn 1 (the plan file it saved itself under .litopencode/plans or plans, else its turn text; copied to plans/lit-plan.md) and is not run, with a FAIL, when turn 1 left no plan; after a verdict that blames the provider (sign-in, quota, permission, a failed model call) the later scenarios of that host are NOT-RUN blocked, never copied from it; --budget counts model turns and a scenario that would pass it is NOT-RUN budget",
+  "run each scenario's turns one after another in that workspace, one `run` per turn, stdin closed, --timeout seconds per turn; every turn runs even if an earlier one ended badly, except plan-start-park, whose turn 2 runs on the plan lit-plan wrote in turn 1 (on OpenCode 1 as the slash command, `opencode run --command start-work <plan>`, because a typed `start-work` is answered BLOCKED by design; on OpenCode 2 as the typed prompt;the plan file it saved itself under .litopencode/plans or plans, else its turn text; copied to plans/lit-plan.md) and is not run, with a FAIL, when turn 1 left no plan; after a verdict that blames the provider (sign-in, quota, permission, a failed model call) the later scenarios of that host are NOT-RUN blocked, never copied from it; --budget counts model turns and a scenario that would pass it is NOT-RUN budget",
   "plan-start-park only: poll the live workspace for up to 30 s for the inbox the turn-end driver draws after the one-shot run ended; on OpenCode 2 the scenario instead runs both turns against one `opencode2 serve` this script starts in the workspace on a free port (never the port of your own background service), keeps it open until the turn-end driver's record (budget.stateKey, then the inbox) appears or 30 s pass, judges from the saved state file, and ends the server itself",
   "OpenCode 1 only: `opencode export <session>` for every session id found (run events, ledger, workflow-stack file names), written to a file, not a pipe",
   "snapshot the workspace: hello.txt, the plan, and the exit status of `node calc.test.js` (the model has rewritten calc.js; the test is killed after 30 s and a timeout counts as exit 124)",
@@ -551,8 +564,7 @@ export function buildPlan(opts) {
     scenarios: selected.map((scenario) => {
       const commands = Object.fromEntries(keys.map((key) => {
         const served = scenario.keepOpen === true && HOSTS[key].serveArgs !== undefined;
-        const turnArgs = (message) => (served ? HOSTS[key].attachArgs(message, { model: opts.model, url: "http://127.0.0.1:FREE_PORT" }) : HOSTS[key].runArgs(message, { model: opts.model }));
-        const turns = scenario.messages.map((message) => display(key, turnArgs(message))).join("  THEN  ");
+        const turns = scenario.messages.map((_message, index) => display(key, turnArgs(scenario, key, index, { model: opts.model, url: served ? "http://127.0.0.1:FREE_PORT" : undefined }))).join("  THEN  ");
         return [key, served ? `${display(key, HOSTS[key].serveArgs("FREE_PORT"))}  THEN  ${turns}` : turns];
       }));
       return {
@@ -703,22 +715,36 @@ export function prepareHost(base, source, { parentEnv = process.env, files, sign
 }
 
 /**
- * `prepareHost`, then the managed skills put into the private config the way `litopencode install` puts them into
- * ~/.config/opencode: the packed copy's own `ensureNativeSkills` writes `<private config>/opencode/skills`, so a live run's
- * `skill lit-plan` resolves. The copy is the payload under test, so its own build installs its own skills.
+ * `prepareHost`, then the managed skills and slash command files put into the private config the way `litopencode install`
+ * puts them into ~/.config/opencode: the packed copy's own `ensureNativeSkills` writes `<private config>/opencode/skills` and
+ * `ensureCommandAliases` writes `<private config>/opencode/command`, so a live run's `skill lit-plan` and `run --command start-work`
+ * resolve. The copy is the payload under test, so its own build installs its own files.
  */
 export async function prepareHostWithSkills(base, source, options = {}) {
   const prepared = prepareHost(base, source, options);
   if (prepared.problem !== undefined) return prepared;
   const dist = (file) => import(pathToFileURL(path.join(prepared.pluginDir, "dist", "cli", file)).href);
   try {
-    const [{ ensureNativeSkills }, { readPackageMetadata }] = await Promise.all([dist("native-skills.js"), dist("json.js")]);
-    await ensureNativeSkills(path.join(prepared.env.XDG_CONFIG_HOME, "opencode"), await readPackageMetadata());
+    const [{ ensureNativeSkills }, { ensureCommandAliases }, { readPackageMetadata }] = await Promise.all([dist("native-skills.js"), dist("command-aliases.js"), dist("json.js")]);
+    const configRoot = path.join(prepared.env.XDG_CONFIG_HOME, "opencode");
+    await ensureNativeSkills(configRoot, await readPackageMetadata());
+    await ensureCommandAliases(configRoot);
+    if (options.agentModel !== undefined) {
+      // A model the user sets for a LitOpenCode agent in opencode.json outranks its packaged route (src/agents/registry.ts withUserModel), and `run --model` does not.
+      const [{ litOpenCodeDefaultAgents }, { litOpenCodeSpecialistAgents }] = await Promise.all([dist("../agents/defaults.js"), dist("../agents/specialists.js")]);
+      const file = path.join(configRoot, "opencode.json");
+      const config = JSON.parse(fs.readFileSync(file, "utf8"));
+      config.agent = Object.fromEntries([...litOpenCodeDefaultAgents, ...litOpenCodeSpecialistAgents].map((agent) => [agent.id, { model: options.agentModel }]));
+      fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+    }
   } catch (error) {
     throw new UsageError(`the managed skills could not be installed into the private config: ${error.message}`);
   }
   return prepared;
 }
+
+/** The model the private opencode.json pins every LitOpenCode agent to: `--model`, for a run that includes OpenCode 1 (OpenCode 2 keeps its own agent route). */
+export const agentModelFor = (opts) => (opts.host === "v2" ? undefined : opts.model);
 
 /** Takes `count` model turns from the budget; false (and nothing taken) when fewer are left. */
 export function takeTurns(run, count) {
@@ -777,7 +803,7 @@ function createRun(opts) {
   /** The private host environment, made once per run: `{ env, pluginDir }` or `{ problem }`. */
   run.privateHost = async () => {
     const signInData = opts["sign-in-data"] === undefined ? undefined : checkSignInData(opts["sign-in-data"]);
-    run.prepared ??= await prepareHostWithSkills(run.workBase(), path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), { signInData });
+    run.prepared ??= await prepareHostWithSkills(run.workBase(), path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), { signInData, agentModel: agentModelFor(opts) });
     return run.prepared;
   };
   run.cleanup = async () => {
@@ -1048,7 +1074,7 @@ export async function liveScenario(run, opts, hostKey, scenario) {
       if (prepared?.error !== undefined) return result("FAIL", prepared.error);
       if (prepared?.source !== undefined) planSource = prepared.source;
       takeTurns(run, 1);
-      const args = server === undefined ? host.runArgs(message, { model: opts.model }) : host.attachArgs(message, { model: opts.model, url: server.url });
+      const args = turnArgs(scenario, hostKey, index, { model: opts.model, url: server?.url });
       const turn = await runHost(run, host, args, ws, opts.timeout * 1000, { env: server === undefined ? undefined : { OPENCODE_PASSWORD: server.password } });
       save(run, path.join(dir, `turn${index + 1}.stdout`), turn.stdout);
       save(run, path.join(dir, `turn${index + 1}.stderr`), turn.stderr);
@@ -1142,8 +1168,10 @@ function cutTurn(input, perTurn) {
 }
 
 /** True when the host took the prompt: its own text in a session export or the printed agent line, else the plugin's own state. */
-function promptSeen(input, facts, message) {
-  const head = message.slice(0, 30);
+function promptSeen(input, facts, message, command) {
+  // A slash command turn sends only the argument; the host's proof is the plugin's mark of that command on its part.
+  if (command !== undefined && facts.marks.some((mark) => mark.command === command)) return true;
+  const head = (command === undefined ? message : message.replace(new RegExp(`^${command}\\s+`, "u"), "")).slice(0, 30);
   if (facts.texts.some((text) => text.includes(head))) return true;
   if (input.host === "v1" && input.records.length > 0) return false;
   if (input.host === "v2" && facts.printed.agents.length > 0) return true;
@@ -1185,7 +1213,7 @@ export function judge(scenario, input) {
   if (outcome.verdict === "PASS") {
     const cut = cutTurn(input, perTurn);
     if (cut !== undefined) return cut.unknown ? blocked(`${cut.reason}; route proof: ${outcome.reason}`) : fail(`${cut.reason}; the record that looked like a pass: ${outcome.reason}`);
-    const unseen = (scenario.messages ?? []).find((message) => !promptSeen(input, facts, message));
+    const unseen = (scenario.messages ?? []).find((message, index) => !promptSeen(input, facts, message, scenario.commandTurns?.[input.host]?.[index]));
     if (unseen !== undefined) return blocked(`the host never echoed the prompt "${unseen.slice(0, 40)}" (not in the session export, no agent line, no plugin record), so the run may not have submitted it; route proof: ${outcome.reason}`);
   }
   const action = outcome.verdict === "FAIL" ? blockerOf(hostText) : undefined;
