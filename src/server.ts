@@ -19,7 +19,7 @@ import { createSessionLookup } from "./session-lineage.ts";
 import { createSkillPlanCheck } from "./skill-plan-check.ts";
 import { markLiveness } from "./session-liveness.ts";
 import { applyCompactionRuleReset, applyStaticRuleInjection } from "./rules/hooks.ts";
-import { defaultOpenCodeConfigRoot } from "./state.ts";
+import { defaultOpenCodeConfigRoot, insideInstallFolder } from "./state.ts";
 import { litOpenCodeTools } from "./tools.ts";
 import { autoUpdateDiagnostic, canContinueAfterAutoUpdate, runPluginAutoUpdate } from "./cli/auto-update.ts";
 
@@ -50,6 +50,8 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
     const autoUpdateResult = await autoUpdateRunner();
     if (!canContinueAfterAutoUpdate(autoUpdateResult)) throw new Error(autoUpdateDiagnostic(autoUpdateResult));
     const root = resolvePluginProjectRoot(input);
+    // A session inside LitOpenCode's own install folder runs without it: any state written there would stop the next install.
+    if (insideInstallFolder(root) || insideInstallFolder(input?.directory?.trim() || root)) return {};
     const loaded = await loadConfig(root);
     const logger = createLogger(loaded.paths);
     const getSession = createSessionLookup(input?.client);

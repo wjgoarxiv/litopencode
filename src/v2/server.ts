@@ -11,7 +11,7 @@ import { loadConfig } from "../config.ts";
 import { createDeliverableHedgeGuard } from "../deliverable-hedge-guard.ts";
 import { liveConsent } from "../goal-pipeline.ts";
 import { createLogger } from "../logger.ts";
-import { defaultOpenCodeConfigRoot } from "../state.ts";
+import { defaultOpenCodeConfigRoot, insideInstallFolder } from "../state.ts";
 import { applyLitAgents, createSessionModelRoute, enforcePlanningOnly, planLitAgents, registerOpenAiProviderModels } from "./agents.ts";
 import { createSessionLookupV2, projectRootFromLocation, type ServerContextLike } from "./context.ts";
 import { createV2Commands } from "./commands.ts";
@@ -24,6 +24,8 @@ import { addLitTools, litToolsForProject } from "./tools.ts";
 
 export async function setupLitOpenCodeServer(context: ServerContextLike): Promise<() => Promise<void>> {
   const root = projectRootFromLocation(context.location);
+  // A session inside LitOpenCode's own install folder runs without it: any state written there would stop the next install.
+  if (insideInstallFolder(root) || insideInstallFolder(context.location.directory.trim() || root)) return async () => undefined;
   const loaded = await loadConfig(root);
   const logger = createLogger(loaded.paths);
   const getSession = createSessionLookupV2(context.session);

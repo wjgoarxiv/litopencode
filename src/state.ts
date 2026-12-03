@@ -1,5 +1,7 @@
+import { realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { litOpenCodeRuntimeSkills, litOpenCodeStaticOnlySkills } from "./skills.ts";
 
 export type RuntimePaths = {
   projectRoot: string;
@@ -42,6 +44,36 @@ export function defaultOpenCodeConfigRoot(): string {
 
 export function litOpenCodeConfigFileForOpenCodeRoot(root: string = defaultOpenCodeConfigRoot()): string {
   return path.join(path.resolve(root), "litopencode.json");
+}
+
+function withRealpath(target: string): string[] {
+  const resolved = path.resolve(target);
+  try {
+    return [resolved, realpathSync(resolved)];
+  } catch {
+    return [resolved];
+  }
+}
+
+/**
+ * True when `candidate` is inside a folder LitOpenCode installed: a native skill folder it manages under
+ * the OpenCode config root, or its npm package folder. The installer refuses such a folder once it holds a
+ * file it did not ship, so a session rooted there must not write `.litopencode` into it.
+ */
+export function insideInstallFolder(candidate: string): boolean {
+  const skillIds = new Set<string>([...litOpenCodeRuntimeSkills, ...litOpenCodeStaticOnlySkills].map((skill) => skill.id));
+  for (const location of withRealpath(candidate)) {
+    const segments = location.split(path.sep);
+    for (let index = 0; index + 2 < segments.length; index += 1) {
+      if (segments[index] === "node_modules" && segments[index + 1] === "@litfamily" && segments[index + 2] === "litopencode") return true;
+    }
+    for (const configRoot of withRealpath(defaultOpenCodeConfigRoot())) {
+      const relative = path.relative(path.join(configRoot, "skills"), location);
+      if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) continue;
+      if (skillIds.has(relative.split(path.sep)[0] ?? "")) return true;
+    }
+  }
+  return false;
 }
 
 export function createRuntimePaths(projectRoot: string): RuntimePaths {
