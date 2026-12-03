@@ -130,10 +130,10 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
     return [...lanes.values()].filter((lane) => lane.owner === owner);
   }
 
-  async function turnEnd(sessionID: string): Promise<TurnEndDecision> {
+  async function turnEnd(sessionID: string, options: { readonly continuationMayHaveRun?: boolean } = {}): Promise<TurnEndDecision> {
     let decision: TurnEndDecision;
     try {
-      decision = await autopilot.turnEnd({ sessionID, lanes: lanesOf(sessionID) });
+      decision = await autopilot.turnEnd({ sessionID, lanes: lanesOf(sessionID), ...(options.continuationMayHaveRun === true ? { continuationMayHaveRun: true } : {}) });
     } catch {
       // The guards already fail closed on an unreadable run; a turn end only goes quiet.
       return { kind: "silent", reason: "the run state cannot be read" };
@@ -234,7 +234,8 @@ export type V2SessionDelivery = {
  */
 export function createAutopilotDeliveryV2(runtime: AutopilotRuntime, session: V2SessionDelivery, notify?: (message: string, variant: "info" | "success" | "warning") => void) {
   async function onIdle(sessionID: string): Promise<TurnEndDecision> {
-    const decision = await runtime.turnEnd(sessionID);
+    // On OpenCode 2.2.5 the one turn end after a fence may be the last (the recorded run saved only fenceSeen and never drew its inbox).
+    const decision = await runtime.turnEnd(sessionID, { continuationMayHaveRun: true });
     try {
       if (decision.kind === "continue") {
         runtime.markSent(decision.text);

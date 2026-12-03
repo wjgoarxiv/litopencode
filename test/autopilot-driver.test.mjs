@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { createBoundedAuthorityLifecycle } from "../src/bounded-authority.ts";
 import { applyTrustedStartWorkDirective } from "../src/bounded-authority-hooks.ts";
 import { codeSpan, createAutopilot } from "../src/autopilot.ts";
-import { decisionMessage } from "../src/autopilot-hooks.ts";
+import { createAutopilotDeliveryV1, createAutopilotDeliveryV2, createAutopilotRuntime, decisionMessage } from "../src/autopilot-hooks.ts";
 
 const sessionID = "ses_owner";
 const messages = [];
@@ -118,6 +118,76 @@ test("S-A1-03: a turn the progress fence already continued gets no second contin
     assert.equal((await run.end()).kind, "continue", "the next stop without a new fence is the driver's again");
   } finally {
     run.cleanup();
+  }
+});
+
+async function fenceContinued(run) {
+  const live = await run.lifecycle.read();
+  const recorded = await run.lifecycle.recordProgress({
+    schemaVersion: 3, workId: live.workId, sessionID, revision: live.revision,
+    progressId: "fence-1", messageID: "msg_fence", partID: "msg_fence:text:0", summary: "rows wait on parked steps"
+  });
+  await run.lifecycle.markContinuationSent({ workId: live.workId, sessionID, revision: recorded.state.revision, messageID: "msg_fence", partID: "msg_fence:text:0" });
+}
+
+test("9.141: when the continuation may already have run, a fenced turn end still draws the wrap-up inbox once every open row waits on a parked step", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
+  try {
+    await run.park("make ship");
+    await fenceContinued(run);
+    const decision = await run.end({ continuationMayHaveRun: true });
+    assert.equal(decision.kind, "wrap-up");
+    assert.ok(decision.text.includes(codeSpan("make ship")));
+    const saved = run.state();
+    assert.notEqual(saved.budget.stateKey, "", "the driver's record is written");
+    assert.equal(saved.budget.inboxShown, true);
+    assert.equal(saved.fenceSeen, "fence-1", "the fence is still marked as seen");
+    assert.equal((await run.end({ continuationMayHaveRun: true })).kind, "silent", "one inbox per state");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("9.141: when the continuation may already have run, a fenced turn end that would continue stays silent and spends no block", async () => {
+  const run = await start();
+  try {
+    await fenceContinued(run);
+    const fenced = await run.end({ continuationMayHaveRun: true });
+    assert.equal(fenced.kind, "silent");
+    assert.match(fenced.reason, /progress fence already continued/u);
+    const saved = run.state();
+    assert.equal(saved.budget.blocks, 0);
+    assert.equal(saved.fenceSeen, "fence-1");
+    assert.equal((await run.end({ continuationMayHaveRun: true })).kind, "continue", "the next stop without a new fence is the driver's again");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("9.141: OpenCode 2 asks for the inbox after a fence (its continuation runs inside the same execution); OpenCode 1 still waits for the next turn end", async () => {
+  const rows = ["- [ ] 1. waits", "  BLOCKED: user"];
+  const v2 = await start({ plan: { rows } });
+  const v1 = await start({ plan: { rows } });
+  try {
+    for (const run of [v2, v1]) {
+      await run.park("make ship");
+      await fenceContinued(run);
+    }
+    const sent = [];
+    const notes = [];
+    const runtime2 = createAutopilotRuntime({ projectRoot: v2.root, directory: v2.root });
+    const decision2 = await createAutopilotDeliveryV2(runtime2, { prompt: async () => undefined, synthetic: async (input) => sent.push(input) }, (message) => notes.push(message)).onIdle(sessionID);
+    assert.equal(decision2.kind, "wrap-up");
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].text, /^LitOpenCode start-work is waiting on you/u);
+    assert.notEqual(v2.state().budget.stateKey, "", "the turn-end driver wrote its record");
+    const runtime1 = createAutopilotRuntime({ projectRoot: v1.root, directory: v1.root });
+    const decision1 = await createAutopilotDeliveryV1(runtime1, undefined, v1.root).onIdle(sessionID);
+    assert.equal(decision1.kind, "silent");
+    assert.match(decision1.reason, /progress fence already continued/u);
+  } finally {
+    v2.cleanup();
+    v1.cleanup();
   }
 });
 

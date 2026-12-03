@@ -1094,3 +1094,41 @@ test("row 3: a verdict for a kept-open run names the kept-open server when the d
   assert.match(served.reason, /kept-open server/u);
   assert.doesNotMatch(served.reason, /one-shot host process ends within milliseconds/u);
 });
+
+// ---------- plan 2D row 3 (9.140): the private config carries the managed skills ----------
+
+test("9.140: the private config installs the managed skills the way `litopencode install` does, so `skill lit-plan` resolves in a live run", async () => {
+  const base = tmpDir("skills-base");
+  const fakeHome = tmpDir("skills-home");
+  try {
+    const realData = path.join(fakeHome, ".local", "share", "opencode");
+    fs.mkdirSync(realData, { recursive: true });
+    fs.writeFileSync(path.join(realData, "auth.json"), "{}\n");
+    const prepared = await qa.prepareHostWithSkills(base, root, { parentEnv: { HOME: fakeHome, PATH: process.env.PATH } });
+    assert.equal(prepared.problem, undefined);
+    const skillsDir = path.join(prepared.env.XDG_CONFIG_HOME, "opencode", "skills");
+    assert.ok(skillsDir.startsWith(base + path.sep), "the skills land in the private config, never the real one");
+    const listed = fs.readdirSync(skillsDir).filter((name) => !name.startsWith(".")).sort();
+    const { litOpenCodeRuntimeSkills } = await import(pathToFileURL(path.join(root, "dist", "skills.js")).href);
+    assert.deepEqual(listed, litOpenCodeRuntimeSkills.map((skill) => skill.id).sort(), "every managed skill, and nothing else");
+    for (const id of ["lit-plan", "start-work", "review-work", "litgoal"]) {
+      assert.ok(listed.includes(id), `${id} is installed`);
+      assert.match(fs.readFileSync(path.join(skillsDir, id, "SKILL.md"), "utf8"), /^---\n/u, `${id} has its entrypoint`);
+    }
+    assert.equal(fs.existsSync(path.join(fakeHome, ".config")), false, "nothing was written into the real home");
+  } finally {
+    cleanDirs(base, fakeHome);
+  }
+});
+
+test("9.140: a host that cannot be signed in is reported as before and installs no skills", async () => {
+  const base = tmpDir("skills-nosignin");
+  const fakeHome = tmpDir("skills-nosignin-home");
+  try {
+    const prepared = await qa.prepareHostWithSkills(base, root, { parentEnv: { HOME: fakeHome, PATH: process.env.PATH }, files: ["package.json"] });
+    assert.match(prepared.problem, /no signed-in OpenCode provider/u);
+    assert.equal(fs.existsSync(path.join(base, "host-config", "opencode", "skills")), false);
+  } finally {
+    cleanDirs(base, fakeHome);
+  }
+});

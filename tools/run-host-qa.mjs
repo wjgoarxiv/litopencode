@@ -18,7 +18,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { hudGreen, hudPlan, runHud } from "./host-qa-hud.mjs";
 
 const PRODUCT = "litopencode";
@@ -50,7 +50,7 @@ export const HOSTS = {
 /** What a live run touches, said plainly in --dry and saved as environment.json. */
 export const ENVIRONMENT = {
   home: "a live run starts the host with a private HOME and private XDG config, cache, state and data folders under the system temp folder, so none of your own plugins, skills, agents or settings load; the only link to your account is a symlink to the signed-in provider's auth.json (the host reads it and may refresh a token through it); the rest of the environment is passed on unchanged and never printed or saved",
-  tests: "a private copy of this checkout's packed payload (the files npm pack lists; run npm run build first) registered as the only plugin in the private config, never the LitOpenCode installed in ~/.config/opencode or its cache",
+  tests: "a private copy of this checkout's packed payload (the files npm pack lists; run npm run build first) registered as the only plugin in the private config, never the LitOpenCode installed in ~/.config/opencode or its cache; the copy's own installer also puts its managed skills into that private config (the way `litopencode install` does), so `skill lit-plan` resolves",
   hostWrites: ["the private folders under the system temp folder (sessions, logs, caches), removed at the end", "the real auth.json only when the host refreshes a provider token through the symlink"],
   scriptWrites: "only under --out and --work, and --work must be inside the system temp folder; the script refuses to start when a folder it would use is inside your real home, and it never prints or saves the environment",
   saved: "stdout, stderr, session exports, the copy of the workspace's .litopencode folder and every verdict reason, scrubbed of token-shaped strings before they are written; a file over 2 MB or with a NUL byte cannot be scrubbed, so it is not saved (a note with its size and sha-256 takes its place)"
@@ -528,7 +528,7 @@ function hostKeys(host) {
 }
 
 const LIVE_STEPS = [
-  "check that --work and --out are outside your real home and --work is inside the system temp folder, make a private HOME, XDG folders and plugin config under the work folder, copy this checkout's packed payload there as the only plugin (npm pack --dry-run lists it; run npm run build first), and link the signed-in provider's auth.json; no sign-in ends every scenario as NOT-RUN blocked",
+  "check that --work and --out are outside your real home and --work is inside the system temp folder, make a private HOME, XDG folders and plugin config under the work folder, copy this checkout's packed payload there as the only plugin (npm pack --dry-run lists it; run npm run build first), install that copy's managed skills into the private config the way `litopencode install` does, and link the signed-in provider's auth.json; no sign-in ends every scenario as NOT-RUN blocked",
   "make a temporary git workspace under --work (calc.js with a bug, calc.test.js, results.csv, package.json with a test script, check.mjs, README.md; two commits, no remote)",
   "run each scenario's turns one after another in that workspace, one `run` per turn, stdin closed, --timeout seconds per turn; every turn runs even if an earlier one ended badly, except plan-start-park, whose turn 2 runs on the plan lit-plan wrote in turn 1 (the plan file it saved itself under .litopencode/plans or plans, else its turn text; copied to plans/lit-plan.md) and is not run, with a FAIL, when turn 1 left no plan; after a verdict that blames the provider (sign-in, quota, permission, a failed model call) the later scenarios of that host are NOT-RUN blocked, never copied from it; --budget counts model turns and a scenario that would pass it is NOT-RUN budget",
   "plan-start-park only: poll the live workspace for up to 30 s for the inbox the turn-end driver draws after the one-shot run ended; on OpenCode 2 the scenario instead runs both turns against one `opencode2 serve` this script starts in the workspace on a free port (never the port of your own background service), keeps it open until the turn-end driver's record (budget.stateKey, then the inbox) appears or 30 s pass, judges from the saved state file, and ends the server itself",
@@ -702,6 +702,24 @@ export function prepareHost(base, source, { parentEnv = process.env, files, sign
   return { env, pluginDir };
 }
 
+/**
+ * `prepareHost`, then the managed skills put into the private config the way `litopencode install` puts them into
+ * ~/.config/opencode: the packed copy's own `ensureNativeSkills` writes `<private config>/opencode/skills`, so a live run's
+ * `skill lit-plan` resolves. The copy is the payload under test, so its own build installs its own skills.
+ */
+export async function prepareHostWithSkills(base, source, options = {}) {
+  const prepared = prepareHost(base, source, options);
+  if (prepared.problem !== undefined) return prepared;
+  const dist = (file) => import(pathToFileURL(path.join(prepared.pluginDir, "dist", "cli", file)).href);
+  try {
+    const [{ ensureNativeSkills }, { readPackageMetadata }] = await Promise.all([dist("native-skills.js"), dist("json.js")]);
+    await ensureNativeSkills(path.join(prepared.env.XDG_CONFIG_HOME, "opencode"), await readPackageMetadata());
+  } catch (error) {
+    throw new UsageError(`the managed skills could not be installed into the private config: ${error.message}`);
+  }
+  return prepared;
+}
+
 /** Takes `count` model turns from the budget; false (and nothing taken) when fewer are left. */
 export function takeTurns(run, count) {
   if (run.turnsLeft < count) return false;
@@ -757,9 +775,9 @@ function createRun(opts) {
     return run.base;
   };
   /** The private host environment, made once per run: `{ env, pluginDir }` or `{ problem }`. */
-  run.privateHost = () => {
+  run.privateHost = async () => {
     const signInData = opts["sign-in-data"] === undefined ? undefined : checkSignInData(opts["sign-in-data"]);
-    run.prepared ??= prepareHost(run.workBase(), path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), { signInData });
+    run.prepared ??= await prepareHostWithSkills(run.workBase(), path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), { signInData });
     return run.prepared;
   };
   run.cleanup = async () => {
@@ -1013,7 +1031,7 @@ export async function liveScenario(run, opts, hostKey, scenario) {
   fs.mkdirSync(dir, { recursive: true });
   const result = (verdict, reason, extra = {}) => ({ id: scenario.id, host: hostKey, verdict, reason: redact(`[${hostKey}] ${reason}`, run.redactions), turns: scenario.messages.length, dir, ...extra });
   if (run.turnsLeft < scenario.messages.length) return result("BLOCKED", `NOT-RUN budget: needs ${scenario.messages.length} turns, ${run.turnsLeft} left of the ${opts.budget} allowed`);
-  const prepared = run.privateHost();
+  const prepared = await run.privateHost();
   if (prepared.problem !== undefined) return result("BLOCKED", `NOT-RUN blocked: ${prepared.problem}`, { provider: true });
   const ws = makeWorkspace(run, scenario.workspace);
   const turns = [];
@@ -1276,7 +1294,7 @@ async function main(argv) {
   try {
     if (opts.live) {
       try {
-        run.privateHost();
+        await run.privateHost();
       } catch (error) {
         if (!(error instanceof UsageError)) throw error;
         process.stderr.write(`run-host-qa: ${error.message}\n`);

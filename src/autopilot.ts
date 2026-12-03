@@ -644,8 +644,13 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
     return { decision: { kind: "silent", reason: "this plan state already had its blocks and its inbox" }, state };
   }
 
-  /** The turn-end driver. It runs on every turn end, including the one after its own continuation. */
-  async function turnEnd(input: { readonly sessionID: string; readonly lanes?: readonly Lane[]; readonly now?: number }): Promise<TurnEndDecision> {
+  /**
+   * The turn-end driver. It runs on every turn end, including the one after its own continuation.
+   * `continuationMayHaveRun` is for a host that runs a fence's continuation inside the same execution (OpenCode 2.2.5: the
+   * turn end after a fence may be the only one), so no later turn end is coming to draw the inbox: a fenced turn end then
+   * still closes or wraps up, and only a decision to continue is left to the fence.
+   */
+  async function turnEnd(input: { readonly sessionID: string; readonly lanes?: readonly Lane[]; readonly now?: number; readonly continuationMayHaveRun?: boolean }): Promise<TurnEndDecision> {
     return serialized(async () => {
       const live = await current(input.sessionID);
       if (live === undefined) return { kind: "silent", reason: "no active run for this session" };
@@ -653,11 +658,17 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       let state = live.state;
       if (state.paused) return { kind: "silent", reason: "the run is paused with lit pause" };
       const fence = run.progress.last;
-      if (fence !== null && fence.continuationSent && fence.progressId !== (state.fenceSeen ?? null)) {
+      const fenceQueued = fence !== null && fence.continuationSent && fence.progressId !== (state.fenceSeen ?? null);
+      const fenceSilence: TurnEndDecision = { kind: "silent", reason: "the progress fence already continued this turn" };
+      if (fenceQueued) {
         // The model's progress fence already queued the next turn; a second continuation would double it.
-        await saveState({ ...state, fenceSeen: fence.progressId });
-        return { kind: "silent", reason: "the progress fence already continued this turn" };
+        state = { ...state, fenceSeen: fence.progressId };
+        if (input.continuationMayHaveRun !== true) {
+          await saveState(state);
+          return fenceSilence;
+        }
       }
+      const afterFence = state;
       const plan = await readPlan(run);
       if (plan === undefined) return { kind: "silent", reason: "the plan file cannot be read" };
       const { facts } = plan;
@@ -768,6 +779,10 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
           const drawn = inboxText(run, state, facts, `Start-work run ${codeSpan(label)} is waiting for you.`);
           outcome = { decision: { kind: "wrap-up", text: drawn.text }, state: { ...drawn.state, budget: { stateKey: key, blocks: state.budget.blocks, inboxShown: true } } };
         }
+      }
+      if (fenceQueued && outcome.decision.kind === "continue") {
+        await saveState(afterFence);
+        return fenceSilence;
       }
       await saveState(outcome.state);
       return outcome.decision;
