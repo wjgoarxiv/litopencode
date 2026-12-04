@@ -157,6 +157,42 @@ test("lit plan points at the installed skill instead of pasting it", async () =>
   });
 });
 
+const approvalPlan = "# p\n\n## Todos\n\n- [ ] 1. write the report\n\n## Done when\n\ncheck: `node check.mjs`\n";
+
+async function offerApproval(dir, sessionID) {
+  await fs.mkdir(path.join(dir, "plans"), { recursive: true });
+  await fs.writeFile(path.join(dir, "plans", "p.md"), approvalPlan);
+  await fs.writeFile(path.join(dir, "check.mjs"), "process.exit(0);\n");
+  const { proposeGoal } = await import("../src/goal-pipeline.ts");
+  proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: approvalPlan, sessionID, run: () => ({ status: 1, signal: null }) });
+}
+
+test("lit plan, then a typed yes, then lit continue speaks for the run, not for the plan", async () => {
+  for (const approval of ["yes", "yes goal"]) {
+    for (const again of ["lit continue", "lit", "lit resume"]) {
+      await withPlugin(async ({ dir, send }) => {
+        assert.match(await send("lit plan the rollout"), /<lit-plan-mode>/u);
+        await offerApproval(dir, "ses_a");
+        assert.match(await send(approval), /start-work/u, `${approval} started the run`);
+        const note = await send(again);
+        assert.doesNotMatch(note, /Stay planning-only/u, `${approval} then ${again}`);
+        assert.match(note, /resuming existing work|start-work driver runs again/u, `${approval} then ${again}`);
+      });
+    }
+  }
+});
+
+test("with no run started, lit continue after lit plan still continues lit-plan", async () => {
+  await withPlugin(async ({ dir, send }) => {
+    await send("lit plan the rollout");
+    await offerApproval(dir, "ses_a");
+    assert.match(await send("no"), /./u);
+    const note = await send("lit continue");
+    assert.match(note, /already active/u);
+    assert.match(note, /planning-only/u);
+  });
+});
+
 async function withV2(run) {
   const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-reentry-v2-")));
   const previous = process.env.XDG_CONFIG_HOME;
@@ -199,6 +235,22 @@ test("OpenCode 2: the repeat keeps the loaded activation and adds only a short n
     assert.ok((await ask("lit plan X")).some((part) => part.includes("<lit-plan-mode>")));
     assert.equal((await ask("lit fix it", "ses_b")).filter((part) => part.includes("<lit-loop-mode>")).length, 1);
   });
+});
+
+test("OpenCode 2: lit plan, then a typed yes, then lit continue speaks for the run, not for the plan", async () => {
+  for (const approval of ["yes", "yes goal"]) {
+    for (const again of ["lit continue", "lit", "lit resume"]) {
+      await withV2(async ({ dir, ask }) => {
+        assert.ok((await ask("lit plan the rollout")).some((part) => part.includes("<lit-plan-mode>")));
+        await offerApproval(dir, "ses_a");
+        assert.ok((await ask(approval)).some((part) => /start-work/u.test(part)), `${approval} started the run`);
+        const text = (await ask(again)).join("\n");
+        assert.doesNotMatch(text, /Stay planning-only/u, `${approval} then ${again}`);
+        // ask() keeps only the lit and LitOpenCode parts, and the driver's own resume answer is neither.
+        if (again !== "lit resume") assert.match(text, /resuming existing work/u, `${approval} then ${again}`);
+      });
+    }
+  }
 });
 
 test("OpenCode 2: lit plan carries a pointer to the skill, not its body", async () => {

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { createActivationMemory, decideReentry, type ActivationMemory } from "./activation-reentry.ts";
+import { createActivationMemory, decideReentry, recordActivation, type ActivationMemory } from "./activation-reentry.ts";
 import type { ChatActivationMode } from "./activation-routing.ts";
 import { startWorkPromptInjection } from "./activation-workflow-prompts.ts";
 import { createBoundedAuthorityLifecycle, type BoundedAuthorityOptions } from "./bounded-authority.ts";
@@ -183,6 +183,12 @@ export async function routeGo(input: {
   return { text: `${started.text}\n${startWorkPromptInjection}`, mode: "start-work", kind: "plan", ...(started.started ? { started: true } : {}) };
 }
 
+/** A run the typed answer started becomes the remembered discipline, as a typed /start-work does, so a later lit continue speaks for the run and not for the plan. */
+async function rememberStartedRun(projectRoot: string, sessionID: string, memory: ActivationMemory | undefined): Promise<void> {
+  if (memory === undefined) return;
+  await recordActivation({ memory, projectRoot, sessionID, mode: "start-work" });
+}
+
 export type TypedPromptReply = {
   readonly text: string;
   readonly mode: ChatActivationMode;
@@ -249,6 +255,7 @@ export async function typedPromptReply(
     const consent = answerConsent(projectRoot, sessionID, text, goalHost === "advisory", Date.now(), start);
     if (consent !== undefined) {
       const started = start?.started === true;
+      if (started) await rememberStartedRun(projectRoot, sessionID, memory);
       return {
         text: started ? `${start.text}\n${consent.line}\n${startWorkPromptInjection}` : consent.line,
         mode: "start-work",
@@ -282,5 +289,6 @@ export async function typedPromptReply(
     ...(memory === undefined ? {} : { memory }),
     ...(boundedAuthority === undefined ? {} : { boundedAuthority })
   });
+  if (go?.started === true) await rememberStartedRun(projectRoot, sessionID, memory);
   return go === undefined ? undefined : { text: go.text, mode: go.mode, kind: go.kind, continued: go.kind !== "plan" && go.kind !== "elsewhere", ...(go.started === true ? { started: true } : {}) };
 }
