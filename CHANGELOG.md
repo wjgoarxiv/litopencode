@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+## 1.0.67 - 2026-12-04
+
 ## 1.0.66 - 2026-12-04
 
 - A read chain with one `git ls-remote <remote>` may carry the exit-code label some models add, `; echo "<label>:$?"` (a word label, `$?` the only `$`, after a step that is not itself a label); it parks as a [B] step like the same chain joined by `&&`. Any other `;` or `$` parks as before. The brief and every [B] and [X] park reply now add: "Run the row's own command; do not wrap it in extra check chains."
