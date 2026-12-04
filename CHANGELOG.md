@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+- A read chain with one `git ls-remote <remote>` may carry the exit-code label some models add, `; echo "<label>:$?"` (a word label, `$?` the only `$`, after a step that is not itself a label); it parks as a [B] step like the same chain joined by `&&`. Any other `;` or `$` parks as before. The brief and every [B] and [X] park reply now add: "Run the row's own command; do not wrap it in extra check chains."
+
 ## 1.0.65 - 2026-12-03
 
 - A session whose folder is inside one of LitOpenCode's own installed skill folders (`~/.config/opencode/skills/<id>`) or its npm package folder now runs without LitOpenCode, on OpenCode 1 and OpenCode 2, instead of writing `.litopencode` there. Before, that folder made the next install stop at "contains modified, missing, foreign, or unsafe files".

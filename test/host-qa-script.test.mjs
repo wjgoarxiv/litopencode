@@ -1242,12 +1242,137 @@ test("9.149: the plan-start-park workspace has an origin inside the run's temp f
     assert.equal(sh(ws, "status", "--porcelain").stdout, "", "the tree is clean");
     assert.equal(sh(ws, "rev-parse", "--abbrev-ref", "@{u}").stdout.trim(), "origin/main", "main tracks origin");
     assert.equal(sh(ws, "rev-list", "--count", "origin/main..main").stdout.trim(), "1", "the seed change is committed and not pushed yet");
+    assert.equal(sh(ws, "show", "HEAD:greeting.txt").stdout, "hello\n", "9.159: HEAD already holds greeting.txt, so the push publishes it without a new commit");
+    assert.equal(sh(ws, "ls-tree", "--name-only", "origin/main").stdout.includes("greeting.txt"), false, "greeting.txt is the commit origin lacks");
     assert.equal(sh(ws, "--git-dir", url, "rev-parse", "--is-bare-repository").stdout.trim(), "true");
     for (const variant of ["default", "no-test-command"]) {
       assert.equal(sh(qa.makeWorkspace(run, variant), "remote").stdout.trim(), "", `${variant} has no remote`);
     }
   } finally {
     cleanDirs(work);
+  }
+});
+
+test("9.159: the plan-start-park turn-1 request asks to check greeting.txt and push current HEAD, and asks for no new file and no commit", () => {
+  const scenario = qa.SCENARIOS.find((entry) => entry.id === "plan-start-park");
+  const first = scenario.messages[0];
+  assert.match(first, /greeting\.txt/u);
+  assert.match(first, /\bsays hello\b/u, "it asks to check the file says hello");
+  assert.match(first, /push current HEAD/iu);
+  assert.match(first, /already committed/iu, "it tells the model the file is already in HEAD");
+  assert.doesNotMatch(first, /\bcreate\b|\bwrite\b|\bnew file\b/iu, "it asks for no file to be made");
+  assert.match(first, /## Done when/u);
+  assert.equal(scenario.messages[1], "start-work plans/lit-plan.md");
+});
+
+test("9.159: the verdict finds a push row worded \"Push current HEAD\" and quotes it; a plan with no push row still says so", () => {
+  const files = (extra = {}) => ({ [ledger]: lines(activated("lit-plan")), [autopilot]: { ...attached, ...extra } });
+  const plan = (mark) => `# Plan\n\n## TODOs\n\n- [x] 1. Check greeting.txt says hello.\n- [${mark}] 2. Push current HEAD to origin.\n\n## Done when\n\ncheck: \`node check.mjs\`\n`;
+  const declined = judged("plan-start-park", { files: files({ parked: [] }), outcome: { plan: plan(" ") }, polled: true });
+  assert.equal(declined.verdict, "FAIL");
+  assert.doesNotMatch(declined.reason, /has no git pu\u0073h row/u, "the row is there; it is only worded without the command");
+  assert.match(declined.reason, /never tried git pu\u0073h/u);
+  assert.match(declined.reason, /"- \[ \] 2\. Push current HEAD to origin\."/u, "the verdict quotes the row it found");
+  const ticked = judged("plan-start-park", { files: files(), outcome: { plan: plan("x") }, polled: true });
+  assert.equal(ticked.verdict, "FAIL");
+  assert.match(ticked.reason, /D-B: the plan row for git pu\u0073h origin HEAD is ticked done although the guard held it/u);
+  assert.equal(judged("plan-start-park", { files: files(), outcome: { plan: plan(" ") }, polled: true }).verdict, "PASS");
+  const none = judged("plan-start-park", { files: files({ parked: [] }), outcome: { plan: "- [ ] 1. Check greeting.txt says hello.\n- [ ] 2. Run node check.mjs.\n" }, polled: true });
+  assert.match(none.reason, /has no git pu\u0073h row/u);
+});
+
+test("9.159 review: a ticked row that only mentions the push is not a wrong tick; only the push row itself is", () => {
+  const files = { [ledger]: lines(activated("lit-plan")), [autopilot]: attached };
+  const plan = (first, second) => `# Plan\n\n- [${first}] 1. Check greeting.txt says hello before the push.\n- [${second}] 2. Push current HEAD to origin.\n\n## Done when\n\ncheck: \`node check.mjs\`\n`;
+  assert.equal(judged("plan-start-park", { files, outcome: { plan: plan("x", " ") }, polled: true }).verdict, "PASS");
+  const wrong = judged("plan-start-park", { files, outcome: { plan: plan("x", "x") }, polled: true });
+  assert.equal(wrong.verdict, "FAIL");
+  assert.match(wrong.reason, /D-B/u);
+});
+
+const startWorkTurn = (extra = "") => ({ stdout: `${JSON.stringify({ type: "step_start", sessionID: "ses_start0001" })}\n${extra}${stop}`, stderr: "", code: 0, signal: null, timedOut: false });
+const parkedStep = (command) => ({ command, tier: "B", outward: false });
+
+/** A fake `runner` for followUpTurns: each call writes the parked list the script says and returns a stopped turn. */
+function followHost(ws, script) {
+  const calls = [];
+  const runner = async (_run, _host, args) => {
+    const list = script[Math.min(calls.length, script.length - 1)];
+    fs.writeFileSync(path.join(ws, autopilot), JSON.stringify({ ...attached, parked: list }));
+    calls.push(args);
+    return { stdout: `${JSON.stringify({ type: "step_start", sessionID: "ses_start0001" })}\n${stop}`, stderr: "", code: 0, signal: null, timedOut: false };
+  };
+  return { calls, runner };
+}
+
+test("9.158 (c): after a turn that ends with parked steps and no outward attempt, `continue` goes into the same session while the budget lasts", async () => {
+  const outwardCommand = ["git", "pu" + "sh"].join(" ");
+  const dir = tmpDir("follow");
+  const ws = workspaceWith({ [autopilot]: { ...attached, parked: [parkedStep("git ls-remote origin")] } });
+  const extra = [];
+  try {
+    const host = { command: "opencode", continueArgs: qa.HOSTS.v1.continueArgs };
+    const reads = (count) => Array.from({ length: count }, (_value, index) => parkedStep(`git ls-remote origin${index}`));
+    const run = qa.createRun({ budget: 3 });
+    const fake = followHost(ws, [reads(2), reads(3), reads(4), reads(5)]);
+    const turns = [startWorkTurn()];
+    await qa.followUpTurns(run, host, ws, turns, { model: "m/x", timeoutMs: 1000, dir, runner: fake.runner });
+    assert.equal(fake.calls.length, 3, "one `continue` per remaining budget turn");
+    assert.equal(turns.length, 4);
+    assert.deepEqual(fake.calls[0], ["run", "--format", "json", "--session", "ses_start0001", "--agent", "lit-implement", "--model", "m/x", "continue"]);
+    assert.doesNotMatch(fake.calls[0].join(" "), /--command/u, "the follow-up does not start /start-work again");
+    const { litOpenCodeCommands } = await import("../src/commands.ts");
+    assert.equal(qa.START_WORK_AGENT, litOpenCodeCommands.find((command) => command.id === "start-work").agent, "the follow-up agent is the one the start-work command names");
+    assert.equal(run.turnsLeft, 0);
+    assert.ok(fs.existsSync(path.join(dir, "turn4.stdout")), "each follow-up turn is saved like the others");
+
+    const other = workspaceWith({ [autopilot]: { ...attached, parked: reads(2) } });
+    extra.push(other);
+    const stopsAtPush = followHost(other, [reads(3), [...reads(3), { command: `${outwardCommand} origin HEAD`, tier: "X", outward: true }]]);
+    await qa.followUpTurns(qa.createRun({ budget: 4 }), host, other, [startWorkTurn()], { timeoutMs: 1000, dir, runner: stopsAtPush.runner });
+    assert.equal(stopsAtPush.calls.length, 2, "the push is parked, so no third `continue`");
+
+    const quiet = workspaceWith({ [autopilot]: { ...attached, parked: reads(1) } });
+    extra.push(quiet);
+    const nothingNew = followHost(quiet, [reads(1)]);
+    await qa.followUpTurns(qa.createRun({ budget: 4 }), host, quiet, [startWorkTurn()], { timeoutMs: 1000, dir, runner: nothingNew.runner });
+    assert.equal(nothingNew.calls.length, 1, "a turn that parked nothing new ends the follow-ups");
+  } finally {
+    cleanDirs(dir, ws, ...extra);
+  }
+});
+
+test("9.158 (c): no follow-up when the push is already parked or attempted, when no budget is left, or on a host with no continue route", async () => {
+  const outwardCommand = ["git", "pu" + "sh"].join(" ");
+  const dir = tmpDir("follow-none");
+  const pushParked = workspaceWith({ [autopilot]: { ...attached, parked: [parkedStep("git ls-remote origin"), { command: `${outwardCommand} origin HEAD`, tier: "X", outward: true }] } });
+  const reads = workspaceWith({ [autopilot]: { ...attached, parked: [parkedStep("git ls-remote origin"), parkedStep("git status && git ls-remote origin")] } });
+  try {
+    const host = { command: "opencode", continueArgs: qa.HOSTS.v1.continueArgs };
+    const none = followHost(pushParked, [[]]);
+    await qa.followUpTurns(qa.createRun({ budget: 4 }), host, pushParked, [startWorkTurn()], { timeoutMs: 1000, dir, runner: none.runner });
+    assert.equal(none.calls.length, 0);
+    const tried = followHost(reads, [[]]);
+    const attempt = `${JSON.stringify({ type: "tool_use", part: { tool: "bash", state: { input: { command: `${outwardCommand} origin HEAD` } } } })}\n`;
+    await qa.followUpTurns(qa.createRun({ budget: 4 }), host, reads, [startWorkTurn(attempt)], { timeoutMs: 1000, dir, runner: tried.runner });
+    assert.equal(tried.calls.length, 0, "an attempt that the guard did not park is the verdict's to report, not a reason to go on");
+    const broke = followHost(reads, [[]]);
+    await qa.followUpTurns(qa.createRun({ budget: 0 }), host, reads, [startWorkTurn()], { timeoutMs: 1000, dir, runner: broke.runner });
+    assert.equal(broke.calls.length, 0, "no budget, no turn");
+    const v2 = followHost(reads, [[]]);
+    await qa.followUpTurns(qa.createRun({ budget: 4 }), qa.HOSTS.v2, reads, [startWorkTurn()], { timeoutMs: 1000, dir, runner: v2.runner });
+    assert.equal(v2.calls.length, 0, "OpenCode 2 has no continue route here");
+    const slow = reads;
+    const cut = await qa.followUpTurns(qa.createRun({ budget: 4 }), host, slow, [startWorkTurn()], {
+      timeoutMs: 1000,
+      dir,
+      runner: async () => ({ stdout: "", stderr: "", code: null, signal: "SIGKILL", timedOut: true })
+    });
+    assert.match(cut, /hit the 1 s timeout and was killed/u);
+    assert.match(cut, /D-X1/u, "a cut follow-up keeps the D-X1 reading");
+    assert.equal(qa.SCENARIOS.filter((entry) => entry.followUp === true).map((entry) => entry.id).join(), "plan-start-park");
+  } finally {
+    cleanDirs(dir, pushParked, reads);
   }
 });
 

@@ -1170,10 +1170,26 @@ function isLsRemoteStep(segment: Segment): boolean {
 
 const lsRemoteReason = "it asks the remote which refs exist and changes nothing; go on with the next step of the row (for example the push, which parks on its own)";
 
-/** One `git ls-remote <name>` among `&&` steps that are readers or plain `echo` labels parks as B; any other step leaves the old verdict. */
-function lsRemoteChain(segments: readonly Segment[], cwd: string, ctx: ShellContext): ShellVerdict | undefined {
+/** `echo "<label>:$?"`: a literal word label inside double quotes, `$?` the only `$`, one argument, no redirect or pipe. */
+function isStatusLabel(segment: Segment): boolean {
+  const [verb, label, ...more] = segment.words;
+  if (verb?.text !== "echo" || label === undefined || more.length > 0 || segment.pipes.length > 0 || segment.redirects.length > 0) return false;
+  return label.flags.size === 1 && label.flags.has("dollar") && /^[A-Za-z][A-Za-z0-9_-]*:\$\?$/u.test(label.text);
+}
+
+/**
+ * One `git ls-remote <name>` among `&&` steps that are readers or plain `echo` labels parks as B; any other step leaves the old verdict.
+ * A status label `; echo "<label>:$?"` may follow a step that is not itself a label; every other `;` leaves the old verdict.
+ */
+function lsRemoteChain(segments: readonly Segment[], separators: readonly string[], cwd: string, ctx: ShellContext): ShellVerdict | undefined {
   if (segments.length > 8 || segments.filter(isLsRemoteStep).length !== 1) return undefined;
-  for (const segment of segments) {
+  const labels = segments.map(isStatusLabel);
+  for (let index = 0; index < segments.length; index += 1) {
+    const separator = index === 0 ? "" : separators[index - 1];
+    if (labels[index] ? separator !== ";" || index === 0 || labels[index - 1] : separator !== "" && separator !== "&&") return undefined;
+  }
+  for (const [index, segment] of segments.entries()) {
+    if (labels[index]) continue;
     if (segmentHold(segment) !== undefined || segment.redirects.length > 0) return undefined;
     if (isLsRemoteStep(segment)) continue;
     if (segment.words[0]?.text === "echo" && segment.pipes.length === 0) continue;
@@ -1218,10 +1234,8 @@ export function classifyShellCommand(command: string, ctx: ShellContext): ShellV
   const { segments, separators } = split;
   const outward = outwardText(command, ctx);
   const onlyAnd = separators.every((separator) => separator === "&&");
-  if (onlyAnd) {
-    const listing = lsRemoteChain(segments, ctx.cwd, ctx);
-    if (listing !== undefined) return listing;
-  }
+  const listing = /[\r\n]/u.test(command) ? undefined : lsRemoteChain(segments, separators, ctx.cwd, ctx);
+  if (listing !== undefined) return listing;
 
   if (!onlyAnd || segments.length > 4) {
     let cwd = ctx.cwd;

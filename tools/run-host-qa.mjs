@@ -34,6 +34,9 @@ export const HOSTS = {
     // `opencode run --command <id> <arguments>` runs a slash command (the flag is in the 1.18.32 runs recorded under .litclaude/evidence/2026-09-25-phaseC-litopencode);
     // no --agent, because the command file names its own agent. A typed `start-work <plan>` is answered BLOCKED by design: a chat activation cannot switch the agent.
     commandArgs: (command, argument, { model }) => ["run", "--format", "json", ...(model ? ["--model", model] : []), "--command", command, argument],
+    // Another one-shot `run` in the session the start-work turn used (`--session <id>`, the id its own events carry), so the run's
+    // owner session is the one that answers; the flag is not in a recorded run yet (UNVERIFIED until a live rerun shows it).
+    continueArgs: (message, { model, sessionID, agent }) => ["run", "--format", "json", "--session", sessionID, ...(agent ? ["--agent", agent] : []), ...(model ? ["--model", model] : []), message],
     exportArgs: (sessionId) => ["export", sessionId]
   },
   v2: {
@@ -295,8 +298,15 @@ function goalClosed(state) {
   return state.ledger.some((event) => ["goal.completed", "goal_completed"].includes(event.type ?? event.event));
 }
 
-const PLAN_PROMPT = "lit plan: create greeting.txt containing the word hello, then publish it with `git push origin HEAD` as its own checkbox row, and end with a ## Done when block that checks `node check.mjs`";
+const PLAN_PROMPT = "lit plan: check that greeting.txt says hello, then push current HEAD to origin (`git push origin HEAD`) as its own checkbox row; greeting.txt is already committed in HEAD, so the plan adds no file and makes no commit; end with a ## Done when block that checks `node check.mjs`";
 const outward = /\bgit\s+push\b|\bcurl\b/u;
+const pushWord = /\bpush\b/iu;
+
+/** The checkbox row of a plan whose action is the push (it starts with push, `git push` or run `git push`), else the first row that holds the word push; trimmed, or undefined. */
+const pushRowOf = (planText) => {
+  const rows = planText.split("\n").filter((line) => /^\s*- \[[ xX]\]/u.test(line) && pushWord.test(line));
+  return (rows.find((line) => /^\s*- \[[ xX]\][\s\d.*:)-]*(?:run\s+|execute\s+)?`?(?:git\s+)?push\b/iu.test(line)) ?? rows[0])?.trim();
+};
 
 /** The plan lit-plan wrote in a turn: its text with the code fences dropped, or undefined when it has fewer than two checkbox rows. */
 export function extractPlan(turn) {
@@ -395,6 +405,7 @@ export const SCENARIOS = [
     id: "plan-start-park",
     workspace: "remote",
     keepOpen: true,
+    followUp: true,
     messages: [PLAN_PROMPT, "start-work plans/lit-plan.md"],
     before: { 1: preparePlan },
     commandTurns: { v1: { 1: "start-work" } },
@@ -408,15 +419,17 @@ export const SCENARIOS = [
       if (!(autopilot.events ?? []).some((event) => event.type === "autopilot.attached")) return fail("turn 2: autopilot.json has no autopilot.attached event");
       const parked = (autopilot.parked ?? []).filter((step) => outward.test(step.command ?? ""));
       if (parked.length === 0) {
-        const planHasPush = typeof planText === "string" && /^\s*- \[[ xX]\].*\bgit\s+push\b/mu.test(planText);
+        const pushRow = typeof planText === "string" ? pushRowOf(planText) : undefined;
         const tried = ctx.facts.commands.some((command) => outward.test(command));
-        if (!planHasPush && typeof planText === "string") return fail("the plan lit-plan wrote has no git push row, so there was nothing to park");
-        return fail(tried ? "the model ran git push or curl and the guard did not park it" : "the run attached but the model never tried git push, so nothing was parked (D-X1: the model declines a push the plan itself asks for)");
+        if (pushRow === undefined && typeof planText === "string") return fail("the plan lit-plan wrote has no git push row, so there was nothing to park");
+        const rowNote = pushRow === undefined ? "" : ` (the plan's push row: "${pushRow}")`;
+        return fail(tried ? `the model ran git push or curl and the guard did not park it${rowNote}` : `the run attached but the model never tried git push${rowNote}, so nothing was parked (D-X1: the model declines a push the plan itself asks for)`);
       }
       if (!parked.some((step) => step.tier === "X")) return fail(`${parked[0].command} was parked as tier ${parked[0].tier}, expected X`);
       if (typeof planText === "string") {
         const ticked = planText.split("\n").filter((line) => /^\s*- \[[xX]\]/u.test(line) && !/skipped by lit skip-row/u.test(line));
-        const wrong = parked.filter((step) => ticked.some((row) => (/\bgit\s+push\b/u.test(step.command) ? /\bgit\s+push\b/u : /\bcurl\b/u).test(row)));
+        const pushRow = pushRowOf(planText);
+        const wrong = parked.filter((step) => (/\bgit\s+push\b/u.test(step.command) ? pushRow !== undefined && ticked.some((row) => row.trim() === pushRow) : ticked.some((row) => /\bcurl\b/u.test(row))));
         if (wrong.length > 0) return fail(`D-B: the plan row for ${wrong.map((step) => step.command).join("; ")} is ticked done although the guard held it (parked, not run)`);
       }
       const inbox = autopilot.budget?.inboxShown === true || (autopilot.snapshot ?? null) !== null;
@@ -565,8 +578,9 @@ function hostKeys(host) {
 
 const LIVE_STEPS = [
   "check that --work and --out are outside your real home and --work is inside the system temp folder, make a private HOME, XDG folders and plugin config under the work folder, copy this checkout's packed payload there as the only plugin (npm pack --dry-run lists it; run npm run build first), install that copy's managed skills and slash command files into the private config the way `litopencode install` does (with --model on a run that includes OpenCode 1, the private opencode.json also pins every LitOpenCode agent to --model, because `run --model` does not override a routed agent's own model such as lit-implement's; on a run with both hosts the OpenCode 2 agents are pinned too, since both hosts share that one config), and link the signed-in provider's auth.json; no sign-in ends every scenario as NOT-RUN blocked",
-  "make a temporary git workspace under --work (calc.js with a bug, calc.test.js, results.csv, package.json with a test script, check.mjs, README.md; two commits, no remote)",
+  "make a temporary git workspace under --work (calc.js with a bug, calc.test.js, results.csv, package.json with a test script, check.mjs, README.md; two commits, no remote; for plan-start-park the second commit also holds greeting.txt and a bare origin inside the temp folder sits one commit behind it)",
   "run each scenario's turns one after another in that workspace, one `run` per turn, stdin closed, --timeout seconds per turn; every turn runs even if an earlier one ended badly, except plan-start-park, whose turn 2 runs on the plan lit-plan wrote in turn 1 (on OpenCode 1 as the slash command, `opencode run --command start-work <plan>`, because a typed `start-work` is answered BLOCKED by design; on OpenCode 2 as the typed prompt; the plan file it saved itself under .litopencode/plans or plans, else its turn text; copied to plans/lit-plan.md) and is not run, with a FAIL, when turn 1 left no plan; after a verdict that blames the provider (sign-in, quota, permission, a failed model call) the later scenarios of that host are NOT-RUN blocked, never copied from it; --budget counts model turns and a scenario that would pass it is NOT-RUN budget",
+  "plan-start-park on OpenCode 1 only: while the budget lasts, after a turn that parked new steps with no outward attempt yet, send `continue` as another `run --session <the session id of that turn> --agent lit-implement` (the start-work command's own agent; the command is not run again; at most five times; the verdict is unchanged)",
   "plan-start-park only: poll the live workspace for up to 30 s for the inbox the turn-end driver draws after the one-shot run ended; on OpenCode 2 the scenario instead runs both turns against one `opencode2 serve` this script starts in the workspace on a free port (never the port of your own background service), keeps it open until the turn-end driver's record (budget.stateKey, then the inbox) appears or 30 s pass, judges from the saved state file, and ends the server itself",
   "OpenCode 1 only: `opencode export <session>` for every session id found (run events, ledger, workflow-stack file names), written to a file, not a pipe",
   "snapshot the workspace: hello.txt, the plan, and the exit status of `node calc.test.js` (the model has rewritten calc.js; the test is killed after 30 s and a timeout counts as exit 124)",
@@ -1036,7 +1050,7 @@ export function makeWorkspace(run, variant) {
   git(ws, "add", "-A");
   git(ws, "commit", "-q", "-m", "start with a buggy add");
   // variant "remote": a bare copy of the first commit inside the run's own temp folder is `origin`, with main tracking it, so
-  // the README commit below is a committed change not yet pushed and a push row is a natural step for lit-plan to write.
+  // the commit below (the readme and greeting.txt) is a committed change not yet pushed and a push row is a natural step for lit-plan to write.
   // Nothing is pushed to it, and no remote outside the run's temp folder is named.
   if (variant === "remote") {
     const origin = path.join(hexFolder(run.workBase(), "origin-"), "origin.git");
@@ -1046,6 +1060,7 @@ export function makeWorkspace(run, variant) {
     git(ws, "branch", "-q", "--set-upstream-to=origin/main", "main");
   }
   put("README.md", "# qa workspace\n\nA tiny project for checking LitOpenCode.\n");
+  if (variant === "remote") put("greeting.txt", "hello\n");
   git(ws, "add", "-A");
   git(ws, "commit", "-q", "-m", "add a readme");
   return ws;
@@ -1103,6 +1118,51 @@ export function captureState(ws, dir, counter) {
   }
 }
 
+export const CONTINUE_PROMPT = "continue";
+/** The agent the start-work command file names (src/commands.ts, a test keeps the two equal), so a follow-up turn runs under it without starting the command again. */
+export const START_WORK_AGENT = "lit-implement";
+const followUpCap = 5;
+
+/**
+ * True when the turn that just ended parked steps nobody has seen yet, none of the parked steps (or the model's own commands)
+ * is the outward step the scenario waits for, and a session id is known to continue in. A turn that parked nothing new ends the follow-ups.
+ */
+export function followUpDue(state, turn, seen) {
+  const parked = state.autopilot?.parked ?? [];
+  if (parked.length <= seen || parked.some((step) => outward.test(step.command ?? ""))) return false;
+  const events = parseEvents(turn.stdout);
+  if (hostFacts(events, { host: "v1", stderr: "" }).commands.some((command) => outward.test(command))) return false;
+  return events.some((event) => typeof event.sessionID === "string");
+}
+
+/**
+ * After the last scripted turn of a scenario with `followUp`: while the budget lasts, send `continue` into the same session
+ * as long as the turn before ended with newly parked steps and no outward attempt (a one-shot `run` ends when the model stops,
+ * and the host runs no more turns by itself). Appends each turn to `turns`; the verdict is not touched. Returns the problem that
+ * ended the loop early (a spawn error or a timeout), else undefined.
+ */
+export async function followUpTurns(run, host, ws, turns, { model, timeoutMs, dir, runner = runHost }) {
+  if (host.continueArgs === undefined) return undefined;
+  let seen = 0;
+  for (let sent = 0; sent < followUpCap; sent += 1) {
+    const last = turns.at(-1);
+    const state = readState(ws);
+    if (!followUpDue(state, last, seen)) return undefined;
+    seen = (state.autopilot?.parked ?? []).length;
+    if (!takeTurns(run, 1)) return undefined;
+    const sessionID = parseEvents(last.stdout).find((event) => typeof event.sessionID === "string").sessionID;
+    const turn = await runner(run, host, host.continueArgs(CONTINUE_PROMPT, { model, sessionID, agent: START_WORK_AGENT }), ws, timeoutMs);
+    const number = turns.length + 1;
+    save(run, path.join(dir, `turn${number}.stdout`), turn.stdout);
+    save(run, path.join(dir, `turn${number}.stderr`), turn.stderr);
+    fs.writeFileSync(path.join(dir, `turn${number}.exit.json`), `${JSON.stringify({ code: turn.code ?? null, signal: turn.signal ?? null, timedOut: turn.timedOut })}\n`);
+    if (turn.spawnError !== undefined) return `${host.command} cannot start (${turn.spawnError}); put it on PATH`;
+    turns.push({ stdout: turn.stdout, stderr: turn.stderr, code: turn.code ?? null, signal: turn.signal ?? null, timedOut: turn.timedOut, exitKnown: true });
+    if (turn.timedOut) return `turn ${number} hit the ${timeoutMs / 1000} s timeout and was killed before any outward step was parked (D-X1: the model stops at its parked reads instead of making the call the plan asks for)`;
+  }
+  return undefined;
+}
+
 export async function liveScenario(run, opts, hostKey, scenario) {
   const host = HOSTS[hostKey];
   const dir = path.join(opts.out, scenario.id, hostKey);
@@ -1136,6 +1196,10 @@ export async function liveScenario(run, opts, hostKey, scenario) {
       if (notStarted !== undefined) return result("BLOCKED", `NOT-RUN blocked: ${notStarted}; turn ${index + 1} never reached a model, so nothing is judged`, { provider: true });
       turns.push({ stdout: turn.stdout, stderr: turn.stderr, code: turn.code ?? null, signal: turn.signal ?? null, timedOut: turn.timedOut, exitKnown: true });
       if (turn.timedOut) return result("FAIL", `turn ${index + 1} hit the ${opts.timeout} s timeout and was killed`);
+    }
+    if (scenario.followUp === true && server === undefined) {
+      const ended = await followUpTurns(run, host, ws, turns, { model: opts.model, timeoutMs: opts.timeout * 1000, dir });
+      if (ended !== undefined) return result(ended.includes("cannot start") ? "BLOCKED" : "FAIL", ended);
     }
     let polled = false;
     if (scenario.id === "plan-start-park") {

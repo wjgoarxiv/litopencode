@@ -282,10 +282,13 @@ function rowNamingCommand(rows: readonly PlanRow[], command: string): PlanRow | 
   return open[0];
 }
 
+const ownCommandLine = "Run the row's own command; do not wrap it in extra check chains.";
+
 export const continuationRules = [
   "Mark a row `BLOCKED: <reason>` on an indented line when an answer from the user can unblock it, or `IMPOSSIBLE: <reason>` when none can, then move on to the next row instead of ending the turn to ask.",
   "A row that needs a push, tag, publish, release or version step is not a BLOCKED row: make the shell call anyway and the guard parks it as an [X] step with its command and folder, the inbox lists it for the user's `lit approve x`, and you go on with the next row; do not write `BLOCKED:` for it and do not skip it unasked.",
   "A refused or parked shell step is the user's to answer: continue with the next row and do not retry it.",
+  ownCommandLine,
   "A row whose step was parked is ticked only after the user's `lit approve x` ran that step; do not tick it before.",
   "If you truly must wait on the user, start the reply with `WAITING-ON-USER:` and stop."
 ].join(" ");
@@ -496,7 +499,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       return {
         kind: "deny",
         parked: step,
-        message: stopped(`It parked [${step.tier}] ${codeSpan(command)} for the user's answer at the end of the run (${verdict.reason}).${held} Continue with the next row; do not stop and do not retry it.`)
+        message: stopped(`It parked [${step.tier}] ${codeSpan(command)} for the user's answer at the end of the run (${verdict.reason}).${held} Continue with the next row; do not stop and do not retry it. ${ownCommandLine}`)
       };
     });
   }

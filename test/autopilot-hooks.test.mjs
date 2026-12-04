@@ -12,9 +12,9 @@ import { createLitOpenCodePlugin } from "../src/server.ts";
 
 const sessionID = "ses_owner";
 
-async function started(rows) {
+async function started(rows, doneCheck) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-autopilot-hooks-")));
-  fs.writeFileSync(path.join(root, "PLAN.md"), ["# Plan", "", "## Todos", ...rows, ""].join("\n"));
+  fs.writeFileSync(path.join(root, "PLAN.md"), ["# Plan", "", "## Todos", ...rows, "", ...(doneCheck === undefined ? [] : ["## Done when", "", `check: \`${doneCheck}\``]), ""].join("\n"));
   await applyTrustedStartWorkDirective(root, sessionID, {
     action: "init",
     payload: { schemaVersion: 3, requestId: "init-1", expectedRevision: 0, planPath: "PLAN.md", worktree: null, authorized: true, authority: [{ action: "write", root: "." }] }
@@ -58,6 +58,36 @@ test("while a run is live the goal-propose check goes through the shell guard: w
     await run.runtime.beforeTool({ tool: "litwork", sessionID: "ses_unrelated", callID: "g5" }, propose("npm run release"));
   } finally {
     run.cleanup();
+  }
+});
+
+test("9.157: the goal-propose check runs during a run only when it would itself run under the guard", async () => {
+  const call = (id) => ({ tool: "litwork", sessionID, callID: id });
+  const propose = (check) => ({ action: "goal-propose", check, objective: "make it pass" });
+  const outward = `${["git", "pu" + "sh"].join(" ")} origin HEAD`;
+  const bad = await started(["- [ ] 1. row"], outward);
+  try {
+    await assert.rejects(bad.runtime.beforeTool(call("h1"), propose(outward)), /parked \[X\]/u, "a plan whose check is an outward step parks the goal check like any call");
+    const state = JSON.parse(fs.readFileSync(bad.runtime.autopilot.stateFile, "utf8"));
+    assert.equal(state.parked.some((step) => step.command === outward), true, "the refused check is listed for the user");
+  } finally {
+    bad.cleanup();
+  }
+  for (const check of ["node check.mjs; rm -rf data", "node check.mjs && echo $HOME"]) {
+    const chained = await started(["- [ ] 1. row"], check);
+    try {
+      await assert.rejects(chained.runtime.beforeTool(call("h2"), propose(check)), /parked|refused/u, `a plan whose check is \`${check}\` parks the goal check`);
+    } finally {
+      chained.cleanup();
+    }
+  }
+  const good = await started(["- [ ] 1. row"], "node check.mjs");
+  try {
+    fs.writeFileSync(path.join(good.root, "check.mjs"), "process.exit(0);\n");
+    await good.runtime.beforeTool(call("h3"), propose("node check.mjs"));
+    await assert.rejects(good.runtime.beforeTool(call("h4"), propose(outward)), /parked \[X\]/u, "another check than the plan's still faces the guard");
+  } finally {
+    good.cleanup();
   }
 });
 
