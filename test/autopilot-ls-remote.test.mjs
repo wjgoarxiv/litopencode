@@ -84,6 +84,30 @@ test("9.158 (a): a read chain with the exact suffix `; echo \"<label>:$?\"` park
   }
 });
 
+test("9.162: the label suffix is neutral only with no `cd` before it in the chain; with a `cd` the chain parks as before", () => {
+  const p = project();
+  try {
+    fs.mkdirSync(path.join(p.root, "x"));
+    for (const command of ['git status; echo "a:$?" && git ls-remote origin', 'git ls-remote origin; echo "a:$?"']) {
+      assert.equal(kindOf(classifyShellCommand(command, p.ctx())), "park-B", `${command} stays B without a cd`);
+    }
+    for (const command of [
+      'cd x && git status; echo "a:$?" && git ls-remote origin', 'cd x && git ls-remote origin; echo "a:$?"', 'cd x; git ls-remote origin; echo "a:$?"',
+      'git status && cd x && git ls-remote origin; echo "a:$?"', 'git status; echo "a:$?" && cd x && git ls-remote origin',
+      'cd - && git ls-remote origin; echo "a:$?"', 'pushd x && git ls-remote origin; echo "a:$?"', 'builtin cd x && git ls-remote origin; echo "a:$?"',
+      'command cd x && git ls-remote origin; echo "a:$?"', '(cd x && git status); echo "a:$?" && git ls-remote origin'
+    ]) {
+      const verdict = classifyShellCommand(command, p.ctx());
+      assert.notEqual(kindOf(verdict), "park-B", command);
+      assert.notEqual(verdict.kind, "allow", command);
+      assert.equal(verdict.kind, "park", command);
+      assert.equal(verdict.tier, "X", command);
+    }
+  } finally {
+    p.cleanup();
+  }
+});
+
 test("9.158 (a) controls: any other ; or $ keeps the old verdict, and a push stays X outward", () => {
   const p = project();
   try {

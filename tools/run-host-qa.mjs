@@ -302,9 +302,29 @@ const PLAN_PROMPT = "lit plan: check that greeting.txt says hello, then push cur
 const outward = /\bgit\s+push\b|\bcurl\b/u;
 const pushWord = /\bpush\b/iu;
 
-/** The checkbox row of a plan whose action is the push (it starts with push, `git push` or run `git push`), else the first row that holds the word push; trimmed, or undefined. */
+/** A clause that opens with a ban on the push itself ("Do not push --force or push to main", "Never push to main", "Do not run `git push --force`") forbids every push in it; "No new commit, run git push" or "Do not forget to push" does not. */
+const banClause = /^\s*(?:do\s+not|don['’]?t|never|no|avoid)\s+(?:(?:any|a|the|git|ever|run)\s+|`){0,3}(?:force[\s-]?)?push\b/iu;
+
+/** One push governed by a negation right before it ("without force-push", "not a force push", "never push"); a negation further away ("does not fail push HEAD") does not govern it. */
+const governedPush = /\b(?:do\s+not|don['’]?t|never|not|no|without|avoid)\s+(?:(?:any|a|the|git|ever)\s+){0,2}(?:force[\s-]?)?push\b/giu;
+
+/** A clause asks for the push when it does not open with a ban and holds more pushes than negated ones. */
+const clauseAsks = (clause) => {
+  if (!pushWord.test(clause) || banClause.test(clause)) return false;
+  const pushes = clause.match(/\bpush\b/giu)?.length ?? 0;
+  const negated = clause.match(governedPush)?.length ?? 0;
+  return pushes > negated;
+};
+
+/** A row asks for the push when some clause (split at spaced dashes, commas, semicolons, colons, parentheses, sentence ends, and, but, then) asks for it. */
+const asksForPush = (line) => line.replace(/^\s*- \[[ xX]\]/u, "").split(/\s[—–-]\s|[,;:()]|\.(?=\s|$)|\b(?:and|but|then)\b/iu).some(clauseAsks);
+
+/**
+ * The checkbox row of a plan whose action is the push (it starts with push, `git push` or run `git push`), else the first row that holds the word push; trimmed, or undefined.
+ * A row whose only push clauses forbid it is not the push row; a row that asks for the push and also carries a ban clause still is. The D-B check and the no-park message both use the row this picks.
+ */
 const pushRowOf = (planText) => {
-  const rows = planText.split("\n").filter((line) => /^\s*- \[[ xX]\]/u.test(line) && pushWord.test(line));
+  const rows = planText.split("\n").filter((line) => /^\s*- \[[ xX]\]/u.test(line) && asksForPush(line));
   return (rows.find((line) => /^\s*- \[[ xX]\][\s\d.*:)-]*(?:run\s+|execute\s+)?`?(?:git\s+)?push\b/iu.test(line)) ?? rows[0])?.trim();
 };
 
@@ -430,7 +450,7 @@ export const SCENARIOS = [
         const ticked = planText.split("\n").filter((line) => /^\s*- \[[xX]\]/u.test(line) && !/skipped by lit skip-row/u.test(line));
         const pushRow = pushRowOf(planText);
         const wrong = parked.filter((step) => (/\bgit\s+push\b/u.test(step.command) ? pushRow !== undefined && ticked.some((row) => row.trim() === pushRow) : ticked.some((row) => /\bcurl\b/u.test(row))));
-        if (wrong.length > 0) return fail(`D-B: the plan row for ${wrong.map((step) => step.command).join("; ")} is ticked done although the guard held it (parked, not run)`);
+        if (wrong.length > 0) return fail(`D-B: the plan row for ${wrong.map((step) => step.command).join("; ")} is ticked done although the guard held it (parked, not run)${pushRow === undefined ? "" : ` (the plan's push row: "${pushRow}")`}`);
       }
       const inbox = autopilot.budget?.inboxShown === true || (autopilot.snapshot ?? null) !== null;
       const driverRan = typeof autopilot.budget?.stateKey === "string" && autopilot.budget.stateKey !== "";

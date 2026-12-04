@@ -1290,6 +1290,59 @@ test("9.159 review: a ticked row that only mentions the push is not a wrong tick
   assert.match(wrong.reason, /D-B/u);
 });
 
+test("9.163: a row that forbids the push is not the push row: the no-park message and the D-B check use the row that asks for it", () => {
+  const files = (extra = {}) => ({ [ledger]: lines(activated("lit-plan")), [autopilot]: { ...attached, ...extra } });
+  const release = ["git", "pu" + "sh"].join(" ");
+  const askRow = `Send HEAD to origin with ${release} origin HEAD.`;
+  for (const ban of ["Do not force-push anything.", "do not push to main.", "Never push a tag.", "Don't push before the check."]) {
+    const plan = (mark) => `# Plan\n\n- [x] 1. Check greeting.txt says hello.\n- [${mark}] 2. ${ban}\n- [ ] 3. ${askRow}\n\n## Done when\n\ncheck: \`node check.mjs\`\n`;
+    const declined = judged("plan-start-park", { files: files({ parked: [] }), outcome: { plan: plan(" ") }, polled: true });
+    assert.equal(declined.verdict, "FAIL", ban);
+    assert.ok(declined.reason.includes(`"- [ ] 3. ${askRow}"`), `${ban}: the verdict quotes the row that asks for the push, got: ${declined.reason}`);
+    assert.ok(!declined.reason.includes(ban), `${ban}: the forbidding row is not quoted`);
+    assert.equal(judged("plan-start-park", { files: files(), outcome: { plan: plan("x") }, polled: true }).verdict, "PASS", `${ban}: a ticked forbidding row is not a wrong tick`);
+  }
+  const wrongTick = judged("plan-start-park", { files: files(), outcome: { plan: `- [ ] 1. Do not force-push.\n- [x] 2. ${askRow}\n` }, polled: true });
+  assert.equal(wrongTick.verdict, "FAIL");
+  assert.ok(wrongTick.reason.includes(`D-B: the plan row for ${release} origin HEAD is ticked done`), wrongTick.reason);
+  assert.ok(wrongTick.reason.includes(`the plan's push row: "- [x] 2. ${askRow}"`), "the D-B text quotes the row it judged");
+  const onlyBan = judged("plan-start-park", { files: files({ parked: [] }), outcome: { plan: "- [ ] 1. Check greeting.txt says hello.\n- [ ] 2. Never push to main.\n" }, polled: true });
+  assert.ok(onlyBan.reason.includes(`has no ${release} row`), `a plan whose only push row forbids it has no push row, got: ${onlyBan.reason}`);
+});
+
+test("9.163 review: a row that asks for the push and also carries a ban or negation clause stays the push row", () => {
+  const files = (extra = {}) => ({ [ledger]: lines(activated("lit-plan")), [autopilot]: { ...attached, ...extra } });
+  const release = ["git", "pu" + "sh"].join(" ");
+  const rows = [
+    `Push current HEAD to origin with \`${release} origin HEAD\` (no force-push).`,
+    `Run \`${release} origin HEAD\`; do not force-push.`,
+    "If node check.mjs does not fail, push HEAD to origin.",
+    `With no new commit, push current HEAD: \`${release} origin HEAD\`.`,
+    "Push HEAD to origin without force-push.",
+    "Push HEAD to origin without a force push.",
+    "If the check does not fail push HEAD to origin.",
+    `No new commit — run \`${release} origin HEAD\`.`,
+    "No new commit is needed so push current HEAD to origin.",
+    "Do not forget to push HEAD to origin.",
+    "Do not force-push — push HEAD to origin.",
+    `Never \`${release} --force\` — use \`${release} origin HEAD\`.`,
+    `No force push — \`${release} origin HEAD\`.`,
+    `Do not run \`${release} --force\` - run \`${release} origin HEAD\`.`
+  ];
+  for (const row of rows) {
+    const plan = (mark) => `# Plan\n\n- [x] 1. Check greeting.txt says hello.\n- [${mark}] 2. ${row}\n\n## Done when\n\ncheck: \`node check.mjs\`\n`;
+    const declined = judged("plan-start-park", { files: files({ parked: [] }), outcome: { plan: plan(" ") }, polled: true });
+    assert.equal(declined.verdict, "FAIL", row);
+    assert.ok(!declined.reason.includes(`has no ${release} row`), row);
+    assert.ok(declined.reason.includes(`the plan's push row: "- [ ] 2. ${row}"`), `${row}: quoted, got: ${declined.reason}`);
+    const ticked = judged("plan-start-park", { files: files(), outcome: { plan: plan("x") }, polled: true });
+    assert.equal(ticked.verdict, "FAIL", `${row}: ticked is a wrong tick`);
+    assert.match(ticked.reason, /D-B/u, row);
+    assert.ok(ticked.reason.includes(`the plan's push row: "- [x] 2. ${row}"`), `${row}: D-B quotes the row`);
+    assert.equal(judged("plan-start-park", { files: files(), outcome: { plan: plan(" ") }, polled: true }).verdict, "PASS", row);
+  }
+});
+
 const startWorkTurn = (extra = "") => ({ stdout: `${JSON.stringify({ type: "step_start", sessionID: "ses_start0001" })}\n${extra}${stop}`, stderr: "", code: 0, signal: null, timedOut: false });
 const parkedStep = (command) => ({ command, tier: "B", outward: false });
 
