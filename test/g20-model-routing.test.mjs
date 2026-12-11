@@ -16,13 +16,13 @@ test("Astra routes the lead and review roles while execution/research agents sta
 
   assert.deepEqual(
     { model: config.agent["lit-loop"].model, variant: config.agent["lit-loop"].variant, reasoningEffort: config.agent["lit-loop"].reasoningEffort },
-    { model: "openai/gpt-6-astra", variant: "xhigh", reasoningEffort: "xhigh" }
+    { model: "openai/gpt-6.2-astra", variant: "xhigh", reasoningEffort: "xhigh" }
   );
   for (const agent of litOpenCodeAgents.filter((candidate) => candidate.id !== "lit-loop")) {
     const category = defaults.agents[agent.id].category;
-    const expectedModel = category === "planning" || category === "review" ? "openai/gpt-6-astra" : "openai/gpt-6-luna";
+    const expectedModel = category === "planning" || category === "review" ? "openai/gpt-6.2-astra" : "openai/gpt-6-luna";
     // lit-ideator is the ultra-brainstorm idea lane: the helper route at the lowest effort its model accepts.
-    const expectedVariant = expectedModel === "openai/gpt-6-astra" ? "xhigh" : agent.id === "lit-ideator" ? "none" : "max";
+    const expectedVariant = expectedModel === "openai/gpt-6.2-astra" ? "xhigh" : agent.id === "lit-ideator" ? "none" : "max";
     assert.deepEqual(
       { model: config.agent[agent.id].model, variant: config.agent[agent.id].variant },
       { model: expectedModel, variant: expectedVariant },
@@ -97,7 +97,7 @@ test("Existing momus and litwork-reviewer entries preserve host fields and expli
   assert.deepEqual(config.agent.momus.permission, { edit: "deny" });
   assert.deepEqual(
     { model: config.agent["litwork-reviewer"].model, variant: config.agent["litwork-reviewer"].variant },
-    { model: "openai/gpt-6-astra", variant: "xhigh" }
+    { model: "openai/gpt-6.2-astra", variant: "xhigh" }
   );
   assert.equal(config.agent["litwork-reviewer"].reasoningEffort, "xhigh");
   assert.equal(config.agent["litwork-reviewer"].description, "Keep reviewer");
@@ -175,7 +175,7 @@ test("prompt append remains inert data while the approved Astra lead route stays
 
   registerLitOpenCodeAgents(config, litConfig);
 
-  assert.equal(config.agent["lit-loop"].model, "openai/gpt-6-astra");
+  assert.equal(config.agent["lit-loop"].model, "openai/gpt-6.2-astra");
   assert.equal(config.agent["lit-loop"].variant, "xhigh");
   assert.equal(config.agent["lit-loop"].reasoningEffort, "xhigh");
   assert.match(config.agent["lit-loop"].prompt, /gpt-5\.6-luna with xhigh/);
@@ -244,14 +244,14 @@ test("installer dry-run reports managed routes, preserved user agents, and plann
     const report = JSON.parse(result.stdout ?? "");
     assert.deepEqual(report.routes.managed["lit-loop"], {
       agentId: "lit-loop",
-      model: "openai/gpt-6-astra",
+      model: "openai/gpt-6.2-astra",
       variant: "xhigh",
       reasoningEffort: "xhigh",
       status: "configured"
     });
     assert.deepEqual(report.routes.managed["lit-plan"], {
       agentId: "lit-plan",
-      model: "openai/gpt-6-astra",
+      model: "openai/gpt-6.2-astra",
       variant: "xhigh",
       reasoningEffort: "xhigh",
       status: "configured"

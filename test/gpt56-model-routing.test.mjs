@@ -172,7 +172,7 @@ test("defaults the explicit interactive chooser to the Astra lead and Luna helpe
     const config = JSON.parse(await fs.readFile(path.join(dir, "litopencode.json"), "utf8"));
     for (const category of ["planning", "review"]) {
       assert.equal(config.categories[category].provider, "openai");
-      assert.equal(config.categories[category].model, "gpt-6-astra");
+      assert.equal(config.categories[category].model, "gpt-6.2-astra");
       assert.equal(config.categories[category].variant, "xhigh");
     }
     for (const category of ["execution", "research"]) {

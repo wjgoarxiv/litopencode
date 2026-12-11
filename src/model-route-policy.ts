@@ -4,6 +4,7 @@ import {
   type LitOpenCodeConfig
 } from "./config.ts";
 import {
+  astraOpenAiModels,
   defaultOpenAiRoutes,
   newGenerationOpenAiModels,
   openAiModelEfforts,
@@ -37,6 +38,7 @@ const safeAstraEfforts = new Set<string>(openAiModelEfforts(defaultOpenAiRoutes.
 // The managed rows whose effort is checked; other GPT-5.6 ids stay user-owned as before.
 const guardedModels = new Set<string>([
   newGenerationOpenAiModels.sol,
+  previousGpt6OpenAiModels.sol61,
   previousGpt6OpenAiModels.sol,
   newGenerationOpenAiModels.luna,
   previousGenerationOpenAiModels.luna,
@@ -87,7 +89,7 @@ export function diagnoseModelRoutes(
     if (provider !== undefined && provider !== "openai") continue;
     const modelId = unqualifiedModel(model);
     const effort = describedEffort(route);
-    if (modelId === newGenerationOpenAiModels.astra) {
+    if (astraOpenAiModels.includes(modelId)) {
       const variantUnsafe = route.variant !== undefined && !safeAstraEfforts.has(route.variant);
       const reasoningUnsafe = route.reasoningEffort !== undefined && !safeAstraEfforts.has(route.reasoningEffort);
       if (variantUnsafe || reasoningUnsafe || (route.variant === undefined && route.reasoningEffort === undefined)) {

@@ -38,7 +38,7 @@ test("an empty pick lists OpenAI, xAI and every host model by number and writes 
   await withTempDir(async (dir) => {
     const result = await runModelPick({ choice: "", root: dir, hostModels: host });
     assert.equal(result.changed, false);
-    assert.match(result.text, /^\s+1\. openai\/gpt-6-astra$/mu);
+    assert.match(result.text, /^\s+1\. openai\/gpt-6\.2-astra$/mu);
     assert.match(result.text, /\d+\. my-gateway\/deepseek-chat$/mu);
     assert.match(result.text, /\/lit-model lead <number>/u);
     await assert.rejects(fs.stat(path.join(dir, "litopencode.json")));
@@ -64,15 +64,15 @@ test("a number sets both roles; lead or helper sets one; the file keeps its othe
 
     await runModelPick({ choice: "lead 1", root: dir, hostModels: host });
     saved = await routes(dir);
-    assert.deepEqual([saved.planning.provider, saved.planning.model, saved.planning.variant], ["openai", "gpt-6-astra", "xhigh"]);
+    assert.deepEqual([saved.planning.provider, saved.planning.model, saved.planning.variant], ["openai", "gpt-6.2-astra", "xhigh"]);
     assert.equal(saved.execution.model, "qwen-coder");
-    assert.match((await runModelPick({ choice: "", root: dir, hostModels: host })).text, /Lead \(plans, reviews\): openai\/gpt-6-astra · xhigh\. Helper \(workers, research\): my-gateway\/qwen-coder\./u);
+    assert.match((await runModelPick({ choice: "", root: dir, hostModels: host })).text, /Lead \(plans, reviews\): openai\/gpt-6\.2-astra · xhigh\. Helper \(workers, research\): my-gateway\/qwen-coder\./u);
   });
 });
 
 test("a bad pick writes nothing and says why", async () => {
   await withTempDir(async (dir) => {
-    for (const [choice, message] of [["999", /no model number 999/u], ["my-gateway/typo", /my-gateway\/typo is not on the list.*deepseek-chat.*install --model my-gateway\/typo/u], ["openai/gpt-9", /not on the list.*openai\/gpt-6-astra/u], ["anthropic/claude-x", /not on the list.*install --model anthropic\/claude-x/u], ["lead", /Use \/lit-model/u], ["one two three", /Use \/lit-model/u]]) {
+    for (const [choice, message] of [["999", /no model number 999/u], ["my-gateway/typo", /my-gateway\/typo is not on the list.*deepseek-chat.*install --model my-gateway\/typo/u], ["openai/gpt-9", /not on the list.*openai\/gpt-6\.2-astra/u], ["anthropic/claude-x", /not on the list.*install --model anthropic\/claude-x/u], ["lead", /Use \/lit-model/u], ["one two three", /Use \/lit-model/u]]) {
       const result = await runModelPick({ choice, root: dir, hostModels: host });
       assert.equal(result.changed, false, choice);
       assert.match(result.text, message, choice);

@@ -164,7 +164,7 @@ test("config hook applies Astra lead defaults and registers native model metadat
     const config = {};
     await hooks.config(config);
 
-    assert.equal(config.agent["lit-loop"].model, "openai/gpt-6-astra");
+    assert.equal(config.agent["lit-loop"].model, "openai/gpt-6.2-astra");
     assert.equal(config.agent["lit-loop"].variant, "xhigh");
     assert.equal(config.agent["lit-loop"].reasoningEffort, "xhigh");
     assert.equal(config.agent["lit-librarian"].model, "openai/gpt-6-luna");

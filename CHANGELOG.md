@@ -5,6 +5,12 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+## 1.0.68 - 2026-12-11
+
+- The model picker, `--model` and `/lit-model` now offer the GPT-6.2 models: `gpt-6.2-astra` (frontier reasoning) and `gpt-6.2-sol` (coding lead), each with `low` to `max` and `xhigh` recommended, as OpenCode 1.19.5 lists them. A fresh install now plans and reviews with `gpt-6.2-astra` at `xhigh`, and `momus` and `litwork-reviewer` follow it; `gpt-6.2-sol` is the coding-lead alternative. Helpers stay on `gpt-6-luna` at `max`, since there is no GPT-6.2 Luna.
+- `gpt-6-astra` and `gpt-6.1-sol` stay in the menu as the previous generation. A saved route that names them keeps working and is not rewritten; `doctor` still checks their efforts, and a saved `gpt-6-astra` route still gets OpenCode's native `reasoningEffort`.
+- GPT-6.2 ids, like the other GPT-6 ids, have no inferred `-fast` alias, and `gpt-6.2-astra` refuses `none`.
+
 ## 1.0.67 - 2026-12-04
 
 ## 1.0.66 - 2026-12-04

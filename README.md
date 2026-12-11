@@ -5,7 +5,7 @@
 **LitOpenCode is an add-on for OpenCode. It makes the agent check its own work before it says "done", and leaves a note so the next session starts where this one stopped.**
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.0.67" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.0.68" /></a>
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://img.shields.io/npm/dm/@litfamily/litopencode?label=downloads&color=D7F75B" alt="npm downloads per month" /></a>
 <a href="./LICENSE"><img src="./docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
 <a href="https://github.com/wjgoarxiv/litopencode"><img src="https://img.shields.io/github/stars/wjgoarxiv/litopencode?style=social" alt="GitHub stars" /></a>
@@ -53,7 +53,7 @@ You need Node.js with npm, and [OpenCode](https://opencode.ai) with a model prov
 npm exec --package @litfamily/litopencode@latest -- litopencode install
 ```
 
-The installer asks which models to use and how much freedom the agents get, one card at a time; arrow keys and Enter answer it. Permissions start at `safe`, where OpenCode asks you before acting. On the OpenAI provider, a fresh install plans and reviews with GPT-6 Astra and builds with GPT-6 Luna; you can choose others. The model menu is not limited to OpenAI and xAI. It lists every provider OpenCode knows, including one you added yourself in `opencode.json`, such as a company gateway or a local server that speaks the OpenAI API. Set the provider up in OpenCode first (`opencode models` should show it), then run the installer and pick it from the list (with many models, type a few letters to narrow it), or choose `Type provider/model` and type its id. Later, type `/lit-model` in a chat: it shows the models as a numbered list, and `/lit-model 7` makes model 7 the lead and the helper (`/lit-model lead 7` or `/lit-model helper 7` changes one). The pick is saved in `litopencode.json`, so every new terminal starts with it after you restart OpenCode. From a script, `--model my-gateway/deepseek-chat` does the same, and the installer refuses an id OpenCode does not list.
+The installer asks which models to use and how much freedom the agents get, one card at a time; arrow keys and Enter answer it. Permissions start at `safe`, where OpenCode asks you before acting. On the OpenAI provider, a fresh install plans and reviews with GPT-6.2 Astra and builds with GPT-6 Luna; you can choose others. The model menu is not limited to OpenAI and xAI. It lists every provider OpenCode knows, including one you added yourself in `opencode.json`, such as a company gateway or a local server that speaks the OpenAI API. Set the provider up in OpenCode first (`opencode models` should show it), then run the installer and pick it from the list (with many models, type a few letters to narrow it), or choose `Type provider/model` and type its id. Later, type `/lit-model` in a chat: it shows the models as a numbered list, and `/lit-model 7` makes model 7 the lead and the helper (`/lit-model lead 7` or `/lit-model helper 7` changes one). The pick is saved in `litopencode.json`, so every new terminal starts with it after you restart OpenCode. From a script, `--model my-gateway/deepseek-chat` does the same, and the installer refuses an id OpenCode does not list.
 
 OpenCode reads one global `AGENTS.md` at the start of every session. The installer offers a short marked block there that says what `lit` means and that nothing is pushed or published without your yes; it asks once.
 
@@ -78,7 +78,7 @@ Please install LitOpenCode, the lit workflow plugin for OpenCode, on this machin
 2. Preview. Run: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --dry-run --round
    Show me what it would change. It prints JSON and writes nothing.
 3. Then ask me whether to go ahead with every default or change some:
-   Lead model: gpt-6-astra on OpenAI (--provider <openai|xai> --model <id>, or --model <provider/id>), effort xhigh (--effort <e>).
+   Lead model: gpt-6.2-astra on OpenAI (--provider <openai|xai> --model <id>, or --model <provider/id>), effort xhigh (--effort <e>).
    Helper model: gpt-6-luna on OpenAI (--subagent-model <provider/id>, together with --model), effort max (--subagent-effort <e>).
    Permissions: Safe (--permission-mode <safe|balanced|yolo>). LitFamily block in AGENTS.md: Yes (--no-agent-file).
    No flag, so I can choose them later: the model route with /lit-model in a chat, the output style (None) with install in my own terminal.

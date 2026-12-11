@@ -103,7 +103,7 @@ flowchart LR
 npm exec --package @litfamily/litopencode@latest -- litopencode install --permission-prompt
 npm exec --package @litfamily/litopencode@latest -- litopencode install --permission-mode balanced
 npm exec --package @litfamily/litopencode@latest -- litopencode install --yolo
-npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model gpt-6-astra --effort xhigh
+npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model gpt-6.2-astra --effort xhigh
 npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model gpt-5.6-luna --effort max
 ```
 
@@ -152,12 +152,12 @@ CI와 비대화형 터미널에서는 자동 질문을 생략하며, 명시한 �
 `--yes`, `TERM=dumb`, raw 모드가 없는 터미널, 더 작은 창, `LITOPENCODE_*_PROMPT` 변수를 켠 실행은 예전과 똑같이 번호로 묻고
 같은 내용을 출력합니다.
 
-새로 설치하거나 초기화하면 계획·검토 및 `lit-loop`는 `openai/gpt-6-astra`/`xhigh`,
-실행·연구 helper는 새 기본값인 `openai/gpt-6-luna`/`max`를 사용합니다. `gpt-6.1-sol`/`xhigh`는
-코딩 리드 대안입니다. `gpt-6-sol`은 이전 세대로 계속 선택할 수 있어 이 모델을 쓰는 기존 설정도 그대로 동작하며,
-`-fast` 별칭은 없습니다. 모델마다 OpenCode가 그 모델에 내놓는 추론 수준을 그대로 고를 수 있습니다
-(`opencode models openai --verbose`의 `variants`, OpenCode 1.18.35에서 확인). GPT-6 Astra와 GPT-6.1 Sol은
-`low`, `medium`, `high`, `xhigh`, `max`를 지원합니다. GPT-6 Luna, GPT-6 Sol, GPT-5.6 계열은 `none`, `low`,
+새로 설치하거나 초기화하면 계획·검토 및 `lit-loop`는 `openai/gpt-6.2-astra`/`xhigh`,
+실행·연구 helper는 새 기본값인 `openai/gpt-6-luna`/`max`를 사용합니다(GPT-6.2 Luna는 없습니다). `gpt-6.2-sol`/`xhigh`는
+코딩 리드 대안입니다. `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-sol`은 이전 세대로 계속 선택할 수 있어 이 모델을 쓰는 기존 설정도
+바뀌지 않고 그대로 동작하며, GPT-6 계열에는 `-fast` 별칭이 없습니다. 모델마다 OpenCode가 그 모델에 내놓는 추론 수준을 그대로 고를 수 있습니다
+(`opencode models openai --verbose`의 `variants`, OpenCode 1.18.35에서 확인, GPT-6.2 계열은 1.19.5에서 확인).
+GPT-6.2 Astra, GPT-6.2 Sol, GPT-6 Astra, GPT-6.1 Sol은 `low`, `medium`, `high`, `xhigh`, `max`를 지원합니다. GPT-6 Luna, GPT-6 Sol, GPT-5.6 계열은 `none`, `low`,
 `medium`, `high`, `xhigh`, `max`를 지원합니다. `ultra`를 지원하는 모델은 없습니다. `ultra`로 저장된 설정은 `max`로 동작하고, doctor가 `retiredEfforts`에 알려 주며,
 다음 설치가 백업을 남긴 뒤 `max`로 바꿉니다. 선택 메뉴는 모델을 고른
 뒤 그 역할의 추론 수준을 묻고, 모델이 지원하는 수준을 모두 보여 주며, 추천 수준에 표시를 붙여 기본값으로
@@ -165,7 +165,7 @@ CI와 비대화형 터미널에서는 자동 질문을 생략하며, 명시한 �
 `gpt-5.6-luna`는 계속 선택할 수 있고, 현재 호스트 카탈로그에는 이 모델들의 지원 종료일이 등록되어 있지 않습니다.
 일반 설치와
 업데이트는 이미 설정된 모델을 보존합니다. 명시적인 `--model-prompt`만 관리 모델 키를 다시 씁니다.
-기존 GPT-5.6 계열의 `-fast` 의미는 유지하지만 `gpt-6-astra-fast` 별칭은 추가하지 않습니다.
+기존 GPT-5.6 계열의 `-fast` 의미는 유지하지만 `gpt-6.2-astra-fast`, `gpt-6-astra-fast` 별칭은 추가하지 않습니다.
 
 ### 모델 카탈로그 갱신
 

@@ -17,7 +17,7 @@ Restart OpenCode, press **Tab**, and pick **lit-loop**.
 
 Along the way the installer asks which models to use, how much freedom to give the agents, and how replies should look. Each question is a card: arrow keys move, Enter takes the highlighted row, `y` or `n` answers a yes/no at once, and in a long model list you type a few letters to narrow it down. Answered cards fold to one line. Permissions start at `safe`, where OpenCode asks you before acting. Logins and API keys stay with the provider you already set up in OpenCode.
 
-On the OpenAI provider, a fresh install plans and reviews with GPT-6 Astra (`gpt-6-astra`) at `xhigh`, and does the building and research with GPT-6 Luna (`gpt-6-luna`) at `max`. You can pick other supported models and effort levels during install.
+On the OpenAI provider, a fresh install plans and reviews with GPT-6.2 Astra (`gpt-6.2-astra`) at `xhigh`, and does the building and research with GPT-6 Luna (`gpt-6-luna`) at `max`. You can pick other supported models and effort levels during install.
 
 If you'd like to see the changes first, or skip the questions, add one of these:
 
@@ -42,7 +42,7 @@ OpenCode 1 and OpenCode 2 can sit on the same machine, and they load plugins in 
 | OpenCode 2 | The host fetches the package itself, so install only clears duplicate entries and keeps a backup of `cli.json` |
 | Both | Read the same config folder; install leaves your `permissions` and `policies` alone |
 
-This checkout is `@litfamily/litopencode@1.0.67`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
+This checkout is `@litfamily/litopencode@1.0.68`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
 
 ## Your first task
 

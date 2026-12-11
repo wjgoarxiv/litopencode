@@ -261,11 +261,11 @@ test("model docs pin the host effort ranges for every OpenAI row", async () => {
     ["checklist", "docs/release-checklist.md"]
   ].map(async ([name, file]) => [name, (await readText(file)).replace(/\s+/gu, " ")])));
 
-  assert.ok(/GPT-6 Astra and GPT-6\.1 Sol accept `low`, `medium`, `high`, `xhigh`, and `max`\./u.test(documents.reference), "English reference should state the Astra/Sol host range");
+  assert.ok(/GPT-6\.2 Astra, GPT-6\.2 Sol, GPT-6 Astra and GPT-6\.1 Sol accept `low`, `medium`, `high`, `xhigh`, and `max`\./u.test(documents.reference), "English reference should state the Astra/Sol host range");
   assert.ok(/GPT-6 Luna, GPT-6 Sol, and the GPT-5\.6 rows accept `none`, `low`, `medium`, `high`, `xhigh`, and `max`\. No model accepts `ultra`; a saved `ultra` route runs as `max`/u.test(documents.reference), "English reference should state the host range for the other rows");
-  assert.ok(/GPT-6 Astra와 GPT-6\.1 Sol은 `low`, `medium`, `high`, `xhigh`, `max`를 지원합니다\./u.test(documents.referenceKo), "Korean reference should state the Astra/Sol host range");
+  assert.ok(/GPT-6\.2 Astra, GPT-6\.2 Sol, GPT-6 Astra, GPT-6\.1 Sol은 `low`, `medium`, `high`, `xhigh`, `max`를 지원합니다\./u.test(documents.referenceKo), "Korean reference should state the Astra/Sol host range");
   assert.ok(/GPT-6 Luna, GPT-6 Sol, GPT-5\.6 계열은 `none`, `low`, `medium`, `high`, `xhigh`, `max`를 지원합니다\. `ultra`를 지원하는 모델은 없습니다\./u.test(documents.referenceKo), "Korean reference should state the host range for the other rows");
-  assert.ok(/GPT-6 Astra and GPT-6\.1 Sol accept `low`, `medium`, `high`, `xhigh`, and `max`; GPT-6 Luna, GPT-6 Sol, and the GPT-5\.6 rows accept `none`, `low`, `medium`, `high`, `xhigh`, and `max`\. No model accepts `ultra`\. A saved route set to `ultra` keeps running as `max`/u.test(documents.migration), "migration docs should state the host ranges");
+  assert.ok(/GPT-6\.2 Astra, GPT-6\.2 Sol, GPT-6 Astra and GPT-6\.1 Sol accept `low`, `medium`, `high`, `xhigh`, and `max`; GPT-6 Luna, GPT-6 Sol, and the GPT-5\.6 rows accept `none`, `low`, `medium`, `high`, `xhigh`, and `max`\. No model accepts `ultra`\. A saved route set to `ultra` keeps running as `max`/u.test(documents.migration), "migration docs should state the host ranges");
   assert.ok(/accepts GPT-6 Luna\/xhigh and GPT-5\.6 Luna\/xhigh, moves a managed route set to `ultra` to `max` with a backup/u.test(documents.checklist), "active checklist should follow the host ranges");
   for (const text of Object.values(documents)) assert.doesNotMatch(text, /GPT-5\.6 Luna (?:accepts only|는 `high`와 `max`만)/u, "the old GPT-5.6 Luna limit is gone");
   assert.doesNotMatch(documents.reference, /Luna plus `?xhigh` is (?:rejected|forbidden)/iu);
@@ -281,7 +281,7 @@ test("bilingual quick starts preserve executable package names and resolve the r
   assert.equal(still.subarray(0, 4).toString("ascii"), "RIFF");
   assert.equal(still.subarray(8, 12).toString("ascii"), "WEBP");
   assert.equal(createHash("sha256").update(still).digest("hex"), "9d7f730df4c9d75d71c8cf57be4b92ea3b0ad32dda1347603e519cb4b275e12c");
-  const npmAssets = "https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.67/docs/assets";
+  const npmAssets = "https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.68/docs/assets";
   const pages = [
     { file: "README.md", assets: "./docs/assets", english: true, github: true },
     { file: "README-Ko-KR.md", assets: "./docs/assets", english: false, github: true },

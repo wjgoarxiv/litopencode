@@ -30,7 +30,7 @@ test("doctor reports package, config, and state paths without writing runtime fi
     assert.deepEqual(output.opencodeConfig.effective["lit-loop"], {
       agentId: "lit-loop",
       provider: "openai",
-      model: "openai/gpt-6-astra",
+      model: "openai/gpt-6.2-astra",
       variant: "xhigh",
       reasoningEffort: "xhigh",
       status: "configured"

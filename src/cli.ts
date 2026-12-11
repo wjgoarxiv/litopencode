@@ -123,7 +123,7 @@ function helpText(): string {
     "  xai rows: reasoning-capable Grok models from the host catalog, grok-4.6 first; XAI_API_KEY is warned about, never required.",
     "  --provider <p> --model <id> [--effort <e>] writes the lead route; --subagent-model <provider/id> [--subagent-effort <e>] the helper route.",
     "  " + modelEffortHelp(),
-    "  Without flags/reset, planning and review (including lit-loop) use Astra/xhigh; execution and research helpers use GPT-6 Luna/max.",
+    "  Without flags/reset, planning and review (including lit-loop) use GPT-6.2 Astra/xhigh; execution and research helpers use GPT-6 Luna/max.",
     "  --model-prompt forces the picker on any existing route (managed keys only); --no-model-prompt and --yes keep current model routes.",
     "",
     "Permission behavior:",

@@ -197,11 +197,11 @@ test("agent registry ships the Astra lead/review routes and ordinary Luna helper
   for (const agent of litOpenCodeAgents) {
     const category = agent.id === "lit-loop" ? "planning" : defaults.agents[agent.id].category;
     const expected = category === "planning" || category === "review"
-      ? { model: "openai/gpt-6-astra", variant: "xhigh" }
+      ? { model: "openai/gpt-6.2-astra", variant: "xhigh" }
       : { model: "openai/gpt-6-luna", variant: agent.id === "lit-ideator" ? "none" : "max" };
     assert.equal(config.agent[agent.id].model, expected.model, `${agent.id} should use its shipped model default`);
     assert.equal(config.agent[agent.id].variant, expected.variant, `${agent.id} should use its shipped effort default`);
-    if (expected.model === "openai/gpt-6-astra") assert.equal(config.agent[agent.id].reasoningEffort, "xhigh");
+    if (expected.model === "openai/gpt-6.2-astra") assert.equal(config.agent[agent.id].reasoningEffort, "xhigh");
   }
 });
 

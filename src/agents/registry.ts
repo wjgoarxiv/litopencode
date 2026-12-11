@@ -11,6 +11,7 @@ import {
   type ReasoningEffort
 } from "../config.ts";
 import {
+  astraOpenAiModels,
   defaultOpenAiRoutes,
   newGenerationOpenAiModels,
   openAiModelEfforts,
@@ -318,7 +319,7 @@ function modelFields(override: LitOpenCodeAgentModelConfig): Partial<OpenCodeAge
   const model = openCodeModel(override);
   const nativeReasoningEffort =
     override.reasoningEffort ??
-    (model === "openai/" + newGenerationOpenAiModels.astra && override.variant !== undefined && isAstraEffort(override.variant)
+    (model !== undefined && model.startsWith("openai/") && astraOpenAiModels.includes(model.slice("openai/".length)) && override.variant !== undefined && isAstraEffort(override.variant)
       ? override.variant
       : undefined);
   return {

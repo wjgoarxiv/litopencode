@@ -104,7 +104,7 @@ Optional permission and model choices are explicit:
 npm exec --package @litfamily/litopencode@latest -- litopencode install --permission-prompt
 npm exec --package @litfamily/litopencode@latest -- litopencode install --permission-mode balanced
 npm exec --package @litfamily/litopencode@latest -- litopencode install --yolo
-npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model gpt-6-astra --effort xhigh
+npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model gpt-6.2-astra --effort xhigh
 npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model gpt-5.6-luna --effort max
 npm exec --package @litfamily/litopencode@latest -- litopencode install --provider xai --model grok-4.6 --effort xhigh
 npm exec --package @litfamily/litopencode@latest -- litopencode install --model-prompt
@@ -113,13 +113,14 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install --model-
 The interactive picker (`--model-prompt`, or a fresh TTY install) asks for a provider
 (the OpenAI GPT-6 family or the previous GPT-5.6 generation, or xAI Grok), a LEAD model for the
 planning/review categories, and a HELPER model for the execution/research categories; the helper
-may use a different provider. New installs default to GPT-6 Astra/xhigh for lead, planning, and
-review roles; GPT-6.1 Sol/xhigh (`gpt-6.1-sol`) is the coding-lead alternative, and GPT-6 Luna/max is the helper
-default for execution, research, and ordinary workers. `gpt-6-sol` stays selectable as the previous
-generation, so existing configs that name it keep working; it accepts the same efforts and has no `-fast` alias.
+may use a different provider. New installs default to GPT-6.2 Astra/xhigh (`gpt-6.2-astra`) for lead, planning, and
+review roles; GPT-6.2 Sol/xhigh (`gpt-6.2-sol`) is the coding-lead alternative, and GPT-6 Luna/max is the helper
+default for execution, research, and ordinary workers (there is no GPT-6.2 Luna). `gpt-6-astra`, `gpt-6.1-sol` and
+`gpt-6-sol` stay selectable as the previous generation, so existing configs that name them keep working and are never
+rewritten; none of the GPT-6 ids has a `-fast` alias.
 Each model offers exactly the reasoning efforts OpenCode lists for it (the model's `variants` in
-`opencode models openai --verbose`, checked on OpenCode 1.18.35). GPT-6 Astra and GPT-6.1 Sol accept
-`low`, `medium`, `high`, `xhigh`, and `max`. GPT-6 Luna, GPT-6 Sol, and the GPT-5.6 rows accept `none`,
+`opencode models openai --verbose`, checked on OpenCode 1.18.35 and, for the GPT-6.2 rows, 1.19.5).
+GPT-6.2 Astra, GPT-6.2 Sol, GPT-6 Astra and GPT-6.1 Sol accept `low`, `medium`, `high`, `xhigh`, and `max`. GPT-6 Luna, GPT-6 Sol, and the GPT-5.6 rows accept `none`,
 `low`, `medium`, `high`, `xhigh`, and `max`. No model accepts `ultra`; a saved `ultra` route runs as `max`,
 doctor lists it under `retiredEfforts`, and the next install rewrites it to `max` after a backup. After each model the picker
 asks for that role's effort, lists every effort the model accepts, marks the recommended one, and
@@ -129,7 +130,7 @@ has no retirement metadata for them.
 xAI rows are the reasoning-capable Grok models from the host catalog, `grok-4.6` first.
 `--subagent-model <provider/id>` and `--subagent-effort <e>` set the helper route from flags.
 Legacy OpenAI `<id>-fast` aliases remain accepted and policy-checked as their base ids;
-`gpt-6-astra-fast` is not invented or accepted. Choosing Grok
+`gpt-6.2-astra-fast` and `gpt-6-astra-fast` are not invented or accepted. Choosing Grok
 without an xAI credential prints a warning naming `XAI_API_KEY` and still writes the route.
 An ordinary install or update preserves any already configured model. `--no-model-prompt` and
 `--yes` also preserve existing routes; the explicit `--model-prompt` option rewrites managed keys
@@ -181,9 +182,10 @@ nothing else. An install with no person at the terminal prints one line that poi
 same line. An install for OpenCode 1 on the default root stops before it writes anything when there is no `opencode` command.
 
 The OpenCode config hook routes the lead categories and `lit-loop` to
-`openai/gpt-6-astra` with native `reasoningEffort` (fresh/reset default `xhigh`).
+`openai/gpt-6.2-astra` with native `reasoningEffort` (fresh/reset default `xhigh`); a saved
+`openai/gpt-6-astra` route gets the same native `reasoningEffort`.
 Execution and research helpers use the fresh default `openai/gpt-6-luna`/`max`.
-The hook registers only missing native Astra model metadata
+The hook registers only missing native Astra and Sol model metadata
 (`reasoning`, no `temperature`, and tool calls); existing provider/model fields and host
 agent overrides are preserved. `momus` and `litwork-reviewer` are never force-overwritten.
 Unsupported or conflicting model/effort pairs fail validation before install success is reported.

@@ -1,6 +1,7 @@
 import { defaultGlobalConfigJson } from "../config.ts";
 import { isRecord } from "./json.ts";
 import {
+  astraOpenAiModels,
   defaultOpenAiRoutes,
   legacyManagedModelIds,
   openAiModelEfforts,
@@ -113,7 +114,7 @@ export function classifyModelConfig(rawConfig: Record<string, unknown> | null): 
   if (first.qualifiedModel) return result("custom", first.dispatchId);
   if (
     first.provider === "openai" &&
-    first.model === defaultOpenAiRoutes.lead.model &&
+    astraOpenAiModels.includes(first.model) &&
     first.variant !== undefined &&
     astraEfforts.has(first.variant)
   ) {

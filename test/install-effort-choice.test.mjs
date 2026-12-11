@@ -7,13 +7,16 @@ import { diagnoseModelRoutes } from "../src/model-route-policy.ts";
 import { runCli, withTempDir } from "../test-support/cli-fixture.ts";
 
 // The reasoning efforts OpenCode 1.18.35 offers for each model, read from `opencode models <provider>
-// --verbose` (each model's `variants`). The installer offers exactly these, in this order.
+// --verbose` (each model's `variants`); the GPT-6.2 rows were read on OpenCode 1.19.5. The installer
+// offers exactly these, in this order.
 const withNone = ["none", "low", "medium", "high", "xhigh", "max"];
 const withoutNone = ["low", "medium", "high", "xhigh", "max"];
 const hostEfforts = {
+  "gpt-6.2-astra": withoutNone,
+  "gpt-6.2-sol": withoutNone,
+  "gpt-6-luna": withNone,
   "gpt-6-astra": withoutNone,
   "gpt-6.1-sol": withoutNone,
-  "gpt-6-luna": withNone,
   "gpt-6-sol": withNone,
   "gpt-5.6-sol": withNone,
   "gpt-5.6-luna": withNone,
@@ -57,7 +60,8 @@ test("every OpenAI model offers exactly the efforts OpenCode accepts for it, kee
   assert.deepEqual({ missing, extra }, { missing: {}, extra: {} });
   assert.deepEqual(Object.fromEntries(rows.map((row) => [row.model, row.efforts])), hostEfforts);
   assert.deepEqual(Object.fromEntries(rows.map((row) => [row.model, row.effort])), {
-    "gpt-6-astra": "xhigh", "gpt-6.1-sol": "xhigh", "gpt-6-luna": "max", "gpt-6-sol": "xhigh",
+    "gpt-6.2-astra": "xhigh", "gpt-6.2-sol": "xhigh", "gpt-6-luna": "max",
+    "gpt-6-astra": "xhigh", "gpt-6.1-sol": "xhigh", "gpt-6-sol": "xhigh",
     "gpt-5.6-sol": "xhigh", "gpt-5.6-luna": "max", "gpt-5.6": "high", "gpt-5.6-terra": "xhigh"
   });
 });
@@ -72,6 +76,11 @@ test("flags and the route guard accept every host effort and refuse one the host
   assert.throws(() => resolveModelRoute("openai", "gpt-6-astra", "ultra", "--model"));
   assert.throws(() => resolveModelRoute("openai", "gpt-6-astra", "none", "--model"));
   assert.notDeepEqual(diagnoseModelRoutes({ lead: { provider: "openai", model: "gpt-6-astra", variant: "ultra" } }), []);
+  for (const model of ["gpt-6.2-astra", "gpt-6.2-sol"]) {
+    assert.throws(() => resolveModelRoute("openai", model, "none", "--model"), /accepts effort low, medium, high, xhigh, max \(got none\)/u, model);
+    assert.throws(() => resolveModelRoute("openai", model, "ultra", "--model"), undefined, model);
+    assert.notDeepEqual(diagnoseModelRoutes({ lead: { provider: "openai", model, variant: "none" } }), [], model);
+  }
 });
 
 test("the xai menu keeps a catalog effort of none", async () => {
@@ -92,15 +101,15 @@ test("the xai menu keeps a catalog effort of none", async () => {
 test("the interactive install asks for an effort after each model and lists every host effort", async () => {
   await withTempDir(async (dir) => {
     await withHostEnv(dir, async (env) => {
-      // provider openai, lead gpt-6-astra, lead effort 4 (max), helper provider openai, helper gpt-6-luna, helper effort 0 (none), Enter
+      // provider openai, lead gpt-6.2-astra, lead effort 4 (max), helper provider openai, helper gpt-6-luna, helper effort 0 (none), Enter
       const result = runCli(["install", "--root", dir, "--model-prompt"], { env, input: "\n0\n4\n\n\n0\n\n" });
       assert.equal(result.status, 0, result.stderr);
       const out = result.stdout;
-      const leadMenu = out.slice(out.indexOf("Choose the LEAD reasoning effort for gpt-6-astra."), out.indexOf("Choose the provider for HELPER agents"));
+      const leadMenu = out.slice(out.indexOf("Choose the LEAD reasoning effort for gpt-6.2-astra."), out.indexOf("Choose the provider for HELPER agents"));
       assert.match(leadMenu, /0\. low\n\s+1\. medium\n\s+2\. high\n\s+3\. xhigh\s+— recommended\n\s+4\. max\nSelect 0-4 \[3\]:/u);
       const helperMenu = out.slice(out.indexOf("Choose the HELPER reasoning effort for gpt-6-luna."), out.indexOf("╭─ MODEL ROUTE"));
       assert.match(helperMenu, /0\. none\n\s+1\. low\n\s+2\. medium\n\s+3\. high\n\s+4\. xhigh\n\s+5\. max\s+— recommended\nSelect 0-5 \[5\]:/u);
-      assert.match(out, /│ Lead\s+gpt-6-astra · max\n│ Helpers\s+gpt-6-luna · none/u);
+      assert.match(out, /│ Lead\s+gpt-6\.2-astra · max\n│ Helpers\s+gpt-6-luna · none/u);
       const routes = JSON.parse(await fs.readFile(path.join(dir, "litopencode.json"), "utf8")).categories;
       assert.deepEqual([routes.planning.variant, routes.review.variant, routes.execution.variant, routes.research.variant], ["max", "max", "none", "none"]);
     });
