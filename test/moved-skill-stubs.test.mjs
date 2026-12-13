@@ -24,6 +24,7 @@ const placeholder = "<path to your wjgoarxiv-skills clone>";
 const moved = [
   { id: "lit-pptx", family: "decks", made: /PowerPoint decks?/u },
   { id: "lit-docx", family: "documents", made: /Word documents?/u },
+  { id: "lit-xlsx", family: "sheets", made: /Excel workbooks?/u },
   { id: "lit-diagram-drawer", family: "figures", made: /diagrams?/u },
   { id: "lit-schematic", family: "figures", made: /P&IDs?/u },
   { id: "lit-scientific-visualization", family: "figures", made: /publication-ready (?:scientific )?figures?/u },
@@ -218,6 +219,7 @@ const routes = [
   ["lit 발표자료 만들어줘", "lit-loop", "lit-pptx"],
   ["Make a 10-slide launch deck about our Q3 results. lit", "lit-loop", "lit-pptx"],
   ["lit write a Word report about the office move", "lit-loop", "lit-docx"],
+  ["lit make an Excel workbook of the quarterly budget", "lit-loop", "lit-xlsx"],
   ["Create an architecture diagram of a message queue and its consumers. lit", "lit-loop", "lit-diagram-drawer"],
   ["lit draw a P&ID of a heat exchanger loop with its control valves", "lit-loop", "lit-schematic"],
   ["lit make a 10-second kinetic type title sequence for a product named Ember", "lit-loop", "lit-typographic-motion"],

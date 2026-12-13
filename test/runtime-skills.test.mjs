@@ -71,6 +71,7 @@ const expectedRuntimeSkillIds = [
   "lit-typographic-motion",
   "lit-pptx",
   "lit-docx",
+  "lit-xlsx",
   "autoresearch",
   "autoconference",
   "wikify",
@@ -128,6 +129,7 @@ const expectedFeatureIds = [
   "lit-typographic-motion",
   "lit-pptx",
   "lit-docx",
+  "lit-xlsx",
   "frontend-ui-ux",
   "readme-studio",
   "visual-qa"

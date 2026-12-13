@@ -178,8 +178,8 @@
         "workflow-loop"
       ],
       "inventory": {
-        "count": 50,
-        "sha256": "d3bde4f7f60417767650e0b97b2f973ad6f09644cd207735d412a00466bc772a"
+        "count": 51,
+        "sha256": "5dd5a7f9c5c33845b57da281604e39ce22f2d8e4fd2ff022bbc4012a4651de15"
       }
     },
     "p33": {

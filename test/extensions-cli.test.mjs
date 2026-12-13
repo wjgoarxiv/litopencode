@@ -56,7 +56,7 @@ test("install is a dry run until --yes, then copies one clean extension with a r
     assert.equal(existsSync(backups), false, "nothing was there, so nothing moved aside");
 
     const list = JSON.parse(cli(["extensions", "list", "--json"]).stdout);
-    assert.equal(list.extensions.length, 9);
+    assert.equal(list.extensions.length, 10);
     const docx = list.extensions.find((entry) => entry.id === "lit-docx");
     assert.equal(docx.state, "installed");
     assert.equal(docx.receipt.source, variant("lit-docx"));

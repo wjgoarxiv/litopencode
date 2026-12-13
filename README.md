@@ -182,14 +182,14 @@ LitOpenCode can install them for you. Each command that changes something prints
 
 | Command | What it does |
 | --- | --- |
-| `litopencode extensions list` | Shows each of the nine: installed, still a pointer, or your own folder |
+| `litopencode extensions list` | Shows each of the ten: installed, still a pointer, or your own folder |
 | `litopencode extensions install lit-docx` | Names any same-name skill in OpenCode's other skill folders, and stops |
 | `update`, `check`, `prune-backups` | Work the same way |
 | `remove` | Moves only folders that carry the receipt |
 
 Install stops on a same-name skill because LitOpenCode never touches those other folders. With `--yes`, it moves the pointer folder whole into a dated folder under `~/.config/opencode/extension-backups/`, which OpenCode never reads, so nothing is deleted. Then it copies the shelf's OpenCode edition in and writes a small receipt inside it.
 
-The nine are `lit-pptx` (decks), `lit-docx` (documents), `lit-diagram-drawer`, `lit-schematic` and `lit-scientific-visualization` (figures), `frontend-ui-ux` and `visual-qa` (design), and `lit-typographic-motion` and `readme-studio` (video covers). Updating from 1.0.43 or earlier? The [guide](./docs/guide.md#updating-from-1043-or-earlier) says what the update backs up and what the old version left behind.
+The ten are `lit-pptx` (decks), `lit-docx` (documents), `lit-xlsx` (sheets), `lit-diagram-drawer`, `lit-schematic` and `lit-scientific-visualization` (figures), `frontend-ui-ux` and `visual-qa` (design), and `lit-typographic-motion` and `readme-studio` (video covers). Updating from 1.0.43 or earlier? The [guide](./docs/guide.md#updating-from-1043-or-earlier) says what the update backs up and what the old version left behind.
 
 Start a new session after installing one; the film skill also needs `node ~/.config/opencode/skills/lit-typographic-motion/runtime.mjs install` once. `litopencode install` never overwrites a copy you put there, and `litopencode doctor` lists it as preserved, with an `EXTENSIONS` line that sums up `litopencode extensions check`.
 

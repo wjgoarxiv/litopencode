@@ -216,6 +216,13 @@
       "maxFiles": 1,
       "maxBytes": 5000
     },
+    "lit-xlsx": {
+      "minSkillBytes": 4300,
+      "maxSkillBytes": 7000,
+      "minFiles": 1,
+      "maxFiles": 2,
+      "maxBytes": 7000
+    },
     "litgoal": {
       "minSkillBytes": 23000,
       "maxSkillBytes": 35000,
@@ -627,6 +634,15 @@
       "files": 1,
       "bytes": 4821,
       "sha256": "9ad851823d0aaec8ceff324bd366a0b866cde2bc5b628f3c610ca77ac3eaa936"
+    },
+    "lit-xlsx": {
+      "skillMd": {
+        "bytes": 4354,
+        "sha256": "cb9b540b1a54fe466c66c20d512207a76537d8e918ba94822f59f260559ca1a4"
+      },
+      "files": 1,
+      "bytes": 4354,
+      "sha256": "81425c8c80fccf1c4b9b94cdd3be56e168420ad26d7adb5ffe87b6963fd0e611"
     },
     "litgoal": {
       "skillMd": {
@@ -1439,6 +1455,7 @@
     "skills/lit-team/SKILL.md",
     "skills/lit-team/scripts/team.mjs",
     "skills/lit-typographic-motion/SKILL.md",
+    "skills/lit-xlsx/SKILL.md",
     "skills/litgoal/SKILL.md",
     "skills/litresearch/SKILL.md",
     "skills/litwork/SKILL.md",

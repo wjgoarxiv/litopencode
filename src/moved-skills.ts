@@ -4,6 +4,7 @@
 export const movedSkillFamilies = Object.freeze({
   "lit-pptx": "decks",
   "lit-docx": "documents",
+  "lit-xlsx": "sheets",
   "lit-diagram-drawer": "figures",
   "lit-schematic": "figures",
   "lit-scientific-visualization": "figures",

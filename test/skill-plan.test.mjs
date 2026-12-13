@@ -28,6 +28,12 @@ test("a Korean lit prompt collects its companions the same way", () => {
   assert.match(block, /lit-scientific-visualization/u);
 });
 
+test("a spreadsheet request adds lit-xlsx, and an xlsx input file alone does not", () => {
+  assert.deepEqual([...skillPlanCompanions("lit make an Excel workbook of the quarterly budget")], ["lit-xlsx"]);
+  assert.deepEqual([...skillPlanCompanions("lit 예산표 엑셀로 만들어줘")], ["lit-xlsx"]);
+  assert.deepEqual([...skillPlanCompanions("lit build a parser that reads results.xlsx")], []);
+});
+
 test("a plain lit prompt stays one route and adds no plan block", () => {
   assert.equal(plan("lit fix the failing unit test in src/ledger.ts"), undefined);
   assert.equal(plan("build a dashboard page that plots experiment results"), undefined, "no lit word, no plan");

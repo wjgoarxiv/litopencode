@@ -54,6 +54,7 @@
     "workflow-loop": "The runtime-class contract and cycle, authority, evidence, and stop rules map to the packaged workflow runtime.",
     "lit-pptx": "A same-name pointer: the deck skill moved to the decks family of wjgoarxiv-skills, so this SKILL.md only says where it went and gives the OpenCode install line, and claims no packed corpus.",
     "lit-docx": "A same-name pointer: the Word document skill moved to the documents family of wjgoarxiv-skills, so this SKILL.md only says where it went and gives the OpenCode install line, and claims no packed corpus.",
+    "lit-xlsx": "A same-name pointer: the Excel workbook skill moved to the sheets family of wjgoarxiv-skills, so this SKILL.md only says where it went and gives the OpenCode install line, and claims no packed corpus.",
     "lit-diagram-drawer": "A same-name pointer: the diagram skill moved to the figures family of wjgoarxiv-skills, so this SKILL.md only says where it went and gives the OpenCode install line, and claims no packed corpus.",
     "lit-schematic": "A same-name pointer: the equipment schematic skill moved to the figures family of wjgoarxiv-skills, so this SKILL.md only says where it went and gives the OpenCode install line, and claims no packed corpus.",
     "lit-scientific-visualization": "A same-name pointer: the publication-figure skill moved to the figures family of wjgoarxiv-skills, so this SKILL.md only says where it went and gives the OpenCode install line, and claims no packed corpus.",

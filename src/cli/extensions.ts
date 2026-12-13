@@ -12,7 +12,7 @@ import { detectShadowedSkills, nativeSkillContent, nativeSkillsRoot } from "./na
 import { assertContained, inventoryTree, lstatIfPresent } from "./native-skill-tree.ts";
 import type { CliResult } from "./types.ts";
 
-// `litopencode extensions` does the pointer's four lines in code (check, move aside, copy, receipt) for the nine
+// `litopencode extensions` does the pointer's four lines in code (check, move aside, copy, receipt) for the ten
 // skills that moved to wjgoarxiv-skills. It writes only to <root>/skills/<id>, <root>/extension-backups and its own
 // source clone under the LitOpenCode cache. Same-name skills in folders OpenCode also reads (~/.agents/skills,
 // ~/.claude/skills, a project's skill folders) are read, never written.
@@ -82,7 +82,7 @@ function cacheSourceDirectory(env: NodeJS.ProcessEnv): string {
 
 export function extensionsUsage(): string {
   return [
-    "litopencode extensions: install and manage the nine LitFamily extensions from wjgoarxiv-skills.",
+    "litopencode extensions: install and manage the ten LitFamily extensions from wjgoarxiv-skills.",
     "",
     "  litopencode extensions list [--json]",
     "  litopencode extensions check [--json]",

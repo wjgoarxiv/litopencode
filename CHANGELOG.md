@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+- `lit-xlsx` (Excel workbooks, family `sheets` in wjgoarxiv-skills) joins the moved-skill pointers, so there are ten. The skill picker, a bounded `lit` spreadsheet request and `litopencode extensions install lit-xlsx --yes` all reach it, and its pointer gives the OpenCode install line and builds no workbook.
+
 ## 1.0.68 - 2026-12-11
 
 - The model picker, `--model` and `/lit-model` now offer the GPT-6.2 models: `gpt-6.2-astra` (frontier reasoning) and `gpt-6.2-sol` (coding lead), each with `low` to `max` and `xhigh` recommended, as OpenCode 1.19.5 lists them. A fresh install now plans and reviews with `gpt-6.2-astra` at `xhigh`, and `momus` and `litwork-reviewer` follow it; `gpt-6.2-sol` is the coding-lead alternative. Helpers stay on `gpt-6-luna` at `max`, since there is no GPT-6.2 Luna.

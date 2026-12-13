@@ -44,6 +44,7 @@ export type LitOpenCodeRuntimeSkillId =
   | "lit-pptx"
   | "lit-typographic-motion"
   | "lit-docx"
+  | "lit-xlsx"
   | "readme-studio"
   | "frontend-ui-ux"
   | "visual-qa"
@@ -549,6 +550,17 @@ export const litOpenCodeRuntimeSkills = Object.freeze([
     summary: "Pointer: lit-docx moved to wjgoarxiv-skills (documents family); the same-name stub says where it went and gives the OpenCode install line.",
     featureIds: ["lit-docx"],
     discovery: "Select the lit-docx native skill; bounded lit report requests direct OpenCode to load it, and the pointer answers with the install line.",
+    safety: [
+      "Give the install line and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
+      "The install line is for the user to run; never run it, write into the OpenCode skills root, or claim the moved skill ran."
+    ]
+  },
+  {
+    id: "lit-xlsx",
+    title: "Lit Excel Workbooks",
+    summary: "Pointer: lit-xlsx moved to wjgoarxiv-skills (sheets family); the same-name stub says where it went and gives the OpenCode install line.",
+    featureIds: ["lit-xlsx"],
+    discovery: "Select the lit-xlsx native skill; bounded lit spreadsheet requests direct OpenCode to load it, and the pointer answers with the install line.",
     safety: [
       "Give the install line and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
       "The install line is for the user to run; never run it, write into the OpenCode skills root, or claim the moved skill ran."

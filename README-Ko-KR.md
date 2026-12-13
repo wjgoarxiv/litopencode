@@ -181,14 +181,14 @@ LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나�
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `litopencode extensions list` | 아홉 스킬이 설치됐는지, 아직 안내 폴더인지, 직접 넣은 폴더인지 보여 줍니다 |
+| `litopencode extensions list` | 열 스킬이 설치됐는지, 아직 안내 폴더인지, 직접 넣은 폴더인지 보여 줍니다 |
 | `litopencode extensions install lit-docx` | OpenCode의 다른 스킬 폴더에 같은 이름이 있으면 그 경로를 알리고 멈춥니다 |
 | `update`, `check`, `prune-backups` | 같은 방식으로 동작합니다 |
 | `remove` | 설치 기록이 있는 폴더만 옮깁니다 |
 
 같은 이름 앞에서 멈추는 이유는 LitOpenCode가 그 폴더들을 건드리지 않기 때문입니다. `--yes`를 붙이면 안내 폴더를 통째로 `~/.config/opencode/extension-backups/` 아래 날짜 폴더로 옮기며, OpenCode는 그 폴더를 읽지 않고 지워지는 것도 없습니다. 그다음 모음의 OpenCode용 복사본을 넣고 그 안에 작은 설치 기록을 남깁니다.
 
-아홉 개는 `lit-pptx`(발표자료), `lit-docx`(문서), `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization`(그림), `frontend-ui-ux`, `visual-qa`(디자인), `lit-typographic-motion`, `readme-studio`(영상·커버)입니다. 1.0.43 이하에서 업데이트하나요? 업데이트가 무엇을 백업하고 예전 버전이 무엇을 남기는지는 [사용 안내](./docs/guide-Ko-KR.md#1043-이하에서-업데이트하기)에 있습니다.
+열 개는 `lit-pptx`(발표자료), `lit-docx`(문서), `lit-xlsx`(엑셀 시트), `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization`(그림), `frontend-ui-ux`, `visual-qa`(디자인), `lit-typographic-motion`, `readme-studio`(영상·커버)입니다. 1.0.43 이하에서 업데이트하나요? 업데이트가 무엇을 백업하고 예전 버전이 무엇을 남기는지는 [사용 안내](./docs/guide-Ko-KR.md#1043-이하에서-업데이트하기)에 있습니다.
 
 설치한 뒤에는 새 세션을 열고, 영상 스킬은 처음 한 번 `node ~/.config/opencode/skills/lit-typographic-motion/runtime.mjs install`을 실행하세요. `litopencode install`은 직접 넣은 복사본을 덮어쓰지 않습니다. `litopencode doctor`는 그 복사본을 보존된 스킬로 표시하고, `EXTENSIONS` 줄에 `litopencode extensions check` 결과를 요약합니다.
 

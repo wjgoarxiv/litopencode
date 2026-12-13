@@ -7,7 +7,7 @@
 // catalog of what is installed here. skill-plan-check.ts checks that at turn end. `lit +viz +ui <task>` names
 // the plan outright.
 //
-// A moved skill (the nine LitFamily extensions in wjgoarxiv-skills) is offered only when its extension copy is
+// A moved skill (the ten LitFamily extensions in wjgoarxiv-skills) is offered only when its extension copy is
 // installed for this OpenCode, which the extension receipt in the skills folder proves; otherwise the plan says
 // once how to install it. A read-only primary never gains a companion that writes.
 import fs from "node:fs";
@@ -36,6 +36,9 @@ export const skillPlanAliases: Readonly<Record<string, string>> = Object.freeze(
   pptx: "lit-pptx",
   doc: "lit-docx",
   docx: "lit-docx",
+  xlsx: "lit-xlsx",
+  excel: "lit-xlsx",
+  sheet: "lit-xlsx",
   diagram: "lit-diagram-drawer",
   schematic: "lit-schematic",
   motion: "lit-typographic-motion",
@@ -65,6 +68,7 @@ export const skillPlanCatalog: Readonly<Record<string, string>> = Object.freeze(
   "browser-drive": "act in a real browser page",
   "lit-pptx": "a finished .pptx deck",
   "lit-docx": "a finished .docx document",
+  "lit-xlsx": "a finished .xlsx workbook",
   "lit-diagram-drawer": "a conceptual diagram (architecture, flow, timeline)",
   "lit-schematic": "a physical schematic (P&ID, PFD, apparatus, cutaway)",
   "lit-scientific-visualization": "a publication figure of measured data",
@@ -150,6 +154,7 @@ const explainAsk = /(?<![a-z])(?:explain|describe|summari[sz]e|what\s+is)(?![a-z
 const deliverables: ReadonlySet<string> = new Set([
   "lit-pptx",
   "lit-docx",
+  "lit-xlsx",
   "frontend-ui-ux",
   "lit-scientific-visualization",
   "lit-diagram-drawer",

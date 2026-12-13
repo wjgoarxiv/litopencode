@@ -268,6 +268,7 @@ The skills that made files and pictures moved to wjgoarxiv-skills, a separate co
 | --- | --- |
 | `lit-pptx` | `decks` |
 | `lit-docx` | `documents` |
+| `lit-xlsx` | `sheets` |
 | `lit-diagram-drawer` | `figures` |
 | `lit-schematic` | `figures` |
 | `lit-scientific-visualization` | `figures` |

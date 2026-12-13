@@ -170,6 +170,8 @@ const schematicInquiryCue = /(?<![a-z])(?:explain|how (?:do|to|can|does)|what is
 // non-space (notes.md, q3.v2.csv) is part of a file name and does not end the sentence.
 const officeAuthoringVerb = /(?<![a-z])(?:make|create|write|draft|prepare|produce|generate|convert|edit|build)(?![a-z])|(?<![a-z])turn(?=(?:[^.!?\n]|\.(?=\S))*?(?<![a-z])into(?![a-z])(?:[^.!?\n]|\.(?=\S))*?(?<![a-z])(?:slides?|decks?|presentations?|pptx?|reports?|documents?|docx|word)(?![a-z]))|만들|작성|써줘|제작|변환|편집/u;
 const reportNoun = /(?<![a-z])(?:reports?|documents?|docx|word)(?![a-z])|보고서|리포트|기획서|제안서|문서|워드/u;
+// A bare "xlsx" is left out: it usually names an input file ("parse results.xlsx"), not the deliverable.
+const spreadsheetNoun = /(?<![a-z])(?:spreadsheets?|workbooks?|excel\s+(?:files?|workbooks?|sheets?))(?![a-z])|엑셀|스프레드시트|예산표|재무\s?모델/u;
 // A slide count beside a deck noun ("덱 10장", "a 10-slide launch deck") asks for the deck without a making verb.
 // The noun is narrower than slidesNoun: a bare 발표 beside "10장" is a talk or a photo set, not a deck.
 const slideCount = /\d+\s?장|(?<![a-z\d])\d+[\s-]?slides?(?![a-z])/u;
@@ -251,6 +253,7 @@ export function skillPlanCompanions(text: string): readonly string[] {
   if (officeAuthoringVerb.test(raw) && !markdownDeliverable.test(raw)) {
     if (reportNoun.test(raw)) routes.push("lit-docx");
     if (slidesNoun.test(raw)) routes.push("lit-pptx");
+    if (spreadsheetNoun.test(raw)) routes.push("lit-xlsx");
   }
   if (containsLitRoute(words, "research")) routes.push("litresearch");
   if (uiIntentNoun.test(raw) && (hasUiBuildIntent(raw) || uiAuditCue.test(raw) || uiHardenCue.test(raw))) routes.push("frontend-ui-ux");
@@ -624,7 +627,7 @@ export function promptForChatActivationMode(mode: ChatActivationMode, triggerTex
 The requested deliverable is a Markdown or plain-text file, not an Office file. Write each named file as ordinary Markdown that a reader opens directly: headings, paragraphs, lists and tables, with no YAML front matter, no \`:::\` directive blocks and no tonality, layout or title-treatment keys. Do not build a DOCX or PPTX and do not load lit-docx or lit-pptx for it; their Markdown is converter source and belongs only beside a file that skill renders.
 `);
   } else if (bounded && !schematic && (officeAuthoringVerb.test(raw) || (slideCount.test(raw) && countedDeckNoun.test(raw)))) {
-    const skills = [reportNoun.test(raw) ? "lit-docx" : undefined, slidesNoun.test(raw) ? "lit-pptx" : undefined].filter((id): id is MovedSkillId => id !== undefined);
+    const skills = [reportNoun.test(raw) ? "lit-docx" : undefined, slidesNoun.test(raw) ? "lit-pptx" : undefined, spreadsheetNoun.test(raw) ? "lit-xlsx" : undefined].filter((id): id is MovedSkillId => id !== undefined);
     if (skills.length > 0) targetedPrompt = inMode(movedSkillRouteContext(skills, "Office deliverable"));
   }
   const alias = (Object.keys(renamedSkillAliases) as RenamedSkillId[]).find(

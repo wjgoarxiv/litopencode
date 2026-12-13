@@ -48,6 +48,7 @@ export type LitOpenCodeFeatureId =
   | "lit-pptx"
   | "lit-typographic-motion"
   | "lit-docx"
+  | "lit-xlsx"
   | "readme-studio"
   | "frontend-ui-ux"
   | "visual-qa"
@@ -1356,6 +1357,17 @@ export const litOpenCodeFeatures = Object.freeze([
       { kind: "config", id: "skills/lit-docx/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/documents/skills/lit-docx/ in wjgoarxiv-skills and gives the OpenCode install lines." },
       { kind: "hook", id: "lit-task report intent", surface: "OpenCode chat.message activation", description: "Directs bounded lit report requests to the pointer." },
       { kind: "cli", id: "litopencode install", surface: "LitOpenCode native skill installer", description: "Installs the pointer as SKILL.md alone and leaves a user-copied lit-docx folder in place." }
+    ],
+    verification: ["node --test test/moved-skill-stubs.test.mjs"]
+  },
+  {
+    id: "lit-xlsx",
+    title: "Lit Excel Workbooks",
+    summary: "Pointer for the skill that moved to wjgoarxiv-skills (sheets family): its routes still reach it, and it gives the OpenCode install line.",
+    bindings: [
+      { kind: "config", id: "skills/lit-xlsx/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/sheets/skills/lit-xlsx/ in wjgoarxiv-skills and gives the OpenCode install lines." },
+      { kind: "hook", id: "lit-task spreadsheet intent", surface: "OpenCode chat.message activation", description: "Directs bounded lit spreadsheet requests to the pointer." },
+      { kind: "cli", id: "litopencode install", surface: "LitOpenCode native skill installer", description: "Installs the pointer as SKILL.md alone and leaves a user-copied lit-xlsx folder in place." }
     ],
     verification: ["node --test test/moved-skill-stubs.test.mjs"]
   },

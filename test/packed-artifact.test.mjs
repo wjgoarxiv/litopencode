@@ -105,7 +105,7 @@ test("packed canonical skill corpora resolve from native install and survive nor
     assert.equal(report.install.nativeSkills.invalidAssets.some((asset) => asset.startsWith("lit-handoff/")), false);
 
     await assert.rejects(fs.stat(path.join(root, "skills", "lit-handoff", "original")), { code: "ENOENT" });
-    for (const id of ["lit-pptx", "lit-docx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization", "frontend-ui-ux", "visual-qa", "lit-typographic-motion", "readme-studio"]) {
+    for (const id of ["lit-pptx", "lit-docx", "lit-xlsx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization", "frontend-ui-ux", "visual-qa", "lit-typographic-motion", "readme-studio"]) {
       assert.deepEqual(await fs.readdir(path.join(root, "skills", id)), ["SKILL.md"], `${id} installs as its pointer alone`);
       const pointer = await fs.readFile(path.join(root, "skills", id, "SKILL.md"), "utf8");
       assert.ok(pointer.includes(`variants/litopencode/${id}" ~/.config/opencode/skills/${id}`), `${id} installed pointer carries its install line`);

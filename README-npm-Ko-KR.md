@@ -69,7 +69,7 @@ OpenCode 화면 맨 아래에는 작업 단계, 진행률, 지금 도는 도구�
 
 ## 확장 스킬
 
-LitOpenCode의 핵심 기능은 그 자체로 완성되어 있어 따로 설치할 것 없이 동작합니다. 파일을 만드는 스킬 아홉 개(발표자료, 문서, 그림, 디자인, 영상·커버)는 LitFamily 확장 스킬로, 확장 스킬 모음 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 스킬을 LitOpenCode와 함께 설치하면 LitFamily의 기능을 빠짐없이 쓸 수 있습니다. `litopencode extensions install <skill>`이 대신 설치해 줍니다. OpenCode가 다른 곳에서 같은 이름의 스킬을 읽으면 멈추고, 할 일을 먼저 출력하며, `--yes`를 붙여야 실행합니다. `list`, `check`, `update`, `remove`, `prune-backups`도 같은 방식입니다. 손으로 하려면 모음을 한 번 내려받고, 스킬마다 다음 네 줄을 실행하세요. 같은 이름의 사본을 확인하고, 안내 폴더를 OpenCode가 읽지 않는 날짜별 백업 폴더로 통째로 옮기고(지우는 것은 없습니다), 확장 스킬을 복사하고, 설치 기록을 남깁니다. 업데이트할 때도 같은 네 줄을 다시 실행합니다.
+LitOpenCode의 핵심 기능은 그 자체로 완성되어 있어 따로 설치할 것 없이 동작합니다. 파일을 만드는 스킬 열 개(발표자료, 문서, 시트, 그림, 디자인, 영상·커버)는 LitFamily 확장 스킬로, 확장 스킬 모음 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 스킬을 LitOpenCode와 함께 설치하면 LitFamily의 기능을 빠짐없이 쓸 수 있습니다. `litopencode extensions install <skill>`이 대신 설치해 줍니다. OpenCode가 다른 곳에서 같은 이름의 스킬을 읽으면 멈추고, 할 일을 먼저 출력하며, `--yes`를 붙여야 실행합니다. `list`, `check`, `update`, `remove`, `prune-backups`도 같은 방식입니다. 손으로 하려면 모음을 한 번 내려받고, 스킬마다 다음 네 줄을 실행하세요. 같은 이름의 사본을 확인하고, 안내 폴더를 OpenCode가 읽지 않는 날짜별 백업 폴더로 통째로 옮기고(지우는 것은 없습니다), 확장 스킬을 복사하고, 설치 기록을 남깁니다. 업데이트할 때도 같은 네 줄을 다시 실행합니다.
 
 ```sh
 ls -d ~/.config/opencode/skills/<skill> ~/.agents/skills/<skill> ~/.claude/skills/<skill> 2>/dev/null

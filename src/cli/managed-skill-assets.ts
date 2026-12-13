@@ -213,6 +213,8 @@ const skillDiscoveryDescriptions = Object.freeze({
     "Moved to wjgoarxiv-skills (video-covers). Select for a new film, kinetic type piece or README cover loop; this pointer gives the OpenCode install line and renders nothing.",
   "lit-docx":
     "Moved to wjgoarxiv-skills (documents). Select for a Word report, proposal or document, including a bounded lit report request; this pointer gives the OpenCode install line and writes no document.",
+  "lit-xlsx":
+    "Moved to wjgoarxiv-skills (sheets). Select for an Excel workbook or spreadsheet, including a bounded lit spreadsheet request; this pointer gives the OpenCode install line and builds no workbook.",
   "readme-studio":
     "Moved to wjgoarxiv-skills (video-covers). Select by native skill name for README Studio covers and outlined title type; this pointer gives the OpenCode install line.",
   "frontend-ui-ux":

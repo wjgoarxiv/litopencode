@@ -35,8 +35,8 @@ export function extensionsNoticeLines(leftovers: readonly string[] = [], needsCh
   return [
     "LitFamily extensions",
     ...prose(
-      "LitOpenCode's core is complete and works on its own. Nine skills that make files (decks, documents, " +
-        `figures, design and video covers) are now LitFamily extensions, kept on the extension shelf at ${extensionsShelfUrl}. ` +
+      "LitOpenCode's core is complete and works on its own. Ten skills that make files (decks, documents, " +
+        `sheets, figures, design and video covers) are now LitFamily extensions, kept on the extension shelf at ${extensionsShelfUrl}. ` +
         "Install the ones you use alongside LitOpenCode to get the full LitFamily experience. " +
         "LitOpenCode installs them for you: the first command below shows what is there, the second prints what it " +
         "would do, and adding --yes does it. Update and remove work the same way."
@@ -63,7 +63,7 @@ export function extensionsNoticeLines(leftovers: readonly string[] = [], needsCh
     `    "${wjgoarxivSkillsClonePlaceholder}/variants/litopencode/<skill>" \\`,
     '    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \\',
     "    > ~/.config/opencode/skills/<skill>/.litfamily-extension.json",
-    ...prose(`The nine: ${Object.keys(movedSkillFamilies).join(", ")}.`),
+    ...prose(`The ten:${Object.keys(movedSkillFamilies).join(", ")}.`),
     ...(needsCheck
       ? prose("Some extension folders need a look (a same-name copy, or a folder with no receipt). Nothing was changed. See: litopencode extensions check")
       : []),
