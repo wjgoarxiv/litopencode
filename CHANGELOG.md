@@ -5,6 +5,8 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+## 1.0.69 - 2026-12-13
+
 - `lit-xlsx` (Excel workbooks, family `sheets` in wjgoarxiv-skills) joins the moved-skill pointers, so there are ten. The skill picker, a bounded `lit` spreadsheet request and `litopencode extensions install lit-xlsx --yes` all reach it, and its pointer gives the OpenCode install line and builds no workbook.
 
 ## 1.0.68 - 2026-12-11
