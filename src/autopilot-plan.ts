@@ -52,12 +52,15 @@ export function linesOutsideFences(text: string): readonly VisibleLine[] {
 
 const withoutInlineCode = (line: string): string => line.replace(/`[^`]*`/gu, "");
 
+// A body line marks its row when the marker starts it (after an optional `- ` or `* `) or follows a finished
+// sentence ("Committed 4e2775b. BLOCKED: …"). A marker inside a sentence ("write BLOCKED: …"), after "e.g." and
+// the like, or after a bare ")" is a mention, not a marker.
 function marker(kind: "BLOCKED" | "IMPOSSIBLE", line: string, body: boolean): string | undefined {
   const source = withoutInlineCode(line);
-  const pattern = body
-    ? new RegExp(`^[ \\t]+(?:[-*][ \\t]+)?${kind}:[ \\t]*(.*)$`, "u")
-    : new RegExp(`\\b${kind}:[ \\t]*(.*)$`, "u");
-  const match = pattern.exec(source);
+  const match = body
+    ? new RegExp(`^[ \\t]+(?:[-*][ \\t]+)?${kind}:[ \\t]*(.*)$`, "u").exec(source)
+      ?? new RegExp(`^[ \\t]+\\S.*?(?<!\\b(?:e\\.g|i\\.e|etc|cf|vs))(?:[.;!?]|\\.\\))[ \\t]+${kind}:[ \\t]*(.*)$`, "u").exec(source)
+    : new RegExp(`\\b${kind}:[ \\t]*(.*)$`, "u").exec(source);
   if (match === null) return undefined;
   return match[1].trim() === "" ? "(no reason given)" : match[1].trim();
 }

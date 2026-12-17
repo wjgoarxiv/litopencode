@@ -15,6 +15,7 @@
 //           A parked call the parser cannot follow carries `hold` and is never replayed.
 // The protected-path decision is shared with the run's file-tool guard (run-paths.ts), so a secret that
 // a direct read refuses is refused here too, whatever the grants say.
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -1306,7 +1307,10 @@ function charterCommit(words: readonly Word[], cwd: string, ctx: ShellContext, s
   return args.some((word) => word.text === "-m" || word.text === "-F") ? { kind: "allow" } : undefined;
 }
 
-/** `git add` under a charter: named files of the chartered repo, inside or outside the project; `:/` and other magic are refused. */
+/**
+ * `git add` under a charter: named files of the chartered repo, inside or outside the project; `:/` and other magic are
+ * refused. A named folder counts as the files git would stage from it, each judged like a named file.
+ */
 function charterAdd(files: readonly Word[], base: string, ctx: ShellContext, repo: string): SegmentClass | undefined {
   const named = files.filter((word) => word.text !== "--");
   if (named.some((word) => word.text.startsWith(":"))) return { kind: "refuse", reason: "a pathspec such as `:/` reaches the whole repository and is refused under a charter" };
@@ -1316,11 +1320,45 @@ function charterAdd(files: readonly Word[], base: string, ctx: ShellContext, rep
     const secret = charterSecretReason(word.text, base, ctx);
     if (secret !== undefined) return { kind: "refuse", reason: secret };
     const target = resolveTarget(base, word.text);
-    if (!target.exists || target.dangling || target.isDirectory) return undefined;
+    if (!target.exists || target.dangling) return undefined;
     if (touchesGitDir(repo, base, word.text, target) || touchesGitDir(ctx.projectRoot, base, word.text, target)) return undefined;
     if (!within(repo, target.real)) return undefined;
+    if (target.isDirectory) {
+      const listed = folderAddFiles(base, word.text);
+      if (listed === undefined) return undefined;
+      for (const name of listed) {
+        const file = path.join(repo, name);
+        if (FOLDER_SECRET.test(name)) return { kind: "refuse", reason: `the folder holds a secret or credential file (${name})` };
+        const fileSecret = charterSecretReason(file, base, ctx);
+        if (fileSecret !== undefined) return { kind: "refuse", reason: `the folder holds ${name}: ${fileSecret}` };
+        const inside = resolveTarget(base, file);
+        if (!inside.exists || inside.dangling || inside.isDirectory) return undefined;
+        if (touchesGitDir(repo, base, file, inside) || touchesGitDir(ctx.projectRoot, base, file, inside)) return undefined;
+        if (!within(repo, inside.real)) return undefined;
+      }
+    }
   }
   return { kind: "allow" };
+}
+
+const MAX_FOLDER_ADD_FILES = 2000;
+// Secret and credential names a folder add refuses, beyond the shell's own protected spellings.
+const FOLDER_SECRET = /(?:^|\/)(?:\.env(?:\.[\w.-]*)?|id_[a-z0-9]+(?:\.pub)?|[^/]*\.(?:pem|key|p12|pfx|keystore|jks)|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.?credentials(?:\.json)?)$/iu;
+
+/**
+ * The files `git add <folder>` would stage, relative to the repository top: tracked ones and untracked ones that are
+ * not ignored. `ls-files` runs no clean filter, hook or file monitor a repository config could name (`add --dry-run`
+ * would run the filters), and the name is taken literally. Undefined when git fails or the list passes the cap.
+ */
+function folderAddFiles(base: string, folder: string): readonly string[] | undefined {
+  const list = (extra: readonly string[]) => spawnSync("git", ["--literal-pathspecs", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", base, "ls-files", "-z", "--full-name", ...extra, "--", folder], {
+    encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 4 * 1024 * 1024
+  });
+  const tracked = list([]);
+  const untracked = list(["-o", "--exclude-standard"]);
+  if (tracked.status !== 0 || untracked.status !== 0) return undefined;
+  const names = [...new Set(`${tracked.stdout}${untracked.stdout}`.split("\0").filter((name) => name !== ""))];
+  return names.length > MAX_FOLDER_ADD_FILES ? undefined : names;
 }
 
 function gitAddFilesOk(files: readonly Word[], cwd: string, ctx: ShellContext, repo: string): boolean {
