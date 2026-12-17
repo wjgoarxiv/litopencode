@@ -19,13 +19,14 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parsePlanFacts, planWantsNativeGoal } from "./autopilot-plan.ts";
+import { repoScriptSafe } from "./autopilot-shell.ts";
 import { answerChoices, type GoalQuestionKind } from "./goal-guide.ts";
 import { ledgerGoalDone } from "./native-goal-ledger.ts";
 import { containsSecret } from "./secret-shapes.ts";
 
 export const goalDirName = path.join(".litopencode", "goal");
 export const goalMaxChars = 500;
-export const consentTtlMs = 30 * 60_000;
+export const consentTtlMs = 2 * 60 * 60_000;
 export const falsifyTimeoutMs = 60_000;
 export const goalStallChecks = 12;
 
@@ -64,7 +65,7 @@ const checkAllowlist = [
   /^node --test(?: [\w./*-]+)*$/u,
   /^node [\w./-]+\.m?js(?: [\w./=-]+)*$/u,
   /^(?:pnpm|yarn|bun) (?:test|run [\w:.-]+)$/u,
-  /^(?:pytest|python3? -m pytest)(?: [\w./:-]+)*$/u,
+  /^(?:pytest|python3? -m (?:pytest|unittest))(?: [\w./:-]+)*$/u,
   /^cargo test(?: [\w-]+)*$/u,
   /^go test(?: [\w./-]+)*$/u,
   /^make (?:test|check|verify)$/u,
@@ -130,7 +131,7 @@ export function lintCondition(condition: string, check: string): { readonly ok: 
   const words = judgmentWords.map((pattern) => pattern.exec(check)?.[0]).filter((word): word is string => word !== undefined);
   if (words.length > 0) reasons.push(`judgment words cannot be checked (${words.join(", ")})`);
   if (outwardOnly.test(check)) reasons.push("a push, publish or release is not a check of the work");
-  if (!checkAllowlist.some((pattern) => pattern.test(check))) reasons.push(`\`${check}\` is not an allowlisted test command`);
+  if (!checkAllowlist.some((pattern) => pattern.test(check))) reasons.push(`\`${check}\` is not an allowlisted test command (use one such as npm test, pytest, cargo test or go test, or go on without a goal)`);
   return { ok: reasons.length === 0, reasons };
 }
 
@@ -169,6 +170,31 @@ export function falsify(cwd: string, plan: string, planText: string, check: stri
 
 const repoScriptName = /^(?:test|check|lint|build|typecheck)(?::[\w-]+)?$/u;
 
+function outsidePath(projectRoot: string, words: readonly string[]): string | undefined {
+  for (const word of words.slice(1)) {
+    const value = word.includes("=") ? word.slice(word.indexOf("=") + 1) : word;
+    if (!/[\\/]|^\./u.test(value)) continue;
+    if (/(?:^|[\\/])\.\.(?:[\\/]|$)/u.test(value)) return "names a path outside the project (`..`)";
+    const relative = path.relative(projectRoot, path.resolve(projectRoot, value));
+    if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return "names a path outside the project";
+  }
+  return undefined;
+}
+
+/** The package.json script a check runs (`npm test`, `pnpm run x`), or undefined when it runs none. */
+export function checkedScript(check: string): string | undefined {
+  const [program, sub, name] = check.split(/\s+/u);
+  if (!["npm", "pnpm", "yarn", "bun"].includes(program ?? "")) return undefined;
+  return sub === "run" ? name : "test";
+}
+
+/** True when the start-work driver may run this Done-when check itself: a check the approval question accepts, inside the project, whose script releases nothing. */
+export function closingCheckAllowed(projectRoot: string, check: string): boolean {
+  if (!checkAllowlist.some((pattern) => pattern.test(check)) || outsidePath(projectRoot, check.split(/\s+/u)) !== undefined) return false;
+  const script = checkedScript(check);
+  return script === undefined || repoScriptSafe(projectRoot, script);
+}
+
 /**
  * Why a check may not be spawned for the dry run, or undefined. The same limits as the start-work shell guard's repo-check
  * rule: a package manager runs only the repository's own `test`, `check`, `lint`, `build` or `typecheck` script (never
@@ -177,13 +203,8 @@ const repoScriptName = /^(?:test|check|lint|build|typecheck)(?::[\w-]+)?$/u;
 export function spawnRefusal(projectRoot: string, check: string): string | undefined {
   const words = check.trim().split(/\s+/u);
   const refuse = (why: string): string => `\`${check}\` ${why}, so it is not run to test the goal`;
-  for (const word of words.slice(1)) {
-    const value = word.includes("=") ? word.slice(word.indexOf("=") + 1) : word;
-    if (!/[\\/]|^\./u.test(value)) continue;
-    if (/(?:^|[\\/])\.\.(?:[\\/]|$)/u.test(value)) return refuse("names a path outside the project (`..`)");
-    const relative = path.relative(projectRoot, path.resolve(projectRoot, value));
-    if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return refuse("names a path outside the project");
-  }
+  const outside = outsidePath(projectRoot, words);
+  if (outside !== undefined) return refuse(outside);
   if (["npm", "pnpm", "yarn", "bun"].includes(words[0] ?? "")) {
     if (words[1] === "test" || words[1] === "t") return undefined;
     if (words[1] === "run" && repoScriptName.test(words[2] ?? "")) return undefined;
@@ -411,8 +432,9 @@ export function liveConsent(projectRoot: string, sessionID: string, now = Date.n
 }
 
 /**
- * Answers the live question; every answer consumes it. `start` is what starting the plan's start-work run
- * returned: a refused start arms nothing. Only a `yes` whose start went through writes the intent.
+ * Answers the live question; every answer consumes it except a `yes` whose start was refused. `start` is what
+ * starting the plan's start-work run returned: a refused start arms nothing. Only a `yes` whose start went through
+ * writes the intent.
  */
 export function answerConsent(
   projectRoot: string,
@@ -429,10 +451,11 @@ export function answerConsent(
   if (consent === undefined) return undefined;
   // Only a plan goal offers edit, and yes goal needs a goal to set; anything else is no answer to this question.
   if (!answersConsent(consent, answer)) return undefined;
+  // A refused start keeps the question open, so the same answer works once the reason is gone.
+  if (start !== undefined && !start.started) return { answer, line: goalStatus.startRefused(start.text.replace(/^LitOpenCode:\s*/u, "")) };
   fs.rmSync(path.join(goalDir(projectRoot), "consent.json"), { force: true });
   if (answer === "edit") return { answer, line: goalStatus.edit };
   if (answer === "no") return { answer, line: consent.kind === "loop" ? goalStatus.skipped("you said no") : goalStatus.declined };
-  if (start !== undefined && !start.started) return { answer, line: goalStatus.startRefused(start.text.replace(/^LitOpenCode:\s*/u, "")) };
   if (consent.condition === "") return { answer, line: goalStatus.skipped(consent.noGoal ?? "this plan has no checkable Done-when block") };
   if (consent.offer === true && answer === "yes") return { answer, line: goalStatus.skipped("you answered yes; `yes goal` would also have set it") };
   if (consent.offer === true) {

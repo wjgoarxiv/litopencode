@@ -56,9 +56,6 @@ verification:
   - "node --test test/docs.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `lit-adhd`, its alias `lit-rewind`, or the old `lit-recap` words, which now open this skill's recap view.
-
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, the native `skill` tool, the `task` tool, the `question` tool, and the project state directory `.litopencode/`. The collector is a plain Node script run through bash, because the plugin itself runs on Bun and the session store is read with Node's SQLite binding.
 
 ## #contract.inputs
 
@@ -99,10 +96,8 @@ Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.
 
 ## #contract.output_channels
 
-```yaml
 artifact_genre: working_note
 limitations_channel: inline
-```
 
 Reader mode is the default conversational projection: the brief is the result. Keep the collector's command line, source counts and file paths out of the reply unless the current authoritative request asks for audit detail.
 
@@ -148,7 +143,7 @@ The KPI board and the per-session cards below are the `detail` view; the per-ses
 - Runtime feature ids: `lit-adhd` (the brief and the collector) and `workflow-stack` (the paused-discipline record the collector and the mission band read).
 - Visible corpus: `skills/lit-adhd/SKILL.md`, three files under `skills/lit-adhd/references/`, and `skills/lit-adhd/scripts/rewind.mjs`, all installed together by the native installer so the script this file names can run.
 - Command surface: `/lit-adhd` and `/lit-rewind`, installed as command aliases next to the other lit commands.
-- Chat surface: `lit adhd` or `lit rewind` as the first words after `lit`; the route word must sit right after `lit`, so "lit debug the adhd screening form" stays with debug. After the brief, a bare `go` (also `lit go`, `ㄱㄱ`, `고`, `진행`) follows the armed step for 30 minutes in that one session.
+- Chat surface: `lit adhd` or `lit rewind` as the first words after `lit`; the route word must sit right after `lit`, so "lit debug the adhd screening form" stays with debug. After the brief, a bare `go` (also `lit go`, `ㄱㄱ`, `고`, `진행`) follows the armed step for 2 hours in that one session.
 - TUI: the mission band shows `lit adhd to pick up where you left off` while the session is idle, takes a rainbow look while this skill is the active discipline (off under reduced motion), and shows one row per parallel lane or paused discipline.
 - State: `.litopencode/workflow-stack/<session>.json`, `.litopencode/adhd/next-<session>.json`; local, never published.
 - Neighbours: `start-work` runs a checked plan, `lit-loop` runs toward a goal. This skill points at them and leaves their procedures to them.
@@ -214,7 +209,7 @@ One step, chosen in this order: something waiting on the user, a blocked session
 
 ## Following `go`
 
-`go` is live only while the next-step record for this session is younger than 30 minutes. It is read once and removed.
+`go` is live only while the next-step record for this session is younger than 2 hours. It is read once and removed.
 
 - A paused discipline: the same return as `lit continue`, at the same stage and count.
 - The running start-work run: a note to keep going from the checked plan; nothing restarts. `go` first re-checks that the run is still active and still this session's; if not, the reply says the step no longer holds and starts nothing.
@@ -239,7 +234,7 @@ While a long discipline (`lit-loop`, `lit-plan`, `start-work`, `lit-task`) runs,
 | --- | --- | --- |
 | "No earlier sessions found here" | No session in this worktree family, or a store the collector cannot open. | Read the coverage line (`못 읽음: 세션 저장소`); the card says `판단 보류` instead of guessing. |
 | `node:sqlite` note | Node older than 22.5. | The older JSON store is tried; upgrade Node for the database. |
-| `go` does nothing | No armed step, another session's step, or older than 30 minutes. | Run `lit adhd` again in this session. |
+| `go` does nothing | No armed step, another session's step, or older than 2 hours. | Run `lit adhd` again in this session. |
 | A card shows facts, no bar | No real total anywhere. | Correct; do not invent one. |
 
 ## Final checklist

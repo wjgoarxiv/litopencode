@@ -13,6 +13,7 @@ import { readPackageMetadata } from "../cli/json.ts";
 import { supportsMarkGlyphs } from "../lit-mark.ts";
 import { replyMarkRows } from "../synthwave-mark.ts";
 import { readInstalledVersions, restartVersion } from "../restart-notice.ts";
+import { accentHex, appearanceMode, appLookPlan, finishNotice, motionRuns, readSavedScreen } from "../tui/screen-status.ts";
 import { buildMissionView, lastMission, leadingNotice, missionNotices, type MissionNotice, type MissionView } from "../tui/mission-model.ts";
 import { idleMotion, motionTiming, planMotion, sampleMotion, type MotionState } from "../tui/mission-motion.ts";
 import { latestLitMarkV2, missionStateFromV2, sessionMessagesV2, type MissionDataV2 } from "../tui/mission-source-v2.ts";
@@ -144,7 +145,9 @@ export function ignitionLine(name: string): string {
 export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: TuiRuntime): Promise<() => Promise<void>> {
   const ui = runtime ?? await hostRuntime();
   const [settings] = context.storage.store("settings", { initial: { motion: true } });
-  const motionEnabled = (settings as { motion?: unknown }).motion !== false;
+  const savedScreen = readSavedScreen();
+  const appLook = appLookPlan({ surface: "app", look: savedScreen.look ?? "on", stage: "work" });
+  const motionEnabled = appLook.motion && motionRuns(savedScreen.motion, (settings as { motion?: unknown }).motion);
   const band = readBandOptions(context.options);
   const notify = readNotifyOptions(context.options);
   const directory = context.location?.directory ?? context.data.location.default().directory;
@@ -202,8 +205,11 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
   }
 
   const palette = (): MissionPalette => {
-    const base = paletteFromV2Theme(context.theme, context.themeMode);
-    const look = hudLook(process.env, context.themeMode);
+    const mode = appearanceMode(process.env, savedScreen.appearance) ?? context.themeMode;
+    const accent = savedScreen.accent === undefined ? undefined : accentHex(savedScreen.accent);
+    const themed = paletteFromV2Theme(context.theme, mode);
+    const base = accent === undefined || savedScreen.accent === "cyan" ? themed : { ...themed, accent, info: accent };
+    const look = hudLook(process.env, mode);
     const depth = look.palette256 ? { palette256: true, ...(base.panel === undefined ? {} : { panel: nearest256Hex(base.panel) }) } : {};
     return { ...base, ...depth, ...(look.synthwave ? { synthwave: true, round: roundGlyphs() } : {}) };
   };
@@ -321,7 +327,9 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
 
   // The finish alert is off unless the plugin options opt in; OpenCode's own attention settings still
   // decide whether a desktop notification or a sound actually plays.
-  function alertFinish(notice: MissionNotice): void {
+  function alertFinish(notice: MissionNotice, elapsedMinutes: number | undefined, title: string): void {
+    const finished = finishNotice({ notify: savedScreen.notify ?? "off", elapsedMs: (elapsedMinutes ?? 0) * 60_000, title });
+    if (finished !== undefined) context.ui.toast.show({ variant: "success", title: "🔥 LIT", message: finished, duration: toastMs });
     if (!notify.enabled || context.attention === undefined) return;
     void context.attention
       .notify({ title: "🔥 LIT complete", message: notice.message, notification: notify.desktop, sound: notify.sound ? { name: "done" } : false })
@@ -370,7 +378,7 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
     };
     const viewChanged = entry === undefined || JSON.stringify(entry.view) !== JSON.stringify(view);
     const rainbowSeen = rainbowActive(view, card.chips, card.busy) ? now : entry?.rainbowSeen;
-    const waiting = waitingOnYou(view, card.busy, { asked: card.asked === true, userSpokeLast: card.userSpokeLast === true, blockedReply: card.blockedReply === true, boundary: work?.boundary === true });
+    const waiting = waitingOnYou(view, card.busy, { asked: card.asked === true, userSpokeLast: card.userSpokeLast === true, blockedReply: card.blockedReply === true, boundary: work?.boundary === true, waitingReply: card.waitingReply === true });
     const last = view.active ? undefined : lastMission(ledger);
     const go = goSession(sessionID);
     const changed = entry === undefined || viewChanged || entry.go !== go || JSON.stringify(entry.last) !== JSON.stringify(last) || entry.lastPromptAt !== times.lastPromptAt || JSON.stringify(entry.card) !== JSON.stringify(card) || entry.rainbowSeen !== rainbowSeen || entry.waiting !== waiting;
@@ -411,7 +419,7 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
     const notice = leadingNotice(notices);
     if (notice !== undefined) context.ui.toast.show({ variant: notice.variant, title: notice.title, message: notice.message, duration: toastMs, sessionID });
     const finish = notices.find((candidate) => candidate.celebrate === true);
-    if (finish !== undefined) alertFinish(finish);
+    if (finish !== undefined) alertFinish(finish, next.view.elapsedMinutes, next.view.discipline);
     sessions.set(sessionID, next);
     setClock(now);
     setRevision(revision() + 1);
@@ -529,6 +537,10 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
       figures: {
         contextPercent: current.card.contextPercent,
         ...(current.card.branch === undefined ? {} : { branch: current.card.branch }),
+        ...(current.card.model === undefined ? {} : { model: current.card.model }),
+        ...(current.card.windowTokens === undefined ? {} : { windowTokens: current.card.windowTokens }),
+        ...(current.card.turn === undefined ? {} : { turn: current.card.turn }),
+        ...(current.card.handoff === undefined ? {} : { handoff: current.card.handoff }),
         inLane,
         ...(current.go && limits.windows().length > 0 ? { limits: limits.windows() } : {}),
         ...(restartTo() === undefined ? {} : { restartTo: restartTo() })

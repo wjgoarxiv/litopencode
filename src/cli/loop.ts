@@ -1,4 +1,5 @@
 import {
+  addUnknown,
   completeGoals,
   createGoals,
   EvidenceLedgerError,
@@ -9,8 +10,11 @@ import {
   recordReviewBlocker,
   recordSteering,
   resolveReviewBlocker,
-  type Goal
+  resolveUnknown,
+  type Goal,
+  type UnknownItem
 } from "../ledger.ts";
+import { nativeWorker } from "./native-worker.ts";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -41,6 +45,12 @@ function ok(loop: LoopArgs, payload: Record<string, unknown>, text: string): Cli
   return { exitCode: 0, stdout: loop.json ? `${JSON.stringify(payload, null, 2)}` : text };
 }
 
+function describeUnknown(unknown: UnknownItem): string {
+  const flags = [unknown.kind, ...(unknown.critical ? ["critical"] : []), ...(unknown.askUser ? ["ask-user"] : [])].join(" ");
+  const settle = unknown.status === "resolved" ? ` (evidence: ${unknown.evidence})` : unknown.probe === "" ? "" : ` (probe: ${unknown.probe})`;
+  return `${unknown.id} [${unknown.status}] ${flags} ${unknown.question}${settle}`;
+}
+
 function describeGoal(goal: Goal): string {
   const gate = evaluateGoalGate(goal);
   const lines = [
@@ -55,6 +65,7 @@ function describeGoal(goal: Goal): string {
   for (const blocker of goal.reviewBlockers) {
     lines.push(`  ${blocker.id} [${blocker.resolved ? "resolved" : "open"}] ${blocker.detail}`);
   }
+  for (const unknown of goal.unknowns ?? []) lines.push(`  ${describeUnknown(unknown)}`);
   if (!gate.passed) for (const reason of gate.reasons) lines.push(`  - ${reason}`);
   return lines.join("\n");
 }
@@ -95,7 +106,9 @@ async function dryRunLoopCommand(command: LoopCommand, loop: LoopArgs): Promise<
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
     }
     const before = await snapshotTree(shadowRuntimeDir);
-    const result = await runLoopCommandAt(command, { ...loop, projectRoot: shadowRoot });
+    // Bound inputs are read from the real project, since the shadow holds only runtime state.
+    const inputs = loop.inputs.map((file) => path.resolve(loop.projectRoot, file));
+    const result = await runLoopCommandAt(command, { ...loop, projectRoot: shadowRoot, inputs });
     const after = await snapshotTree(shadowRuntimeDir);
     const writes: PlannedWrite[] = [];
     for (const [file, hash] of after) {
@@ -124,6 +137,8 @@ async function dryRunLoopCommand(command: LoopCommand, loop: LoopArgs): Promise<
 
 // status only reads, so --dry-run changes nothing about it; every other verb writes the ledger.
 export async function runLoopCommand(command: LoopCommand, loop: LoopArgs, dryRun = false): Promise<CliResult> {
+  // native-worker writes no ledger state; --dry-run only means it must not launch.
+  if (command === "native-worker") return await runLoopCommandAt(command, dryRun ? { ...loop, execute: false } : loop);
   if (dryRun && command !== "status") return await dryRunLoopCommand(command, loop);
   return await runLoopCommandAt(command, loop);
 }
@@ -162,7 +177,8 @@ async function runLoopCommandAt(command: LoopCommand, loop: LoopArgs): Promise<C
         kind: requireOption(loop.kind, "--kind"),
         ref: requireOption(loop.ref, "--ref"),
         detail: loop.detail,
-        status: loop.status
+        status: loop.status,
+        inputs: loop.inputs
       });
       return ok(
         loop,
@@ -210,6 +226,31 @@ async function runLoopCommandAt(command: LoopCommand, loop: LoopArgs): Promise<C
         `recorded ${blocker.id}; goal status is now ${goalStatus}`
       );
     }
+
+    if (command === "unknown") {
+      if (loop.unknownAction === "add") {
+        const item = await addUnknown(root, {
+          kind: requireOption(loop.kind, "--kind"),
+          question: requireOption(loop.question, "--question"),
+          critical: loop.critical,
+          probe: loop.probe,
+          askUser: loop.askUser
+        });
+        return ok(loop, { recorded: true, unknown: item }, `recorded ${describeUnknown(item)}`);
+      }
+      if (loop.unknownAction === "resolve") {
+        const item = await resolveUnknown(root, {
+          unknownId: requireOption(loop.unknownId, "--unknown-id"),
+          evidence: requireOption(loop.ref, "--ref")
+        });
+        return ok(loop, { resolved: true, unknown: item }, `resolved ${describeUnknown(item)}`);
+      }
+      const status = await readEvidenceLedgerStatus(root);
+      const unknowns = status.goals.find((goal) => goal.id === status.activeGoalId)?.unknowns ?? [];
+      return ok(loop, { unknowns }, unknowns.length === 0 ? "no unknowns recorded" : unknowns.map(describeUnknown).join("\n"));
+    }
+
+    if (command === "native-worker") return nativeWorker(loop);
 
     const result = await completeGoals(root);
     if (!result.completed) {

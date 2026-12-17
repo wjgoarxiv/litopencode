@@ -17,11 +17,12 @@ import type { CliResult } from "./types.ts";
 // source clone under the LitOpenCode cache. Same-name skills in folders OpenCode also reads (~/.agents/skills,
 // ~/.claude/skills, a project's skill folders) are read, never written.
 
-export const extensionVerbs = ["list", "check", "install", "update", "remove", "prune-backups"] as const;
+export const extensionVerbs = ["list", "check", "install", "update", "remove", "prune-backups", "prune-versions"] as const;
 type ExtensionVerb = (typeof extensionVerbs)[number];
 
 export const extensionReceiptName = ".litfamily-extension.json";
 export const extensionBackupsDirectoryName = "extension-backups";
+export const extensionVersionsDirectoryName = "extension-versions";
 const variantPath = ["variants", "litopencode"] as const;
 const receiptVariant = "litopencode";
 
@@ -90,6 +91,7 @@ export function extensionsUsage(): string {
     "  litopencode extensions update [<skill...> | --all] [--from <clone>] [--yes]",
     "  litopencode extensions remove <skill...> [--yes]",
     "  litopencode extensions prune-backups [--older-than <days>] [--yes]",
+    "  litopencode extensions prune-versions [--yes] [--dry-run]",
     "",
     "Every verb takes --root <OpenCode config folder> (default: $XDG_CONFIG_HOME/opencode or ~/.config/opencode).",
     "Every verb that writes is a dry run until you add --yes. Without --from, the shelf is fetched with git into",
@@ -107,6 +109,7 @@ function parseExtensionsArgs(argv: readonly string[], env: NodeJS.ProcessEnv): E
   const selected: MovedSkillId[] = [];
   let root = defaultRoot(env);
   let yes = false;
+  let dryRun = false;
   let json = false;
   let from: string | undefined;
   let allowShadow = false;
@@ -120,7 +123,7 @@ function parseExtensionsArgs(argv: readonly string[], env: NodeJS.ProcessEnv): E
   for (let index = 1; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--yes") yes = true;
-    else if (arg === "--dry-run") yes = false;
+    else if (arg === "--dry-run") dryRun = true;
     else if (arg === "--json" && (verb === "list" || verb === "check")) json = true;
     else if (arg === "--root") root = value(index++, arg);
     else if (arg === "--from" && (verb === "install" || verb === "update")) from = path.resolve(value(index++, arg));
@@ -143,7 +146,7 @@ function parseExtensionsArgs(argv: readonly string[], env: NodeJS.ProcessEnv): E
   if ((verb === "install" || verb === "remove") && selected.length === 0) {
     throw new UsageError(`extensions ${verb} needs at least one skill${verb === "install" ? ", --family <name> or --all" : ""}`);
   }
-  return { verb: verb as ExtensionVerb, ids: [...new Set(selected)], root, yes, json, allowShadow, ...(from === undefined ? {} : { from }), ...(olderThanDays === undefined ? {} : { olderThanDays }) };
+  return { verb: verb as ExtensionVerb, ids: [...new Set(selected)], root, yes: yes && !dryRun, json, allowShadow, ...(from === undefined ? {} : { from }), ...(olderThanDays === undefined ? {} : { olderThanDays }) };
 }
 
 // ---------------------------------------------------------------- reading state
@@ -645,6 +648,83 @@ async function runPrune(args: ExtensionsArgs): Promise<CliResult> {
   return { exitCode: 0, stdout: lines.join("\n") };
 }
 
+async function readActiveVersion(root: string, id: string): Promise<string | undefined> {
+  const file = path.join(path.resolve(root), "skills", id, extensionReceiptName);
+  const stat = await lstatIfPresent(file);
+  if (stat === null || !stat.isFile()) return undefined;
+  try {
+    const parsed = JSON.parse(await fs.readFile(file, "utf8")) as Record<string, unknown>;
+    return typeof parsed.version === "string" && parsed.version.trim().length > 0 ? parsed.version.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function runPruneVersions(args: ExtensionsArgs): Promise<CliResult> {
+  const versionsRoot = path.join(path.resolve(args.root), extensionVersionsDirectoryName);
+  const lines = [header("prune-versions", args.yes), `Cached versions: ${versionsRoot}`, ""];
+  const rootStat = await lstatIfPresent(versionsRoot);
+  if (rootStat === null) {
+    lines.push("LitOpenCode keeps one active copy per extension under skills/; nothing to prune.");
+    return { exitCode: 0, stdout: lines.join("\n") };
+  }
+  if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+    lines.push(`skipped ${versionsRoot} (symlink or not a directory); nothing to prune.`);
+    return { exitCode: 0, stdout: lines.join("\n") };
+  }
+
+  let candidates = 0;
+  let skippedSymlinks = 0;
+  const skillEntries = await fs.readdir(versionsRoot);
+  for (const skillId of skillEntries.sort()) {
+    const skillCacheDir = path.join(versionsRoot, skillId);
+    const skillStat = await lstatIfPresent(skillCacheDir);
+    if (skillStat === null) continue;
+    if (skillStat.isSymbolicLink() || !skillStat.isDirectory()) {
+      skippedSymlinks += 1;
+      lines.push(`skipped ${skillCacheDir} (symlink or not a directory)`);
+      continue;
+    }
+    const activeVersion = await readActiveVersion(args.root, skillId);
+    const versionNames = (await fs.readdir(skillCacheDir)).sort();
+    const regularDirs: { readonly name: string; readonly full: string }[] = [];
+    for (const ver of versionNames) {
+      const full = path.join(skillCacheDir, ver);
+      const st = await lstatIfPresent(full);
+      if (st === null) continue;
+      if (st.isSymbolicLink() || !st.isDirectory()) {
+        skippedSymlinks += 1;
+        lines.push(`skipped ${skillId}/${ver} (symlink; never followed)`);
+        continue;
+      }
+      regularDirs.push({ name: ver, full });
+    }
+    const keepName = activeVersion ?? (regularDirs.length > 0 ? regularDirs[regularDirs.length - 1].name : undefined);
+    for (const entry of regularDirs) {
+      if (entry.name === keepName) continue;
+      candidates += 1;
+      if (args.yes) {
+        assertContained(versionsRoot, entry.full, "Cached extension version");
+        const st = await fs.lstat(entry.full);
+        if (st.isSymbolicLink() || !st.isDirectory()) {
+          skippedSymlinks += 1;
+          lines.push(`skipped ${skillId}/${entry.name} (symlink; never followed)`);
+          continue;
+        }
+        await fs.rm(entry.full, { recursive: true });
+      }
+      lines.push(`${args.yes ? "deleted" : "would delete"} ${skillId}/${entry.name} (${entry.full})`);
+    }
+  }
+
+  if (candidates === 0 && skippedSymlinks === 0) {
+    lines.push("No old cached versions found; nothing to prune.");
+  } else if (candidates > 0 && !args.yes) {
+    lines.push("", "Run again with --yes to delete.");
+  }
+  return { exitCode: 0, stdout: lines.join("\n") };
+}
+
 export async function runExtensionsCommand(argv: readonly string[], env: NodeJS.ProcessEnv = process.env, workDir: string = process.cwd()): Promise<CliResult> {
   if (argv.length === 0 || argv[0] === "--help" || argv[0] === "-h" || argv[0] === "help") return { exitCode: 0, stdout: extensionsUsage() };
   let args: ExtensionsArgs;
@@ -663,6 +743,7 @@ export async function runExtensionsCommand(argv: readonly string[], env: NodeJS.
     }
     if (args.verb === "install" || args.verb === "update") return await runInstallOrUpdate(args, env, workDir);
     if (args.verb === "remove") return await runRemove(args, workDir);
+    if (args.verb === "prune-versions") return await runPruneVersions(args);
     return await runPrune(args);
   } catch (error) {
     return { exitCode: 1, stderr: error instanceof Error ? error.message : String(error) };

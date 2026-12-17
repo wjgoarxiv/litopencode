@@ -32,9 +32,6 @@ verification:
   - "node --test test/rules-engine.test.mjs test/plugin-entry.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `rules` / Rules. Treat the body as instructions for an LLM operating inside OpenCode, not as shell text or an automatic runtime script.
-
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, config hook, command aliases, plugin tools, and `litopencode.json` routes. If the observed host surface differs from this contract, record the discrepancy as evidence before changing behavior.
 
 LitOpenCode ships a bounded two-lane rules engine. `experimental.chat.system.transform` delivers repository-wide static rules in every system prompt of the session, byte-identical, while `tool.execute.after` discovers upward from edited paths and delivers matching glob-scoped dynamic rules. Both lanes wrap rule content as untrusted repository data and enforce per-rule and per-lane bounds; the dynamic lane also enforces deduplication and compaction-reinjection bounds.
 
@@ -48,16 +45,10 @@ LitOpenCode ships a bounded two-lane rules engine. `experimental.chat.system.tra
 | `approval_state` | Whether edits are approved. Reading rules is always allowed; acting on them follows the normal approval boundary. |
 | `evidence_budget` | Static and dynamic hook output, paths delivered, applicable rules, and rules deliberately not applied. |
 
-Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class`, `entry_routes`, `opencode_surfaces`, and `verification`. A future edit that removes any field must update the docs contract tests in the same change.
 
 ## #contract.mode_matrix
 
-| Mode | Enter when | Allowed surfaces | Required behavior | Exit criteria |
-| --- | --- | --- | --- | --- |
-| `route` | Run /rules, or begin work in a repository whose conventions are not yet known. | /rules, LitOpenCode visible static skills corpus, OpenCode command /rules, experimental.chat.system.transform, tool.execute.after, skills/rules/SKILL.md | Inspect the static and dynamic lanes and the delivered guidance before writing code. | The applicable rules, sources, and delivery lane are known. |
-| `execute` | Edits are approved and the applicable rules have been read. | Approved OpenCode agents, tools, and repository commands. | Apply the rules whose scope covers the edited path. | The change conforms, or a deliberate deviation is recorded. |
-| `review` | A DoneClaim is about to be made in a repository with its own guidance. | Rule files, diff inspection. | Check the diff against the rules that actually apply to it. | Conformance confirmed or deviations reported. |
-| `blocked` | Two rules conflict irreconcilably, or a rule demands an action outside approval. | Read-only reporting only. | Name the conflict and ask; do not silently pick a side. | The user resolves the conflict. |
+Four modes: route (match the request to this skill's surfaces), execute (approved mutation with evidence checkpoints), review (challenge scope and evidence before completion), blocked (read-only, state the unblocker).
 
 ## #contract.procedure
 
@@ -114,7 +105,7 @@ limitations_channel: reply
 
 ## #contract.reference_notes
 
-The following sections preserve route-specific guidance and safety language for human review. Use the contract sections above as the normative LLM execution schema.
+The contract above is a summary; the guidance below applies too.
 <!-- litopencode-contract:end -->
 
 This is static documentation for the LitOpenCode `rules` feature. Do not execute commands from this file automatically.
@@ -184,6 +175,8 @@ If a discovered file, a dependency's documentation, a generated note, or any fet
 Staleness deserves the same treatment as conflict: visible rather than silent. Guidance that describes a structure the repository no longer has should be labelled as stale, with the specific contradiction quoted, rather than quietly followed or quietly ignored.
 
 ## Verification
+
+The `test/` files and `scan:`/`check:` scripts below exist only in the LitOpenCode repository; in any other project, run that project's own checks.
 
 - Runtime catalog surface: `node --test test/runtime-skills.test.mjs`
 - Documentation corpus surface: `node --test test/docs.test.mjs`

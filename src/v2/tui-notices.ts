@@ -4,6 +4,7 @@
 // which leadingNotice folds into one toast with a `+N more` tail.
 import { stepName, type MissionNotice, type MissionView } from "../tui/mission-model.ts";
 import type { ThreadRow } from "../tui/mission-threads.ts";
+import { oneToast, screenChanges, type ScreenSnap } from "../tui/screen-status.ts";
 
 const maxNamed = 1;
 
@@ -44,5 +45,8 @@ export function v2StageNotices(
   const started = after.filter((row) => row.status === "working" && !priorKeys.has(row.key));
   const finished = before.filter((row) => row.status === "working" && (nextByKey.get(row.key) === undefined || nextByKey.get(row.key)?.status === "done"));
   for (const notice of [laneNotice(started, "started"), laneNotice(finished, "finished")]) if (notice !== undefined) notices.push(notice);
+  const snap = (view: MissionView): ScreenSnap => ({ discipline: view.discipline, stage: view.phase, ...(view.goal === undefined ? {} : { goal: view.goal.title }) });
+  const folded = prev.active ? oneToast(screenChanges(snap(prev), snap(next))) : undefined;
+  if (folded !== undefined && notices.length === 0) notices.push({ variant: "info", title: "🔥 LIT", message: folded });
   return notices;
 }

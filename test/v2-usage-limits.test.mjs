@@ -76,7 +76,7 @@ test("the card's bottom border carries 5h and 1w after the context figure, warns
   const draw = (limitsList, width) => statusCard({ view, frame: restingFrameFor(view), chips: [], figures: { contextPercent: 34, branch: "main", inLane: false, ...(limitsList === undefined ? {} : { limits: limitsList }) } }, palette, width);
   const bottom = (lines) => text(lines.at(-1));
   const both = [{ label: "5h", percent: 42, limited: false }, { label: "1w", percent: 18, limited: false }];
-  assert.match(bottom(draw(both, 120)), /ctx 34% · 5h 42% · 1w 18% · ⟳ .*⎇ main/u);
+  assert.match(bottom(draw(both, 120)), /ctx 34% · \S+ 5h 42% · \S+ 1w 18% · ⟳ .*⎇ main/u);
   assert.doesNotMatch(bottom(draw(undefined, 120)), /5h|1w/u, "no source, no figure");
   assert.doesNotMatch(bottom(draw([], 120)), /5h|1w/u);
   const hot = draw([{ label: "5h", percent: 96, limited: false }, { label: "1w", percent: 100, limited: true }], 120).at(-1);
@@ -84,8 +84,8 @@ test("the card's bottom border carries 5h and 1w after the context figure, warns
   assert.match(hotText, /5h 96%/u);
   assert.match(hotText, /1w 100% limited/u);
   const warn = palette.warning;
-  assert.equal(hot.find((segment) => segment.text === "5h 96%")?.fg, warn);
-  assert.equal(draw(both, 120).at(-1).find((segment) => segment.text === "5h 42%")?.fg, palette.muted);
+  assert.equal(hot.find((segment) => segment.text.endsWith(" 5h 96%"))?.fg, warn);
+  assert.equal(draw(both, 120).at(-1).find((segment) => segment.text.endsWith(" 5h 42%"))?.fg, palette.muted);
   const narrow = bottom(draw(both, 40));
   assert.ok(narrow.length > 0 && !/⎇/u.test(narrow), "the branch goes first when room runs out");
   for (const width of [30, 40, 60, 80, 120]) for (const line of draw(both, width)) assert.equal(line.reduce((sum, segment) => sum + [...segment.text].length, 0) > 0, true);

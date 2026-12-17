@@ -41,9 +41,6 @@ verification:
   - "node --test test/docs.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `lit-hijack` / Lit Hijack. Treat the body as instructions for an LLM operating inside OpenCode, and read it as guidance rather than shell text or an automatic runtime script. The bundled helper `scripts/hijack.mjs` is run by you, by absolute path, when a phase below says so.
-
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, the native `skill` tool, the `task` tool, and the project state directory `.litopencode/`. If the observed host surface differs from this contract, record the discrepancy as evidence before changing behavior.
 
 ## #contract.inputs
 
@@ -80,10 +77,8 @@ Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.
 
 ## #contract.output_channels
 
-```yaml
 artifact_genre: working_note
 limitations_channel: inline
-```
 
 Reader mode is the default conversational projection: return result, material risk, required action, and requested detail. Keep detailed evidence internal: the ledger, overlap runs and parity logs stay in the run folder unless the current authoritative request selects technical or audit detail. Material failure always remains visible; protected structured or audit artifacts retain their schema.
 

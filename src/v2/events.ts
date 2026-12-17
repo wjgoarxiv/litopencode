@@ -12,6 +12,7 @@ import {
   parseFencedProgress,
   type BoundedAuthorityOptions
 } from "../bounded-authority.ts";
+import type { AutoHandoffWork } from "../auto-handoff.ts";
 import type { AutoHandoffConfig } from "../config.ts";
 import type { SessionLookup } from "../session-lineage.ts";
 import { markLiveness } from "../session-liveness.ts";
@@ -50,7 +51,7 @@ type StepModel = { readonly sessionID: string; readonly providerID: string; read
  * OpenCode 2, so `tui.showToast` leaves the notice in the project's notices file, which the TUI plugin
  * reads and shows (notices.ts). Without a notices file the call is accepted and dropped.
  */
-function handoffClient(session: EventSessionLike, model: EventModelLike, statuses: ReadonlyMap<string, unknown>, noticesFile: string | undefined): PluginInput["client"] {
+function handoffClient(session: EventSessionLike, model: EventModelLike, statuses: ReadonlyMap<string, unknown>, noticesFile: string | undefined, onOwnText?: (text: string) => void): PluginInput["client"] {
   const client = {
     tui: {
       async showToast(input: { body?: { title?: string; message?: string; variant?: string; duration?: number } }) {
@@ -64,6 +65,8 @@ function handoffClient(session: EventSessionLike, model: EventModelLike, statuse
     session: {
       async promptAsync(input: { path: { id: string }; body: { system?: string; parts?: readonly { text?: string }[] } }) {
         const text = [input.body.system, ...(input.body.parts ?? []).map((part) => part.text)].filter((part): part is string => typeof part === "string" && part !== "").join("\n\n");
+        // The system text and the directive go out as one prompt; that joined text is what comes back through the prompt hook.
+        onOwnText?.(text);
         await session.prompt({ sessionID: input.path.id, text });
         return { data: {} };
       },
@@ -103,8 +106,14 @@ export type V2EventOptions = {
   readonly onSessionDeleted: (sessionID: string) => void;
   /** Called when a root or child turn ends; `interrupted` when the user stopped it. */
   readonly onIdle?: (sessionID: string, interrupted: boolean) => Promise<void>;
+  /** Called before `onIdle` when the turn ended in a provider or API error (`session.execution.failed`). */
+  readonly onFailed?: (sessionID: string) => void;
   /** Each finished reply text (`session.text.ended`), for the skill-plan turn-end check. */
   readonly onText?: (sessionID: string, text: string) => void;
+  /** The run or goal the automatic handoff resumes after its compaction. */
+  readonly activeWork?: (sessionID: string) => Promise<AutoHandoffWork | undefined>;
+  /** Told about each prompt the handoff sends itself. */
+  readonly onOwnText?: (text: string) => void;
 };
 
 export function createV2Events(options: V2EventOptions) {
@@ -114,9 +123,11 @@ export function createV2Events(options: V2EventOptions) {
   const autoHandoff: AutoHandoff = createAutoHandoff({
     projectRoot: options.projectRoot,
     paths: options.paths,
-    client: handoffClient(options.session, options.model, statuses, options.paths.noticesFile),
+    client: handoffClient(options.session, options.model, statuses, options.paths.noticesFile, options.onOwnText),
     config: options.autoHandoffConfig,
-    getSession: options.getSession
+    getSession: options.getSession,
+    ...(options.activeWork === undefined ? {} : { activeWork: options.activeWork }),
+    ...(options.onOwnText === undefined ? {} : { onOwnText: options.onOwnText })
   });
 
   // Translated into the OpenCode 1 event shapes the handoff state machine reads.
@@ -205,7 +216,10 @@ export function createV2Events(options: V2EventOptions) {
         await toHandoff("session.status", { sessionID, status: { type: "busy" } });
         return;
       case "session.execution.succeeded":
+        await idle(sessionID);
+        return;
       case "session.execution.failed":
+        options.onFailed?.(sessionID);
         await idle(sessionID);
         return;
       case "session.execution.interrupted":
@@ -260,6 +274,8 @@ export function createV2Events(options: V2EventOptions) {
     /** Steps started and not yet ended. */
     pendingSteps: (): number => steps.size,
     route: autoHandoff.route,
+    /** True while the automatic handoff owns this session's turn end; the start-work driver then stays quiet. */
+    holdsTurnEnd: autoHandoff.holdsTurnEnd,
     /** The saved handoff, handed back once after a compaction. */
     async systemText(sessionID: string): Promise<readonly string[]> {
       const output = { system: [] as string[] };

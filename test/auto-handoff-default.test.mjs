@@ -7,6 +7,8 @@ import * as litOpenCode from "../src/index.ts";
 import * as handoff from "../src/auto-handoff.ts";
 import { defaultGlobalConfigFile, loadConfig, mergeConfigs } from "../src/config.ts";
 import { runCli, withTempDir } from "../test-support/cli-fixture.ts";
+import { applyTrustedStartWorkDirective } from "../src/bounded-authority-hooks.ts";
+import { createLitOpenCodePlugin } from "../src/server.ts";
 
 // The automatic handoff is ON by default (70% of the window). One setting turns it off: autoHandoff.enabled
 // false in a LitOpenCode config file; the saved `lit-handoff auto off` and LITOPENCODE_AUTO_HANDOFF=0 still work.
@@ -183,6 +185,70 @@ test("the old shipped block { enabled: false, percent: null } records no choice,
   });
 });
 
+// B-STALL on OpenCode 1: a live start-work run must neither stack the driver's continuation on the handoff turn nor
+// sit idle after the compaction.
+test("B-STALL: during a start-work run the handoff owns the turn ends, compacts, resumes once, then the driver continues", async () => {
+  await withProject(async (dir) => {
+    await fs.writeFile(path.join(dir, "PLAN.md"), "# Plan\n\n## Todos\n- [ ] 1. first row\n- [ ] 2. second row\n");
+    await applyTrustedStartWorkDirective(dir, "ses_w", {
+      action: "init",
+      payload: { schemaVersion: 3, requestId: "init-1", expectedRevision: 0, planPath: "PLAN.md", worktree: null, authorized: true, authority: [{ action: "read", root: "." }] }
+    });
+    const { client, calls } = recordingClient();
+    const hooks = await createLitOpenCodePlugin(async () => ({ status: "skipped" }))({ directory: dir, worktree: dir, client });
+    const texts = () => calls.filter((call) => call.kind === "promptAsync").map((call) => call.request.body.parts.map((part) => part.text).join("\n"));
+    const busy = { type: "session.status", properties: { sessionID: "ses_w", status: { type: "busy" } } };
+    try {
+      await hooks.event({ event: assistant(700) });
+      await hooks.event({ event: idleEvent });
+      assert.equal(texts().length, 1, "the crossing turn end sends the handoff request and no driver continuation");
+      assert.match(texts()[0], /continues the start-work run from this handoff/u);
+      assert.doesNotMatch(texts()[0], /Do not start any other work/u);
+      const marker = /Auto-handoff marker: (\S+ \S+)/u.exec(texts()[0])[1];
+      await fs.writeFile(path.join(dir, "HANDOFF.md"), `# Handoff\nAuto-handoff marker: ${marker}\nCurrent row: 1.\n`);
+      await hooks.event({ event: busy });
+      await hooks.event({ event: idleEvent });
+      // The compaction and the resume after it run in the background; wait for the resume, then a little longer.
+      for (const end = Date.now() + 3000; texts().length < 2 && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 5));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      assert.equal(calls.filter((call) => call.kind === "summarize").length, 1, "the handoff reply's turn end compacts");
+      assert.equal(texts().length, 2, `no driver continuation was stacked on the compaction: ${JSON.stringify(texts().map((t) => t.slice(0, 80)))}`);
+      assert.equal(texts()[1], "Automatic handoff: the conversation was compacted. Read HANDOFF.md and continue the current row of the start-work run.");
+      await hooks.event({ event: { type: "session.compacted", properties: { sessionID: "ses_w" } } });
+      await hooks.event({ event: idleEvent });
+      assert.equal(texts().length, 2, "the compaction's own turn end adds nothing");
+      await hooks.event({ event: busy });
+      await hooks.event({ event: idleEvent });
+      assert.equal(texts().length, 3, "after the resume turn the start-work driver continues as before");
+      assert.match(texts()[2], /^<litopencode-autopilot /u);
+    } finally {
+      await hooks.dispose();
+    }
+  });
+});
+
+test("B-STALL: without a run the plugin compacts and sends no resume prompt", async () => {
+  await withProject(async (dir) => {
+    const { client, calls } = recordingClient();
+    const hooks = await createLitOpenCodePlugin(async () => ({ status: "skipped" }))({ directory: dir, worktree: dir, client });
+    try {
+      await hooks.event({ event: assistant(700) });
+      await hooks.event({ event: idleEvent });
+      const prompts = () => calls.filter((call) => call.kind === "promptAsync");
+      const marker = /Auto-handoff marker: (\S+ \S+)/u.exec(prompts()[0].request.body.parts[0].text)[1];
+      await fs.writeFile(path.join(dir, "HANDOFF.md"), `# Handoff\nAuto-handoff marker: ${marker}\n`);
+      await hooks.event({ event: { type: "session.status", properties: { sessionID: "ses_w", status: { type: "busy" } } } });
+      await hooks.event({ event: idleEvent });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await hooks.event({ event: { type: "session.compacted", properties: { sessionID: "ses_w" } } });
+      assert.equal(calls.filter((call) => call.kind === "summarize").length, 1);
+      assert.equal(prompts().length, 1, "only the handoff request");
+    } finally {
+      await hooks.dispose();
+    }
+  });
+});
+
 test("doctor reports ON at 70 from the default, with no warnings", async () => {
   await withTempDir(async (dir) => {
     const result = runCli(["doctor", "--root", dir, "--no-auto-update"], {
@@ -195,5 +261,9 @@ test("doctor reports ON at 70 from the default, with no warnings", async () => {
     assert.equal(report.percent, 70);
     assert.deepEqual(report.sources, { enabled: "default", percent: "default" });
     assert.deepEqual(report.warnings, []);
+    assert.equal(report.resume, handoff.autoHandoffResumeNote, "doctor says what follows the compaction");
+    assert.equal(report.hostSupport.compactOnRequest, true);
+    assert.equal(report.hostSupport.submitPrompt, true);
+    assert.match(report.hostSupport.how, /session\.summarize.*session\.promptAsync.*session\.compact.*session\.prompt/u, "with the host surface each answer rests on");
   });
 });

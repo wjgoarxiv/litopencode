@@ -111,6 +111,7 @@ test("lit-comprehend template carries methodology keywords and canonical section
     assert.match(text, /internal records/i);
     assert.match(text, /material risk.*chat reply/i);
     assert.ok(text.includes("verify-explainer"));
+    assert.doesNotMatch(text, /node --experimental-strip-types skills\//u, "a user's project has no skills/ folder");
     assert.ok(text.includes("~/.litopencode/lit-comprehend/"));
     assert.ok(text.includes("goals.json"));
     assert.ok(text.includes("ledger.jsonl"));

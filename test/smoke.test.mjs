@@ -16,6 +16,7 @@ test("scoped package preserves the native LitOpenCode plugin identity", async ()
     "command.execute.before",
     "experimental.text.complete",
     "experimental.chat.messages.transform",
+    "shell.env",
     "experimental.chat.system.transform",
     "experimental.session.compacting",
     "dispose"

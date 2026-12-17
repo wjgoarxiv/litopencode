@@ -31,6 +31,54 @@ function channels(hex: string): [number, number, number] {
   return [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)) as [number, number, number];
 }
 
+/** The LIT brand pill's Tokyo Night stops, cyan through blue and magenta to red. */
+export const tokyoPillStops = ["#7dcfff", "#7aa2f7", "#bb9af7", "#f7768e"] as const;
+
+function luminance(hex: string): number {
+  const linear = (value: number): number => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const [r, g, b] = channels(hex).map(linear);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG 2 contrast ratio between two #rrggbb colours. */
+export function contrastRatio(a: string, b: string): number {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
+
+function hueOf(hex: string): number {
+  const [x, y, z] = channels(hex).map((value) => value / 255);
+  const max = Math.max(x, y, z);
+  const delta = max - Math.min(x, y, z);
+  if (delta === 0) return 0;
+  const h = max === x ? ((y - z) / delta) % 6 : max === y ? (z - x) / delta + 2 : (x - y) / delta + 4;
+  return (h * 60 + 360) % 360;
+}
+
+function fromHsl(h: number, s: number, l: number): string {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number): number => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return "#" + [f(0), f(8), f(4)].map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Tone-on-tone ink for a letter on a pill cell: the cell's own hue at saturation 0.95, its lightness stepped down
+ * from `start` (0.40 for letters, 0.48 for dots) until it reads at 4.5:1 or better on `bg`.
+ */
+export function toneInk(bg: string, start = 0.4): string {
+  for (let step = 0; step < 40; step += 1) {
+    const ink = fromHsl(hueOf(bg), 0.95, start - step * 0.01);
+    if (contrastRatio(ink, bg) >= 4.5) return ink;
+  }
+  return "#000000";
+}
+
 /** Piecewise-linear sample of `stops` at `t` in 0..1, as #rrggbb. */
 export function sampleStops(stops: readonly string[], t: number): string {
   const spans = stops.length - 1;

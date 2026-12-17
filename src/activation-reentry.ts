@@ -147,7 +147,8 @@ function resumeNote(frame: StackFrame): string {
 
 export type ReentryDecision =
   | { readonly kind: "full" }
-  | { readonly kind: "continue"; readonly mode: ChatActivationMode; readonly text: string }
+  /** `bare`: the repeat names no new work, so the skill plan already running stays. */
+  | { readonly kind: "continue"; readonly mode: ChatActivationMode; readonly text: string; readonly bare?: true }
   | { readonly kind: "resume"; readonly line: string }
   | { readonly kind: "confirm"; readonly line: string };
 
@@ -157,7 +158,7 @@ export type ReentryDecision =
  */
 export function shownReentry(decision: ReentryDecision, mode: ChatActivationMode): ReentryDecision {
   if (decision.kind !== "continue" || decision.mode !== "lit-task" || mode !== "lit-loop") return decision;
-  return { kind: "continue", mode, text: decision.text.replaceAll("lit-task", "lit-loop") };
+  return { ...decision, mode, text: decision.text.replaceAll("lit-task", "lit-loop") };
 }
 
 export function continueNote(mode: ChatActivationMode): string {
@@ -214,7 +215,7 @@ export async function decideReentry(input: {
   }
   const active = input.memory.active(input.sessionID);
   if (active !== undefined && continuableModes.has(active)) {
-    if (bareLitOrContinue.test(input.text)) return { kind: "continue", mode: active, text: continueNote(active) };
+    if (bareLitOrContinue.test(input.text)) return { kind: "continue", mode: active, text: continueNote(active), bare: true };
     if (input.mode === active) return { kind: "continue", mode: active, text: continueNote(active) };
   }
   if (input.mode !== "lit-task" || !bareLitOrContinue.test(input.text)) return { kind: "full" };

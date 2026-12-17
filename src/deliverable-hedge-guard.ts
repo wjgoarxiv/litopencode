@@ -343,6 +343,16 @@ export function createDeliverableHedgeGuard(options: DeliverableHedgeGuardOption
   const timeoutMs = options.timeoutMs ?? defaultTimeoutMs;
   const scan = options.scan ?? ((request: HumanizerScanRequest) => defaultScan(request, timeoutMs));
   const pending = new Map<string, PendingNotice>();
+  // Each office file a call names, as it was before the call, so a document that was only read is not reported.
+  const officeBefore = new Map<string, ReadonlyMap<string, string>>();
+  const stampOf = async (file: string): Promise<string> => {
+    try {
+      const stat = await fs.stat(path.resolve(projectRoot, file));
+      return `${stat.mtimeMs}:${stat.size}:${stat.ino}`;
+    } catch { // no-excuse-ok: catch -- a file that is not there yet has no stamp.
+      return "";
+    }
+  };
 
   async function scanTarget(file: string, oldText: string, newText: string): Promise<readonly HumanizerFinding[]> {
     if (Buffer.byteLength(newText, "utf8") > maxTextBytes) throw new Error("new text exceeds scan limit");
@@ -400,6 +410,12 @@ export function createDeliverableHedgeGuard(options: DeliverableHedgeGuardOption
 
   return {
     async before(input) {
+      officeBefore.delete(input.callID);
+      const office = officeCandidates(input);
+      if (office.length > 0) {
+        if (officeBefore.size >= maxPendingCalls) officeBefore.delete(officeBefore.keys().next().value as string);
+        officeBefore.set(input.callID, new Map(await Promise.all(office.map(async (file) => [file, await stampOf(file)] as const))));
+      }
       const patchText = patchTextOf(input);
       if (patchText !== undefined) {
         pending.delete(input.callID);
@@ -442,7 +458,11 @@ export function createDeliverableHedgeGuard(options: DeliverableHedgeGuardOption
       pending.delete(input.callID);
       if (notice !== undefined) addNotice(output, notice.message, notice.tier);
 
+      const stamps = officeBefore.get(input.callID);
+      officeBefore.delete(input.callID);
       for (const candidate of officeCandidates(input)) {
+        const stamp = stamps?.get(candidate) ?? "";
+        if (stamp !== "" && stamp === await stampOf(candidate)) continue;
         const file = path.resolve(projectRoot, candidate);
         try {
           const stat = await fs.stat(file);
@@ -452,7 +472,7 @@ export function createDeliverableHedgeGuard(options: DeliverableHedgeGuardOption
           if (findings.length === 0) continue;
           const blocks = findings.filter((finding) => finding.severity === "block");
           const tier = blocks.length > 0 ? "block" : "warn";
-          const message = `LIT_HUMANIZER_OFFICE_${tier.toUpperCase()}_HIT findings=${findings.length} path=${displayPath(candidate)}. Fix the source and rebuild the document before presenting it.`;
+          const message = `LIT_HUMANIZER_OFFICE_${tier.toUpperCase()}_HIT findings=${findings.length} path=${displayPath(candidate)}. Fix your own text in the source and rebuild the document before presenting it; leave text the user wrote as it is.`;
           addNotice(output, message, tier, findings.length);
         } catch (error) {
           const message = path.extname(candidate).toLowerCase() === ".pdf" && oneLine(error).includes("ENOENT")
@@ -464,6 +484,7 @@ export function createDeliverableHedgeGuard(options: DeliverableHedgeGuardOption
     },
     dispose() {
       pending.clear();
+      officeBefore.clear();
     }
   };
 }

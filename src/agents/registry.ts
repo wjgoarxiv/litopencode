@@ -1,3 +1,5 @@
+import path from "node:path";
+import { litRouteReferencePath } from "../activation-prompt-utils.ts";
 import { litOpenCodeDefaultAgents } from "./defaults.ts";
 import { litOpenCodeSpecialistAgents } from "./specialists.ts";
 import { withReaderFacingCommunicationContract } from "../reader-facing-output.ts";
@@ -87,6 +89,18 @@ function isPermissionObject(value: unknown): value is Record<string, unknown> {
 function taskPermission(value: unknown): AgentPermission | undefined {
   const candidate = typeof value === "string" ? value : isPermissionObject(value) ? value.task : undefined;
   return candidate === "allow" || candidate === "ask" || candidate === "deny" ? candidate : undefined;
+}
+
+// The `lit` route tells the model to read its details in the package's references/ folder, which is outside
+// the project: without this rule OpenCode asks first, and a non-interactive `run` rejects and stops there.
+// Our rule comes first and the last match wins, so any rule the user wrote for the same path still decides.
+function allowReferenceReads(config: AgentConfigTarget): void {
+  const existing = config.permission ?? {};
+  if (!isPermissionObject(existing)) return;
+  const ours = { [path.join(path.dirname(litRouteReferencePath), "*")]: "allow" };
+  const authored = existing.external_directory;
+  if (authored === undefined) config.permission = { external_directory: ours, ...existing };
+  else if (isPermissionObject(authored)) config.permission = { ...existing, external_directory: { ...ours, ...authored } };
 }
 
 function applyYoloPermissionMode(config: AgentConfigTarget): void {
@@ -390,6 +404,7 @@ export function registerLitOpenCodeAgents(
   config.agent = agentTarget;
   config.default_agent = "lit-loop";
 
+  allowReferenceReads(config);
   if (litConfig?.permissionMode === "balanced") {
     applyBalancedPermissionMode(config);
   }

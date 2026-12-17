@@ -9,6 +9,8 @@ export { LitOpenCodeConfigError, readLitOpenCodeConfigFile } from "./config-pars
 export type LogLevel = "silent" | "error" | "info" | "debug";
 export type LitOpenCodeConfigSource = "defaults" | "global" | "project" | "merged";
 export type LitOpenCodePermissionMode = "safe" | "balanced" | "yolo";
+/** How a start-work run treats a call it would refuse: `zero-touch` lists it in the end report, `ask` parks it for the user. */
+export type AutonomyMode = "zero-touch" | "ask";
 
 export type ReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
 export type TextVerbosity = "low" | "medium" | "high";
@@ -27,6 +29,8 @@ export type KnowledgeConfig = {
 export type AutoHandoffConfig = {
   readonly enabled: boolean;
   readonly percent: number | null;
+  /** False only for a typed `lit-handoff auto on <percent>` without `compact`: write the handoff, remind, do not compact. */
+  readonly compact?: boolean;
 };
 
 export type JsonScalar = string | number | boolean | null;
@@ -61,6 +65,12 @@ export type LitOpenCodeConfig = {
   logLevel: LogLevel;
   permissionMode: LitOpenCodePermissionMode;
   outputStyle: string;
+  /** Unset until the user chooses: a run the user started is then zero-touch, one an agent initialized is `ask`. */
+  autonomy?: AutonomyMode;
+  /** Q01: off, shadow (default) or enforce. */
+  receiptGate?: "off" | "shadow" | "enforce";
+  /** Q02: on or off (default). */
+  verifyNudge?: "on" | "off";
   boundedAuthority: BoundedAuthorityConfig;
   knowledge: KnowledgeConfig;
   autoHandoff: AutoHandoffConfig;
@@ -152,7 +162,12 @@ export const defaultConfig: LitOpenCodeConfig = Object.freeze({
     "lit-critical-reviewer": Object.freeze({ category: "review" }),
     "lit-context-cartographer": Object.freeze({ category: "review" }),
     "lit-persistence-runner": Object.freeze({ category: "execution" }),
-    "lit-ideator": Object.freeze({ category: "research" })
+    "lit-ideator": Object.freeze({ category: "research" }),
+    "lit-korean-prose-editor": Object.freeze({ category: "research" }),
+    "lit-korean-style-analyzer": Object.freeze({ category: "research" }),
+    "lit-meaning-preservation-auditor": Object.freeze({ category: "research" }),
+    "lit-native-flow-reviewer": Object.freeze({ category: "research" }),
+    "lit-polish-orchestrator": Object.freeze({ category: "research" })
   })
 });
 
@@ -201,6 +216,9 @@ export function mergeConfigs(base: LitOpenCodeConfig, override: Partial<LitOpenC
     logLevel: override.logLevel ?? base.logLevel,
     permissionMode: override.permissionMode ?? base.permissionMode,
     outputStyle: override.outputStyle ?? base.outputStyle,
+    ...((override.autonomy ?? base.autonomy) === undefined ? {} : { autonomy: (override.autonomy ?? base.autonomy) as AutonomyMode }),
+    ...((override.receiptGate ?? base.receiptGate) === undefined ? {} : { receiptGate: override.receiptGate ?? base.receiptGate }),
+    ...((override.verifyNudge ?? base.verifyNudge) === undefined ? {} : { verifyNudge: override.verifyNudge ?? base.verifyNudge }),
     boundedAuthority: {
       ...base.boundedAuthority,
       ...(override.boundedAuthority ?? {})

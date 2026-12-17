@@ -27,9 +27,6 @@ verification:
   - "node --test test/tool-guards.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `comment-checker` / Comment Checker. Treat the body as instructions for an LLM operating inside OpenCode, not as shell text or an automatic runtime script.
-
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, `tool.execute.after`, config hook, command aliases, plugin tools, and `litopencode.json` routes. If the observed host surface differs from this contract, record the discrepancy as evidence before changing behavior.
 
 Nobody types this skill. It is reached from the LitOpenCode post-edit hook after the host `edit` or `write` tool mutated a source-extension file, which means the trigger is an event, not a request. There is no slash command and no chat token, by design.
 
@@ -43,16 +40,10 @@ Nobody types this skill. It is reached from the LitOpenCode post-edit hook after
 | `approval_state` | Whether follow-up edits are approved. Absence of approval means report the findings rather than rewriting the file. |
 | `evidence_budget` | The diff of the touched file plus the narrowest test that covers it. |
 
-Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class`, `entry_routes`, `opencode_surfaces`, and `verification`. A future edit that removes any field must update the docs contract tests in the same change.
 
 ## #contract.mode_matrix
 
-| Mode | Enter when | Allowed surfaces | Required behavior | Exit criteria |
-| --- | --- | --- | --- | --- |
-| `route` | The post-edit hook named comment-checker after a source file changed. | LitOpenCode visible static skills corpus, OpenCode post-edit tool hook, skills/comment-checker/SKILL.md | Review only the comments this edit introduced, in the file the hook named. | Every added comment has a keep, rewrite, or delete decision. |
-| `execute` | Follow-up edits are approved or the session is already an execution surface. | Approved OpenCode edit tools scoped to the same file. | Apply the decisions in one pass and leave untouched comments alone. | The file's added comments all pass the checklist. |
-| `review` | A DoneClaim is about to be made for the edit that triggered this route. | Diff inspection, targeted tests. | State which comments were kept and why any failing comment was deliberately left. | Findings resolved or explicitly recorded. |
-| `blocked` | The mutated file cannot be read, or the edit touched no comments. | Read-only reporting only. | Say so and stop; an edit with no comment change needs no review. | Nothing to review, or the user supplies the missing path. |
+Four modes: route (match the request to this skill's surfaces), execute (approved mutation with evidence checkpoints), review (challenge scope and evidence before completion), blocked (read-only, state the unblocker).
 
 ## #contract.procedure
 
@@ -106,7 +97,7 @@ limitations_channel: methodology_paragraph
 
 ## #contract.reference_notes
 
-The following sections preserve route-specific guidance and safety language for human review. Use the contract sections above as the normative LLM execution schema.
+The contract above is a summary; the guidance below applies too.
 <!-- litopencode-contract:end -->
 
 This is static documentation for the LitOpenCode `comment-checker` feature. Do not execute commands from this file automatically.
@@ -160,6 +151,8 @@ If the edit touched no comments, the correct outcome is to emit nothing. The pos
 LitOpenCode installs no `/comment-checker` command and no chat token for this id. Nobody types "comment-checker" while writing code; the moment the skill is relevant is the moment an edit landed. The post-edit hook in `src/tool-guards.ts` is the only route, which keeps the trigger honest: the skill is named when its condition is met and stays silent otherwise.
 
 ## Verification
+
+The `test/` files and `scan:`/`check:` scripts below exist only in the LitOpenCode repository; in any other project, run that project's own checks.
 
 - Runtime catalog surface: `node --test test/runtime-skills.test.mjs`
 - Documentation corpus surface: `node --test test/docs.test.mjs`

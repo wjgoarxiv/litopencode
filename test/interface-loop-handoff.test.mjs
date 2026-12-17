@@ -5,15 +5,17 @@ import { litOpenCodeDefaultAgents } from "../src/agents/defaults.ts";
 import { readFileSync } from "node:fs";
 
 test("loop and approved-plan agents hand user-facing web work to the measured interface gate", () => {
-  for (const id of ["lit-loop", "lit-implement"]) {
-    const prompt = litOpenCodeDefaultAgents.find((agent) => agent.id === id)?.prompt;
-    assert.match(prompt, /user-facing web interface/);
-    assert.match(prompt, /frontend-ui-ux/);
-    assert.match(prompt, /probe\.mjs --path/);
-    assert.match(prompt, /RS matrix/);
-    assert.match(prompt, /HIGH/);
-    assert.match(prompt, /CLI or backend-only/);
+  // lit-implement carries the full gate. lit-loop is the default agent, so its always-on prompt keeps one line and
+  // activation routing appends the full gate to an interface request (next test).
+  const implement = litOpenCodeDefaultAgents.find((agent) => agent.id === "lit-implement")?.prompt;
+  for (const pattern of [/user-facing web interface/, /frontend-ui-ux/, /probe\.mjs --path/, /RS matrix/, /HIGH/, /CLI or backend-only/]) {
+    assert.match(implement, pattern);
   }
+  const loop = litOpenCodeDefaultAgents.find((agent) => agent.id === "lit-loop")?.prompt;
+  for (const pattern of [/user-facing web interface/, /frontend-ui-ux/, /page probe/, /report the interface slice as unverified/, /CLI or backend-only/]) {
+    assert.match(loop, pattern);
+  }
+  assert.doesNotMatch(loop, /probe\.mjs --path/, "the full gate rides the interface request, not every turn");
 });
 
 test("loop activation adds a concrete hand-off for interface work only", () => {

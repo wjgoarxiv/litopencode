@@ -312,6 +312,24 @@ function parseConfig(value: unknown, filePath: string): Partial<LitOpenCodeConfi
     }
     config.outputStyle = value.outputStyle;
   }
+  if ("autonomy" in value) {
+    if (value.autonomy !== "zero-touch" && value.autonomy !== "ask") {
+      throw new LitOpenCodeConfigError(`Malformed LitOpenCode config at ${filePath}: autonomy must be one of zero-touch, ask.`);
+    }
+    config.autonomy = value.autonomy;
+  }
+  if ("receiptGate" in value) {
+    if (value.receiptGate !== "off" && value.receiptGate !== "shadow" && value.receiptGate !== "enforce") {
+      throw new LitOpenCodeConfigError(`Malformed LitOpenCode config at ${filePath}: receiptGate must be one of off, shadow, enforce.`);
+    }
+    config.receiptGate = value.receiptGate;
+  }
+  if ("verifyNudge" in value) {
+    if (value.verifyNudge !== "on" && value.verifyNudge !== "off") {
+      throw new LitOpenCodeConfigError(`Malformed LitOpenCode config at ${filePath}: verifyNudge must be one of on, off.`);
+    }
+    config.verifyNudge = value.verifyNudge;
+  }
   if ("boundedAuthority" in value) {
     config.boundedAuthority = parseBoundedAuthority(value.boundedAuthority, filePath) as BoundedAuthorityConfig;
   }

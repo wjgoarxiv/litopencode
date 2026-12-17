@@ -30,7 +30,7 @@ test("doctor reports package, config, and state paths without writing runtime fi
     assert.deepEqual(output.opencodeConfig.effective["lit-loop"], {
       agentId: "lit-loop",
       provider: "openai",
-      model: "openai/gpt-6.2-astra",
+      model: "openai/gpt-6.3-astra",
       variant: "xhigh",
       reasoningEffort: "xhigh",
       status: "configured"
@@ -147,7 +147,12 @@ test("install dry-run prints exact opencode.json mutation without writing", asyn
         "lit-critical-reviewer",
         "lit-context-cartographer",
         "lit-persistence-runner",
-        "lit-ideator"
+        "lit-ideator",
+        "lit-korean-prose-editor",
+        "lit-korean-style-analyzer",
+        "lit-meaning-preservation-auditor",
+        "lit-native-flow-reviewer",
+        "lit-polish-orchestrator"
       ],
       categories: ["planning", "execution", "review", "research"],
       model: {

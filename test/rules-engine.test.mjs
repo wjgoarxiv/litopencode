@@ -759,3 +759,20 @@ test("output style injection is skipped when sessionID is missing or empty", asy
     assert.deepEqual(emptySession.system, ["host"], "blank sessionID must short-circuit before style injection");
   });
 });
+
+test("X21: the bundled Windows Git Bash rule loads only on Windows (must never on macOS or Linux)", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-x21-"));
+  try {
+    const bundledRulesDir = path.resolve("rules/bundled-rules");
+    const names = async (platform) => (await discoverRules({ projectRoot: root, homeDir: "", bundledRulesDir, platform })).map((rule) => path.basename(rule.filePath));
+    assert.ok((await names("win32")).includes("windows-git-bash.md"));
+    assert.ok(!(await names("darwin")).includes("windows-git-bash.md"));
+    assert.ok(!(await names("linux")).includes("windows-git-bash.md"));
+    assert.ok((await names("darwin")).includes("lit-humanizer.md"));
+    const text = await fs.readFile(path.join(bundledRulesDir, "windows-git-bash.md"), "utf8");
+    assert.match(text, /alwaysApply: true/u);
+    assert.match(text, /`\/c\/work\/project`/u);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

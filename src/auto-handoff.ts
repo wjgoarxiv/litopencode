@@ -19,6 +19,8 @@ export type AutoHandoffResolution = {
   readonly enabled: boolean;
   readonly percent: number | null;
   readonly lastPercent: number | null;
+  /** False after a typed `on <percent>` without `compact`; the default, the config file and the environment compact. */
+  readonly compact: boolean;
   readonly warnings: readonly string[];
   readonly sources: { readonly enabled: AutoHandoffSource; readonly percent: AutoHandoffSource };
 };
@@ -123,6 +125,7 @@ export function resolveAutoHandoff(input: {
     enabled: enabled && !invalid && percent !== null,
     percent,
     lastPercent,
+    compact: input.state?.compact ?? true,
     warnings,
     sources: { enabled: enabledSource, percent: percentSource }
   };
@@ -146,17 +149,18 @@ export async function readAutoHandoffState(
     return unreadable;
   }
   if (!isRecord(parsed) || typeof parsed.enabled !== "boolean") return unreadable;
-  if (Object.keys(parsed).some((key) => key !== "enabled" && key !== "percent")) return unreadable;
+  if (Object.keys(parsed).some((key) => key !== "enabled" && key !== "percent" && key !== "compact")) return unreadable;
   const percent = parsed.percent === undefined ? null : parsed.percent;
   if (percent !== null && typeof percent !== "number") return unreadable;
-  return { state: { enabled: parsed.enabled, percent } };
+  if (parsed.compact !== undefined && typeof parsed.compact !== "boolean") return unreadable;
+  return { state: { enabled: parsed.enabled, percent, ...(parsed.compact === undefined ? {} : { compact: parsed.compact }) } };
 }
 
 export async function writeAutoHandoffState(stateFile: string, state: AutoHandoffConfig): Promise<void> {
   await fs.mkdir(path.dirname(stateFile), { recursive: true });
   const tempPath = path.join(path.dirname(stateFile), `.${path.basename(stateFile)}.tmp-${randomUUID()}`);
   try {
-    await fs.writeFile(tempPath, `${JSON.stringify({ enabled: state.enabled, percent: state.percent })}\n`, {
+    await fs.writeFile(tempPath, `${JSON.stringify({ enabled: state.enabled, percent: state.percent, ...(state.compact === undefined ? {} : { compact: state.compact }) })}\n`, {
       encoding: "utf8",
       flag: "wx",
       mode: 0o600
@@ -169,7 +173,7 @@ export async function writeAutoHandoffState(stateFile: string, state: AutoHandof
 }
 
 export type AutoHandoffRoute =
-  | { readonly action: "on"; readonly percent: string | undefined }
+  | { readonly action: "on"; readonly percent: string | undefined; readonly compact?: boolean }
   | { readonly action: "off" }
   | { readonly action: "status" }
   | { readonly action: "invalid" };
@@ -191,17 +195,28 @@ export function parseAutoHandoffRoute(text: string, mode: AutoHandoffRouteMode):
   }
   if (tokens[0]?.toLowerCase() !== "auto") return undefined;
   const action = tokens[1]?.toLowerCase();
-  if (action === "on" && tokens.length <= 3) return { action: "on", percent: tokens[2] };
+  if (action === "on" && tokens.length === 2) return { action: "on", percent: undefined };
+  // `on <percent>` writes the handoff only; `on <percent> compact` also compacts (M03).
+  if (action === "on" && tokens.length === 3) return { action: "on", percent: tokens[2], compact: false };
+  if (action === "on" && tokens.length === 4 && tokens[3].toLowerCase() === "compact") return { action: "on", percent: tokens[2], compact: true };
   if ((action === "off" || action === "status") && tokens.length === 2) return { action };
   return { action: "invalid" };
 }
 
+/** Shared by the status reply and doctor, so both say the same true thing about what follows the compaction. */
+export const autoHandoffResumeNote =
+  "After its own compaction, when a start-work run or lit-loop goal of the session is still active, LitOpenCode sends one prompt that reads the handoff and continues it; with nothing active it sends nothing.";
+
 const usageLine =
-  "Use lit-handoff auto on <percent>, lit-handoff auto off, or lit-handoff auto status. The percent is a whole number from 1 to 99.";
+  "Use lit-handoff auto on <percent> [compact], lit-handoff auto off, or lit-handoff auto status. The percent is a whole number from 1 to 99.";
 
 function describe(resolution: AutoHandoffResolution): string {
   const lines: string[] = [];
-  if (resolution.enabled) {
+  if (resolution.enabled && !resolution.compact) {
+    lines.push(
+      `Auto-handoff is ON at ${resolution.percent}%. When a conversation reaches ${resolution.percent}% of the model's context window, LitOpenCode asks the model to save a handoff and reminds you to run /compact; it does not compact by itself. Use lit-handoff auto on ${resolution.percent} compact to compact as well.`
+    );
+  } else if (resolution.enabled) {
     lines.push(
       `Auto-handoff is ON at ${resolution.percent}%. When a conversation reaches ${resolution.percent}% of the model's context window, LitOpenCode asks the model to save a handoff, compacts the conversation, and loads the handoff back.`
     );
@@ -286,13 +301,14 @@ export function createAutoHandoffSettings(options: {
         describe(before),
         ...before.warnings,
         sources,
-        "Change it with lit-handoff auto on <percent> or lit-handoff auto off. Run litopencode doctor to see how the percent compares with OpenCode's own compaction point."
+        ...(before.enabled ? [autoHandoffResumeNote] : []),
+        "Change it with lit-handoff auto on <percent> [compact] or lit-handoff auto off. Run litopencode doctor to see how the percent compares with OpenCode's own compaction point."
       ].join(" ");
     }
 
-    let requested: { readonly enabled: boolean; readonly percent: number | null };
+    let requested: AutoHandoffConfig;
     if (parsed.action === "off") {
-      requested = { enabled: false, percent: before.lastPercent };
+      requested = { enabled: false, percent: before.lastPercent, ...(before.compact ? {} : { compact: false }) };
     } else {
       let percent: number | null;
       if (parsed.percent === undefined) {
@@ -307,7 +323,8 @@ export function createAutoHandoffSettings(options: {
           return `${parsed.percent} is not a usable percent. Use a whole number from 1 to 99, for example lit-handoff auto on 70. The saved setting is unchanged.`;
         }
       }
-      requested = { enabled: true, percent };
+      const compact = parsed.compact ?? before.compact;
+      requested = { enabled: true, percent, ...(parsed.compact === undefined && compact ? {} : { compact }) };
     }
     await writeAutoHandoffState(options.stateFile, requested);
     const after = await resolve();
@@ -321,28 +338,59 @@ function tokenNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
-/** The host's own count: its total when present, otherwise input + output + cache read + cache write. */
+/**
+ * The host's own count: its total when present (OpenCode 1), otherwise input + output + reasoning + cache read +
+ * cache write. OpenCode 2 sends no total, reports reasoning beside output, and compacts on the sum of all five.
+ */
 export function assistantTokenTotal(info: unknown): number {
   if (!isRecord(info) || !isRecord(info.tokens)) return 0;
   const tokens = info.tokens;
   const total = tokenNumber(tokens.total);
   if (total !== undefined && total > 0) return total;
   const cache = isRecord(tokens.cache) ? tokens.cache : {};
-  const parts = [tokens.input, tokens.output, cache.read, cache.write].map(tokenNumber);
-  return parts.every((part) => part !== undefined) ? (parts as number[]).reduce((sum, part) => sum + part, 0) : 0;
+  // A provider without prompt caching can leave the cache counts out: that is zero, not an unknown total.
+  const parts = [tokens.input, tokens.output, cache.read ?? 0, cache.write ?? 0].map(tokenNumber);
+  return parts.every((part) => part !== undefined) ? (parts as number[]).reduce((sum, part) => sum + part, tokenNumber(tokens.reasoning) ?? 0) : 0;
 }
 
 export function autoHandoffMarker(sessionID: string, firedAt: number): string {
   return `Auto-handoff marker: ${sessionID} ${new Date(firedAt).toISOString()}`;
 }
 
-export function autoHandoffDirective(percent: number, marker: string): string {
+/** What the session was running when the handoff was asked for: the work the resume prompt continues. */
+export type AutoHandoffWork = "start-work" | "lit-loop";
+
+// These words reach the model as a prompt. The product name next to "goal" or "loop" reads as a lit-loop activation,
+// so the prompts say "the plugin" and the lit-loop case says "goal".
+const workNames: Readonly<Record<AutoHandoffWork, { readonly run: string; readonly place: string }>> = Object.freeze({
+  "start-work": { run: "the start-work run", place: "the current row of the start-work run" },
+  "lit-loop": { run: "the session's goal", place: "the current step of the session's goal" }
+});
+
+/**
+ * With no run or goal active the turn simply ends after the handoff. With one active, the model is told the truth
+ * about what follows: LitOpenCode compacts and then sends one prompt that continues the work, so ending the turn
+ * after the handoff loses nothing.
+ */
+export function autoHandoffDirective(percent: number, marker: string, work?: AutoHandoffWork, compact = true): string {
+  // Write-only (`on <percent>` without `compact`): nothing is compacted, so a running job simply carries on.
+  const writeOnly = work === undefined
+    ? "Keep the rest of the handoff as detailed as the contract asks. When the file is saved, reply with one short sentence that names its path and ends with: Run /compact when you are ready."
+    : `Keep the rest of the handoff as detailed as the contract asks, and name ${workNames[work].place} and its next step in it. When the file is saved, say its path and that the user can Run /compact when ready, then carry on with ${workNames[work].place}.`;
+  const closing = !compact ? writeOnly : work === undefined
+    ? "Keep the rest of the handoff as detailed as the contract asks. When the file is saved, reply with one short sentence that names its path. The conversation is compacted right after your reply, so finish the handoff first."
+    : `Keep the rest of the handoff as detailed as the contract asks, and name ${workNames[work].place} and its next step in it. When the file is saved, reply with one short sentence that names its path and end the turn. The plugin then compacts the conversation and sends one prompt that continues ${workNames[work].run} from this handoff.`;
   return [
     `Automatic handoff: this conversation has reached about ${percent}% of the context window. Write the handoff now.`,
     "Follow the handoff contract in the system message. Put this exact line directly under the title of the handoff file:",
     marker,
-    "Keep the rest of the handoff as detailed as the contract asks. When the file is saved, reply with one short sentence that names its path. The conversation is compacted right after your reply, so finish the handoff first."
+    closing
   ].join("\n\n");
+}
+
+/** The one prompt sent after LitOpenCode's compaction while a start-work run or lit-loop goal is still active. */
+export function autoHandoffResumeText(relativePath: string, work: AutoHandoffWork): string {
+  return `Automatic handoff: the conversation was compacted. Read ${relativePath} and continue ${workNames[work].place}.`;
 }
 
 const handoffCandidates = Object.freeze(["HANDOFF.md", path.join(".handoff", "HANDOFF.md")]);

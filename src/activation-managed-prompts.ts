@@ -8,9 +8,9 @@ export const litHandoffPromptInjection = `${litHandoffBanner}
 <lit-handoff-mode>
 ${activationProbeInstruction("lit-handoff")}
 
-Load the native lit-handoff skill from OpenCode first. Resolve SKILL_ROOT to its
-canonical/ directory, next to that installed SKILL.md, never relative to the project
-or command file. Apply
+The whole lit-handoff skill is below; do not load the skill or read its files again. Where it
+names SKILL_ROOT, that is the canonical/ directory next to the installed SKILL.md, never
+relative to the project or command file. Apply
 the complete adapter, original contract, and template below without abbreviation. Verify
 live workspace state because an existing handoff can be stale.
 

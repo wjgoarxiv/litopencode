@@ -87,6 +87,8 @@ export type DiscoveryOptions = {
   readonly startDir?: string;
   readonly homeDir?: string;
   readonly bundledRulesDir?: string;
+  /** The bundled `windows-*.md` rules load only on win32; tests pass another platform. */
+  readonly platform?: NodeJS.Platform;
   readonly limits?: Partial<RuleDiscoveryLimits>;
   readonly onDiagnostic?: (diagnostic: RuleDiscoveryDiagnostic) => void;
 };
@@ -347,7 +349,12 @@ export async function discoverRules(options: DiscoveryOptions): Promise<readonly
     if (budget.blocked) return Object.freeze([]);
   }
 
+  // X21: a bundled `windows-*.md` rule is for Git Bash on Windows only; it never loads on macOS or Linux.
+  const windows = (options.platform ?? process.platform) === "win32";
   const deduped = new Map<string, DiscoveredRule>();
-  for (const rule of collected) if (!deduped.has(rule.filePath)) deduped.set(rule.filePath, rule);
+  for (const rule of collected) {
+    if (!windows && options.bundledRulesDir !== undefined && path.dirname(rule.filePath) === path.resolve(options.bundledRulesDir) && path.basename(rule.filePath).startsWith("windows-")) continue;
+    if (!deduped.has(rule.filePath)) deduped.set(rule.filePath, rule);
+  }
   return Object.freeze([...deduped.values()].sort(compareRules));
 }

@@ -1,6 +1,6 @@
 {
   "name": "@litfamily/litopencode",
-  "version": "1.0.69",
+  "version": "1.1.0",
   "description": "Workflow plugin for OpenCode: add lit to a prompt and the work is planned, built, checked and written down so the next session can pick it up.",
   "keywords": [
     "opencode",
@@ -26,6 +26,7 @@
   "author": "LitOpenCode contributors",
   "type": "module",
   "engines": {
+    "node": ">=18",
     "opencode": ">=1.18.29"
   },
   "bin": {
@@ -56,6 +57,7 @@
     "check:skills-lock": "npm run build && node tools/gen-skills-lock.mjs --check",
     "gen:skills-lock": "npm run build && node tools/gen-skills-lock.mjs",
     "gen:shipped-skill-files": "npm run build && node tools/gen-shipped-skill-files.mjs",
+    "postinstall": "node bin/postinstall.mjs",
     "prepublishOnly": "node tools/prepublish-test-gate.mjs",
     "prepack": "npm run build && node tools/readme-for-npm.mjs apply",
     "postpack": "node tools/readme-for-npm.mjs restore",
@@ -67,7 +69,7 @@
     "qa:rules-glob-differential": "node tools/run-rules-glob-differential.mjs --check",
     "qa:real-surface": "npm run build && node tools/run-negative-gate-matrix.mjs && node tools/run-installed-resource-tamper-probe.mjs && node tools/run-behavior-replacement-probes.mjs && node tools/run-wikify-surface-probe.mjs",
     "scan:legacy-tokens": "node tools/scan-legacy-tokens.mjs",
-    "test": "node --test --test-concurrency=4 \"test/*.test.mjs\"",
+    "test": "node --test --import ./test-support/suite-tmpdir.mjs --test-concurrency=4 \"test/*.test.mjs\"",
     "test:stress": "node --test test/performance/evidence-ledger-stress.test.mjs",
     "typecheck": "node tools/run-typecheck.mjs"
   },

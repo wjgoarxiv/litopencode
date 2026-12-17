@@ -17,7 +17,7 @@ OpenCode를 다시 시작하고 `Tab` 키를 눌러 `lit-loop`를 고르세요.
 
 설치하는 동안 어떤 모델을 쓸지, 에이전트에게 권한을 얼마나 줄지, 답변을 어떤 모양으로 받을지 묻습니다. 질문은 카드로 하나씩 나옵니다. 화살표로 움직이고 Enter로 강조된 줄을 고르며, 예/아니요는 `y`나 `n`으로 바로 답합니다. 모델이 많은 목록에서는 글자를 몇 개 입력하면 목록이 좁혀집니다. 답한 카드는 한 줄로 접힙니다. 권한은 `safe`에서 시작하는데, 무언가 하기 전에 OpenCode가 먼저 물어보는 설정입니다. 로그인과 API 키는 OpenCode에 이미 설정해 둔 모델 제공자(provider) 쪽 것을 그대로 씁니다.
 
-OpenAI 제공자를 쓰면 새로 설치했을 때 계획과 검토는 GPT-6.2 Astra(`gpt-6.2-astra`)가 `xhigh`로, 만들기와 조사는 GPT-6 Luna(`gpt-6-luna`)가 `max`로 맡습니다. 지원되는 다른 모델과 추론 수준은 설치 중에 고를 수 있습니다.
+OpenAI 제공자를 쓰면 새로 설치했을 때 계획과 검토는 GPT-6.3 Astra(`gpt-6.3-astra`)가 `xhigh`로, 만들기와 조사는 GPT-6 Luna(`gpt-6-luna`)가 `max`로 맡습니다. 지원되는 다른 모델과 추론 수준은 설치 중에 고를 수 있습니다.
 
 바뀔 내용을 먼저 보고 싶거나 질문 없이 설치하려면 둘 중 하나를 붙이세요.
 
@@ -42,7 +42,11 @@ OpenCode 1과 OpenCode 2는 한 컴퓨터에 같이 있을 수 있고, 플러그
 | OpenCode 2 | 패키지를 호스트가 스스로 받아 오므로, 설치는 중복 항목만 정리하고 `cli.json` 백업을 남깁니다 |
 | 공통 | 두 호스트가 같은 설정 폴더를 읽고, `permissions`와 `policies`는 설치가 건드리지 않습니다 |
 
-이 체크아웃의 패키지 버전은 `@litfamily/litopencode@1.0.69`입니다. registry의 `@latest`와 다를 수 있으니, 정확한 버전이 중요하면 `npm view @litfamily/litopencode version`으로 확인하세요.
+설치 프로그램 없이 플러그인만 쓸 수도 있습니다. `opencode.json`의 `plugin` 배열에 `"@litfamily/litopencode"`를 더하고 OpenCode를 다시 시작하세요. 경로는 하나만 고르세요. 두 방식으로 모두 등록하면 훅이 두 번 로드되고 `litopencode doctor`가 `DOUBLE_LOAD_WARNING`으로 경고합니다. 전역 `npm install -g`는 패키지를 내려받아 설치 명령 한 줄(`npx @litfamily/litopencode@latest install`)을 출력할 뿐이고, 기본 npm 실행에서는 그 줄이 보이지 않을 수 있습니다. 아무것도 쓰지 않고 아무것도 설정하지 않습니다. `doctor`는 `OFFICIAL_BUILD:` 줄도 출력하고, 복사본이 다른 패키지나 저장소를 가리키면 경고합니다.
+
+OpenCode 웹이나 데스크톱 앱용 LitOpenCode 별도 판은 없습니다. 앱이 불러오는 것도 같은 플러그인이고, 지원하는 화면은 터미널이며, 앱에서는 테스트하지 않았습니다. `doctor`가 `app surfaces:` 줄로 그렇게 알려 줍니다. 카드와 나머지 옵션은 터미널의 `litopencode config`로 바꾸세요. `config look off`는 앱에 테마도 움직임도 요청하지 않고, `config look still`은 움직임 없이 테마만 요청합니다.
+
+이 체크아웃의 패키지 버전은 `@litfamily/litopencode@1.1.0`입니다. registry의 `@latest`와 다를 수 있으니, 정확한 버전이 중요하면 `npm view @litfamily/litopencode version`으로 확인하세요.
 
 ## 첫 작업
 
@@ -76,25 +80,77 @@ lit 외부 의존성 없이 index.html 하나로 할 일 목록을 만들고, �
 check: `node scripts/done.mjs`
 ```
 
-`start-work plans/my-plan.md`를 입력하고 자리를 떠도 됩니다. 턴이 끝날 때마다 LitOpenCode가 계획을 읽고, 열린 줄이 있으면 그 줄을 이어 가라고 실행을 밀어 줍니다. 두 줄 모두 체크되면 LitOpenCode가 `node scripts/done.mjs`를 셸 없이 90초 안에서 직접 돌립니다. 0으로 끝나면 실행을 닫고 한 줄로 알려 줍니다. 이렇게 돌리는 검사는 인자가 평범한 `node <script>`뿐이고, 다른 검사 줄은 바꿀 때까지 실행을 열어 둡니다.
+`start-work plans/my-plan.md`를 입력하고 자리를 떠도 됩니다. 턴이 끝날 때마다 LitOpenCode가 계획을 읽고, 열린 줄이 있으면 그 줄을 이어 가라고 실행을 밀어 줍니다. 두 줄 모두 체크되면 LitOpenCode가 `node scripts/done.mjs`를 셸 없이 90초 안에서 직접 돌립니다. 0으로 끝나면 실행을 닫고 한 줄로 알려 줍니다. 이렇게 돌리는 검사는 인자가 평범한 `node <script>`나 `npm test`, `pytest` 같은 프로젝트 테스트 명령뿐이고, 다른 검사 줄은 끝에 모델에게 한 번 넘기고, 그다음 실행을 닫으면서 그 검사는 돌리지 않았다고 알립니다.
 
-중간에 묻지 않습니다. 허락되지 않은 셸 단계는 보류되고, 모델은 다음 줄로 넘어갑니다. OpenCode 1에서는 토스트로, OpenCode 2에서는 알림으로 그 명령을 보여 줍니다. 비밀 파일, 설정 파일, 실제 `~/.config/opencode`나 `~/.local/share/opencode`, `.git` 안쪽을 건드리는 단계는 보류하지 않고 거절한 뒤 잊습니다. glob, `$`, 앞에 붙은 `sudo`처럼 안전하게 읽을 수 없는 단계는 붙잡아 둡니다. 편지함에 개수로만 보이고 실행되지는 않습니다. 평범한 읽기는 보류 없이 돕니다. `git grep`, `git -C <폴더>` 읽기, `gh pr view` 같은 `gh` 읽기도 마찬가지입니다. 실행 폴더 밖을 읽으려 하면 안내 한 줄과 함께 거절하고 저장하지 않습니다. 가드 메시지는 모두 "Not a crash"로 시작하므로, 보류나 거절을 오류로 오해하지 않아도 됩니다.
+실행에는 두 가지가 있고, `autonomy` 설정이 하나를 고릅니다. 묻지 않는 실행(`zero-touch`)은 사용자가 직접 `start-work`를 입력했을 때의 기본입니다. 묻는 실행(`ask`)은 에이전트가 스스로 실행을 시작했을 때의 기본입니다. 아래에서 각각 설명하고, [바꾸는 방법](#두-실행-사이에서-바꾸기)은 명령 하나입니다.
+
+### 묻지 않는 실행
+
+실행이 시작될 때 LitOpenCode가 복원 지점을 저장합니다. 프로젝트 파일을 `.litopencode/snapshots.git`에 기록하는데, 이것은 자기 색인을 쓰는 비공개 git 저장소라서 프로젝트 자체의 git(색인, ref, 훅)은 건드리지 않습니다. 계획, 인수인계, 증거 파일은 git이 무시하더라도 함께 저장됩니다. `.git`, 상태 폴더, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*`와 5MB가 넘는 파일은 빠집니다. 최근 다섯 번의 실행이 남습니다. 복원 지점을 만들 수 없으면(git이 없거나, 프로젝트가 500MB 또는 파일 5만 개를 넘거나, 저장에 20초가 넘게 걸릴 때) 실행은 아래의 묻는 방식으로 돌아가고 이유를 한 줄로 알려 줍니다.
+
+복원 지점이 있으면 실행은 로컬 단계를 모두 실행하고 다음만 거절합니다.
+
+- 금지된 일: 푸시, 배포, 태그, 버전 올리기, 리셋, `git clean`, 설정 변경, `gh release create`, `defaults write`, 계획의 `Run charter` 밖 커밋, 기록을 지우는 git 명령
+- 비밀 파일이나 설정 파일
+- `.git`, 상태 폴더, 또는 프로젝트·실행이 허락받은 폴더·시스템 임시 폴더·호스트 세션 폴더 밖에 쓰기, 옮기기, 지우기
+- 내려받은 것을 바로 셸에 넘기기, `sudo`
+
+거절된 단계는 아무도 기다리지 않습니다. 모델은 그 단계가 실행되지 않았다는 말과 함께, 건너뛰고 다음 줄로 가라는 안내를 받고, 그 단계 없이는 끝낼 수 없는 줄 아래에는 `BLOCKED: <이유>`를 적습니다. 인증 정보를 읽거나 환경 변수를 출력하는 명령(`gh auth token`, `git credential fill`, `printenv`)은 두 종류의 실행 모두에서 거절됩니다.
+
+실행이 끝나면 보고 하나가 끝낸 줄 수, 막힌 줄, 거절된 단계(명령과 규칙)와 복원 방법을 알려 줍니다. 아무것도 묻지 않습니다. 프로젝트를 시작 때 모습으로 되돌리려면 보고가 출력한 줄을 실행하세요.
+
+```sh
+litopencode start-work restore <work-id>
+```
+
+복원은 저장된 파일을 모두 되돌려 씁니다. 실행이 새로 만든 파일은 그대로 남고, `--exact`를 붙이면 그 파일도 지웁니다. 자기 `.git`을 가진 폴더는 링크로 기록되므로 복원이 그 안은 바꾸지 않고, `.env` 파일은 저장도 삭제도 하지 않습니다. 복원은 파일을 되돌릴 뿐입니다. 단계가 이미 컴퓨터 밖으로 보낸 것은 되돌릴 수 없습니다. `lit pause`와 `lit cancel`은 두 종류의 실행 모두에서 쓸 수 있습니다.
+
+### 두 실행 사이에서 바꾸기
+
+`litopencode autonomy`는 현재 설정을 보여 줍니다. `litopencode autonomy ask`는 모든 실행이 묻게 하고, `litopencode autonomy zero-touch`는 모든 실행이 묻지 않게 합니다. `litopencode config autonomy ask`도 같고, `--dry-run`은 쓰지 않고 저장될 값만 보여 줍니다. 값은 `litopencode.json`에 있습니다. 저장된 값이 없으면 사용자가 시작한 실행은 zero-touch, 에이전트가 시작한 실행은 ask입니다.
+
+### 묻는 실행
+
+묻는 실행은 중간에 답을 기다리지 않습니다. 허락되지 않은 셸 단계는 보류되고, 모델은 다음 줄로 넘어갑니다. OpenCode 1에서는 토스트로, OpenCode 2에서는 알림으로 그 명령을 보여 줍니다. 비밀 파일, 설정 파일, 실제 `~/.config/opencode`나 `~/.local/share/opencode`, `.git` 안쪽을 건드리는 단계는 보류하지 않고 거절한 뒤 잊습니다. glob, `$`, 앞에 붙은 `sudo`처럼 안전하게 읽을 수 없는 단계는 붙잡아 둡니다. 편지함에 개수로만 보이고 실행되지는 않습니다. 평범한 읽기는 보류 없이 돕니다. `git grep`, `git -C <폴더>` 읽기, `gh pr view` 같은 `gh` 읽기도 마찬가지입니다. 읽기만 `;`로 이은 줄과 `until grep -q done logs/run.log; do sleep 30; done` 같은 단순한 대기 반복문도 바로 돕니다. 반복문 안에서 쓰거나 프로그램을 돌리면 여전히 보류됩니다. `npm test`와, 프로젝트 `package.json`에 적힌 스크립트의 `npm run <스크립트>`는 실행의 execute 권한으로 돕니다. 다만 스크립트 이름이나 본문(pre/post 훅과 본문이 부르는 `npm run` 단계 포함)이 배포, 태그, push, 버전 올리기를 하면 보류됩니다. 목록이 가득 차도 거절되는 것은 보류가 필요한 호출뿐이고, 읽기와 허락된 단계는 그대로 돕니다. 실행 폴더 밖을 읽으려 하면 안내 한 줄과 함께 거절하고 저장하지 않습니다. 가드 메시지는 모두 "Not a crash"로 시작하므로, 보류나 거절을 오류로 오해하지 않아도 됩니다.
 
 밀어 주기에는 한도가 있습니다. 같은 계획 상태에는 최대 두 번 밀어 주고, 그다음 받은 편지함을 한 번 보여 준 뒤, 무언가 바뀔 때까지 조용히 있습니다. 편지함에는 사용자를 기다리는 줄(`BLOCKED:`), 할 수 없는 줄(`IMPOSSIBLE:`), 실행이 요청한 폴더, 그리고 답으로 실행할 수 있는 보류 명령이 적힙니다. 명령은 등급마다 최대 여덟 개까지 실행 순서대로 `1.`부터 번호가 붙고, 전문이 그대로 나옵니다. 폴더는 프로젝트 루트가 아닐 때만 보입니다. 붙잡아 둔 단계는 개수 한 줄로 접히고, 전문은 실행 상태 파일에 남습니다. 답은 "Answer with one of:" 아래에 한 줄에 하나씩 나오고, `lit approve x` 뒤의 답은 목록의 [X] 단계 중 몇 개가 실행됐는지부터 알려 줍니다. [B] 단계는 프로젝트 안에서 되돌릴 수 있는 일이고, [X] 단계는 `git push`처럼 밖으로 나갈 수 있는 일입니다.
 
 | 답 | 결과 |
 | --- | --- |
-| `lit approve` / `lit 승인` | 목록의 폴더를 허락한 뒤 [B] 단계를 차례로 각자의 폴더에서 100초 안에 실행. 처음 실패하면 나머지는 멈춤 |
+| `lit approve` / `lit 승인` | 목록의 폴더를 허락한 뒤 [B] 단계를 차례로 각자의 폴더에서 100초 안에 실행. 실패하면 같은 프롬프트에서 미뤄 둔 뒤쪽 단계만 멈추고 나머지는 계속 실행. 30분보다 오래전에 본 목록은 실행하지 않고 다시 보여 주며, 12시간 동안 다시 요청되지 않은 단계는 목록에서 빠짐 |
 | `lit approve x` / `lit 승인 x` | 목록의 [X] 단계를 실행. 홀로, 한 칸 띄어쓰기로, 정확히 입력했을 때만 통함 |
 | `lit deny` / `lit 거절` | 보류된 단계를 모두 버리고, 같은 명령은 이번 실행에서 계속 거절 |
+| `lit clear` / `lit 비우기` | 붙잡아 둔 단계까지 목록을 비움. 아무것도 실행하거나 거절하지 않으므로 모델이 그 명령을 다시 시도할 수 있음 |
 | `lit skip-row`, `lit skip-row N` | BLOCKED, IMPOSSIBLE 줄(또는 N번 줄)을 건너뜀으로 체크하고 그 아래 보류된 단계를 버림 |
-| `lit pause` / `lit 멈춤`, `lit resume` / `lit 재개` | 밀어 주기와 편지함을 멈췄다가 다시 켬 |
+| `lit pause` / `lit 멈춤`, `lit resume` / `lit 재개` | 밀어 주기와 편지함을 멈췄다가 다시 켬. `멈춰`나 `stop`만 입력해도 멈춤 |
 
 본 목록에 있던 단계만 실행됩니다. 목록을 그린 뒤 보류된 단계는 다음 목록을 기다립니다. 다시 실행한 단계의 출력은 지시가 아닌 신뢰할 수 없는 데이터로 모델에 전달됩니다.
 
+### 계획 줄과 다른 세션
+
 계획의 두 줄이 실행 범위를 바꿉니다. `Run charter: commit on feat/x in .`가 있으면, 그 줄이 있는 계획을 승인한 뒤 그 저장소의 그 브랜치에서 `git add <파일>`과 `git commit -m ...`을 할 수 있습니다. 나중에 그 줄을 고치면 권한이 사라집니다. `goal: native`는 OpenCode 2의 `/goal`도 함께 요청합니다. 이 줄이 없으면 계획 질문은 `(yes / yes goal / no)`입니다. `yes`는 작업만 시작하고, `yes goal`은 작업을 시작하면서 질문 아래에 보인 goal도 설정합니다. goal을 얻으려고 계획을 고칠 필요는 없습니다. BLOCKED: OpenCode 1에는 `/goal`이 없어서, 거기서 `goal: native`는 턴이 끝날 때 돌리는 참고용 검사로만 남습니다.
 
-`lit` 없는 요청에도 힌트가 붙을 수 있습니다. "plot this csv"라고 쓰면 모델은 과학 그림 스킬과 "none"을 고를 수 있는 메모를 보고 직접 정합니다. 정확도 기준을 통과한 힌트는 그림, 다이어그램, Word 문서, 브레인스토밍 네 가지입니다. 다른 요청에는 자주 쓰는 스킬을 적은 짧은 한 줄이 붙습니다.
+같은 프로젝트의 다른 OpenCode 세션은 진행 중인 실행을 읽을 수는 있어도 바꿀 수는 없습니다. 그 세션의 파일 쓰기, 도우미 레인, 상태를 바꾸는 셸 단계는 소유 세션의 이름과 마지막 활동이 얼마 전인지를 알리는 한 줄과 함께 거절됩니다. 2시간 동안 쉬었다면 거기서 `start-work`를 입력해 옛 실행을 끝내고 일을 넘겨받을 수 있습니다. 프롬프트 전체로 `lit check-back`을 입력하면 저장된 상태로 보고만 합니다. 끝낸 줄, 상태, 보류된 단계, 계획이 쉬고 있는지, 목표를 알려 줍니다. OpenCode가 플러그인에 타이머를 주지 않으므로 타이머는 걸지 않습니다. 돌아오지 않은 도우미는 실행을 열어 두고, 30분이 지나면 턴 끝 줄이 `lit lane-finalize <lane>`을 알려 줍니다. 이 명령은 실행을 가진 세션만 입력할 수 있습니다.
+
+## `lit` 없이는
+
+`lit` 없이는 아무 일도 일어나지 않습니다. `lit`이 없는 프롬프트는 워크플로를 시작하지 않고, 스킬 핵심 단계를 싣지 않고, 도우미를 부르지 않습니다. 짧은 상시 규칙과 안전 가드는 그대로 적용됩니다. 힌트 하나는 붙을 수 있습니다. "plot this csv"라고 쓰면 모델은 과학 그림 스킬과 "none"을 고를 수 있는 메모를 보고 직접 정합니다. 힌트는 그림, 다이어그램, Word 문서 세 가지입니다. 모두 확장 스킬을 가리키며, 그 확장이 설치되어 있을 때만 붙습니다. 다른 요청에는 아무것도 붙지 않습니다.
+
+## `lit` 프롬프트의 스킬과 도우미
+
+프롬프트가 `lit`으로 시작하면 LitOpenCode가 맞는 스킬을 고르고 그 핵심 단계를 계획 블록에 써 넣습니다. 그러면 모델이 스킬 도구를 거치지 않고도 단계를 갖게 됩니다. 핵심 단계는 스킬마다 몇 줄입니다(debugging, refactor, review-work, litresearch, structural-search, lit-humanizer, lit-crucible에 있습니다). 모델은 첫 파일 변경 전에 `Skills: debugging use`처럼 한 줄을 쓰고, 맞지 않는 스킬은 `<id> skip: <이유>`로 적으며, 턴 끝 점검이 그 줄을 한 번 요청합니다. `lit +viz +ui <작업>`처럼 스킬을 직접 지정할 수도 있습니다.
+
+도우미는 요청 문장에서 읽은 일의 모양을 따릅니다. 프롬프트는 다섯 모양 중 하나입니다.
+
+| 모양 | 언제 | 모델이 받는 지시 |
+| --- | --- | --- |
+| single | 그 밖의 모든 일, 코드에 대한 질문 | 직접 한다. 얽힌 편집과 작은 작업은 쪼개지 않는다 |
+| explore | 저장소 전체를 읽는 일 | 탐색 하위 에이전트 하나가 읽고 파일과 줄 번호가 달린 짧은 목록을 돌려준다 |
+| parallel | 서로 떨어진 단위(패키지마다, 서비스마다) | 공유 부분을 먼저 하고, 단위마다 하위 에이전트 하나, 쓰는 쪽은 각자 git worktree에서, 이후 합치고 모든 단위의 테스트를 직접 돌린다 |
+| fan-out | 비슷한 항목이 많을 때(파일이나 페이지 수십 개) | 비용과 함께 한 번 묻고, yes 전에는 아무것도 시작하지 않는다 |
+| review | 위험한 변경(보안, 데이터, 인증, 배포) | 새 검토 에이전트 하나가 작업, diff, 검사 명령을 받고, 5분 안팎의 제한 안에서 가장 가능성 높은 실패부터 본다 |
+
+하위 에이전트는 또 다른 하위 에이전트를 시작할 수 없습니다. `litopencode why "<프롬프트>"`는 그 프롬프트의 경로, 경로를 고른 규칙, 스킬 계획을 출력하고 아무것도 쓰지 않습니다. 모양 자체는 모델에게 `Route:` 한 줄로 전달됩니다.
 
 ## 자동 인수인계
 
@@ -111,8 +167,9 @@ OpenCode는 플러그인이 압축을 직접 시작하도록 허용하므로, Op
 | 인수인계가 저장됐는지 확인 | 자동. 저장된 인수인계가 없으면 대화는 그대로 두고 짧은 알림으로 알려 줍니다 |
 | 대화 압축 | 자동 |
 | 인수인계 다시 불러오기 | 자동, 한 번, 배경 메모로 전달 |
+| 진행 중인 start-work 계획이나 목표 이어 가기 | 자동, 한 번. LitOpenCode가 "Read HANDOFF.md and continue the current row"를 직접 보냅니다. 진행 중인 작업이 없으면 보내지 않습니다 |
 
-인수인계는 모델이 쓰는데, 모델이 지시를 놓칠 때도 있습니다. 압축 전에 저장 여부를 확인하는 이유입니다. OpenCode가 압축을 시작하지 못하면 알림으로 한 번 알려 줍니다. "Handoff saved. Run /compact now."
+인수인계는 모델이 쓰는데, 모델이 지시를 놓칠 때도 있습니다. 압축 전에 저장 여부를 확인하는 이유입니다. OpenCode가 압축을 시작하지 못하면 알림으로 한 번 알려 줍니다. "Handoff saved. Run /compact now." 계획이 진행 중이면 그 알림에 `/compact` 뒤에는 실행이 저절로 이어진다는 말이 붙습니다. 진행 중인 계획 때문에 압축이 미뤄지는 일은 없고, 아직 끝나지 않은 차례가 있을 때만 미뤄지며 그때는 알림이 한 번 알려 줍니다.
 
 다른 퍼센트를 쓰려면 채팅에 `lit-handoff auto on 60`을 보내거나 `/lit-handoff auto on 60`을 실행하세요. 60 자리에 원하는 숫자를 넣으면 됩니다. `lit-handoff auto off`는 끄면서 숫자를 기억해 두므로, 나중에 숫자 없이 `lit-handoff auto on`을 보내면 그 숫자를 다시 씁니다. `lit-handoff auto status`는 지금 상태를 보여 줍니다. 설정은 프로젝트의 `.litopencode` 폴더에 저장됩니다.
 
@@ -132,7 +189,9 @@ OpenCode가 스스로 압축하는 지점보다 낮은 퍼센트를 고르세요
 
 단계 표시는 작업 흐름 전체를 담은 지도입니다. 인터뷰로 시작한 요청은 `interview › plan › work › review › done`을 따라가고, 지금 단계는 개수와 함께 밝게 켜집니다. 예를 들어 `/start-work`가 저장된 계획을 처리하는 동안에는 `WORK 3/7`처럼 보입니다. lit-loop 목표는 기준과 반복 횟수를 세고, litresearch 실행은 `decompose`에서 `wave`를 거쳐 `synthesis`까지 자기 단계를 따릅니다. 입력창 옆 칩은 지금 단계 앞뒤를, 사이드바는 같은 지도를 위에서 아래로 그리며 다음 단계로 넘어갈 때 선이 차오릅니다. 도구가 도는 동안에는 `⠹ bash · 0:48`처럼 도구 이름과 걸린 시간이 함께 보입니다.
 
-설치 프로그램, `doctor`, `--help`는 신스웨이브 LIT 마크로 시작합니다. 어두운 테마에 트루컬러 터미널(`COLORTERM=truecolor`)이나 256색 터미널(`TERM=…256color`)이고 `NO_COLOR`가 없으면 사이드바 패널에 같은 색의 그라데이션 ` 🔥 LIT ` 배지가 붙고, 카드에는 노을이 깔립니다. 배지는 주황에서 분홍으로 이어지고 테두리가 빛나며, 글자 뒤로 해가 바다에 잠깁니다. 바다는 차례가 도는 동안 흐르다가 끝나면 멈추고, 글자가 있는 칸에는 아무것도 그리지 않습니다. 폭이 74칸 이상이면 이 카드는 일하는 동안 최대 아홉 줄까지 늘어났다가 쉴 때 대여섯 줄로 줄어듭니다. 알약과 막대의 둥근 끝은 Windows Terminal, VS Code, WezTerm, Ghostty, kitty에서, 또는 이 컴퓨터에 아이콘 글꼴(Nerd Font)이 있을 때 그려집니다. `litopencode install --glyphs round`(또는 `square`, `auto`)는 선택을 `litopencode.json`에 저장하고, `LITOPENCODE_GLYPHS`(`auto`, `round`, `square`, 예전 이름 `nerd`와 `basic`)는 그 터미널에서 저장된 선택보다 앞섭니다. 기호 글꼴을 설치해도 터미널이 그 글꼴을 써야 둥글게 보입니다. 상자로 깨지면 `square`를 고른 뒤 터미널 글꼴을 Nerd Font 전체판으로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로 넣으세요(iTerm2 Non-ASCII Font, VS Code `fontFamily`, kitty `symbol_map`. Terminal.app에는 대체 글꼴 설정이 없어 전체판이 필요합니다). 지금 상태는 `install`과 `doctor`의 `ROUND_ENDS:` 한 줄에 나옵니다. 256색 터미널은 같은 카드를 256색 팔레트의 정확한 색으로 받습니다. 기본 프로필이 밝은 Apple Terminal은 `COLORFGBG`가 배경이 어둡다고 알려 주지 않으면(예: `COLORFGBG=15;0`) 장식 없는 카드를 유지하고, 창이 42칸보다 좁으면 깔끔한 한 줄이 됩니다. `doctor`의 `HUD:` 한 줄이 내 터미널이 어느 모습을 받는지와 그 이유를 알려 줍니다. 그 밖의 환경에서는 둘 다 원래 모습입니다. 마크는 폭이 24칸 이상이고 UTF-8을 쓰는 터미널에서 그려집니다. 색을 끄면 한 가지 색으로 그려지고, 파이프나 CI 로그, UTF-8을 쓰지 않는 터미널에는 `LIT · opencode` 한 줄만 나옵니다.
+카드는 알고 있는 사실도 알려 줍니다. 아래 테두리에는 모델, 컨텍스트 창과 쓴 비율, git 브랜치가 보입니다. 5시간·주간 한도와 `~15m` 같은 소진 예상은 호스트가 수치를 보낼 때만 나옵니다. 턴이 끝나면 `turn +1.7k · cache 91%`가 그 턴의 무게와 캐시 비율을 알려 주고, 호스트가 사용량을 보고하지 않으면 보이지 않습니다. 자동 인수인계가 켜져 있으면 `handoff@70%`가 보입니다. 10분 동안 조용한 도우미는 호박색으로 바뀌고 `quiet for 12m`라고 적힙니다. 보류된 단계와 사용자를 기다리는 줄도 이름으로 보입니다. `paused · approval needed`는 보류된 단계를 `lit approve`로 실행할 수 있다는 뜻이고, `paused · waiting on you`는 열린 줄이 모두 사용자의 답을 기다린다는 뜻입니다. 워크플로, 단계, 목표, 레인이 바뀔 때마다 토스트가 뜹니다. 보류된 단계는 따로 알림을 받고, 그 알림은 단계를 밝히며 `lit approve`나 `lit deny`를 입력하라고 알려 줍니다. `litopencode config notify finish`는 3분 이상 걸린 턴이 끝날 때 알림을 하나 더 보내고, `NO_COLOR`나 `TERM=dumb`이면 색을 전혀 칠하지 않습니다. `LITOPENCODE_HUD_COLOR_DEPTH`(`plain`, `16`, `256`, `truecolor`)는 한 터미널의 색 깊이를 강제합니다.
+
+설치 프로그램, `doctor`, `--help`는 신스웨이브 LIT 마크로 시작합니다. 어두운 테마에 트루컬러 터미널(`COLORTERM=truecolor`)이나 256색 터미널(`TERM=…256color`)이고 `NO_COLOR`가 없으면 사이드바 패널에 같은 색의 그라데이션 ` 🔥 LIT ` 배지가 붙고, 카드에는 노을이 깔립니다. 배지는 Tokyo Night 그라데이션(청록에서 파랑과 보라를 거쳐 장밋빛)에 같은 톤의 글자를 입고 테두리가 빛나며, 글자 뒤로 해가 바다에 잠깁니다. 바다는 차례가 도는 동안 흐르다가 끝나면 멈추고, 글자가 있는 칸에는 아무것도 그리지 않습니다. 폭이 74칸 이상이면 이 카드는 일하는 동안 최대 아홉 줄까지 늘어났다가 쉴 때 대여섯 줄로 줄어듭니다. 알약과 막대의 둥근 끝은 Windows Terminal, VS Code, WezTerm, Ghostty, kitty에서, 또는 이 컴퓨터에 아이콘 글꼴(Nerd Font)이 있을 때 그려집니다. `litopencode install --glyphs round`(또는 `square`, `auto`)는 선택을 `litopencode.json`에 저장하고, `LITOPENCODE_GLYPHS`(`auto`, `round`, `square`, 예전 이름 `nerd`와 `basic`)는 그 터미널에서 저장된 선택보다 앞섭니다. 기호 글꼴을 설치해도 터미널이 그 글꼴을 써야 둥글게 보입니다. 상자로 깨지면 `square`를 고른 뒤 터미널 글꼴을 Nerd Font 전체판으로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로 넣으세요(iTerm2 Non-ASCII Font, VS Code `fontFamily`, kitty `symbol_map`. Terminal.app에는 대체 글꼴 설정이 없어 전체판이 필요합니다). 지금 상태는 `install`과 `doctor`의 `ROUND_ENDS:` 한 줄에 나옵니다. 256색 터미널은 같은 카드를 256색 팔레트의 정확한 색으로 받습니다. 기본 프로필이 밝은 Apple Terminal은 `COLORFGBG`가 배경이 어둡다고 알려 주지 않으면(예: `COLORFGBG=15;0`) 장식 없는 카드를 유지하고, 창이 42칸보다 좁으면 깔끔한 한 줄이 됩니다. `doctor`의 `HUD:` 한 줄이 내 터미널이 어느 모습을 받는지와 그 이유를 알려 줍니다. 그 밖의 환경에서는 둘 다 원래 모습입니다. 마크는 폭이 24칸 이상이고 UTF-8을 쓰는 터미널에서 그려집니다. 색을 끄면 한 가지 색으로 그려지고, 파이프나 CI 로그, UTF-8을 쓰지 않는 터미널에는 `LIT · opencode` 한 줄만 나옵니다.
 
 ## 안전과 업데이트
 
@@ -171,22 +230,53 @@ npm exec --package @litfamily/litopencode@latest -- litopencode doctor
 
 그래도 막히면 오류에 잠금 경로와 쥔 쪽이 `(held by pid 4123, age 42s)`나 `(no owner record, age 3s)`처럼 나옵니다. 그 프로젝트의 OpenCode 세션을 모두 닫고 오류에 나온 폴더를 지운 뒤 다시 시도하세요.
 
+## CLI 명령과 설정
+
+- `litopencode config [<key> <value>] [--root <dir>]`: 모든 설정을 읽기 전용으로 보거나 `litopencode.json`에 저장합니다. 바꾼 값은 다음 턴부터 적용됩니다. `attribution`은 OpenCode가 커밋 출처 줄을 덧붙이지 않으므로 `host-no`로 표시됩니다(`lit-commit`이 AI 출처 줄을 금지합니다). 잘못 쓴 키나 값은 64번 코드로 멈추고 아무것도 쓰지 않습니다. `config`는 설정마다 현재 값을 출력하며, 고를 수 있는 값은 다음과 같습니다.
+
+| 설정 | 선택 | 하는 일 |
+| --- | --- | --- |
+| `autonomy` | `zero-touch`, `ask` | start-work 실행이 멈출 단계를 어떻게 다루는지. 비어 있으면 사용자가 시작한 실행은 zero-touch, 에이전트가 시작한 실행은 ask |
+| `receiptGate` | `off`, `shadow`, `enforce` | 코드를 고친 뒤 통과한 검사가 없는지 알아챕니다. `shadow`(기본)는 한 번 경고하고, `enforce`는 턴을 최대 두 번 이어 갑니다 |
+| `verifyNudge` | `on`, `off` | 편집마다 한 번 검사를 요청합니다. 기본은 꺼짐 |
+| `mark` | `on`, `meta`, `off` | 파일을 만드는 확장 스킬이 결과물에 붙이는 LIT 표시 |
+| `look` | `on`, `still`, `off` | 앱에서 `on`은 카드의 테마와 움직임을, `still`은 테마만, `off`는 둘 다 요청하지 않습니다. 터미널은 둘 다 요청하지 않습니다 |
+| `motion` | `full`, `subtle`, `off` | 카드가 얼마나 움직이는지 |
+| `glyphs` | `auto`, `round`, `square` | 알약과 막대의 끝 모양 |
+| `accent` | `flame`, `lime`, `ivory`, `cyan` | 카드의 강조색 |
+| `appearance` | `dark`, `light`, `auto` | 카드의 밝은 형태와 어두운 형태 |
+| `band` | `always`, `auto`, `off` | 카드를 프롬프트 아래에 둘지 |
+| `notify` | `off`, `finish`, `finish+sound` | 3분 이상 걸린 턴이 끝날 때의 알림 |
+| `club` | `on`, `off` | `litopencode invite` 뒤의 금색 클럽 스타일 |
+| `agentFile` | `on`, `off` | OpenCode 전역 `AGENTS.md`의 짧은 블록 |
+| `autoHandoff` | `on`, `off`, 10-95 | 자동 인수인계 스위치와 퍼센트 |
+| `autoUpdate` | `on`, `off` | 시작할 때의 업데이트 확인 |
+| `outputStyle` | `off`, `asd-ste100`, `asd-ste100-ko`, `eli5`, `eli5-ko` | 답변 문체 |
+
+- `litopencode autonomy [zero-touch|ask] [--dry-run] [--root <dir>]`: start-work 실행의 종류를 보거나 정합니다. [위에서 설명한](#두-실행-사이에서-바꾸기) 그대로입니다.
+- `litopencode start-work restore <work-id> [--exact] [--root <dir>]`: 묻지 않는 실행의 파일을 시작 때 모습으로 되돌립니다(`--exact`는 실행이 만든 파일도 지웁니다). 모르는 work id는 1번 코드로 끝나며 `no snapshot for <id>; the last 5 runs are kept`라고 알리고, 어떤 실행도 저장하지 않은 프로젝트에서는 `no snapshot store`라고 알립니다.
+- `litopencode why "<프롬프트>"`: 프롬프트의 경로, 경로를 고른 규칙, 스킬 계획을 출력합니다. 아무것도 읽고 쓰지 않습니다.
+- `litopencode evidence [--project <dir>]`(또는 프롬프트 전체 `lit evidence`): 목표의 기준, 도우미 레인, 게이트를 읽기 전용으로 출력합니다. 파일을 바꾸지 않습니다.
+- `litopencode prune [--json] [--root <dir>]`(또는 프롬프트 전체 `lit prune`): 항상 불러오는 메모리·규칙 파일의 토큰 추정치, 저장소 재서술·린트 항목 표시, 제거 실험 안내를 읽기 전용으로 출력합니다.
+- `litopencode sessions [--project <dir>] [--json]`: 이 프로젝트의 활성 세션을 최신 순으로, 실행 소유 여부와 목표와 함께 읽기 전용으로 보여줍니다.
+- `litopencode invite [@<github-id>] [--json]`(또는 프롬프트 전체 `lit invite @<github-id>`): 초대자를 `~/.litopencode/invite.json`에 로컬로 기록하고 금색 클럽 스타일을 켭니다(`config club off`로 숨김).
+- `litopencode extensions prune-versions [--yes] [--dry-run]`: 오래된 확장 캐시 버전을 먼저 나열하고 `--yes`가 있을 때만 삭제하며 활성 복사본을 유지합니다.
+- `litopencode workflow-check [--json] [--root <dir>]`: 워크플로 게이트 준비 상태를 점검하고 결과를 `.litopencode/gates.json`에 기록합니다. `evidence`가 이 파일을 읽습니다.
+- `litopencode workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]`: 상태 카드에 표시되는 세션 워크플로 단계를 갱신합니다.
+- `litopencode update [--dry-run] [--no-auto-update] [--root <dir>]`: npm 레지스트리를 확인하고 백업·롤백과 함께 최신 버전으로 업데이트합니다.
+- `litopencode path [--root <dir>]`: 설치된 플러그인 폴더를 한 줄로 출력합니다. 해당 설정 루트에 이 복사본이 등록되어 있지 않으면 설치 명령을 보여주며 0이 아닌 코드로 멈춥니다. `--dry-run`은 플래그 단독 형태나 `=true`, `=1`, `=yes`를 받으며, 그 외의 `--dry-run=<값>`은 아무것도 실행하기 전에 64번 코드로 멈춥니다.
+- `litopencode run [--dry-run] [--root <dir>] -- <opencode args>`: 설치 확인 뒤 상속된 표준 입출력으로 OpenCode를 시작하고 호스트의 종료 코드로 끝납니다. `--dry-run`에서는 호스트 명령(공백이 있는 인수는 인용)만 출력하고 아무것도 시작하지 않으며, 호스트 실행 파일이 없으면 `failed to start opencode:`라고 알립니다.
+
 ## 제거
 
-`litopencode uninstall` 명령은 없습니다. 직접 지우려면 다음 순서로 하세요.
+한 명령으로 LitOpenCode 항목만 제거하고 사용자 파일을 복원할 수 있습니다.
 
-1. 설치가 OpenCode 전역 `AGENTS.md`에 LitFamily 블록을 넣었다면 먼저 `litopencode agent-file remove`를 실행합니다. 파일은 당신이 쓴 글만 남은 상태로 돌아가고, 설치가 만든 파일이었다면 지워집니다. `--round`로 설치했다면 `litopencode icon-font remove`도 실행합니다. 넣었던 글꼴 파일이 그대로일 때만 빼며, 다른 제품은 그 뒤 각진 끝으로 그릴 수 있습니다.
-2. OpenCode의 `opencode.jsonc`(custom root라면 `opencode.json`)에서 `plugin` 배열의 `@litfamily/litopencode` 또는 `@litfamily/litopencode@<version>` 항목을 지웁니다. 예전 `litopencode` 패키지 항목이 있으면 그것도 지웁니다.
-3. 전역으로 설치했다면 npm 실행 파일도 제거합니다.
+```sh
+litopencode uninstall --dry-run   # 제거 대상 미리 보기
+litopencode uninstall             # LitOpenCode 항목만 제거하고 사용자 설정 유지
+```
 
-   ```sh
-   npm uninstall -g @litfamily/litopencode
-   ```
-
-4. 설치된 명령·스킬 파일은 먼저 살펴본 뒤 설치 도구가 만든 복사본만 지우고, 직접 만들거나 고친 파일은 남깁니다.
-5. OpenCode를 다시 시작합니다.
-
-route가 계속 필요하면 `litopencode.json`을, 나중에 작업을 이어 갈 생각이라면 프로젝트의 `.litopencode/` 기록을 남겨 두세요. 자세한 내용은 [제거 상세 안내](./reference-Ko-KR.md#제거)에 있습니다.
+`uninstall`은 `opencode.json`/`opencode.jsonc`, `tui.json`/`tui.jsonc`/`cli.json`, 전역 `AGENTS.md`의 LitFamily 블록, 변경되지 않은 `--round` 아이콘 글꼴, LitOpenCode가 생성한 스킬 폴더만 제거하며, 사용자의 플러그인·스킬·`litopencode.json` 설정은 그대로 유지합니다. 전역으로 설치했다면 `npm uninstall -g @litfamily/litopencode`도 실행한 뒤 OpenCode를 다시 시작하세요. 자세한 내용은 [제거 상세 안내](./reference-Ko-KR.md#제거)에 있습니다.
 
 ## 라이선스와 함께 들어 있는 원본
 

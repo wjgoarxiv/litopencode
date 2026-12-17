@@ -1,5 +1,6 @@
 import { activationBanner, activationProbeInstruction } from "./activation-probe.ts";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { stripUserFacingHtmlCommentLines } from "./user-facing-markdown.ts";
 
 export type StaticSkillPromptId =
@@ -38,6 +39,10 @@ export type StaticSkillPromptId =
 
 export const litActivationBanner = activationBanner("lit-loop");
 
+/** The full lit route (loop, goal handoff, delegation, QA) lives in this packaged file; the always-on text names it. */
+export const litRouteReferencePath = fileURLToPath(new URL("../references/lit-route.md", import.meta.url));
+export const litRouteReferenceLine = `Before multi-step work, a goal, a workflow or a subagent lane, read ${JSON.stringify(litRouteReferencePath)}.`;
+
 function stripYamlFrontmatter(text: string): string {
   if (!text.startsWith("---\n")) return text;
   const end = text.indexOf("\n---\n", 4);
@@ -65,6 +70,8 @@ ${activationProbeInstruction(skillId)}
 ${lead.trim()}
 
 # Installed skill body
+
+This is the complete skill; do not load it again.
 
 ${readStaticSkillBody(skillId)}
 </${modeTag}>`;

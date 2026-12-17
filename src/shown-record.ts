@@ -63,7 +63,7 @@ export function recordRunEnd(file: string, outcome: RunOutcome, workId: string, 
  * nothing to send, and a run whose parked queue just went from empty to non-empty waits on the user.
  */
 export function runOutcome(eventType: string, parkedBefore: number, parkedNow: number): RunOutcome | undefined {
-  if (eventType === "work.completed") return "sent";
+  if (eventType === "work.completed" || eventType === "work.ended") return "sent";
   if (eventType === "work.cancelled" || eventType === "work.user-cancelled") return "nothing";
   if (parkedBefore === 0 && parkedNow > 0) return "waiting";
   return undefined;

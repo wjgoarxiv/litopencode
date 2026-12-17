@@ -47,13 +47,25 @@ test("execute.before keeps subagents to the root session", async () => {
   });
 });
 
-test("execute.after appends post-edit routes to the result content and merges metadata", async () => {
+test("execute.after appends post-edit routes for interface files and leaves source-only edits alone", async () => {
   await withHooks(async (_dir, fake) => {
-    const event = { ...call("edit", { path: "src/app.ts", oldString: "a", newString: "b" }), status: "completed", result: { content: "Edited src/app.ts", metadata: { lines: 1 } } };
-    await fake.run("tool", "execute.after", event);
-    assert.match(event.result.content, /^Edited src\/app\.ts\n\nSkill\(/u);
-    assert.equal(event.result.metadata.lines, 1);
-    assert.ok(Array.isArray(event.result.metadata.litopencodePostEditSkills));
+    // Source-only edits no longer fire post-edit skill nudges (prompt-audit trim).
+    const sourceEvent = { ...call("edit", { path: "src/app.ts", oldString: "a", newString: "b" }), status: "completed", result: { content: "Edited src/app.ts", metadata: { lines: 1 } } };
+    await fake.run("tool", "execute.after", sourceEvent);
+    assert.equal(sourceEvent.result.content, "Edited src/app.ts");
+    assert.equal(sourceEvent.result.metadata.lines, 1);
+    // QUIET-NO-LIT S2: before `lit` fired in the session an interface edit stays quiet too.
+    const cssEdit = () => ({ ...call("edit", { path: "src/app.css", oldString: "a", newString: "b" }), status: "completed", result: { content: "Edited src/app.css", metadata: { lines: 1 } } });
+    const quietEvent = cssEdit();
+    await fake.run("tool", "execute.after", quietEvent);
+    assert.equal(quietEvent.result.content, "Edited src/app.css");
+    assert.equal(quietEvent.result.metadata.litopencodePostEditSkills, undefined);
+    // After a `lit` prompt, interface edits fire.
+    await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "msg_lit", prompt: { text: "lit fix the header colour" }, delivery: "queue" });
+    const cssEvent = cssEdit();
+    await fake.run("tool", "execute.after", cssEvent);
+    assert.match(cssEvent.result.content, /^Edited src\/app\.css\n\nSkill\(/u);
+    assert.ok(Array.isArray(cssEvent.result.metadata.litopencodePostEditSkills));
   });
 });
 
@@ -118,6 +130,21 @@ test("R2 v2: no nudge after the user interrupts the turn (session.execution.inte
     await new Promise((resolve) => setTimeout(resolve, 100));
     await fake.run("session", "experimental.idle", { sessionID: "ses_root" });
     assert.equal(nudgesOf(fake).length, 0);
+  });
+});
+
+test("v2: no nudge after a turn that ended in a provider error (session.execution.failed, then experimental.idle)", async () => {
+  await withHooks(async (dir, fake) => {
+    await installReceipts(dir);
+    await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m1", prompt: { text: deckPrompt }, delivery: "queue" });
+    fake.emit({ type: "session.text.ended", data: { sessionID: "ses_root", assistantMessageID: "a1", text: "Working on the deck." } });
+    fake.emit({ type: "session.execution.failed", data: { sessionID: "ses_root" } });
+    const { livenessFile } = await import("../src/session-liveness.ts");
+    const file = livenessFile(dir, "ses_root");
+    await until(() => existsSync(file) && readFileSync(file, "utf8").includes("\"idle\""));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await fake.run("session", "experimental.idle", { sessionID: "ses_root" });
+    assert.equal(nudgesOf(fake).length, 0, "the reminder would be one more failing call");
   });
 });
 

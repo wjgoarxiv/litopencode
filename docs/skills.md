@@ -12,7 +12,7 @@ Add `lit` to a prompt, or type a slash command. These are the ones you'll use mo
 | --- | --- |
 | `lit` at the end of a prompt, `/lit`, or `/litwork` | Start a task with a clear scope, build it, and record what was checked. |
 | `lit-plan` or `/lit-plan` | Prepare a plan before implementation. |
-| `/start-work <approved-plan>` | Execute an approved plan. |
+| `/start-work <approved-plan>` | Execute an approved plan. A run you start asks nothing: it saves a restore point first, refuses only a short list and reports at the end ([guide](./guide.md#leaving-a-run-to-finish-by-itself)). |
 | `/review-work` | Review a plan after `lit-plan`, or the finished work after `lit-loop` or `/start-work`. It picks from what exists; `/review-work plan` or `/review-work work` forces one. |
 | `lit brainstorm …`, `lit ideation …`, `lit idea …` or `/lit-brainstorm` | Open an unsettled question into options, narrow them to a short list, and hand the pick to `deep-interview` or `lit-plan`. It never builds. |
 | `lit hijack …`, `lit hijacking …` or `/lit-hijack` | Port the mechanism in someone else's published work (posts, articles, repos, PDFs, transcripts) into your own skill or system. It captures sources with provenance, gates the licence, writes a source-free spec, builds apart from the sources and proves the result on the real surface. |

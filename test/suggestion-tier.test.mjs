@@ -8,7 +8,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { catalogLine, catalogSkills, firedSuggestionRules, suggestionInput, suggestionNote, suggestionRules } from "../src/suggestion-tier.ts";
+import * as tier from "../src/suggestion-tier.ts";
+import { firedSuggestionRules, suggestionInput, suggestionNote, suggestionRules } from "../src/suggestion-tier.ts";
+import { movedSkillFamilies } from "../src/moved-skills.ts";
 import { nearMissCeiling, recallFloor, scoreHalf } from "../tools/suggestion-eval.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -24,7 +26,7 @@ test("S-B-05: every shipped rule passes the gate on the dev half; the held-out h
   }
   const testSources = fs.readdirSync(path.join(repoRoot, "test")).filter((name) => name.endsWith(".mjs")).map((name) => fs.readFileSync(path.join(repoRoot, "test", name), "utf8"));
   assert.equal(testSources.some((source) => /readHeldout\s*\(/u.test(source)), false, "no test scores the held-out half");
-  assert.deepEqual(suggestionRules.map((rule) => rule.skill), ["lit-scientific-visualization", "lit-diagram-drawer", "lit-docx", "lit-brainstorm"]);
+  assert.deepEqual(suggestionRules.map((rule) => rule.skill), ["lit-scientific-visualization", "lit-diagram-drawer", "lit-docx"]);
 });
 
 test("S-B-05: the held-out half is sealed by its pinned sha256, and both halves cover EN and ko prompts", () => {
@@ -41,13 +43,13 @@ test("S-B-05: the held-out half is sealed by its pinned sha256, and both halves 
 });
 
 test("S-B-01 / S-B-07: a fired rule offers its skill plus none and loads nothing; knowledge questions do not fire", () => {
-  const note = suggestionNote("plot this csv of the temperature runs");
+  const note = suggestionNote("plot this csv of the temperature runs", new Set(["lit-scientific-visualization"]));
   assert.match(note, /- lit-scientific-visualization: /u);
   assert.match(note, /- none: answer directly when no skill fits\./u);
   assert.match(note, /nothing loads by itself/u);
   assert.deepEqual(fired("draw an architecture diagram of the plugin"), ["lit-diagram-drawer"]);
   assert.deepEqual(fired("draw a P&ID diagram of the separator"), [], "a physical schematic is not the diagram drawer's");
-  assert.deepEqual(fired("what are my options for caching here?"), ["lit-brainstorm"]);
+  assert.deepEqual(fired("what are my options for caching here?"), [], "R05: a core skill is never suggested without lit");
   assert.deepEqual(fired("what is a scatter plot of data?"), []);
   assert.deepEqual(fired("make a dashboard chart from this csv data"), [], "a web artifact is not a plot");
 });
@@ -59,7 +61,7 @@ test("S-B-02: a slash-command mention or an empty prompt gets no note", () => {
   for (const named of ["lit-review plot this csv", "\"start-work resume\" then plot the results", "handoff via lit please", "litwork: chart the runs"]) {
     assert.equal(suggestionNote(named), undefined, named);
   }
-  assert.notEqual(suggestionNote("split the literal into a chart of the results"), undefined, "lit inside a word is not lit");
+  assert.notEqual(suggestionNote("split the literal into a chart of the results", new Set(["lit-scientific-visualization"])), undefined, "lit inside a word is not lit");
 });
 
 test("S-B-03: closed fences, inline code and host notification blocks are stripped before the rules run", () => {
@@ -69,13 +71,22 @@ test("S-B-03: closed fences, inline code and host notification blocks are stripp
   assert.equal(suggestionInput("A `b` C"), "a   c");
 });
 
-test("S-B-04: no rule fired gives one compact catalog line within its byte budget", () => {
-  const note = suggestionNote("이 문단을 자연스럽게 다듬어줘");
-  assert.equal(note, catalogLine);
-  assert.ok(Buffer.byteLength(catalogLine) <= 400, `${Buffer.byteLength(catalogLine)} B`);
-  assert.equal(catalogSkills.length, 15);
-  for (const skill of catalogSkills) assert.ok(fs.existsSync(path.join(repoRoot, "skills", skill, "SKILL.md")), `${skill} ships in this package`);
+test("R04: no rule fired adds nothing to the prompt, not even a catalog line", () => {
+  const everyExtra = new Set(Object.keys(movedSkillFamilies));
+  for (const text of ["이 문단을 자연스럽게 다듬어줘", "fix the failing login test", "what is a closure?"]) {
+    assert.equal(suggestionNote(text, everyExtra), undefined, text);
+    assert.equal(suggestionNote(text), undefined, text);
+  }
+  assert.equal("catalogLine" in tier, false, "no catalog line is built");
   for (const rule of suggestionRules) assert.ok(fs.existsSync(path.join(repoRoot, "skills", rule.skill, "SKILL.md")), rule.skill);
+});
+
+test("R05: every rule names an extra (a moved skill), and an extra is offered only when installed", () => {
+  for (const rule of suggestionRules) assert.ok(Object.hasOwn(movedSkillFamilies, rule.skill), `${rule.skill} is an extra`);
+  assert.equal(suggestionNote("give me some ideas for the release name"), undefined, "core lit-brainstorm is not suggested");
+  assert.equal(suggestionNote("give me some ideas for the release name", new Set(Object.keys(movedSkillFamilies))), undefined);
+  assert.match(suggestionNote("draw an architecture diagram of the plugin", new Set(["lit-diagram-drawer"])), /- lit-diagram-drawer: /u);
+  assert.equal(suggestionNote("draw an architecture diagram of the plugin"), undefined);
 });
 
 test("S-B-06 / S-B-08: Korean stems match as bare substrings and a noun used as a verb does not fire", () => {
@@ -83,4 +94,16 @@ test("S-B-06 / S-B-08: Korean stems match as bare substrings and a noun used as 
   assert.deepEqual(fired("시스템 구성도를 그려줘"), ["lit-diagram-drawer"]);
   assert.deepEqual(fired("excel at writing a docx report"), []);
   assert.deepEqual(fired("word this report title better in markdown"), []);
+});
+
+test("QUIET-NO-LIT S1: without lit, a moved skill that is not installed is never offered; with nothing left there is no note", () => {
+  // Only the moved lit-scientific-visualization fired, and it is not installed: no note at all.
+  assert.equal(suggestionNote("plot this csv of the temperature runs"), undefined);
+  assert.equal(suggestionNote("plot this csv of the temperature runs", new Set()), undefined);
+  // Two extras fired and one is installed: only that one is offered, with no install line for the other.
+  const mixed = suggestionNote("draw an architecture diagram of the plugin and draft a report on it", new Set(["lit-diagram-drawer"]));
+  assert.deepEqual(fired("draw an architecture diagram of the plugin and draft a report on it"), ["lit-diagram-drawer", "lit-docx"]);
+  assert.match(mixed, /- lit-diagram-drawer: /u);
+  assert.doesNotMatch(mixed, /lit-docx/u);
+  assert.doesNotMatch(mixed, /not installed|extensions install/u);
 });

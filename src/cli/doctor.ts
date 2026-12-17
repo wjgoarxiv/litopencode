@@ -22,11 +22,13 @@ import { inspectHostCompactionPoint, inspectHostLimits } from "./host-limits.ts"
 import {
   autoHandoffEnvEnabled,
   autoHandoffEnvPercent,
+  autoHandoffResumeNote,
   createAutoHandoffSettings
 } from "../auto-handoff.ts";
 import { inspectLspCapability } from "./lsp-capability.ts";
 import { agentFileState, globalAgentFilePath, readAgentFileMode } from "./agent-file.ts";
 import { hudLine, hudOpenCode2Note } from "./hud-line.ts";
+import { officialBuildLines, readOwnManifest } from "./official-build.ts";
 import { roundEndsLine } from "./round-ends.ts";
 import { fontFolders, iconFontInstalled, savedGlyphChoice } from "../round-glyphs.ts";
 import { extensionsSummaryLine, inspectExtensions } from "./extensions.ts";
@@ -359,11 +361,22 @@ export async function doctor(root: string, hostChoice: HostChoice = "auto"): Pro
     (error: unknown) => ({ line: `EXTENSIONS: could not be read (${error instanceof Error ? error.message : String(error)})`, installed: [], needsAction: 0, fix: "litopencode extensions check" })
   );
 
+  const official = officialBuildLines(readOwnManifest(metadata.packageRoot));
+  const doubleLoadWarning =
+    pluginEntries > 1
+      ? "DOUBLE_LOAD_WARNING: the plugin is registered more than once in opencode.json, so its hooks load twice; keep one entry (the installer route or the plugin-only route, not both)."
+      : null;
+
   return {
     exitCode: 0,
     stdout: JSON.stringify(
       {
         package: metadata,
+        officialBuild: official.line,
+        officialBuildWarning: official.warning,
+        doubleLoadWarning,
+        appSurfaces:
+          "app surfaces: terminal supported; web and desktop app untested (no live probe on this host); change options with litopencode config from a terminal",
         agentFile: {
           path: agentFilePath,
           state: agentFileBlock,
@@ -397,6 +410,12 @@ export async function doctor(root: string, hostChoice: HostChoice = "auto"): Pro
           env: { enabled: autoHandoffEnvEnabled, percent: autoHandoffEnvPercent },
           host: { autoCompaction: hostCompaction.autoCompaction, compactionPercent: hostCompaction.percent },
           compaction: "The plugin starts compaction itself after the handoff is saved; the user does not need to run /compact.",
+          resume: autoHandoffResumeNote,
+          hostSupport: {
+            compactOnRequest: true,
+            submitPrompt: true,
+            how: "OpenCode 1 through the plugin client's session.summarize and session.promptAsync; OpenCode 2 through the server context's session.compact and session.prompt."
+          },
           warnings: autoHandoffWarnings
         },
         config: {

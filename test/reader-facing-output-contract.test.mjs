@@ -11,6 +11,7 @@ import { registerLitOpenCodeAgents } from "../src/agents.ts";
 import { defaultGlobalConfigFile, mergeConfigs } from "../src/config.ts";
 import { createToolExecuteAfterHook } from "../src/hooks.ts";
 import { applyStaticRuleInjection } from "../src/rules/hooks.ts";
+import { withNamedReferences } from "../test-support/named-references.mjs";
 
 const contractMarker = '<litopencode-reader-facing-communication version="1" enforcement="ADVISORY">';
 
@@ -28,7 +29,8 @@ async function effectiveSystemPrompt(sessionId) {
       { sessionID: sessionId },
       output
     );
-    return output.system.join("\n\n");
+    // The system prompt carries the short contract; the full scenarios live in the references file it names.
+    return withNamedReferences(output.system.join("\n\n"));
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
@@ -96,7 +98,7 @@ test("E: default parent agents assign child return mode and synthesize verbose c
   registerLitOpenCodeAgents(config);
 
   for (const id of ["lit-loop", "lit-implement"]) {
-    const prompt = config.agent[id].prompt;
+    const prompt = withNamedReferences(config.agent[id].prompt);
     assert.match(prompt, /return_mode: reader\|technical\|audit/iu, `${id} must assign an explicit child return mode`);
     assert.match(prompt, /child search logs?.*command diar(?:y|ies).*evidence paths?.*reasoning chronolog(?:y|ies).*omit/isu);
     assert.match(prompt, /child.*cannot elevate.*parent/isu);

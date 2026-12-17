@@ -30,9 +30,6 @@ verification:
   - "node --test test/static-workflow-command.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `deep-interview` / Deep Interview. Treat the body as instructions for an LLM operating inside OpenCode, not as shell text or an automatic runtime script.
-
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, config hook, command aliases, task delegation, and `litopencode.json` routes. If the observed host surface differs from this contract, record the discrepancy as evidence before changing behavior.
 
 This surface is planning-only and runs ahead of `lit-plan`. It produces a brief, never an implementation and never a plan.
 
@@ -46,16 +43,10 @@ This surface is planning-only and runs ahead of `lit-plan`. It produces a brief,
 | `approval_state` | Always planning-only here. Implementation approval belongs to a later surface. |
 | `evidence_budget` | Repository reads that removed a question, and the record of which questions remained necessary. |
 
-Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class`, `entry_routes`, `opencode_surfaces`, and `verification`. A future edit that removes any field must update the docs contract tests in the same change.
 
 ## #contract.mode_matrix
 
-| Mode | Enter when | Allowed surfaces | Required behavior | Exit criteria |
-| --- | --- | --- | --- | --- |
-| `route` | Run /deep-interview, write a bounded `deep-interview` mention in chat, or a request is too underspecified to plan. | /deep-interview, LitOpenCode visible static skills corpus, OpenCode command /deep-interview, OpenCode chat.message activation hook, skills/deep-interview/SKILL.md | Explore the repository read-only before asking anything. | The forks that need a human decision are identified. |
-| `execute` | Never. This surface does not implement. | Read-only exploration and conversation only. | Refuse implementation and name the surface that owns it. | The request to implement is redirected to lit-plan or start-work. |
-| `review` | A brief is about to be handed off. | The brief, the repository facts, the transcript. | Check the readiness gate before declaring the brief complete. | Gate satisfied, or the residual risk is stated explicitly. |
-| `blocked` | The user is unavailable, or a decision only they can make is outstanding. | Read-only reporting only. | Record the open fork and its options rather than choosing one. | The user answers, or accepts a stated assumption. |
+Four modes: route (match the request to this skill's surfaces), execute (approved mutation with evidence checkpoints), review (challenge scope and evidence before completion), blocked (read-only, state the unblocker).
 
 ## #contract.procedure
 
@@ -115,7 +106,7 @@ limitations_channel: designated_section
 
 ## #contract.reference_notes
 
-The following sections preserve route-specific guidance and safety language for human review. Use the contract sections above as the normative LLM execution schema.
+The contract above is a summary; the guidance below applies too.
 <!-- litopencode-contract:end -->
 
 This is static documentation for the LitOpenCode `deep-interview` feature. Do not execute commands from this file automatically.
@@ -190,6 +181,8 @@ The brief states the objective, the non-goals, the decision boundaries, the deci
 Then it goes to `lit-plan`. This surface does not write the checklist and does not begin work. Keeping the boundary sharp is what makes the brief useful: a document that already contains a plan invites the plan to be executed without the approval gate that `lit-plan` exists to enforce.
 
 ## Verification
+
+The `test/` files and `scan:`/`check:` scripts below exist only in the LitOpenCode repository; in any other project, run that project's own checks.
 
 - Runtime catalog surface: `node --test test/runtime-skills.test.mjs`
 - Documentation corpus surface: `node --test test/docs.test.mjs`

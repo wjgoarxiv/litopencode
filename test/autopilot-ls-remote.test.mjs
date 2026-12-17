@@ -162,11 +162,37 @@ test("9.158 (a): the brief and every [B] and [X] park reply tell the model to ru
   }
 });
 
+test("row 28: every park reply and the over-size refusal tell the model to run code itself through a node script", async () => {
+  const sessionID = "ses_owner";
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-lsremote-self-")));
+  const line = "To run code, write a script inside the project and run it with node; never ask the user to type a step you can run that way.";
+  try {
+    fs.writeFileSync(path.join(root, "PLAN.md"), "# Plan\n\n## Todos\n- [ ] 1. first row\n\n## Done when\n\n");
+    await applyTrustedStartWorkDirective(root, sessionID, {
+      action: "init",
+      payload: { schemaVersion: 3, requestId: "init-1", expectedRevision: 0, planPath: "PLAN.md", worktree: null, authorized: true, authority: [{ action: "write", root: "." }] }
+    });
+    const autopilot = createAutopilot(root, {});
+    const listing = await autopilot.guardShell({ sessionID, command: liveLabelled });
+    assert.match(listing.message, /parked \[B\]/u);
+    assert.ok(listing.message.includes(line), "the [B] reply carries the line");
+    const push = await autopilot.guardShell({ sessionID, command: `${PUSH} origin main` });
+    assert.match(push.message, /parked \[X\]/u);
+    assert.ok(push.message.includes(line), "the [X] reply carries the line");
+    const large = await autopilot.guardShell({ sessionID, command: `echo ${"a".repeat(5000)}` });
+    assert.equal(large.kind, "deny");
+    assert.match(large.message, /Write the work into a script file and run that instead\./u);
+    assert.ok(large.message.includes(line), "the over-size refusal carries the line");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("9.151 (b): node -v and node --version run; a flag with a script, a second step or inline code does not", () => {
   const p = project();
   try {
     for (const command of ["node -v", "node --version"]) assert.equal(classifyShellCommand(command, p.ctx()).kind, "allow", command);
-    for (const command of ["node -v x.mjs", "node --version && touch x", "node -e 1", "node --inspect-brk", "node -r ./x.mjs"]) {
+    for (const command of ["node -v x.mjs", "node --version && rm x", "node -e 1", "node --inspect-brk", "node -r ./x.mjs"]) {
       assert.notEqual(classifyShellCommand(command, p.ctx()).kind, "allow", command);
     }
   } finally {
@@ -179,14 +205,15 @@ test("9.151 (b) through the driver: with the [B] list full, node -v passes and t
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-lsremote-run-")));
   try {
     fs.writeFileSync(path.join(root, "PLAN.md"), "# Plan\n\n## Todos\n- [ ] 1. first row\n\n## Done when\n\n");
+    // A read-only run, so each `touch` parks as [B] instead of running unasked.
     await applyTrustedStartWorkDirective(root, sessionID, {
       action: "init",
-      payload: { schemaVersion: 3, requestId: "init-1", expectedRevision: 0, planPath: "PLAN.md", worktree: null, authorized: true, authority: [{ action: "write", root: "." }] }
+      payload: { schemaVersion: 3, requestId: "init-1", expectedRevision: 0, planPath: "PLAN.md", worktree: null, authorized: true, authority: [{ action: "read", root: "." }] }
     });
     const autopilot = createAutopilot(root, {});
     for (let index = 0; index < 33; index += 1) await autopilot.guardShell({ sessionID, command: `touch f${index}.txt` });
     const full = await autopilot.guardShell({ sessionID, command: "touch f33.txt" });
-    assert.match(full.message, /parking list is full/u);
+    assert.match(full.message, /commands already wait for the user's OK/u);
     assert.equal((await autopilot.guardShell({ sessionID, command: "node -v" })).kind, "pass");
     assert.equal((await autopilot.guardShell({ sessionID, command: "node --version" })).kind, "pass");
     assert.equal((await autopilot.guardShell({ sessionID, command: `${PUSH} origin main` })).kind, "deny");

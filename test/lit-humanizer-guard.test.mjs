@@ -72,6 +72,34 @@ test("pre-existing hits, fenced code, quoted source text, and internal paths do 
   });
 });
 
+test("a small edit inside a paragraph that already held the hit does not ask for that paragraph to be rewritten", async () => {
+  await temporary(async (root, guard) => {
+    const paragraph = "이 수치는 주민 수가 아니라 방문 횟수이며, 중복을 뺀 값도 아닙니다. 표는 2024년 자룔를 씁니다.";
+    await fs.writeFile(path.join(root, "report.md"), "# 보고서\n\n" + paragraph + "\n", "utf8");
+    await guard.before(request("edit", "report.md", { oldString: "자룔를", newString: "자료를" }));
+    await fs.writeFile(path.join(root, "label.md"), "Source: the 2023 anual survey of city parks\n", "utf8");
+    await guard.before(request("edit", "label.md", { oldString: "anual", newString: "annual" }));
+    await assert.rejects(guard.before(request("edit", "label.md", { oldString: "parks\n", newString: "parks\n\nSource: a new line about something else\n" })), /LIT_HUMANIZER_BLOCKED/u, "an added one is still refused");
+  });
+});
+
+test("an office file that a call only reads is not reported; one the call changed is", async () => {
+  await temporary(async (root, guard) => {
+    const file = path.join(root, "thesis.docx");
+    await fs.writeFile(file, "not a real docx");
+    const call = { tool: "bash", sessionID: "humanizer-session", callID: "c1", args: { command: "python3 read.py thesis.docx" } };
+    const read = { title: "bash", output: "text", metadata: {} };
+    await guard.before(call);
+    await guard.after(call, read);
+    assert.equal(read.output, "text", "the user's document was only read");
+    const built = { title: "bash", output: "built", metadata: {} };
+    await guard.before({ ...call, callID: "c2" });
+    await fs.writeFile(file, "not a real docx, rebuilt by the call");
+    await guard.after({ ...call, callID: "c2" }, built);
+    assert.match(built.output, /LIT_HUMANIZER_/u);
+  });
+});
+
 test("clean writes pass and warning-tier findings arrive as advisory context after the write", async () => {
   await temporary(async (_root, guard) => {
     const clean = request("write", "deliverable.md", { content: "The release contains three examples.\n" });

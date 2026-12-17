@@ -30,9 +30,6 @@ verification:
   - "node --test test/static-workflow-command.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `structural-search` / Structural Search. Treat the body as instructions for an LLM operating inside OpenCode, not as shell text or an automatic runtime script.
-
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, config hook, command aliases, plugin tools, host capabilities, and `litopencode.json` routes. If the observed host surface differs from this contract, record the discrepancy as evidence before changing behavior.
 
 LitOpenCode bundles no structural engine and installs nothing. This skill describes how to use one the environment may already provide, and exactly how to behave when it does not.
 
@@ -46,7 +43,6 @@ LitOpenCode bundles no structural engine and installs nothing. This skill descri
 | `intent` | Search only, or search-then-rewrite. Rewrite requires explicit approval and a preview first. |
 | `evidence_budget` | The probe transcript, the query, the match set, and for a rewrite the diff plus a re-run proving the old shape is gone. |
 
-Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class`, `entry_routes`, `opencode_surfaces`, and `verification`. A future edit that removes any field must update the docs contract tests in the same change.
 
 ## #contract.mode_matrix
 
@@ -116,7 +112,7 @@ limitations_channel: reply
 
 ## #contract.reference_notes
 
-The following sections preserve route-specific guidance and safety language for human review. Use the contract sections above as the normative LLM execution schema.
+The contract above is a summary; the guidance below applies too.
 <!-- litopencode-contract:end -->
 
 This is static documentation for the LitOpenCode `structural-search` feature. Do not execute commands from this file automatically.
@@ -218,6 +214,8 @@ is a pattern whose match set nobody will verify, and an unverified match set is 
 code the author never considered.
 
 ## Verification
+
+The `test/` files and `scan:`/`check:` scripts below exist only in the LitOpenCode repository; in any other project, run that project's own checks.
 
 - Runtime catalog surface: `node --test test/runtime-skills.test.mjs`
 - Documentation corpus surface: `node --test test/docs.test.mjs`

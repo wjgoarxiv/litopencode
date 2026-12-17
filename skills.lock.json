@@ -7,7 +7,7 @@
   },
   "budgets": {
     "agent-roster": {
-      "minSkillBytes": 23900,
+      "minSkillBytes": 18400,
       "maxSkillBytes": 36000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -28,35 +28,35 @@
       "maxBytes": 321000
     },
     "browser-drive": {
-      "minSkillBytes": 10700,
+      "minSkillBytes": 9200,
       "maxSkillBytes": 17000,
       "minFiles": 3,
       "maxFiles": 5,
       "maxBytes": 39000
     },
     "comment-checker": {
-      "minSkillBytes": 12800,
+      "minSkillBytes": 9900,
       "maxSkillBytes": 20000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 20000
     },
     "debugging": {
-      "minSkillBytes": 16000,
+      "minSkillBytes": 12600,
       "maxSkillBytes": 25000,
       "minFiles": 11,
       "maxFiles": 17,
       "maxBytes": 48000
     },
     "deep-interview": {
-      "minSkillBytes": 14900,
+      "minSkillBytes": 11700,
       "maxSkillBytes": 23000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 23000
     },
     "doctor-installer": {
-      "minSkillBytes": 28500,
+      "minSkillBytes": 22500,
       "maxSkillBytes": 43000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -77,49 +77,49 @@
       "maxBytes": 185000
     },
     "lit-brainstorm": {
-      "minSkillBytes": 22800,
+      "minSkillBytes": 19700,
       "maxSkillBytes": 35000,
       "minFiles": 5,
       "maxFiles": 8,
       "maxBytes": 70000
     },
     "lit-burnoff": {
-      "minSkillBytes": 18700,
+      "minSkillBytes": 13800,
       "maxSkillBytes": 29000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 29000
     },
     "lit-burnoff-file": {
-      "minSkillBytes": 13100,
+      "minSkillBytes": 10100,
       "maxSkillBytes": 20000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 20000
     },
     "lit-code": {
-      "minSkillBytes": 24400,
+      "minSkillBytes": 18800,
       "maxSkillBytes": 37000,
       "minFiles": 25,
       "maxFiles": 38,
       "maxBytes": 89000
     },
     "lit-commit": {
-      "minSkillBytes": 18700,
+      "minSkillBytes": 13700,
       "maxSkillBytes": 29000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 29000
     },
     "lit-comprehend": {
-      "minSkillBytes": 16500,
+      "minSkillBytes": 10900,
       "maxSkillBytes": 25000,
       "minFiles": 5,
       "maxFiles": 8,
       "maxBytes": 62000
     },
     "lit-crucible": {
-      "minSkillBytes": 19400,
+      "minSkillBytes": 14400,
       "maxSkillBytes": 30000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -140,7 +140,7 @@
       "maxBytes": 5000
     },
     "lit-fetch": {
-      "minSkillBytes": 22800,
+      "minSkillBytes": 17400,
       "maxSkillBytes": 35000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -154,7 +154,7 @@
       "maxBytes": 22000
     },
     "lit-hijack": {
-      "minSkillBytes": 39600,
+      "minSkillBytes": 34900,
       "maxSkillBytes": 60000,
       "minFiles": 7,
       "maxFiles": 11,
@@ -168,7 +168,7 @@
       "maxBytes": 471000
     },
     "lit-init": {
-      "minSkillBytes": 19200,
+      "minSkillBytes": 14300,
       "maxSkillBytes": 29000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -203,7 +203,7 @@
       "maxBytes": 5000
     },
     "lit-team": {
-      "minSkillBytes": 10300,
+      "minSkillBytes": 8600,
       "maxSkillBytes": 16000,
       "minFiles": 2,
       "maxFiles": 3,
@@ -224,42 +224,42 @@
       "maxBytes": 7000
     },
     "litgoal": {
-      "minSkillBytes": 23000,
+      "minSkillBytes": 17800,
       "maxSkillBytes": 35000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 35000
     },
     "litresearch": {
-      "minSkillBytes": 38000,
+      "minSkillBytes": 31100,
       "maxSkillBytes": 58000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 58000
     },
     "litwork": {
-      "minSkillBytes": 20800,
+      "minSkillBytes": 16300,
       "maxSkillBytes": 32000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 32000
     },
     "lsp": {
-      "minSkillBytes": 13800,
+      "minSkillBytes": 10800,
       "maxSkillBytes": 21000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 21000
     },
     "lsp-setup": {
-      "minSkillBytes": 14800,
+      "minSkillBytes": 11500,
       "maxSkillBytes": 23000,
       "minFiles": 22,
       "maxFiles": 33,
       "maxBytes": 55000
     },
     "native-goal-verdict": {
-      "minSkillBytes": 15500,
+      "minSkillBytes": 11800,
       "maxSkillBytes": 24000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -273,42 +273,42 @@
       "maxBytes": 5000
     },
     "refactor": {
-      "minSkillBytes": 18200,
+      "minSkillBytes": 13300,
       "maxSkillBytes": 28000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 28000
     },
     "reference-benchmark-claims": {
-      "minSkillBytes": 19500,
+      "minSkillBytes": 14500,
       "maxSkillBytes": 30000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 30000
     },
     "release-guardrails": {
-      "minSkillBytes": 22600,
+      "minSkillBytes": 17400,
       "maxSkillBytes": 34000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 34000
     },
     "review-work": {
-      "minSkillBytes": 29700,
+      "minSkillBytes": 25700,
       "maxSkillBytes": 45000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 45000
     },
     "rules": {
-      "minSkillBytes": 14800,
+      "minSkillBytes": 11600,
       "maxSkillBytes": 23000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 23000
     },
     "search-workflow-ideas": {
-      "minSkillBytes": 20700,
+      "minSkillBytes": 15700,
       "maxSkillBytes": 32000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -322,14 +322,14 @@
       "maxBytes": 54000
     },
     "structural-search": {
-      "minSkillBytes": 14600,
+      "minSkillBytes": 12300,
       "maxSkillBytes": 23000,
       "minFiles": 1,
       "maxFiles": 2,
       "maxBytes": 23000
     },
     "tool-guards": {
-      "minSkillBytes": 19000,
+      "minSkillBytes": 14100,
       "maxSkillBytes": 29000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -357,7 +357,7 @@
       "maxBytes": 122000
     },
     "workflow-loop": {
-      "minSkillBytes": 33000,
+      "minSkillBytes": 28100,
       "maxSkillBytes": 50000,
       "minFiles": 1,
       "maxFiles": 2,
@@ -367,12 +367,12 @@
   "skills": {
     "agent-roster": {
       "skillMd": {
-        "bytes": 24057,
-        "sha256": "a89e8b832811eb4741d77db06f0d0f2913f57e054e8eec7a2cb42477aac4acd4"
+        "bytes": 20406,
+        "sha256": "99869de340c8cc6d6e46f7eef7cbbe7f3e4558d6c8ae51fff8ed3c6481d5ddbd"
       },
       "files": 1,
-      "bytes": 24057,
-      "sha256": "a88da8db72d759555d53ef77158700c580155d2bc5573c7b919adbb126fffa2a"
+      "bytes": 20406,
+      "sha256": "51296c3b73cd7022bc1f311e83d6c5f7f1f91cb310797b9315435ee7ac84a3e9"
     },
     "autoconference": {
       "skillMd": {
@@ -394,48 +394,48 @@
     },
     "browser-drive": {
       "skillMd": {
-        "bytes": 11001,
-        "sha256": "edacbd092d734e0b5cca2c41859ad260becd79a84486b5e05009dbdfa45be984"
+        "bytes": 10416,
+        "sha256": "ac759949968cf9150a8a72241e305f1df06c043c2bcaf97be9f889d99976fb50"
       },
       "files": 3,
-      "bytes": 28883,
-      "sha256": "04e259c566a79359f6b70fa0548c9b5525bdbb1ed93c59930fe88a21838d404c"
+      "bytes": 28298,
+      "sha256": "a96bf9039c95430fd7c93797184156d1d0545cf0745ab934bdafbd53528ac16c"
     },
     "comment-checker": {
       "skillMd": {
-        "bytes": 12886,
-        "sha256": "2ccc719d96bd7d93f4ec59ebd309c35affa6eba797b4201c89517bb1736bb723"
+        "bytes": 11050,
+        "sha256": "fe1bda31847182af4f2e64904f73b35e1056e7454bd973d92b4b09c2c41cfbeb"
       },
       "files": 1,
-      "bytes": 12886,
-      "sha256": "115f6a44c7cfc25efcf9ceebaf1542720f4f3ffe816144f5b403ae4655e62ab6"
+      "bytes": 11050,
+      "sha256": "8e5c408363ad0cf223079d64565bf6ba1a470edadbc2dc44e5f5175782241ea0"
     },
     "debugging": {
       "skillMd": {
-        "bytes": 16061,
-        "sha256": "478c97f40030e0fc8f55cdfdef194278c1f002d734abb50f13b5c25db4704563"
+        "bytes": 14182,
+        "sha256": "e754eafafff2dfcc07103dc6d7454501edee04dd5f64352910d8a0866e5bdc0c"
       },
       "files": 11,
-      "bytes": 31518,
-      "sha256": "08ce271a05fb687eb8988a1925d89610495b45f570ced06e1ca20ab171b1ea28"
+      "bytes": 29639,
+      "sha256": "4b44806f607e7e8e82bf2d01ac2eb193f953631e51bd03ff6aa3e17d13f67ed5"
     },
     "deep-interview": {
       "skillMd": {
-        "bytes": 14967,
-        "sha256": "9195001aae183e6ca641fe85e463ce975a935a322a10edf704fa56d7274660df"
+        "bytes": 13141,
+        "sha256": "7f6ef3aedb4134ccc7927f049711783db228f804163a91525e43f0b929ee1d79"
       },
       "files": 1,
-      "bytes": 14967,
-      "sha256": "ed6f993d6626e15f91988eed4afc74080e772ed6919ec34d431ad35e9d45ef82"
+      "bytes": 13141,
+      "sha256": "a0194500ba57729d8c5ca870ba655c3a6d501a221d523159c0f962fefc590e87"
     },
     "doctor-installer": {
       "skillMd": {
-        "bytes": 28561,
-        "sha256": "c8852fa13a18493f6ee499b78adfeb2e68fbb48844cd51639a035c53c62ca82e"
+        "bytes": 24950,
+        "sha256": "d97f47131d7ee356e52716c4cdaab92b9f630535d9bff083b052a817c08ce96a"
       },
       "files": 1,
-      "bytes": 28561,
-      "sha256": "f9732613d6c45bb61693043852154a8de2b3cb862e90e47d28c6db3d9f9b0792"
+      "bytes": 24950,
+      "sha256": "4525a54d93659a6bef43f6dba5acd321a36299a637a45dcaf6f4584e856013ae"
     },
     "frontend-ui-ux": {
       "skillMd": {
@@ -448,75 +448,75 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 26307,
-        "sha256": "fd3e8e3a23a407b7c695c641a456e8b443ccce3fc2b1d59b830909121af8fc20"
+        "bytes": 25615,
+        "sha256": "6548ff8e9532b36fbe22990428dbd1086b721e82a6530ce8bc1b5b3bf297f77a"
       },
       "files": 6,
-      "bytes": 149648,
-      "sha256": "13d8ebb0ca8ba394bf9f470f0f4db60d78a76e1c024b1587613384257e9a8a81"
+      "bytes": 148956,
+      "sha256": "fbacb44a007cb1ab4345ebf18ec0c224946f3446452c96f073600d7da3affc79"
     },
     "lit-brainstorm": {
       "skillMd": {
-        "bytes": 22852,
-        "sha256": "f27308e5dcf433abb48c03018c7f0b190aaf3f54fea26957571e236fb38cb7c2"
+        "bytes": 21976,
+        "sha256": "243655fd0573a3341e1d2a7bd8ef856f2ac2c656c3de37800e5fd1123dd322eb"
       },
       "files": 5,
-      "bytes": 46055,
-      "sha256": "45445f9a4e06b1359dc4ea54363094b39b6270d311a7a9e54323879f570e9432"
+      "bytes": 45179,
+      "sha256": "52e4f4574a28662c1fda68723e545fa602450681ee8ff07668b1aa424c88cabe"
     },
     "lit-burnoff": {
       "skillMd": {
-        "bytes": 18741,
-        "sha256": "50e4bc0bb7e1f55505e4d1441be9467b155875f54fc6b691b0e156f3cb14e020"
+        "bytes": 15530,
+        "sha256": "f31d1123647854d89f47124b2dfe88bdf695faf7dfb30a3765423189f9cc95df"
       },
       "files": 1,
-      "bytes": 18741,
-      "sha256": "c07988bb3abc372bc03ee74dbcb4d3b09fb35cb59bd924a7ec3cd2db9c702af4"
+      "bytes": 15530,
+      "sha256": "6ada82b1f1e260c1dc7355a7bacd29bd9ed233739bfea6d514537504e51c5c79"
     },
     "lit-burnoff-file": {
       "skillMd": {
-        "bytes": 13176,
-        "sha256": "c70cd3c9c44360607ba349e0c4c6f6eb08c2c8cbde5c95e74fff9850049ff558"
+        "bytes": 11364,
+        "sha256": "48fc5b9012c29255e3b1117bb6581185141c37f22edbd96062280fa72dd7e039"
       },
       "files": 1,
-      "bytes": 13176,
-      "sha256": "a1e8421cf9b8deadc23c561156dbc453667fc52af36f67d4c570acde47466d1e"
+      "bytes": 11364,
+      "sha256": "3b50952749f9ba7ba1d397d31a6f467e33e158671d9a9f72ab43240100b5db3a"
     },
     "lit-code": {
       "skillMd": {
-        "bytes": 24537,
-        "sha256": "8060b0dd93a9aa9522064a92aa5e9c97e17cf525b53b4894ba9ac56afd2070f3"
+        "bytes": 20946,
+        "sha256": "64d360eb2b485164fd91187987b37439f5cd17e40ef1171eb05ae662ec30376b"
       },
       "files": 25,
-      "bytes": 58876,
-      "sha256": "3af5958a0b6ebf35da3515acad3dcf2a07ca24574cc1959c8f4f940663029cc1"
+      "bytes": 55285,
+      "sha256": "33fe4427e2eabadbec38e12d991f11c34ba6bfaf26908f18a50283ed111bc283"
     },
     "lit-commit": {
       "skillMd": {
-        "bytes": 18703,
-        "sha256": "95573620c31b3a87e4e594bc97aa93cb47210f8f006e560bb9704dfc19994dce"
+        "bytes": 15440,
+        "sha256": "770b95c95f8e178a92cf58e7e275dc975889546d264d692934a74d777685a738"
       },
       "files": 1,
-      "bytes": 18703,
-      "sha256": "d0d6ec5eec1be4c2f5899741ba2e4e54965396f6bfcbb3d84e834caaad7ad43c"
+      "bytes": 15440,
+      "sha256": "4eec3d126dbdd644b589cb4ecebeb427c24a39082d035464823b90d6056fd20a"
     },
     "lit-comprehend": {
       "skillMd": {
-        "bytes": 16606,
-        "sha256": "f77214ea921833b089c98f5fdeba29739160ed8b1263273e790faf939fb2c947"
+        "bytes": 12297,
+        "sha256": "c188c013e4087fb5b550555c2e5c1202027f9f852d7cf239e1cf427d1c5fde9e"
       },
       "files": 5,
-      "bytes": 40931,
-      "sha256": "3c3771eb0b49cbaf46a6ac08456fe4478294575227ea2c9939700ead7b44091a"
+      "bytes": 36622,
+      "sha256": "15beb5851368afce0c2b716a4680f61e226cb490e257ad28b8f99f9de5b052d7"
     },
     "lit-crucible": {
       "skillMd": {
-        "bytes": 19417,
-        "sha256": "ff5e7ea944483a00316c3ffb20fb21f3dcda8fedede58e12a8e17dba03664b76"
+        "bytes": 16050,
+        "sha256": "798a7e32c772fa352a1704326b89de572baa5a137baadd7be369ca470212a270"
       },
       "files": 1,
-      "bytes": 19417,
-      "sha256": "0ede4481dbdfe73224404bd73f18da6722be4ade843de0631c452458c2bf7882"
+      "bytes": 16050,
+      "sha256": "5f164c6aedb3f4e9a29bca918155d6ac20d61789a54524bad6375ee17827ea01"
     },
     "lit-diagram-drawer": {
       "skillMd": {
@@ -538,30 +538,30 @@
     },
     "lit-fetch": {
       "skillMd": {
-        "bytes": 22822,
-        "sha256": "d15b86ae175810a0a0a5aefb241186ef28f022044289129c1603fe634b2dabdc"
+        "bytes": 19446,
+        "sha256": "7d554bff3b5d2bfc46369cf1fb19e2c7012294dab4b648db300ce3a8a2e315f8"
       },
       "files": 1,
-      "bytes": 22822,
-      "sha256": "63719355691ff38f6eae473ae0b977217a0b8b8488d42eb7c5ed98f76eb08aef"
+      "bytes": 19446,
+      "sha256": "9fd0745bbb2826390f6c069d71a646b06ebd6fe23db59585a4ed6ec4f197399a"
     },
     "lit-handoff": {
       "skillMd": {
-        "bytes": 14049,
-        "sha256": "1ea62cd525b043059f7bb64598c6059f711316e2f82bd4a260886be2bb2f9870"
+        "bytes": 14930,
+        "sha256": "928c5dd5f791750e3f2493a69703707a6e313dfd3df6a0641392719400d1fa2e"
       },
       "files": 1,
-      "bytes": 14049,
-      "sha256": "7b977840b263d6e8a568829ec6a71ede64c9a7721b48b899844ae0b82c196b37"
+      "bytes": 14930,
+      "sha256": "ac38b9c2843cc2c0c21725552f38eb1b6d6786e3bf74ba82c21af655b846259f"
     },
     "lit-hijack": {
       "skillMd": {
-        "bytes": 39660,
-        "sha256": "86539de861b599581bc1d68d68a6d72228181432076aa8bfd0fe1323494ea746"
+        "bytes": 38861,
+        "sha256": "760d8623ce11e62891d276c6b3944511f9930687f09f4926f4d7639fa4fd2a60"
       },
       "files": 7,
-      "bytes": 133130,
-      "sha256": "19f34ff727249d9faf4b496f1a5d622abd7da230dbb08b20c088df1bece30017"
+      "bytes": 132331,
+      "sha256": "68d9ca069bdd1c0db416b5912336152874abdcfe4c4d2865e5ae08441eb8acd0"
     },
     "lit-humanizer": {
       "skillMd": {
@@ -569,26 +569,26 @@
         "sha256": "30cb583ca4c409cc2bc9396db2a4245937973d77ec377232bfbb10a22014c73f"
       },
       "files": 70,
-      "bytes": 314270,
-      "sha256": "9c0cdca90a51831b7ce9730fe7e694acf366944141ee94080d3d9862e418fd35"
+      "bytes": 315243,
+      "sha256": "6d00a35f740c7908bdb73701a3de1e3002cbdc899dfcbfb88ce8149c0dd62c31"
     },
     "lit-init": {
       "skillMd": {
-        "bytes": 19237,
-        "sha256": "f1fdae46cecca2787f8613c793f1501443597f81d409ba7890afcdea2b2e8ac6"
+        "bytes": 15899,
+        "sha256": "abcb79ef5153ff593ea2fc4d0b95976735c6de4aaebc3880d268f4e192308274"
       },
       "files": 1,
-      "bytes": 19237,
-      "sha256": "f48d75ef42b2ce22bc2569c3056e4edeee016aa78f594b8e9c62d8b4376fd953"
+      "bytes": 15899,
+      "sha256": "9e98c9a78e96e6cbc9c9ab5e4756f7365eaec6ffbb9199b51b4ed1a9f00ec237"
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 38463,
-        "sha256": "bc9ad470c189a9f310c1895cd50ca5b6b72a567a2d9600d5eb20be13161e5bde"
+        "bytes": 36111,
+        "sha256": "daddd49a057eccc58cc2342e905accb3566820091a04dc9c850cfc06d8fa18af"
       },
       "files": 2,
-      "bytes": 51184,
-      "sha256": "8ee2622b051ed1d0751865a8c35f36bd7b0ad3d02ca1f66243dded2640aeae65"
+      "bytes": 48832,
+      "sha256": "8f7fd827afb8742b9cbbe61d01fda2afde32980a3f6ecb32062dddd9ca296c6d"
     },
     "lit-pptx": {
       "skillMd": {
@@ -619,12 +619,12 @@
     },
     "lit-team": {
       "skillMd": {
-        "bytes": 10313,
-        "sha256": "c24ba3fd515a874717eb25d32ba140f06e72d24aa0d8a542c275d61eea0d74dc"
+        "bytes": 9738,
+        "sha256": "eac91a505ad92cec39470fe856a8cec1b9c824eaf6ef283c3e38f2f70655628b"
       },
       "files": 2,
-      "bytes": 21927,
-      "sha256": "f7fabb1dbc3eb712953527eb9896d64a770a2ed2e5a4210da8a64918bff09bac"
+      "bytes": 21352,
+      "sha256": "c3a13bbe5b287ca5665032e6e5b8897736d98f372f2f3210d43ef43d6e5853b9"
     },
     "lit-typographic-motion": {
       "skillMd": {
@@ -646,57 +646,57 @@
     },
     "litgoal": {
       "skillMd": {
-        "bytes": 23132,
-        "sha256": "329cf2266cf50c5c0109705361666c0b59513a0c7cf0a9a4712ce908cba5a7c0"
+        "bytes": 21386,
+        "sha256": "c8022fdf18522ee4e668b0e749c0ed1b6e9905d2ae64c4b2a94e499b229086e3"
       },
       "files": 1,
-      "bytes": 23132,
-      "sha256": "556d3069e13c2ac6a72af4dfb2c793725b38c81e07e39c276027f0528daa4cbf"
+      "bytes": 21386,
+      "sha256": "365ce572da0e59e750cab3b461dbff51fa1ff2ee00dc23440bfd014696c57f0f"
     },
     "litresearch": {
       "skillMd": {
-        "bytes": 38028,
-        "sha256": "3f43f2ab9856bc5cae8bb400628bfa2a1464903b1c3f4e1c28663c4c3b9c3c00"
+        "bytes": 34447,
+        "sha256": "5faef061892bf141fc42881563d37626ea3772e187d42a68a911d51e3d9a3e5e"
       },
       "files": 1,
-      "bytes": 38028,
-      "sha256": "706e4892ab58051af585f615a6424169e4445744296282f9096e28b6452d890c"
+      "bytes": 34447,
+      "sha256": "0e294add2273f107351702c71cd20932d4ce8e2b933873f39e1dcd7c41222df7"
     },
     "litwork": {
       "skillMd": {
-        "bytes": 21607,
-        "sha256": "f983f2df275059def239581db428ec029c1d51ac1b41ebfa659d5f7434a9db88"
+        "bytes": 18046,
+        "sha256": "ee90165f783eaa670fcc3692cf9662f3d9d563a23a5ef74e6b6eeed99612484c"
       },
       "files": 1,
-      "bytes": 21607,
-      "sha256": "8d7513ad117be866cd6d005103696baf96b34b300eaec9064c908773525efed5"
+      "bytes": 18046,
+      "sha256": "2946d185e049f320548d7d5b4713010c0a6da5835cc2c9f4d10ad781377440a6"
     },
     "lsp": {
       "skillMd": {
-        "bytes": 13872,
-        "sha256": "bed398de0a86450d48afdba3f4541417ef09e3999efc75f20da024ae56ea9452"
+        "bytes": 12062,
+        "sha256": "0cbfbdba78991f936ff866742b7c74625b019528cdf8c7440a15d73630d98f32"
       },
       "files": 1,
-      "bytes": 13872,
-      "sha256": "66f7853d8c251db5e901f23ec5e5d98ab5bae1d6bb8e3ce77e38d1b0a87063bc"
+      "bytes": 12062,
+      "sha256": "d78a67b9b0b48e8e3abe9d2fae8aa5ee493147237c5fa6c045ea59e2c6374d20"
     },
     "lsp-setup": {
       "skillMd": {
-        "bytes": 14815,
-        "sha256": "0372a2a44d076326642804bf4650321d93dfd569e99dac3e392b13a99b0d4f61"
+        "bytes": 12927,
+        "sha256": "e42a24868f0872f8ffdc0cd1d80b4b521ca0f16c46deb801dffc2a24102db1bd"
       },
       "files": 22,
-      "bytes": 36264,
-      "sha256": "513d2052454f38afd5a6054a541b7bc0d8cbfc63b9412f4ee11f8893d8437af0"
+      "bytes": 34376,
+      "sha256": "1099f682fc57cf5585d00c4d53bf9afb14a94017232c4ed56d582c3734bb0d04"
     },
     "native-goal-verdict": {
       "skillMd": {
-        "bytes": 16606,
-        "sha256": "3a253488b502c83ab31e0fd7d06df17ee803277afc246f47f85e8374dee3e39a"
+        "bytes": 13015,
+        "sha256": "8df7818f17bc39f3ed1e28b4455bf935d4e4eb7ccc4366b55fb8e36c71e1a379"
       },
       "files": 1,
-      "bytes": 16606,
-      "sha256": "92dd4cc0cff0e8c97671b22da62753a412caa07e9aa87da70bc50e9b0b2c47bd"
+      "bytes": 13015,
+      "sha256": "7ac48cb82d40eb4dc1ef6f32dbd471a48a703cf96d42406e70360d7f3d409263"
     },
     "readme-studio": {
       "skillMd": {
@@ -709,93 +709,93 @@
     },
     "refactor": {
       "skillMd": {
-        "bytes": 18244,
-        "sha256": "4707650041f0f22063988b4a4cb9225a22158de3f557bf8a1c52501c8ef4d462"
+        "bytes": 14949,
+        "sha256": "6f99b9a1149f4c794de3be58ceaaaaccbbe3105c03ddf0a8130a5ca3b92efbf5"
       },
       "files": 1,
-      "bytes": 18244,
-      "sha256": "a0d6ab99137bcc259297243bd2a63be2719d60ed0a7990cc0d7a4936c929ea56"
+      "bytes": 14949,
+      "sha256": "9b32baaf6e995e716e655766a6f359260a0060df2f547db6b9c382042a9279e9"
     },
     "reference-benchmark-claims": {
       "skillMd": {
-        "bytes": 19554,
-        "sha256": "1b63cbd7644f8afe664f4f70fd81c0edb60141d031309a55bab5201b054579e7"
+        "bytes": 16001,
+        "sha256": "4c46e538013de7111c9eac03643aa33788b3fd48808badf74b183b9dcb85ae9d"
       },
       "files": 1,
-      "bytes": 19554,
-      "sha256": "7e52bc1e7652368287c1b2338e26a53dfb86dd401c80154f643f2e7a16f230a9"
+      "bytes": 16001,
+      "sha256": "ed5887f3339e69642a0cc323fd26d316b4429e28679a7544ea7ceeadc3aa2f94"
     },
     "release-guardrails": {
       "skillMd": {
-        "bytes": 22652,
-        "sha256": "cd84900e32e2a3d3abf2abbddf2f0a6d338dbc76169a076117d71ed798151efb"
+        "bytes": 19225,
+        "sha256": "49ec75a66c8d2951fa3b62e0fd1a10dacd2b3190184f3465666a45cd08ed5fcc"
       },
       "files": 1,
-      "bytes": 22652,
-      "sha256": "0d7d6d2671ad8ecfa27e96144ef1a5bd0db23606e4f4b4179066cbb83d293908"
+      "bytes": 19225,
+      "sha256": "6893dd24343bf61660730e85f1d6be0666067b0ca0cd6d4e51d76df8266a485b"
     },
     "review-work": {
       "skillMd": {
-        "bytes": 30931,
-        "sha256": "0d5803d5b140b27b0e28719bb95c9dbb16ebd1aca45836a20a299b469e8ab6f4"
+        "bytes": 27680,
+        "sha256": "8d5de098da692e86e5c012c79d529f7c4a4507744d1b62d75c890c9e77d83062"
       },
       "files": 1,
-      "bytes": 30931,
-      "sha256": "d8449e6e3b20c3af99b3e5498ff55fe340de92e5eccf2a7bb788765e870b5a71"
+      "bytes": 27680,
+      "sha256": "b64c1d891551ad20e4570ec50a1cfca0ec882b935414eeb53b5d6b61aaf0afe8"
     },
     "rules": {
       "skillMd": {
-        "bytes": 14804,
-        "sha256": "b37c612cc37d5e82c01d3112f143fc9d927c6d1479f3e588ce58bd336838f725"
+        "bytes": 13005,
+        "sha256": "01d7a9adb93fd315e5c4c106ef1e18b92e9f5574aa1b7a6d429945436d0df941"
       },
       "files": 1,
-      "bytes": 14804,
-      "sha256": "96754324598e97a91d88076cf45056136185b8459fc3b37e2a9221d692a4482f"
+      "bytes": 13005,
+      "sha256": "ba2a1640ff893f5279ead7cf10f9d88a81ccb9bd064c75e6b5f6dcc054734bc8"
     },
     "search-workflow-ideas": {
       "skillMd": {
-        "bytes": 20781,
-        "sha256": "a257b2020dc4fccdbe7e5d80516b1528a03c6741b55a3c62fdf537e5f2e66d11"
+        "bytes": 17322,
+        "sha256": "9986702f5c961fb8b58818971d189c8abec7e04b02709f0eccd3708299617979"
       },
       "files": 1,
-      "bytes": 20781,
-      "sha256": "c42627e13881c1bfbb8d14d57978dff32cb6308e41dfa7803d382553e34c479a"
+      "bytes": 17322,
+      "sha256": "aecca2be2a3781043fcf0c5bb902a7c1e1b2ada9ee9e25eabc3b92bd9244a570"
     },
     "start-work": {
       "skillMd": {
-        "bytes": 40843,
-        "sha256": "114ba465b616ecca701eace8cec0492168ad51dbe20dd2db552eaa8e5bc6218e"
+        "bytes": 39690,
+        "sha256": "97a290b1fbb9274091bdcd6790a9b8f71f7c3a30b01c373a55d7bb3f9ed1f6eb"
       },
       "files": 1,
-      "bytes": 40843,
-      "sha256": "f5ded31ea013f59a3478519982096b7628b27f3de0f852e8f9c7d38da619a53b"
+      "bytes": 39690,
+      "sha256": "f36613b3f31887b7e01e26dbe20f680f360ca63690845fc62908acf4acde286a"
     },
     "structural-search": {
       "skillMd": {
-        "bytes": 14676,
-        "sha256": "7a9f8bedd930e256e07380b355868674822c811d84fd4e7fc0c3315eb4992410"
+        "bytes": 13818,
+        "sha256": "e42fe1521447f1dd63f1421b060820bd4361fea34774ea3a70bb48161dd4eae9"
       },
       "files": 1,
-      "bytes": 14676,
-      "sha256": "1ca37a200ac98e237d9d20323223a25263a59adc49e4347dedda5a5cc66caa9e"
+      "bytes": 13818,
+      "sha256": "6d07d4c9d7ea9833aa4264ad8649e28df295ea7c2c8e1347528ac168ff448317"
     },
     "tool-guards": {
       "skillMd": {
-        "bytes": 19008,
-        "sha256": "e7e3207774b50c53ba6f64a5f256501736490d15365ab0539b8dd06cd1c9e979"
+        "bytes": 15587,
+        "sha256": "0036e869d8adaec73dfc576b2d3e3b7cf7956eeb53f4176d29ccc3bd95edaf93"
       },
       "files": 1,
-      "bytes": 19008,
-      "sha256": "a973ae51094ac86ceef5c6d8443aeac2afea6a1bcc343e90fbae31170fbc9662"
+      "bytes": 15587,
+      "sha256": "fdf1994fc0d7a5883b4a9819bb7408ddbeac02b7d0b0eb2051b2b72c6d4326e9"
     },
     "ultra-brainstorm": {
       "skillMd": {
-        "bytes": 16697,
-        "sha256": "0fe8a300e182c25e62010fb7922e255a6ee2c3cf0677850f37dbd74df5b60f27"
+        "bytes": 16085,
+        "sha256": "c32192b36a364b6bcdd454e6eaadacf248dad02b84faf314f434e6c26c56cb52"
       },
       "files": 3,
-      "bytes": 23347,
-      "sha256": "91263a3bb788a8d764400446f6f3a80bc41d88a4fe4efad3165eda3779e20c62"
+      "bytes": 22735,
+      "sha256": "be801ad6ad8f13dc942741c96ec8efd10b899785143848b8d804700c7ab8b907"
     },
     "visual-qa": {
       "skillMd": {
@@ -817,12 +817,12 @@
     },
     "workflow-loop": {
       "skillMd": {
-        "bytes": 34634,
-        "sha256": "758edd4c5450728084df483cc2cdcf2a900a026f7d373747c752e18370a6f52d"
+        "bytes": 30706,
+        "sha256": "8dd372cbe879973bc46a6cd3d64934d7c8853c312ef2485a377672668fbb011b"
       },
       "files": 1,
-      "bytes": 34634,
-      "sha256": "8fec252959e1226774285e40eee3a9948b9a0196620612293762abc872bfcf97"
+      "bytes": 30706,
+      "sha256": "2c8a04b11da406433d501188406f2b7361b79fb119a5629dab4db90c04b0d527"
     }
   },
   "pack": [
@@ -839,6 +839,7 @@
     "TRADEMARK.md",
     "bin/litopencode",
     "bin/litopencode.cjs",
+    "bin/postinstall.mjs",
     "dist/activation-managed-prompts.d.ts",
     "dist/activation-managed-prompts.js",
     "dist/activation-primary-prompts.d.ts",
@@ -855,6 +856,8 @@
     "dist/activation-workflow-prompts.js",
     "dist/activation.d.ts",
     "dist/activation.js",
+    "dist/added-comment-lines.d.ts",
+    "dist/added-comment-lines.js",
     "dist/adhd-next.d.ts",
     "dist/adhd-next.js",
     "dist/agents.d.ts",
@@ -877,6 +880,14 @@
     "dist/autopilot-plan.js",
     "dist/autopilot-shell.d.ts",
     "dist/autopilot-shell.js",
+    "dist/autopilot-snapshot.d.ts",
+    "dist/autopilot-snapshot.js",
+    "dist/autopilot-zero-touch-guard.d.ts",
+    "dist/autopilot-zero-touch-guard.js",
+    "dist/autopilot-zero-touch-shapes.d.ts",
+    "dist/autopilot-zero-touch-shapes.js",
+    "dist/autopilot-zero-touch.d.ts",
+    "dist/autopilot-zero-touch.js",
     "dist/autopilot.d.ts",
     "dist/autopilot.js",
     "dist/benchmark.d.ts",
@@ -889,6 +900,8 @@
     "dist/brainstorm-run.js",
     "dist/cache-metrics.d.ts",
     "dist/cache-metrics.js",
+    "dist/check-back.d.ts",
+    "dist/check-back.js",
     "dist/cli.d.ts",
     "dist/cli.js",
     "dist/cli/agent-file-command.d.ts",
@@ -901,14 +914,20 @@
     "dist/cli/args.js",
     "dist/cli/auto-update.d.ts",
     "dist/cli/auto-update.js",
+    "dist/cli/autonomy-command.d.ts",
+    "dist/cli/autonomy-command.js",
     "dist/cli/command-alias-ownership.d.ts",
     "dist/cli/command-alias-ownership.js",
     "dist/cli/command-aliases.d.ts",
     "dist/cli/command-aliases.js",
     "dist/cli/command-plan.d.ts",
     "dist/cli/command-plan.js",
+    "dist/cli/config-command.d.ts",
+    "dist/cli/config-command.js",
     "dist/cli/doctor.d.ts",
     "dist/cli/doctor.js",
+    "dist/cli/evidence-command.d.ts",
+    "dist/cli/evidence-command.js",
     "dist/cli/extensions.d.ts",
     "dist/cli/extensions.js",
     "dist/cli/host-capabilities.d.ts",
@@ -933,6 +952,8 @@
     "dist/cli/install-tui.js",
     "dist/cli/install.d.ts",
     "dist/cli/install.js",
+    "dist/cli/invite-command.d.ts",
+    "dist/cli/invite-command.js",
     "dist/cli/json.d.ts",
     "dist/cli/json.js",
     "dist/cli/jsonc.d.ts",
@@ -963,10 +984,22 @@
     "dist/cli/native-skill-tree.js",
     "dist/cli/native-skills.d.ts",
     "dist/cli/native-skills.js",
+    "dist/cli/native-worker.d.ts",
+    "dist/cli/native-worker.js",
+    "dist/cli/official-build.d.ts",
+    "dist/cli/official-build.js",
+    "dist/cli/path-run.d.ts",
+    "dist/cli/path-run.js",
     "dist/cli/plugin-mutation.d.ts",
     "dist/cli/plugin-mutation.js",
+    "dist/cli/prune-command.d.ts",
+    "dist/cli/prune-command.js",
     "dist/cli/round-ends.d.ts",
     "dist/cli/round-ends.js",
+    "dist/cli/sessions-command.d.ts",
+    "dist/cli/sessions-command.js",
+    "dist/cli/start-work-restore.d.ts",
+    "dist/cli/start-work-restore.js",
     "dist/cli/tui-config.d.ts",
     "dist/cli/tui-config.js",
     "dist/cli/types.d.ts",
@@ -975,8 +1008,12 @@
     "dist/cli/update-check.js",
     "dist/cli/update-notifier.d.ts",
     "dist/cli/update-notifier.js",
+    "dist/cli/update-uninstall.d.ts",
+    "dist/cli/update-uninstall.js",
     "dist/cli/vendor-path-migration.d.ts",
     "dist/cli/vendor-path-migration.js",
+    "dist/cli/workflow-commands.d.ts",
+    "dist/cli/workflow-commands.js",
     "dist/commands.d.ts",
     "dist/commands.js",
     "dist/config-parser.d.ts",
@@ -991,6 +1028,12 @@
     "dist/extensions-notice.js",
     "dist/features.d.ts",
     "dist/features.js",
+    "dist/git-config-code.d.ts",
+    "dist/git-config-code.js",
+    "dist/goal-autoloop-figure.d.ts",
+    "dist/goal-autoloop-figure.js",
+    "dist/goal-autoloop.d.ts",
+    "dist/goal-autoloop.js",
     "dist/goal-guide.d.ts",
     "dist/goal-guide.js",
     "dist/goal-pipeline.d.ts",
@@ -1009,6 +1052,10 @@
     "dist/inert-data.js",
     "dist/interface-handoff.d.ts",
     "dist/interface-handoff.js",
+    "dist/interface-probe-gate.d.ts",
+    "dist/interface-probe-gate.js",
+    "dist/invite.d.ts",
+    "dist/invite.js",
     "dist/knowledge.d.ts",
     "dist/knowledge.js",
     "dist/ledger.d.ts",
@@ -1031,6 +1078,8 @@
     "dist/lit-loop-request.js",
     "dist/lit-mark.d.ts",
     "dist/lit-mark.js",
+    "dist/lit-session.d.ts",
+    "dist/lit-session.js",
     "dist/logger.d.ts",
     "dist/logger.js",
     "dist/loop-goal.d.ts",
@@ -1043,16 +1092,32 @@
     "dist/moved-skills.js",
     "dist/native-goal-ledger.d.ts",
     "dist/native-goal-ledger.js",
+    "dist/output-mark.d.ts",
+    "dist/output-mark.js",
+    "dist/plan-draft-save.d.ts",
+    "dist/plan-draft-save.js",
+    "dist/plan-notice.d.ts",
+    "dist/plan-notice.js",
     "dist/plan-orchestration.d.ts",
     "dist/plan-orchestration.js",
     "dist/plan-scope-roots.d.ts",
     "dist/plan-scope-roots.js",
+    "dist/precompact-note.d.ts",
+    "dist/precompact-note.js",
+    "dist/prune.d.ts",
+    "dist/prune.js",
     "dist/reader-facing-output.d.ts",
     "dist/reader-facing-output.js",
+    "dist/receipt-gate.d.ts",
+    "dist/receipt-gate.js",
     "dist/restart-notice.d.ts",
     "dist/restart-notice.js",
     "dist/round-glyphs.d.ts",
     "dist/round-glyphs.js",
+    "dist/route-ladder.d.ts",
+    "dist/route-ladder.js",
+    "dist/route-why.d.ts",
+    "dist/route-why.js",
     "dist/rules/discovery.d.ts",
     "dist/rules/discovery.js",
     "dist/rules/engine.d.ts",
@@ -1065,6 +1130,8 @@
     "dist/rules/hooks.js",
     "dist/rules/output-style.d.ts",
     "dist/rules/output-style.js",
+    "dist/run-activity.d.ts",
+    "dist/run-activity.js",
     "dist/run-path-guard.d.ts",
     "dist/run-path-guard.js",
     "dist/run-paths.d.ts",
@@ -1077,12 +1144,16 @@
     "dist/secret-shapes.js",
     "dist/server.d.ts",
     "dist/server.js",
+    "dist/session-archive.d.ts",
+    "dist/session-archive.js",
     "dist/session-lineage.d.ts",
     "dist/session-lineage.js",
     "dist/session-liveness.d.ts",
     "dist/session-liveness.js",
     "dist/shown-record.d.ts",
     "dist/shown-record.js",
+    "dist/skill-cores.d.ts",
+    "dist/skill-cores.js",
     "dist/skill-plan-check.d.ts",
     "dist/skill-plan-check.js",
     "dist/skill-plan.d.ts",
@@ -1141,6 +1212,8 @@
     "dist/tui/mission-text.js",
     "dist/tui/mission-threads.d.ts",
     "dist/tui/mission-threads.js",
+    "dist/tui/screen-status.d.ts",
+    "dist/tui/screen-status.js",
     "dist/uiux-visual-catalog.d.ts",
     "dist/uiux-visual-catalog.js",
     "dist/user-facing-markdown.d.ts",
@@ -1244,7 +1317,11 @@
     "qa/harness-speed-contract.mjs",
     "qa/harness-speed-v2-contract.mjs",
     "qa/harness-speed-verdict.mjs",
+    "references/lit-humanizer-rule.md",
+    "references/lit-route.md",
+    "references/reader-contract.md",
     "rules/bundled-rules/lit-humanizer.md",
+    "rules/bundled-rules/windows-git-bash.md",
     "skills/agent-roster/SKILL.md",
     "skills/autoconference/LICENSE",
     "skills/autoconference/PROVENANCE.md",

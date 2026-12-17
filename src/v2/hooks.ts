@@ -62,6 +62,10 @@ export type V2ToolHookOptions = {
   readonly autopilot?: AutopilotRuntime;
   /** A completed `skill` call: its arguments and the text it loaded, for the skill-plan turn-end check. */
   readonly onSkillLoaded?: (sessionID: string, args: unknown, text: string) => void;
+  /** A completed call under its OpenCode 1 name: a note to append to its result (the skill plan's first-write reminder), or undefined. */
+  readonly onFileChange?: (sessionID: string, tool: string, args: unknown) => string | undefined;
+  /** Every completed call with its result metadata (the shell tool carries its exit status there). */
+  readonly onToolResult?: (sessionID: string, tool: string, args: unknown, metadata: unknown, output: string) => void;
 };
 
 export function createV2ToolHooks(options: V2ToolHookOptions) {
@@ -107,8 +111,15 @@ export function createV2ToolHooks(options: V2ToolHookOptions) {
       const content = event.result.content;
       options.onSkillLoaded(event.sessionID, event.input, typeof content === "string" ? content : (content ?? []).map((part) => part.text ?? "").join("\n"));
     }
+    options.onToolResult?.(event.sessionID, v1ToolName(event.tool), v1Args(event.input).args, event.result.metadata, contentText(event.result.content) ?? "");
+    // The call already ran; the note only rides on its result, after every other hook.
+    const note = options.onFileChange?.(event.sessionID, v1ToolName(event.tool), v1Args(event.input).args);
     const text = contentText(event.result.content);
-    if (text === undefined) return;
+    if (text === undefined) {
+      const parts = Array.isArray(event.result.content) ? event.result.content : [];
+      if (note !== undefined) event.result = { ...event.result, content: [...parts, { type: "text", text: note }] };
+      return;
+    }
     const output = { title: "", output: text, metadata: { ...(event.result.metadata ?? {}) } };
     try {
       await after(
@@ -116,9 +127,10 @@ export function createV2ToolHooks(options: V2ToolHookOptions) {
         output as Parameters<typeof after>[1]
       );
     } catch { // no-excuse-ok: catch -- OpenCode 2 treats a throw after a tool ran as a crash; the result stays as it was.
+      if (note !== undefined) event.result = { ...event.result, content: `${text}\n\n${note}` };
       return;
     }
-    event.result = { ...event.result, content: output.output, metadata: output.metadata };
+    event.result = { ...event.result, content: note === undefined ? output.output : `${output.output}\n\n${note}`, metadata: output.metadata };
   }
 
   return { executeBefore, executeAfter };

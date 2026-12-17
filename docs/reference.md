@@ -104,7 +104,7 @@ Optional permission and model choices are explicit:
 npm exec --package @litfamily/litopencode@latest -- litopencode install --permission-prompt
 npm exec --package @litfamily/litopencode@latest -- litopencode install --permission-mode balanced
 npm exec --package @litfamily/litopencode@latest -- litopencode install --yolo
-npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model gpt-6.2-astra --effort xhigh
+npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model gpt-6.3-astra --effort xhigh
 npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model gpt-5.6-luna --effort max
 npm exec --package @litfamily/litopencode@latest -- litopencode install --provider xai --model grok-4.6 --effort xhigh
 npm exec --package @litfamily/litopencode@latest -- litopencode install --model-prompt
@@ -113,14 +113,14 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install --model-
 The interactive picker (`--model-prompt`, or a fresh TTY install) asks for a provider
 (the OpenAI GPT-6 family or the previous GPT-5.6 generation, or xAI Grok), a LEAD model for the
 planning/review categories, and a HELPER model for the execution/research categories; the helper
-may use a different provider. New installs default to GPT-6.2 Astra/xhigh (`gpt-6.2-astra`) for lead, planning, and
+may use a different provider. New installs default to GPT-6.3 Astra/xhigh (`gpt-6.3-astra`, 1.05M context, 128K output) for lead, planning, and
 review roles; GPT-6.2 Sol/xhigh (`gpt-6.2-sol`) is the coding-lead alternative, and GPT-6 Luna/max is the helper
-default for execution, research, and ordinary workers (there is no GPT-6.2 Luna). `gpt-6-astra`, `gpt-6.1-sol` and
-`gpt-6-sol` stay selectable as the previous generation, so existing configs that name them keep working and are never
+default for execution, research, and ordinary workers (there is no newer Luna). `gpt-6.2-astra`, `gpt-6-astra`, `gpt-6.1-sol` and
+`gpt-6-sol` stay selectable as earlier generations, so existing configs that name them keep working and are never
 rewritten; none of the GPT-6 ids has a `-fast` alias.
 Each model offers exactly the reasoning efforts OpenCode lists for it (the model's `variants` in
-`opencode models openai --verbose`, checked on OpenCode 1.18.35 and, for the GPT-6.2 rows, 1.19.5).
-GPT-6.2 Astra, GPT-6.2 Sol, GPT-6 Astra and GPT-6.1 Sol accept `low`, `medium`, `high`, `xhigh`, and `max`. GPT-6 Luna, GPT-6 Sol, and the GPT-5.6 rows accept `none`,
+`opencode models openai --verbose`, checked on OpenCode 1.18.35 and, for the GPT-6.2 rows, 1.19.5; GPT-6.3 Astra takes OpenAI's published list).
+GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, GPT-6 Astra and GPT-6.1 Sol accept `low`, `medium`, `high`, `xhigh`, and `max`. GPT-6 Luna, GPT-6 Sol, and the GPT-5.6 rows accept `none`,
 `low`, `medium`, `high`, `xhigh`, and `max`. No model accepts `ultra`; a saved `ultra` route runs as `max`,
 doctor lists it under `retiredEfforts`, and the next install rewrites it to `max` after a backup. After each model the picker
 asks for that role's effort, lists every effort the model accepts, marks the recommended one, and
@@ -130,7 +130,7 @@ has no retirement metadata for them.
 xAI rows are the reasoning-capable Grok models from the host catalog, `grok-4.6` first.
 `--subagent-model <provider/id>` and `--subagent-effort <e>` set the helper route from flags.
 Legacy OpenAI `<id>-fast` aliases remain accepted and policy-checked as their base ids;
-`gpt-6.2-astra-fast` and `gpt-6-astra-fast` are not invented or accepted. Choosing Grok
+`gpt-6.3-astra-fast`, `gpt-6.2-astra-fast` and `gpt-6-astra-fast` are not invented or accepted. Choosing Grok
 without an xAI credential prints a warning naming `XAI_API_KEY` and still writes the route.
 An ordinary install or update preserves any already configured model. `--no-model-prompt` and
 `--yes` also preserve existing routes; the explicit `--model-prompt` option rewrites managed keys
@@ -182,8 +182,8 @@ nothing else. An install with no person at the terminal prints one line that poi
 same line. An install for OpenCode 1 on the default root stops before it writes anything when there is no `opencode` command.
 
 The OpenCode config hook routes the lead categories and `lit-loop` to
-`openai/gpt-6.2-astra` with native `reasoningEffort` (fresh/reset default `xhigh`); a saved
-`openai/gpt-6-astra` route gets the same native `reasoningEffort`.
+`openai/gpt-6.3-astra` with native `reasoningEffort` (fresh/reset default `xhigh`); a saved
+`openai/gpt-6.2-astra` or `openai/gpt-6-astra` route gets the same native `reasoningEffort`.
 Execution and research helpers use the fresh default `openai/gpt-6-luna`/`max`.
 The hook registers only missing native Astra and Sol model metadata
 (`reasoning`, no `temperature`, and tool calls); existing provider/model fields and host
@@ -232,7 +232,7 @@ for an approved plan; `/review-work` checks the `DoneClaim` through a five-lane 
 | `/lit` | Start the normal `lit-loop` workflow. |
 | `/litwork` | Enter the bounded work loop. |
 | `/lit-plan` | Create a read-only implementation plan. |
-| `/start-work` | Execute an approved plan through `lit-implement`. |
+| `/start-work` | Execute an approved plan through `lit-implement`. A run you start yourself asks nothing: it saves a restore point and refuses only a short list (see [Start-work autopilot](#start-work-autopilot)). |
 | `/review-work` | Plan review after `lit-plan` or work review after `lit-loop` or `/start-work`, picked from what exists; `/review-work plan` or `/review-work work` forces one. |
 | `/review-plan` | Read-only plan review by name, the same as `/review-work plan`, `lit review plan` or `review-plan <path>`. It also audits who runs each row (the Orchestration section) and returns `PASS`, `ITERATE` or `NEEDS-CONTEXT`. |
 | `/litgoal` | Set and keep the finish line: one goal with checkable criteria on durable state. `lit-loop` and `/start-work` run toward it. |
@@ -240,7 +240,7 @@ for an approved plan; `/review-work` checks the `DoneClaim` through a five-lane 
 | `/ultra-brainstorm` | Brainstorm at a scale one context cannot hold. It asks once how many cheap idea lanes to launch (100, 300 or a number), with a cost line, then fans them out through OpenCode's `task` tool to `lit-ideator` (helper route, lowest effort, no tools, at most five ideas each), folds them with one reducer per 30 lanes and scores the clusters with one judge. Notes go to `.litopencode/brainstorm/<slug>/`. Without the `task` tool it says BLOCKED. It never builds. Chat: `ultra-brainstorm …`, `lit ultra-brainstorm …`. |
 | `/lit-team` | Run a small team from this session. Type `lit team <goal>`; the session splits the goal and picks how the members run: task-tool subagents for two to six separate slices, batches of task calls for many similar items, git worktrees when slices edit the same files, herdr panes only when `HERDR_ENV=1` and `herdr` is on PATH. It writes one TASK/DELIVERABLE/SCOPE/VERIFY brief per member with its own scratch folder under `.litopencode/team/<slug>/`, checks for stalled members, merges, re-runs every check on the merged tree and answers with one report. No member commits or pushes. A bundled `team.mjs` keeps the packet. |
 | `/lit-hijack` | Port the mechanism in someone else's published work into your own skill or system: capture with provenance, licence gate, gap, source-free spec, separate build, parity proof and report. A bundled `hijack.mjs` decides when each phase is done. Chat: `lit hijack`, `lit hijacking`, `lit 하이재킹`, `lit 하이잭`. |
-| `/lit-adhd`, `/lit-rewind` | Pick up where you left off. By default a six-line verdict card: what changed since your last look, the one thing to do now with a short fingerprint, the exact text to type, why and what it costs to skip it, at most two more waiting items (a push or release only ever as a question), and which sessions were read. A fixed rule table picks the action, and only commits, finished runs and fully ticked plans count as done. When the records behind the last action move, the card says it is withdrawn. `lit adhd detail` shows the KPI board with the per-session cards, and `lit adhd recap [session]` shows each session's recap; that view replaced lit-recap. Korean by default, `--en` for English. A bundled `rewind.mjs` and `verdict.mjs` collect it. Chat: `lit adhd`, `lit rewind`; then `go` follows the armed step for 30 minutes. `lit approve` and `lit deny` settle a run's parked steps and are optional; `lit cancel` (or `lit 취소`) ends the run from any window. |
+| `/lit-adhd`, `/lit-rewind` | Pick up where you left off. By default a six-line verdict card: what changed since your last look, the one thing to do now with a short fingerprint, the exact text to type, why and what it costs to skip it, at most two more waiting items (a push or release only ever as a question), and which sessions were read. A fixed rule table picks the action, and only commits, finished runs and fully ticked plans count as done. When the records behind the last action move, the card says it is withdrawn. `lit adhd detail` shows the KPI board with the per-session cards, and `lit adhd recap [session]` shows each session's recap; that view replaced lit-recap. Korean by default, `--en` for English. A bundled `rewind.mjs` and `verdict.mjs` collect it. Chat: `lit adhd`, `lit rewind`; then `go` follows the armed step for 2 hours. `lit approve` and `lit deny` settle a run's parked steps and are optional; `lit cancel` (or `lit 취소`) ends the run from any window. |
 | `/lit-model` | Choose the lead (planning, review) and helper (execution, research) models. With no words it lists, by number, the OpenAI and xAI menu rows and every other model `opencode models` reports, plus the providers declared in the global `opencode.json` (OpenCode 1 `provider`, OpenCode 2 `providers`). `/lit-model <number or provider/model>` sets both roles, `/lit-model lead …` or `/lit-model helper …` one. It calls the `lit-model` tool, which saves only models on that list into the four categories of `litopencode.json` (other keys untouched, atomic write), so every new session starts with the pick after OpenCode restarts. A model id with its own slash is stored qualified (`openrouter/anthropic/…`). A model `opencode.json` sets for a LitOpenCode agent still wins for that agent, and the reply says so. Anything not listed goes through `install --model provider/model`. |
 | `/litresearch` or `/lit-research` | Run evidence-backed research with a sequential fallback. |
 | `/lit-handoff` | Create a resumable handoff; exact bare `handoff` also routes here. |
@@ -274,6 +274,32 @@ record resumes it and never writes a new plan; a bare `lit` with no task and not
 work on. A compaction, a new session or a restart of OpenCode forgets the active discipline, so the next `lit`
 is full again. `lit-loop`, `lit-plan` and `lit-humanizer` point to their installed skill instead of pasting it.
 
+### Skill cores and the helper ladder
+
+On a typed `lit` work prompt, `src/skill-plan.ts` writes the skill plan block: each planned skill is required and either loaded with OpenCode's skill tool when its part starts or skipped on one `Skills: <id> skip: <reason>` line, and a skill that has a core (`src/skill-cores.ts`: debugging, refactor, review-work, litresearch, structural-search, lit-humanizer, lit-crucible) carries its few decisive steps inside the block, so the model needs no tool round trip. The model writes `Skills: <id> use` before the first file change, and `src/skill-plan-check.ts` asks for that line once at turn end. `lit +viz +ui <task>` names the plan outright.
+
+`src/route-ladder.ts` adds one `Route:` line to the work routes of a typed `lit` prompt only: a plain prompt, the planning-only `lit-plan` agent and every non-work route get none, and a question about the code gets `single`. The rung comes from the prompt's words: `explore` for a read across the repository (one explore subagent), `parallel` for separate units (one general subagent per unit through the `task` tool on OpenCode 1 and `subagent` on OpenCode 2, each writer in a git worktree the main session creates), `fan-out` for many similar items (one question to you first, no subagent before yes), `review` for a risky change (one fresh-context reviewer with a limit of about five minutes), and `single` for everything else. Typing `lit` is the user's request for the routing, subagents included. A subagent cannot start further subagents (`src/tool-guards.ts`). `litopencode why "<prompt>"` prints route, rule, runner-up and plan without writing state.
+
+### Command line
+
+| Command | What it does |
+| --- | --- |
+| `litopencode config [<key> <value>] [--root <dir>]` | Lists every setting with its choices, or stores one in `litopencode.json`. A mistyped key or value exits 64 and writes nothing. The guide lists each key. |
+| `litopencode autonomy [zero-touch\|ask] [--dry-run] [--root <dir>]` | Shows or stores the start-work run kind. `--dry-run` writes nothing. |
+| `litopencode start-work restore <work-id> [--exact] [--root <dir>]` | Puts a no-question run's files back. Exit 1 for an unknown id, 2 for a usage error. |
+| `litopencode why "<prompt>"` | Route, rule, runner-up and skill plan of a prompt. An empty prompt exits 2. |
+| `litopencode evidence [--project <dir>]` | The goal's criteria, helper lanes and gates; writes nothing. |
+| `litopencode prune [--json] [--root <dir>]` | A read-only report on the always-loaded memory and rule files; changes no file. |
+| `litopencode sessions [--project <dir>] [--json]` | The live sessions of a project, newest first, with run ownership and active goal. |
+| `litopencode invite [@<github-id>] [--json]` | Records your inviter in `~/.litopencode/invite.json` on this machine, with no network, and enables the club look. |
+| `litopencode workflow-check [--json]`, `workflow-stage <family> <stage> ...` | Gate readiness (outcomes go to `.litopencode/gates.json`) and the stage the status card shows (`.litopencode/workflow-stack/<session>.json`). An unknown family exits 2 and lists the valid ones. |
+| `litopencode update [--dry-run] [--no-auto-update]`, `uninstall [--dry-run]` | Update from npm with a backup and rollback; remove LitOpenCode's entries and restore your files. A `--dry-run=<value>` other than `true`, `1` or `yes` exits 64 before anything runs. |
+| `litopencode path`, `litopencode run [--dry-run] -- <args>` | Print the installed plugin folder (exit 1 with the install line when not installed); start OpenCode after the install check. |
+| `litopencode extensions prune-versions [--yes] [--dry-run]` | Lists old cached extension versions and deletes them only with `--yes`. |
+| `litopencode unknown add\|resolve\|list`, `record-evidence --inputs`, `native-worker --condition "<line>"` | The litgoal register of open questions, evidence bound to file hashes, and a separate worker session that is only printed unless `--execute` is given. |
+
+Whole-prompt words, typed as the entire message: `lit approve`, `lit approve x`, `lit deny`, `lit clear`, `lit skip-row [N]`, `lit pause`, `lit resume`, `lit cancel`, `lit check-back`, `lit lane-finalize <lane>`, `lit evidence`, `lit prune`, `lit invite @<id>` and the Korean forms of the first few. `lit workflow` and `lit ultracode` propose lit-team's split and start nothing before your yes.
+
 ### Durable loop state
 
 LitOpenCode owns durable goal state under `.litopencode/litgoal/lit-loop/`. The append-only
@@ -291,14 +317,20 @@ litopencode complete-goals
 surface for approved execution. Resume requires the trusted user route and matching work,
 session, revision, and a grant equal to one parked step; copied or quoted text is inert.
 
-A step outside the run's grants does not stop the run. It is parked (up to 16, a repeat counts as a
+In the asking run (`autonomy` set to `ask`, or no restore point), a step outside the run's grants does not stop the run. It is parked (up to 16, a repeat counts as a
 hit on the same entry), the run keeps working on the tasks its grants cover, and a run with nothing
 else left ends its turn with one line naming the parked steps. The user may type `lit approve` to
 grant every parked step at once (64 grants in all at most; any rest stays parked) or `lit deny` to
 refuse them for the rest of the run. Both are optional, and the run keeps going after either; `complete`
 waits until the queue is empty. Typing `lit cancel` (or `lit 취소`) as the whole message ends the run
-from any window of the project, including a nested launch folder or a linked worktree of the checkout
-that holds the run; the session that owned the run is told on its next message. An older run record
+from any window of the project, including a nested launch folder, a nested checkout or a linked worktree
+of the checkout that holds the run; it empties the run's inbox, closes the goal LitOpenCode armed for it,
+and says in one line what it closed or where it looked. The session that owned the run is told on its
+next message. A lock left by a holder that died is taken over after a second, so a cancel does not
+answer "busy" for one. The autopilot inbox lists parked commands newest first and an answer runs them
+in the order they were parked; it runs nothing when a step was parked after the list was shown, and
+drops (and names) a step whose named file changed since it parked. A bare `go` answers the session's
+plan approval question as `yes` does; a `go` with nothing waiting names the plan to type. An older run record
 that was paused on one boundary opens as an active run with that step parked.
 
 While a run is live, direct reads and writes of secret files (`.env` files, SSH and other private
@@ -313,7 +345,7 @@ otherwise restricted. When the host itself asks before a read outside the projec
 OpenCode's own; in `safe` mode reads of its skill folders may still show it.
 
 When `/start-work save-plan <JSON>` saves an approved plan, the saved-plan notice arms a one-word start:
-typing `go` in that same session within 30 minutes starts the typed start-work run on that plan. A `go`
+typing `go` in that same session within 2 hours starts the typed start-work run on that plan. A `go`
 from another session, or later, is an ordinary word. A plan whose checklist names an absolute path
 outside the project must carry a `Scope roots: <folder> (<actions>)` line (actions from `read`, `write`,
 `execute`); save-plan refuses an uncovered outside folder and replies with the exact line to add, or
@@ -591,7 +623,7 @@ settings but does not send them yet.
   names. OpenCode 2 gives plugins one usage source, `client.usage.limits()`: the OpenCode Go allowance of the
   Console workspace the location is signed in to (a rolling five-hour window, a weekly one and a monthly
   one). For a session whose latest answer came from the `opencode-go` provider the card's bottom border shows
-  `5h 42% · 1w 18%` after the context figure (the monthly window only from 90%, and a window the host reports
+  `◑ 5h 42% · ◔ 1w 18%` after the context figure, each window led by a quarter ring of its share used (the monthly window only from 90%, and a window the host reports
   as refusing requests reads `limited`). It asks at most once a minute. For any other provider, a signed-out
   host (the reply is `null`) or an error, nothing is drawn; OpenCode 2 exposes no provider rate-limit headers or
   events to a plugin, so there is no 5-hour or weekly figure for the Anthropic or OpenAI plans.
@@ -722,7 +754,7 @@ What it draws:
     place, three rows tall in a window of 24 rows or more, and shorter only where words need its rows; it is absent
     behind a long last row and during the completion moment. The
     border runs from pink through violet to the accent with sunset light on the rule under the sun, the LIT pill
-    from orange to pink and the running stage from violet to the accent; a warning, a finished goal, the amber
+    on the Tokyo Night stops, breathing lighter, and the running stage from violet to the accent; a warning, a finished goal, the amber
     look, the review lanes and the rewind look keep their own border. The sea moves six times a second while the
     session's turn runs and the glow of the sun, the stars and the rule three times, in blocks of four cells, so few
     cells change. With no turn running, the amber and rewind looks move it four times a second. It runs on the band's one timer, which
@@ -805,10 +837,12 @@ slide-in, and while a tool runs its elapsed time ticks once a second; a session 
 for either. While a lit session is open the panel re-reads the goal ledger, the bounded work
 record and the research folder every two seconds; an idle session does not.
 
-The LIT parts wear the LIT colours in every theme: the `🔥 LIT` pill runs from pink (`#ff2d95`) to
-flame (`#ff6337`), the stage ramp runs flame, pink, then the LIT accent (`#5fd7ff`), the running stage
+The LIT parts wear the LIT colours in every theme: the `🔥 LIT` pill runs the Tokyo Night stops `#7dcfff`,
+`#7aa2f7`, `#bb9af7`, `#f7768e`, and each letter takes its own cell's hue, deepened until it reads at 4.5:1 or
+better. On the prompt row it also carries `v<version>` once the host has loaded one; the cards show no version.
+The stage ramp runs flame, pink, then the LIT accent (`#5fd7ff`), the running stage
 and the current skill chips are accent pills, the bar runs flame to accent, and the state colours are
-LIT amber (`#ffaf3c`), green (`#6bdb8f`) and red (`#ff5f5f`). Pills always use dark ink (`#0b0f14`). Text, muted
+LIT amber (`#ffaf3c`), green (`#6bdb8f`) and red (`#ff5f5f`). The other pills use dark ink (`#0b0f14`). Text, muted
 text, the panel and element fills, the borders and transparent surfaces still come from the active
 OpenCode theme. On a light theme the pill fills stay bright, and the LIT colours drawn as text
 deepen within the same hue (flame `#e2521f`, pink `#d81b78`, accent `#0a87b8`, green `#1f9d55`, amber
@@ -848,7 +882,7 @@ Automatic handoff is ON by default at 70% of the context window. `"autoHandoff":
 
 ### How one cycle runs
 
-1. Each completed assistant message in a root session carries token counts. The plugin adds input, output, cache read and cache write (or uses the host's total when it is present) and compares the sum with the model's context window from `config.providers`. A compaction summary, a failed call, and a message from a child session are ignored.
+1. Each completed assistant message in a root session carries token counts. The plugin adds input, output, reasoning, cache read and cache write (or uses the host's total when it is present) and compares the sum with the model's context window from `config.providers`. A compaction summary, a failed call, and a message from a child session are ignored.
 2. When the sum reaches the user's percent, the plugin waits for the turn to end. It never sends anything during a turn or a tool call.
 3. At the idle event it sends one `promptAsync` request to the same agent and model. The request text asks for a handoff and names a marker line, `Auto-handoff marker: <session id> <ISO time>`. The complete lit-handoff contract travels in the request's system field, so the visible message stays short.
 4. The model writes the handoff at the destination the lit-handoff contract resolves: root `HANDOFF.md` when it exists, otherwise `.handoff/HANDOFF.md` in a git project. It puts the marker line directly under the title.
@@ -856,6 +890,8 @@ Automatic handoff is ON by default at 70% of the context window. `"autoHandoff":
 6. The plugin then calls `session.summarize` with the model of the last assistant message, in the background, and shows "Handoff saved. Compacting the conversation now." If that call fails it shows "Handoff saved. Run /compact now." once.
 7. After `session.compacted` (from the plugin, from the user's own `/compact`, or from OpenCode's automatic compaction), the next system prompt carries `<auto-handoff-digest>`: a pointer to the file plus the first 6144 bytes, framed as data. It is added once. A missing, stale or foreign handoff adds nothing.
 8. Usage must fall below the percent before the session can fire again, so a crossing produces one request, and a compaction that happens before the request cancels a pending crossing.
+9. When the session's own start-work run is active (not paused with `lit pause`), or it has an armed goal, the request says so: write the handoff, reply with its path and end the turn, because the plugin compacts and then continues the work. After the first compaction that follows the crossing (the plugin's own, or the user's `/compact` after a refused one), the plugin sends exactly one `promptAsync` (OpenCode 2: `session.prompt`): `Automatic handoff: the conversation was compacted. Read <path> and continue the current row of the start-work run.` (for a loop goal: `the current step of the session's goal`). It shows "Compacted. Continuing the start-work run from <path>." With no run or goal active, or without a handoff carrying the marker, it sends nothing; the second case shows a toast instead.
+10. From the request until the resume turn has started, the turn ends belong to the handoff: the start-work driver and the skill-plan reminder send nothing of their own, so no continuation is queued on top of the handoff turn or the compaction. Only this session's own busy turn delays compaction; a start-work run by itself never does. If the session is still busy after the handoff reply, the plugin says once: "Handoff saved. Compaction waits until the current turn of this session ends; /compact works by hand." If `summarize` fails during a run, the one reminder reads "Handoff saved, but OpenCode did not start the compaction. Run /compact now; the run continues by itself after it."
 
 OpenCode queues a `summarize` call made while a session is busy and answers it only after the running turn ends (checked on OpenCode 1.18.33: a call made during a six-second turn returned after six and a half seconds and compacted afterwards). The plugin therefore calls it only at idle.
 
@@ -863,7 +899,7 @@ OpenCode queues a `summarize` call made while a session is busy and answers it o
 
 | Where | What | Notes |
 | --- | --- | --- |
-| Chat `lit-handoff auto on <percent>`, `lit-handoff auto off`, `lit-handoff auto status` | Saved setting | The whole message must be that one line. `/lit-handoff auto ...` does the same. `on` without a number reuses the last percent and asks for one when none exists |
+| Chat `lit-handoff auto on <percent>`, `lit-handoff auto off`, `lit-handoff auto status` | Saved setting | The whole message must be that one line. `/lit-handoff auto ...` does the same. `on` without a number reuses the last percent and asks for one when none exists. `on <percent>` saves the handoff and reminds you to run `/compact`; `on <percent> compact` also compacts (the default, the config file and the environment compact) |
 | `.litopencode/auto-handoff.json` | `{"enabled": true, "percent": 70}` | Written by the route above, read on every use |
 | `autoHandoff` in `litopencode.json` or `.litopencode/config.json` | `{"enabled": true, "percent": 70}` | `{"enabled": false}` is the off switch. Unknown keys and wrong types are rejected when the config loads. The block earlier installs wrote, `{"enabled": false, "percent": null}`, records no choice and leaves the default in place |
 | `LITOPENCODE_AUTO_HANDOFF`, `LITOPENCODE_AUTO_HANDOFF_PERCENT` | `1` or `0`, and a whole number from 1 to 99 | Highest priority |
@@ -872,7 +908,7 @@ The order is environment, then saved setting, then config file, then the default
 
 ### Doctor
 
-`litopencode doctor` adds an `autoHandoff` block, read from the same project the plugin uses (the git root above the working directory, or the directory itself): the effective switch and percent, where each came from, the project, the state file path, the two variable names, the host compaction point, and `warnings`. The host point is known for the window LitOpenCode installs (372,000 tokens with compaction at 334,800, which is 90%). A percent at or above it produces a warning, because OpenCode would compact first. For other models the host decides the window and the reserve, so doctor reports no number.
+`litopencode doctor` adds an `autoHandoff` block, read from the same project the plugin uses (the git root above the working directory, or the directory itself): the effective switch and percent, where each came from, the project, the state file path, the two variable names, the host compaction point, `resume` (what follows the compaction), `hostSupport` (whether the host lets the plugin compact on request and submit a prompt, and through which calls: both are true on OpenCode 1 and OpenCode 2), and `warnings`. The host point is known for the window LitOpenCode installs (372,000 tokens with compaction at 334,800, which is 90%). A percent at or above it produces a warning, because OpenCode would compact first. For other models the host decides the window and the reserve, so doctor reports no number.
 
 ### What is written
 
@@ -892,7 +928,17 @@ Code: `src/autopilot.ts` (driver and answers), `src/autopilot-shell.ts` (shell g
 | Park ping | `client.tui.showToast` | notice in `.litopencode/notices.jsonl`, shown by the TUI plugin |
 | Answer words | `chat.message`, from a non-synthetic part of a root session | session `prompt` hook of a root session |
 
+Setting: `autonomy` in `litopencode.json`, `zero-touch` or `ask`, shown and set by `litopencode autonomy [zero-touch|ask] [--dry-run] [--root <dir>]`; with nothing stored a typed start-work is zero-touch and an agent-started run asks. Credential and environment printing (`gh auth token`, `git credential fill`, `git var -l`, `printenv`, a bare `env`) is refused in both modes and never parked.
+
+Zero-touch run (`src/autopilot-zero-touch.ts`, `src/autopilot-zero-touch-guard.ts`, `src/autopilot-snapshot.ts`). A typed start-work run takes a snapshot first: the project's files go to the bare git store `.litopencode/snapshots.git` as the commit `refs/runs/<work-id>`, through a private index, so the project's own git is never touched. `add -A --force` takes ignored files too (plans, handoffs, evidence). Left out are `.git`, the state folder, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` and any file over 5 MB; a folder holding its own `.git` is recorded as a link. A project over 500 MB or 50,000 files, a missing git or a snapshot over 20 seconds gives no snapshot, and the run is then an asking run whose first reply says why in one line. The five newest run refs are kept. With a snapshot the run is zero-touch, and the guard refuses only four classes: (a) a forbidden action (push, publish, tag, version bump, reset, clean, config, a commit outside the run charter, `gh release create`, `defaults write`), a git command that destroys history, or a program or verb built from shell expansion; (b) a secret or settings file; (c) a write, move or delete inside `.git`, the state folder, or outside the project, the run's grants, the system temp folder and the host's session folders; (d) a download piped into a shell, or `sudo`. A refusal is never parked. It is kept in the run's state (up to 64 steps), the model is told the step did not run and to go on, and the end report lists it. The end report (`endReport`) says how many rows are done, which are blocked or not done, a Done-when check that did not pass, the refused steps and the restore line, and asks nothing. A state file written by an older version carries no kind and is an asking run.
+
+Restore: `litopencode start-work restore <work-id> [--exact] [--root <dir>]` (`src/cli/start-work-restore.ts`) writes every saved file back and leaves files made since in place; `--exact` also removes the files the snapshot did not hold, outside the snapshot's own exclusions. It prints how many files it restored and removed, exits 1 with `no snapshot for <id>; the last 5 runs are kept` for an unknown id (`no snapshot store` where no run saved one) and 2 for a usage error.
+
 Limits: 32 tier-B and 16 tier-X parked steps, 16 path boundaries, 8 steps per inbox, 2 nudges per plan state, Done-when check 90 s (`checkTimeoutMs` may only shorten it), replay 100 s per answer (`replayBudgetMs` may only shorten it), the replay's process group is killed at the budget. A step the guard cannot follow is held and never replayed; at replay the folder and the protected and tier checks run again. A progress fence that already continued the turn makes the driver stay silent for that turn.
+
+Other sessions: while the owner session was active in the last 2 hours, another session may read but its file writes, helper lanes and changing shell steps are refused with the owner's last activity; after 2 idle hours typing start-work there ends the old run and takes the work over. A lane whose task never returned holds the run open; after 30 minutes the turn-end line names `lit lane-finalize <lane>`, which only the owner session can type. `lit check-back` is a report-only turn from saved state (no timer: OpenCode gives a plugin no scheduler); until the next typed prompt, writes, lanes and changing shell steps are refused. `litopencode why "<prompt>"` prints the route, rule, runner-up and skill plan without writing state.
+
+Turn-end checks: `litopencode config` lists and sets `receiptGate` (off, shadow by default, enforce) and `verifyNudge` (on, off by default). After a code edit in a lit session with no passing run of the project's check since, shadow shows one warning and enforce continues the turn at most twice per prompt, then stops with a reason; verifyNudge asks once per edit in any session. A lit turn (not a start-work run) that edits an HTML, CSS, JSX, TSX, Vue, Svelte or Astro file is continued until a browser probe ran cleanly or the reply has an `Interface limitation: <why>` line, at most twice. An edit that adds whole-line comments carries those lines and a pointer to comment-checker. A finished lit-plan reply with task rows is saved as a draft under `.litopencode/plans/drafts/`; the first turn of a session that runs no plan names the newest saved plan. `lit workflow` and `lit ultracode` propose lit-team's subagent split and start nothing before a yes. On Windows a bundled rule explains Git Bash paths.
 
 Gaps, written down rather than faked:
 
@@ -900,10 +946,10 @@ Gaps, written down rather than faked:
 - Known gap (not built): after a plan state has had its two nudges and its inbox, a new prompt with no row change does not re-arm the driver; a row change does.
 - Trust boundary: anything that can type into your own prompt counts as you, the same as the host's own permission prompts.
 - Accepted risk: `gh` reads run for any guarded session, with no read grant. Four fixed shapes pass: `gh api repos/<owner>/<repo>/...` as a plain GET (its only flag is a `--jq` filter that leaves the environment alone), `gh pr list`, `gh pr view` and `gh run view`, each with its own short list of flags. A host, method, field or header flag parks the call, and so does every other `gh` form. A passing read can show any repository the signed-in token can see, and a run's reply may quote it.
-- What runs without parking: readers in their read-only forms (`sed` with p/d/q/s scripts only; never `awk`, `sort -o`, a second `uniq` operand, `find -fprint*`/`-exec`/`-delete`, `rg --pre`/`--hostname-bin`, `jq` reading `env`, `$ENV` or `input_filename`, `git branch -D` and the like; pagers such as `less` and `more` always park), the plan's Done-when check, the repo's own `npm test` and `npm run test|check|lint|build|typecheck` from a folder with its `package.json`, `node --test` and `node <script>` on project files. Any other verb parks as X. Links are followed hop by hop to their end; a loop or an end inside a protected folder is refused.
+- What runs without parking: readers in their read-only forms (`sed` with p/d/q/s scripts only; never `awk`, `sort -o`, a second `uniq` operand, `find -fprint*`/`-exec`/`-delete`, `rg --pre`/`--hostname-bin`, `jq` reading `env`, `$ENV` or `input_filename`, `git branch -D` and the like; pagers such as `less` and `more` always park), the plan's Done-when check, the repo's own `npm test` and `npm run test|check|lint|build|typecheck` from a folder with its `package.json`, `node --test` and `node <script>` on project files. A line the word parser holds or parks is read once more by what it does: unquoted globs are expanded (each match faces the protected check, so `cat */.e*` reaching a `.env` is refused), a flat `for NAME in …; do …; done` is unrolled with `$NAME` bound, readers may be joined by `;`, `||` and `|`, and `date`, `docker ps|images|version|info|stats`, `docker system df`, `test`/`[` and `node --check <file>` count as reads; the line runs when every command only reads. `cd`, `&`, `$(…)`, `${…}`, backticks, `~`, nested loops, unbound variables and a glob with no match keep the word parser's verdict. Local steps run unasked and are recorded as `autopilot.ran_unasked` events in `autopilot.json`: `touch`, `mkdir -p`, `cp`/`mv` whose every target is a new path inside the project under a write grant, `git mv <source> <new path>`, and `git switch -c <name>`, `git switch <name>`, `git checkout -b <name>` in a repository inside the project (or the chartered one). A charter commit may follow a `cd` into the chartered repository. Any other verb parks as X. Host scratch and tool-output folders are this session's own folders (`ownFolders`), which already read without parking. Links are followed hop by hop to their end; a loop or an end inside a protected folder is refused.
 - Runner residual: a project script run that way does whatever its author wrote, a push included; the guard cannot see inside it. The inbox shows a digest of the list it draws, recorded at draw time in `autopilot.json.digest`, which the shell and file tools may not write, and `lit approve` refuses a list that no longer matches. BLOCKED: OpenCode offers a plugin no folder that a project script the model runs cannot also write, so that digest stops edits made through the tools, not a planned script.
 - `sort` reads only with its ordering flags (`-n -r -u -f -b -k -t` and their long names); any other flag or a prefix of `--output`/`--compress-program` parks. The protected check follows each `cd`, so `cd ~/.config && cat gh/hosts.yml` is refused like the full path. Any write inside the git folder (a worktree's gitdir and common dir included) is refused; reads of it still run. A recursive read of a folder that holds a host home's secrets (`grep -r x ~`) is refused.
-- A removal target or the source of a move is checked as a holder of the run's state or `.git`; a destination folder is checked as dest/basename(source), so `cp ../x .` and `mv a .` pass while `rm -rf .` and `mv .git x` are refused. `git clean` is checked on its pathspecs (or the folder it cleans), `git stash -u|-a` (and long-option prefixes such as `--incl` or `--al`) is refused, and `find <root> … -delete` from a folder that holds the state stays refused. `jq -L`/`--library-path` is refused outright, which leaves `lit approve x` nothing to replay, and `import`/`include` filters park as X. The recursive check is made per command in a chain (`grep -r x src && ls ~` checks `ls ~` as a plain read), and `-a` counts as recursive only for `cp`. A glob operand is expanded for the protected check, so `cat .env*` is refused; a glob that matches nothing or uses `[[:` is held.
+- A removal target or the source of a move is checked as a holder of the run's state or `.git`; a destination folder is checked as dest/basename(source), so `cp ../x .` and `mv a .` pass while `rm -rf .` and `mv .git x` are refused. `git clean` is checked on its pathspecs (or the folder it cleans), `git stash -u|-a` (and long-option prefixes such as `--incl` or `--al`) is refused, and `find <root> … -delete` from a folder that holds the state stays refused. `jq -L`/`--library-path` is refused outright, which leaves `lit approve x` nothing to replay, and `import`/`include` filters park as X. The recursive check is made per command in a chain (`grep -r x src && ls ~` checks `ls ~` as a plain read), and `-a` counts as recursive only for `cp`. A glob operand is expanded for the protected check, so `cat .env*` is refused; a glob that matches nothing or uses `[[:` is held. A glob in a folder part is expanded by the second reading, so `cat */.e*` is refused too.
 - A run file that cannot be read makes every guarded call refuse; typed `lit cancel` then moves it aside (`work-schema-3.json.unreadable-<time>`) and the run is over.
 - The guard fails closed. While a run is live, a run file that cannot be read, a state write that fails or a lane whose parent cannot be checked refuses the call. A shell command over 4096 bytes is refused and never stored.
 - A command that would remove, move or replace a folder holding the run's state or `.git` (`rm -rf .`, `mv .litopencode x`, `find .. -delete`) is refused, in any letter case. `~/` operands are checked as home paths. The edit and write tools get the same protected-path check as the shell. After `lit approve x` runs a step a BLOCKED row waited on, the reply tells the model to remove the BLOCKED line, tick the row and go on.
@@ -912,16 +958,15 @@ Gaps, written down rather than faked:
 
 ### Suggestion tier
 
-`src/suggestion-tier.ts`, reached from `chat.message` (OpenCode 1) and the session `prompt` hook (OpenCode 2) for a root prompt that took no lit route and names no slash command. Code fences, inline code and host notification blocks are stripped first. Fired rules give one note listing each skill plus "none"; otherwise one catalog line of 15 skills (under 400 bytes). Rules ship only when `node tools/suggestion-eval.mjs --heldout` gives recall ≥ 0.85 and near-miss false positives ≤ 0.10 on the dev half and on the held-out half pinned by `test/fixtures/suggestion-eval/heldout.sha256`. `npm test` scores the dev half only and checks the held-out digest; the held-out half is scored only by that command, once per rule change.
+`src/suggestion-tier.ts`, reached from `chat.message` (OpenCode 1) and the session `prompt` hook (OpenCode 2) for a root prompt that took no lit route and names no slash command. Code fences, inline code and host notification blocks are stripped first. Every rule names an extra (a moved skill), and an extra is named only when its extension copy is installed (the `.litfamily-extension.json` receipt), so the tier never carries an install line. Fired rules for installed extras give one note listing each skill plus "none"; otherwise nothing is added, and a core skill is reached through `lit` only. A `lit` prompt's skill plan still names a missing extension with its install line. The bundled humanizer rule and the interface post-edit hint likewise wait for the first `lit` activation of the session. Rules ship only when `node tools/suggestion-eval.mjs --heldout` gives recall ≥ 0.85 and near-miss false positives ≤ 0.10 on the dev half and on the held-out half pinned by `test/fixtures/suggestion-eval/heldout.sha256`. `npm test` scores the dev half only and checks the held-out digest; the held-out half is scored only by that command, once per rule change.
 
 | Rule | Dev recall / near-miss FP | Held-out recall / near-miss FP |
 | --- | --- | --- |
 | lit-scientific-visualization | 1.00 / 0.00 (8 / 6) | 1.00 / 0.00 (8 / 6) |
 | lit-diagram-drawer | 1.00 / 0.00 (7 / 6) | 1.00 / 0.00 (7 / 6) |
 | lit-docx | 1.00 / 0.00 (6 / 6) | 1.00 / 0.00 (6 / 6) |
-| lit-brainstorm | 1.00 / 0.00 (6 / 5) | 1.00 / 0.00 (6 / 5) |
 
-No slide-deck rule ships; lit-pptx stays in the catalog line.
+No slide-deck rule ships. The lit-brainstorm rule was retired because lit-brainstorm is a core skill.
 
 ## Safety and updates
 

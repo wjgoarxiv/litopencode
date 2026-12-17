@@ -12,8 +12,12 @@ export const loopCommands = [
   "checkpoint",
   "steer",
   "complete-goals",
-  "record-review-blockers"
+  "record-review-blockers",
+  "unknown",
+  "native-worker"
 ] as const;
+
+export const unknownActions = ["add", "resolve", "list"] as const;
 
 export const agentFileActions = ["on", "off", "remove", "project"] as const;
 
@@ -64,6 +68,16 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   let summary: string | undefined;
   let directive: string | undefined;
   let resolve: string | undefined;
+  const inputs: string[] = [];
+  let question: string | undefined;
+  let probe: string | undefined;
+  let critical = false;
+  let askUser = false;
+  let unknownId: string | undefined;
+  let condition: string | undefined;
+  let workerMode: string | undefined;
+  let workerName: string | undefined;
+  let execute = false;
   let host: HostChoice = "auto";
   let agentFile: ParsedArgs["agentFile"] = "auto";
   let agentFileDir: string | undefined;
@@ -90,7 +104,11 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   if (command === "agent-file" && !agentFileActions.some((action) => action === agentFileAction)) {
     throw new Error(`agent-file requires an action: ${agentFileActions.join(", ")}`);
   }
-  const firstOptionIndex = command === "fetch-public" || command === "tui" || command === "icon-font" || command === "agent-file" ? 2 : 1;
+  const unknownAction = command === "unknown" ? argv[1] : undefined;
+  if (command === "unknown" && !unknownActions.some((action) => action === unknownAction)) {
+    throw new Error(`unknown requires an action: ${unknownActions.join(", ")}`);
+  }
+  const firstOptionIndex = command === "fetch-public" || command === "tui" || command === "icon-font" || command === "agent-file" || command === "unknown" ? 2 : 1;
   if (command === "fetch-public") {
     fetchPublicUrl = cleanOption(argv[1], "fetch-public URL");
     if (!fetchPublicUrl) throw new Error("fetch-public requires a URL");
@@ -205,6 +223,48 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     if (arg === "--resolve") {
       resolve = requireLoopValue(arg, argv[index + 1]);
       index += 1;
+      continue;
+    }
+    if (arg === "--inputs") {
+      for (const file of requireLoopValue(arg, argv[index + 1]).split(",")) if (file.trim() !== "") inputs.push(file.trim());
+      index += 1;
+      continue;
+    }
+    if (arg === "--question") {
+      question = requireLoopValue(arg, argv[index + 1]);
+      index += 1;
+      continue;
+    }
+    if (arg === "--probe") {
+      probe = requireLoopValue(arg, argv[index + 1]);
+      index += 1;
+      continue;
+    }
+    if (arg === "--unknown-id") {
+      unknownId = requireLoopValue(arg, argv[index + 1]);
+      index += 1;
+      continue;
+    }
+    if (arg === "--condition") {
+      condition = requireLoopValue(arg, argv[index + 1]);
+      index += 1;
+      continue;
+    }
+    if (arg === "--mode") {
+      workerMode = requireLoopValue(arg, argv[index + 1]);
+      index += 1;
+      continue;
+    }
+    if (arg === "--name") {
+      workerName = requireLoopValue(arg, argv[index + 1]);
+      index += 1;
+      continue;
+    }
+    if (arg === "--critical" || arg === "--ask-user" || arg === "--execute") {
+      if (!loop) throw new Error(`Unknown argument: ${arg}`);
+      if (arg === "--critical") critical = true;
+      else if (arg === "--ask-user") askUser = true;
+      else execute = true;
       continue;
     }
     if (arg === "--force") {
@@ -365,6 +425,17 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
       summary,
       directive,
       resolve,
+      inputs: Object.freeze([...inputs]),
+      question,
+      probe,
+      critical,
+      askUser,
+      unknownId,
+      condition,
+      workerMode,
+      workerName,
+      execute,
+      ...(unknownAction === undefined ? {} : { unknownAction }),
     } satisfies LoopArgs
   };
 }

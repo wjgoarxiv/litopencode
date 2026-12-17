@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { withNamedReferences } from "../test-support/named-references.mjs";
 import {
   litActivationBanner,
   createChatMessageActivationHook,
@@ -161,7 +162,7 @@ test("exposes unique lit and litwork command activation metadata", () => {
   for (const command of litOpenCodeCommands) {
     assert.equal(command.banner, `🔥 LIT IGNITED · ${activationDiscipline(command.id)} 🔥`);
     assert.ok(command.activationText.includes(`🔥 **LIT IGNITED · ${activationDiscipline(command.id)}** 🔥`));
-    assert.match(command.activationText, /lit-loop|start-work|review-work|litresearch|litgoal|lit-plan|init deep|lit-crucible|lit-handoff|scientific-visualization|refactor|lit-burnoff|lit-code|debugging|lit-commit|lsp|rules|deep-interview|lit-comprehend|browser-drive|lit-adhd|ultra-brainstorm|lit-team|lit-model/i);
+    assert.match(command.activationText, /lit-loop|start-work|review-work|litresearch|litgoal|lit-plan|init deep|lit-crucible|lit-handoff|scientific-visualization|refactor|lit-burnoff|lit-code|debugging|lit-commit|lsp|rules|deep-interview|lit-comprehend|browser-drive|lit-adhd|ultra-brainstorm|lit-team|lit-model|lit-fetch/i);
   }
 });
 
@@ -282,7 +283,7 @@ test("registers OpenCode tools and command hook through the plugin server", asyn
     await hooks["command.execute.before"]({ command: "/lit-research", sessionID: "session-command", arguments: "" }, output);
 
     // Then: command and tool surfaces are consumable and the durable ledger records activation.
-    assert.deepEqual(Object.keys(hooks.tool).sort(), ["lit", "lit-model", "litwork", "review-work", "start-work", "wikify"]);
+    assert.deepEqual(Object.keys(hooks.tool).sort(), ["lit", "lit-fetch", "lit-model", "litwork", "review-work", "start-work", "wikify"]);
     assert.equal(typeof hooks.tool.lit.execute, "function");
     assert.equal(typeof hooks.tool.litwork.execute, "function");
     assert.equal(typeof hooks.tool["start-work"].execute, "function");
@@ -361,19 +362,18 @@ test("injects lit-loop prompt through chat.message when explicit long-work terms
     assert.match(output.parts[1].messageID, /^msg/);
     assert.match(output.parts[1].text, /^🔥 LIT IGNITED · lit-loop 🔥/u);
     assert.match(output.parts[1].text, /<lit-loop-mode>/);
-    assert.match(output.parts[1].text, /# Enter lit-loop/);
-    assert.match(output.parts[1].text, /# Durable state/);
-    assert.match(output.parts[1].text, /\.litopencode\/litgoal\/lit-loop\/brief\.md/);
-    assert.match(output.parts[1].text, /# Verify progress/);
-    assert.match(output.parts[1].text, /TESTS ALONE NEVER PROVE DONE/);
-    assert.match(output.parts[1].text, /# Checkpoint evidence/);
-    assert.match(output.parts[1].text, /# OpenCode goal handoff/);
-    assert.match(output.parts[1].text, /OpenCode 2\.2 and later has a native \/goal/);
-    assert.match(output.parts[1].text, /# Continue or stop/);
+    assert.match(withNamedReferences(output.parts[1].text), /# Enter lit-loop/);
+    assert.match(withNamedReferences(output.parts[1].text), /# Durable state/);
+    assert.match(withNamedReferences(output.parts[1].text), /\.litopencode\/litgoal\/lit-loop\/brief\.md/);
+    assert.match(withNamedReferences(output.parts[1].text), /# Verify progress/);
+    assert.match(withNamedReferences(output.parts[1].text), /green test suite[\s\S]*?not a done claim/i);
+    assert.match(withNamedReferences(output.parts[1].text), /# OpenCode goal handoff/);
+    assert.match(withNamedReferences(output.parts[1].text), /OpenCode 2\.2 and later has a native \/goal/);
+    assert.match(withNamedReferences(output.parts[1].text), /# Continue or stop/);
     assertNoHtmlCommentArtifact(output.parts[1].text, "explicit long-work lit chat output");
     assert.ok(!output.parts[1].text.includes(workflowSkill), "explicit long-work lit should point to the workflow-loop skill, not paste it");
     assert.match(output.parts[1].text, /skill name: workflow-loop/u);
-    assert.ok(output.parts[1].text.split("\n").length > 70);
+    assert.ok(withNamedReferences(output.parts[1].text).split("\n").length > 70);
     const rawLedger = await fs.readFile(path.join(dir, ".litopencode", "litgoal", "lit-loop", "ledger.jsonl"), "utf8");
     assert.doesNotMatch(rawLedger, /please continue/);
     assert.deepEqual(
@@ -425,8 +425,8 @@ test("routes a bounded bare lit request to direct verified work and keeps explic
     assert.equal(output.parts[1].metadata.litopencode.mode, "lit-loop");
     assert.match(output.parts[1].text, /<lit-loop-mode>/);
     // A bare lit runs lit-loop, the base loop; a bounded one still starts no durable ledger of its own.
-    assert.match(output.parts[1].text, /# Enter lit-loop/u);
-    assert.match(output.parts[1].text, /Minimum-first applies before implementation/u);
+    assert.match(withNamedReferences(output.parts[1].text), /# Enter lit-loop/u);
+    assert.match(withNamedReferences(output.parts[1].text), /Minimum-first applies before implementation/u);
     assert.doesNotMatch(output.parts[1].text, /<lit-task-mode>/u);
     await assert.rejects(
       fs.access(path.join(dir, ".litopencode", "litgoal", "lit-loop", "ledger.jsonl")),
@@ -597,7 +597,7 @@ test("keeps trailing bare lit in research prose on the lit-loop prompt", async (
 
     assert.equal(output.parts.length, 2);
     assert.match(output.parts[1].text, /<lit-loop-mode>/);
-    assert.match(output.parts[1].text, /# Enter lit-loop/);
+    assert.match(withNamedReferences(output.parts[1].text), /# Enter lit-loop/);
     assert.doesNotMatch(output.parts[1].text, /Activate litresearch/);
     assert.equal(output.parts[1].metadata.litopencode.mode, "lit-loop");
   });

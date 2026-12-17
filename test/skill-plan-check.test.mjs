@@ -20,7 +20,8 @@ test("the check names a planned skill that was neither loaded nor skipped, once 
   assert.ok(nudge.startsWith(skillPlanCheckMarker));
   assert.match(nudge, /lit-docx/u);
   assert.doesNotMatch(nudge, /lit-pptx|litresearch/u);
-  assert.match(nudge, /SKIP lit-docx: <reason>/u);
+  assert.match(nudge, /`Skills: lit-docx skip: <reason>`/u);
+  assert.doesNotMatch(nudge, /SKIP/u, "one format: the Skills line");
   assert.equal(check.turnEnd("s", { runActive: false }), undefined, "never twice for one plan");
 });
 
@@ -63,6 +64,17 @@ test("R4: a turn that ends with a start-work run active drops the earlier plan, 
   assert.equal(check.turnEnd("s", { runActive: false }), undefined, "the run finished; the plan from before it is gone");
 });
 
+test("a turn that ended in a provider or API error gets no follow-up; the plan waits for the next turn", () => {
+  const check = createSkillPlanCheck();
+  check.plan("s", ["lit-docx"]);
+  check.failed("s");
+  assert.equal(check.turnEnd("s", { runActive: false }), undefined, "the follow-up would be one more failing call");
+  check.text("s", "Here is the report.");
+  assert.match(check.turnEnd("s", { runActive: false }) ?? "", /lit-docx/u, "a later turn that succeeds is checked as usual");
+  check.failed("none");
+  assert.equal(check.turnEnd("none", { runActive: false }), undefined);
+});
+
 // v1 reachability: the registered plugin hooks, not the module alone.
 const deckPrompt = "lit make slides and a report with a chart of the experiment results";
 
@@ -86,9 +98,9 @@ async function withPlugin(fn) {
   const hooks = await createLitOpenCodePlugin(async () => ({ status: "skipped" }))({ directory: dir, worktree: dir, client });
   const sessionID = "ses_owner";
   let n = 0;
-  const send = async (text) => {
+  const send = async (text, route = {}) => {
     n += 1;
-    const output = { message: { id: `m${n}`, sessionID, role: "user" }, parts: [{ id: `p${n}`, sessionID, messageID: `m${n}`, type: "text", text }] };
+    const output = { message: { id: `m${n}`, sessionID, role: "user", ...route }, parts: [{ id: `p${n}`, sessionID, messageID: `m${n}`, type: "text", text }] };
     await hooks["chat.message"]({ sessionID, messageID: `m${n}`, agent: "build" }, output);
     return output.parts.slice(1);
   };
@@ -150,6 +162,31 @@ test("R2 v1: no nudge after the user interrupts the turn (session.error MessageA
   });
 });
 
+test("v1: no nudge after a turn that ended in a provider error (session.error APIError, then session.idle)", async () => {
+  await withPlugin(async ({ send, reply, idle, nudges, hooks }) => {
+    await send(deckPrompt);
+    await reply("Working on the deck.");
+    await hooks.event({ event: { type: "session.error", properties: { sessionID: "ses_owner", error: { name: "APIError", data: { message: "overloaded", isRetryable: false } } } } });
+    await idle();
+    assert.equal(nudges().length, 0, "the reminder would be one more failing call");
+  });
+});
+
+test("v1: a plain prompt after a nudged turn gets no first-write reminder from the stale plan", async () => {
+  await withPlugin(async ({ dir, send, reply, idle, nudges, hooks }) => {
+    await send("lit +debug fix the invoice total");
+    await reply("Fixed it.");
+    await idle();
+    assert.equal(nudges().length, 1);
+    await reply("Done after the reminder.");
+    await idle();
+    await send("now rename the helper");
+    const output = { title: "", output: "Wrote file successfully.", metadata: {} };
+    await hooks["tool.execute.after"]({ tool: "write", sessionID: "ses_owner", callID: "c_w", args: { filePath: path.join(dir, "x.py"), content: "x = 1\n" } }, output);
+    assert.equal(output.output, "Wrote file successfully.");
+  });
+});
+
 test("R3 v1: no nudge while the plan approval question is open, though the reply ends on its answer list", async () => {
   await withPlugin(async ({ dir, send, reply, idle, nudges }) => {
     await send(deckPrompt);
@@ -193,5 +230,31 @@ test("v1: no nudge during a start-work run", async () => {
     await reply("Working on it.");
     await idle();
     assert.equal(nudges().length, 0);
+  });
+});
+
+test("v1: a bare `lit continue` keeps the running plan, so a skill it named is still checked at turn end", async () => {
+  await withPlugin(async ({ send, skill, reply, idle, nudges }) => {
+    await send("lit fix the typo");
+    await send(deckPrompt);
+    await skill("lit-pptx", "# Lit PowerPoint\nthe full skill");
+    await reply("Which colour should the cover have?");
+    await idle();
+    await send("lit continue");
+    await reply("The deck is ready.");
+    await idle();
+    assert.equal(nudges().length, 1);
+    assert.match(nudges()[0].body.parts[0].text, /lit-docx/u);
+  });
+});
+
+test("v1: the reminder goes to the agent and model of the turn it answers, not to the host's default agent", async () => {
+  await withPlugin(async ({ send, reply, idle, nudges }) => {
+    const model = { providerID: "openai", modelID: "gpt-test" };
+    await send(deckPrompt, { agent: "build", model });
+    await reply("The deck is ready.");
+    await idle();
+    assert.equal(nudges()[0].body.agent, "build");
+    assert.deepEqual(nudges()[0].body.model, model);
   });
 });

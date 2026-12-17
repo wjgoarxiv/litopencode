@@ -12,8 +12,10 @@ import {
 } from "../src/agents.ts";
 import { litTool, litworkTool, reviewWorkTool, startWorkTool } from "../src/tools.ts";
 import { defaultGlobalConfigFile, mergeConfigs } from "../src/config.ts";
+import { litRouteReferencePath } from "../src/activation-prompt-utils.ts";
 import { planLitAgents } from "../src/v2/agents.ts";
 import { diagnoseModelRoutes } from "../src/model-route-policy.ts";
+import { withNamedReferences } from "../test-support/named-references.mjs";
 
 const guardedTokens = [
   ["o", "mo"].join(""),
@@ -93,7 +95,12 @@ test("LitOpenCode includes every upstream specialist as a brand-clean adapted en
       "lit-critical-reviewer",
       "lit-context-cartographer",
       "lit-persistence-runner",
-      "lit-ideator"
+      "lit-ideator",
+      "lit-korean-prose-editor",
+      "lit-korean-style-analyzer",
+      "lit-meaning-preservation-auditor",
+      "lit-native-flow-reviewer",
+      "lit-polish-orchestrator"
     ]
   );
   assert.equal(litOpenCodeSpecialistAgents.filter((agent) => agent.tier === "specialist").every((agent) => !agent.recommended), true);
@@ -150,8 +157,8 @@ test("agent registry can be merged into an OpenCode config object", () => {
   assert.match(config.agent["lit-implement"].prompt, /review-work/i);
   assert.equal(config.agent["lit-loop"].mode, "all");
   assert.equal(config.agent["lit-loop"].color, "#FF5A1F");
-  assert.match(config.agent["lit-loop"].prompt, /subagents/i);
-  assert.match(config.agent["lit-loop"].prompt, /exist at all/i);
+  assert.match(withNamedReferences(config.agent["lit-loop"].prompt), /subagents/i);
+  assert.match(withNamedReferences(config.agent["lit-loop"].prompt), /exist at all/i);
   assert.match(config.agent["lit-plan"].prompt, /exist at all/i);
   assert.match(config.agent["lit-implement"].prompt, /exist at all/i);
   assert.match(config.agent["lit-critical-reviewer"].prompt, /need to exist|already cover/i);
@@ -165,13 +172,15 @@ test("agent registry can be merged into an OpenCode config object", () => {
 test("bounded lit mode overrides durable loop defaults and tool guidance", () => {
   const loop = litOpenCodeAgents.find((agent) => agent.id === "lit-loop");
   assert.ok(loop);
-  assert.match(loop.prompt, /plugin-injected <lit-task-mode>/i);
-  assert.match(loop.prompt, /Do not call the task, lit, litwork, start-work, or review-work tools/i);
-  assert.match(loop.prompt, /Do not preload the workflow skills or agent roster/i);
-  assert.match(loop.prompt, /consult at most one narrowly relevant skill only if inspection reveals a specific gap/i);
-  assert.match(loop.prompt, /only for a task that inherently spans multiple turns|when the user explicitly asks/i);
+  assert.match(loop.prompt, /A small self-contained task: make the smallest complete change/i);
+  assert.doesNotMatch(withNamedReferences(loop.prompt), /lit-task-mode/i, "no prompt names a marker the plugin no longer injects");
+  assert.match(withNamedReferences(loop.prompt), /Do not call the task, lit, litwork, start-work, or review-work tools/i);
+  assert.match(withNamedReferences(loop.prompt), /Do not preload the workflow skills or agent roster/i);
+  assert.match(withNamedReferences(loop.prompt), /consult at most one narrowly relevant skill only if inspection reveals a specific gap/i);
+  assert.match(withNamedReferences(loop.prompt), /only for a task that inherently spans multiple turns|when the user explicitly asks/i);
 
   assert.match(litTool.description, /bare lit activation is automatic/i);
+  assert.doesNotMatch(litTool.description, /bounded direct work/i);
   assert.match(litworkTool.description, /only when the user asks for persistent tracking/i);
   assert.match(startWorkTool.description, /only through explicit/i);
   assert.match(reviewWorkTool.description, /only when the user explicitly requests/i);
@@ -197,11 +206,11 @@ test("agent registry ships the Astra lead/review routes and ordinary Luna helper
   for (const agent of litOpenCodeAgents) {
     const category = agent.id === "lit-loop" ? "planning" : defaults.agents[agent.id].category;
     const expected = category === "planning" || category === "review"
-      ? { model: "openai/gpt-6.2-astra", variant: "xhigh" }
+      ? { model: "openai/gpt-6.3-astra", variant: "xhigh" }
       : { model: "openai/gpt-6-luna", variant: agent.id === "lit-ideator" ? "none" : "max" };
     assert.equal(config.agent[agent.id].model, expected.model, `${agent.id} should use its shipped model default`);
     assert.equal(config.agent[agent.id].variant, expected.variant, `${agent.id} should use its shipped effort default`);
-    if (expected.model === "openai/gpt-6.2-astra") assert.equal(config.agent[agent.id].reasoningEffort, "xhigh");
+    if (expected.model === "openai/gpt-6.3-astra") assert.equal(config.agent[agent.id].reasoningEffort, "xhigh");
   }
 });
 
@@ -339,6 +348,22 @@ test("lit-plan route overrides cannot weaken planning-only edit and bash guards"
   assert.equal(config.agent["lit-plan"].tools.bash, false);
   assert.equal(config.agent["lit-plan"].tools.task, false);
   assert.equal(config.agent["lit-plan"].permission.task, "deny");
+});
+
+test("the lit route's own reference folder is readable without a question, and the user's rules still win", () => {
+  const folder = path.join(path.dirname(litRouteReferencePath), "*");
+  const registered = (permission) => {
+    const config = permission === undefined ? {} : { permission };
+    registerLitOpenCodeAgents(config, defaultGlobalConfigFile());
+    return config.permission;
+  };
+  assert.deepEqual(registered(undefined), { external_directory: { [folder]: "allow" } });
+  // The host takes the last matching rule, so ours has to come before every rule the user wrote.
+  assert.deepEqual(Object.keys(registered({ "*": "deny" })), ["external_directory", "*"]);
+  assert.deepEqual(Object.entries(registered({ external_directory: { "*": "deny" } }).external_directory), [[folder, "allow"], ["*", "deny"]]);
+  for (const own of ["ask", "deny", { external_directory: "deny" }]) assert.deepEqual(registered(own), own);
+  const rules = planLitAgents(defaultGlobalConfigFile()).agents.get("lit-loop").permissions;
+  assert.ok(rules.some((rule) => rule.action === "external_directory" && rule.resource === folder && rule.effect === "allow"));
 });
 
 test("YOLO permission mode allows execution surfaces while preserving lit-plan deny guards", () => {
@@ -511,7 +536,7 @@ test("LitOpenCode agents encode reference-grade OpenCode-native workflow contrac
     "review-work"
   ], "lit-implement");
 
-  assertPromptContainsAll(byId.get("lit-loop").prompt, [
+  assertPromptContainsAll(withNamedReferences(byId.get("lit-loop").prompt), [
     "delegate only independent slices",
     "DoneClaim",
     "independent verifier",

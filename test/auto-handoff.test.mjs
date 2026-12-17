@@ -7,6 +7,7 @@ import {
   assistantTokenTotal,
   autoHandoffEnvEnabled,
   autoHandoffEnvPercent,
+  autoHandoffResumeNote,
   createAutoHandoffSettings,
   isValidAutoHandoffPercent,
   parseAutoHandoffRoute,
@@ -112,11 +113,11 @@ test("command state beats the config file and the environment beats command stat
 // ---- the command route ----
 
 test("the route parser accepts exactly the documented spellings", () => {
-  assert.deepEqual(parseAutoHandoffRoute("auto on 70", "command"), { action: "on", percent: "70" });
+  assert.deepEqual(parseAutoHandoffRoute("auto on 70", "command"), { action: "on", percent: "70", compact: false });
   assert.deepEqual(parseAutoHandoffRoute("auto on", "command"), { action: "on", percent: undefined });
   assert.deepEqual(parseAutoHandoffRoute("auto off", "command"), { action: "off" });
   assert.deepEqual(parseAutoHandoffRoute("  AUTO  Status ", "command"), { action: "status" });
-  assert.deepEqual(parseAutoHandoffRoute("lit-handoff auto on 55", "chat"), { action: "on", percent: "55" });
+  assert.deepEqual(parseAutoHandoffRoute("lit-handoff auto on 55", "chat"), { action: "on", percent: "55", compact: false });
   assert.deepEqual(parseAutoHandoffRoute("lit-handoff auto off", "chat"), { action: "off" });
   assert.equal(parseAutoHandoffRoute("auto on 70", "chat"), undefined);
   assert.equal(parseAutoHandoffRoute("please lit-handoff auto on 70", "chat"), undefined);
@@ -135,13 +136,13 @@ test("route on sets the percent, off keeps it, and on without a number reuses it
 
     const on = await settings.route("auto on 70", "command");
     assert.match(on, /ON at 70%/);
-    assert.deepEqual(JSON.parse(await fs.readFile(paths.autoHandoffFile, "utf8")), { enabled: true, percent: 70 });
+    assert.deepEqual(JSON.parse(await fs.readFile(paths.autoHandoffFile, "utf8")), { enabled: true, percent: 70, compact: false });
     assert.equal((await settings.resolve()).enabled, true);
 
     const offReply = await settings.route("auto off", "command");
     assert.match(offReply, /OFF/);
     assert.match(offReply, /70%/);
-    assert.deepEqual(JSON.parse(await fs.readFile(paths.autoHandoffFile, "utf8")), { enabled: false, percent: 70 });
+    assert.deepEqual(JSON.parse(await fs.readFile(paths.autoHandoffFile, "utf8")), { enabled: false, percent: 70, compact: false });
     assert.equal((await settings.resolve()).enabled, false);
 
     const again = await settings.route("auto on", "command");
@@ -193,7 +194,9 @@ test("route status reports the state and says when the environment overrides a c
 // ---- token accounting ----
 
 test("token total follows the host's own count", () => {
-  assert.equal(assistantTokenTotal({ tokens: { input: 10, output: 5, reasoning: 99, cache: { read: 3, write: 2 } } }), 20);
+  assert.equal(assistantTokenTotal({ tokens: { input: 10, output: 5, reasoning: 99, cache: { read: 3, write: 2 } } }), 119, "OpenCode 2 sends no total and keeps reasoning out of output");
+  assert.equal(assistantTokenTotal({ tokens: { input: 10, output: 5, cache: { read: 3, write: 2 } } }), 20);
+  assert.equal(assistantTokenTotal({ tokens: { input: 10, output: 5 } }), 15, "missing cache counts are zero");
   assert.equal(assistantTokenTotal({ tokens: { total: 77, input: 1, output: 1, reasoning: 0, cache: { read: 0, write: 0 } } }), 77);
   assert.equal(assistantTokenTotal({ tokens: { input: -1, output: 5, cache: { read: 0, write: 0 } } }), 0);
   assert.equal(assistantTokenTotal({}), 0);
@@ -773,5 +776,282 @@ test("a deleted session forgets its state", async () => {
     await autoHandoff.event({ event: { type: "session.deleted", properties: { info: { id: SESSION } } } });
     await autoHandoff.event({ event: idleEvent(SESSION) });
     assert.equal(kinds(calls, "promptAsync").length, 1);
+  });
+});
+
+// ---- B-STALL: after the compaction an active run or goal resumes once, and every line is true ----
+
+function buildWith(dir, client, env, extra) {
+  return createAutoHandoff({ projectRoot: dir, paths: createRuntimePaths(dir), client, config: off, env, ...extra });
+}
+
+const promptTexts = (calls) => kinds(calls, "promptAsync").map((call) => call.request.body.parts.map((part) => part.text).join("\n"));
+const toasts = (calls) => kinds(calls, "toast").map((call) => call.body.message);
+// The compaction and the resume after it run in the background (the host answers summarize only when it is done),
+// so a test waits for the outcome it expects, bounded, and claims an absence only after a pause.
+const tick = () => new Promise((resolve) => setTimeout(resolve, 100));
+async function until(condition, ms = 3000) {
+  for (const end = Date.now() + ms; !condition(); await new Promise((resolve) => setTimeout(resolve, 5))) {
+    if (Date.now() >= end) throw new Error("timed out");
+  }
+}
+
+async function crossSaveAndCompact(autoHandoff, calls, dir) {
+  await cross(autoHandoff);
+  await fs.writeFile(path.join(dir, "HANDOFF.md"), `# Handoff\n${markerFrom(calls)}\n\nCurrent row: 3.\n`);
+  await autoHandoff.event({ event: busyEvent(SESSION) });
+  await autoHandoff.event({ event: idleEvent(SESSION) });
+  await until(() => kinds(calls, "summarize").length > 0);
+  await tick();
+}
+
+test("B-STALL (a): with a start-work run active, the compaction is followed by exactly one resume prompt", async () => {
+  await withProject(async (dir) => {
+    const { client, calls } = fakeClient();
+    const own = [];
+    const autoHandoff = buildWith(dir, client, on50, { activeWork: async () => "start-work", onOwnText: (text) => own.push(text) });
+    await crossSaveAndCompact(autoHandoff, calls, dir);
+    await until(() => promptTexts(calls).length >= 2);
+    await tick();
+    assert.equal(kinds(calls, "summarize").length, 1);
+    const texts = promptTexts(calls);
+    assert.equal(texts.length, 2, "the handoff request, then one resume prompt");
+    assert.equal(texts[1], "Automatic handoff: the conversation was compacted. Read HANDOFF.md and continue the current row of the start-work run.");
+    assert.equal(detectChatActivationMode(texts[1]), undefined, "the resume prompt starts no lit route");
+    assert.deepEqual(own, texts, "both prompts are marked as LitOpenCode's own text");
+    const resume = kinds(calls, "promptAsync")[1].request;
+    assert.equal(resume.body.agent, "lit-loop");
+    assert.deepEqual(resume.body.model, { providerID: "prov", modelID: "mod" });
+    // The host's own compaction event for the same compaction, and later turn ends, add nothing.
+    await autoHandoff.event({ event: compactedEvent(SESSION) });
+    for (let i = 0; i < 3; i += 1) {
+      await autoHandoff.event({ event: busyEvent(SESSION) });
+      await autoHandoff.event({ event: idleEvent(SESSION) });
+    }
+    assert.equal(promptTexts(calls).length, 2, "once per crossing, never a loop");
+    assert.ok(toasts(calls).includes("Compacted. Continuing the start-work run from HANDOFF.md."));
+    const output = { system: [] };
+    await autoHandoff.systemTransform({ sessionID: SESSION }, output);
+    assert.match(output.system.join("\n"), /Current row: 3\./u, "the digest still rides the resume turn");
+  });
+});
+
+test("B-STALL (a): a lit-loop goal resumes with its own wording", async () => {
+  await withProject(async (dir) => {
+    const { client, calls } = fakeClient();
+    const autoHandoff = buildWith(dir, client, on50, { activeWork: async () => "lit-loop" });
+    await crossSaveAndCompact(autoHandoff, calls, dir);
+    await until(() => promptTexts(calls).length >= 2);
+    assert.equal(promptTexts(calls)[1], "Automatic handoff: the conversation was compacted. Read HANDOFF.md and continue the current step of the session's goal.");
+    for (const text of promptTexts(calls)) assert.equal(detectChatActivationMode(text), undefined, "neither the directive nor the resume starts a lit route");
+  });
+});
+
+test("B-STALL (a): nothing resumes when no run or goal is active, or when it ended before the compaction", async () => {
+  await withProject(async (dir) => {
+    const { client, calls } = fakeClient();
+    const autoHandoff = buildWith(dir, client, on50, { activeWork: async () => undefined });
+    await crossSaveAndCompact(autoHandoff, calls, dir);
+    await autoHandoff.event({ event: compactedEvent(SESSION) });
+    assert.equal(promptTexts(calls).length, 1, "only the handoff request");
+    assert.ok(!toasts(calls).some((message) => message.startsWith("Compacted. Continuing")));
+  });
+  await withProject(async (dir) => {
+    const { client, calls } = fakeClient();
+    let active = "start-work";
+    const autoHandoff = buildWith(dir, client, on50, { activeWork: async () => active });
+    await cross(autoHandoff);
+    await fs.writeFile(path.join(dir, "HANDOFF.md"), `${markerFrom(calls)}\n`);
+    active = undefined;
+    await autoHandoff.event({ event: busyEvent(SESSION) });
+    await autoHandoff.event({ event: idleEvent(SESSION) });
+    await tick();
+    assert.equal(kinds(calls, "summarize").length, 1);
+    assert.equal(promptTexts(calls).length, 1, "the run closed before the compaction, so nothing is resumed");
+  });
+});
+
+test("B-STALL (a): the user's own /compact after a refused compaction resumes the run once", async () => {
+  await withProject(async (dir) => {
+    const { client, calls } = fakeClient({ summarize: async () => ({ error: { name: "BadRequest" } }) });
+    const autoHandoff = buildWith(dir, client, on50, { activeWork: async () => "start-work" });
+    await crossSaveAndCompact(autoHandoff, calls, dir);
+    assert.ok(toasts(calls).includes("Handoff saved, but OpenCode did not start the compaction. Run /compact now; the run continues by itself after it."));
+    assert.ok(!toasts(calls).includes("Handoff saved. Run /compact now."), "the run-aware reminder replaces the plain one");
+    assert.equal(promptTexts(calls).length, 1, "no resume before any compaction happened");
+    await autoHandoff.event({ event: compactedEvent(SESSION) });
+    await autoHandoff.event({ event: compactedEvent(SESSION) });
+    await tick();
+    assert.equal(promptTexts(calls).length, 2, "one resume after the user's compaction, not one per event");
+  });
+});
+
+test("B-STALL (b): a busy session after the handoff says once that compaction waits, then compacts at the next idle", async () => {
+  await withProject(async (dir) => {
+    const { client, calls, state } = fakeClient();
+    const autoHandoff = buildWith(dir, client, on50, { activeWork: async () => "start-work" });
+    await cross(autoHandoff);
+    await fs.writeFile(path.join(dir, "HANDOFF.md"), `${markerFrom(calls)}\n`);
+    await autoHandoff.event({ event: busyEvent(SESSION) });
+    state.status = "busy";
+    await autoHandoff.event({ event: idleEvent(SESSION) });
+    await autoHandoff.event({ event: idleEvent(SESSION) });
+    const waits = toasts(calls).filter((message) => message === "Handoff saved. Compaction waits until the current turn of this session ends; /compact works by hand.");
+    assert.equal(waits.length, 1, "said once, plainly");
+    assert.ok(!toasts(calls).includes("Handoff saved. Compacting the conversation now."), "it does not claim to be compacting while it waits");
+    state.status = "idle";
+    await autoHandoff.event({ event: idleEvent(SESSION) });
+    await tick();
+    assert.equal(kinds(calls, "summarize").length, 1);
+  });
+});
+
+test("B-STALL (b): the handoff owns the turn end from the request until the resume turn starts, and no longer", async () => {
+  await withProject(async (dir) => {
+    const { client, calls } = fakeClient();
+    const autoHandoff = buildWith(dir, client, on50, { activeWork: async () => "start-work" });
+    assert.equal(await autoHandoff.holdsTurnEnd(SESSION), false, "an unknown session holds nothing");
+    await cross(autoHandoff);
+    assert.equal(await autoHandoff.holdsTurnEnd(SESSION), true, "the handoff request owns the turn");
+    await fs.writeFile(path.join(dir, "HANDOFF.md"), `${markerFrom(calls)}\n`);
+    await autoHandoff.event({ event: busyEvent(SESSION) });
+    await autoHandoff.event({ event: idleEvent(SESSION) });
+    assert.equal(await autoHandoff.holdsTurnEnd(SESSION), true, "the compaction runs");
+    await until(() => kinds(calls, "promptAsync").length >= 2);
+    assert.equal(await autoHandoff.holdsTurnEnd(SESSION), true, "the resume was sent and its turn has not started");
+    await autoHandoff.event({ event: idleEvent(SESSION) });
+    assert.equal(await autoHandoff.holdsTurnEnd(SESSION), true, "the compaction's own late turn end is still the handoff's");
+    await autoHandoff.event({ event: busyEvent(SESSION) });
+    await autoHandoff.event({ event: idleEvent(SESSION) });
+    assert.equal(await autoHandoff.holdsTurnEnd(SESSION), false, "the resume turn's end goes back to the start-work driver");
+  });
+  await withProject(async (dir) => {
+    const { client } = fakeClient();
+    const autoHandoff = buildWith(dir, client, on50, {});
+    await autoHandoff.event({ event: assistantUpdate(SESSION, 100) });
+    await autoHandoff.event({ event: idleEvent(SESSION) });
+    assert.equal(await autoHandoff.holdsTurnEnd(SESSION), false, "below the percent the driver keeps every turn end");
+  });
+});
+
+test("B-STALL (b): OpenCode 1 publishes one turn end as a status idle and an idle; the compaction's own late end still counts once", async () => {
+  await withProject(async (dir) => {
+    const { client, calls } = fakeClient();
+    const autoHandoff = buildWith(dir, client, on50, { activeWork: async () => "start-work" });
+    const turnEnd = async () => {
+      await autoHandoff.event({ event: { type: "session.status", properties: { sessionID: SESSION, status: { type: "idle" } } } });
+      await autoHandoff.event({ event: idleEvent(SESSION) });
+    };
+    await cross(autoHandoff);
+    await fs.writeFile(path.join(dir, "HANDOFF.md"), `${markerFrom(calls)}\n`);
+    await autoHandoff.event({ event: busyEvent(SESSION) });
+    await turnEnd();
+    await until(() => kinds(calls, "promptAsync").length >= 2);
+    await turnEnd();
+    assert.equal(await autoHandoff.holdsTurnEnd(SESSION), true, "the resume turn has not started, so the driver must not send its own");
+    await autoHandoff.event({ event: busyEvent(SESSION) });
+    await turnEnd();
+    assert.equal(await autoHandoff.holdsTurnEnd(SESSION), false);
+  });
+});
+
+test("B-STALL (c): with a run active the directive says the run continues after the compaction; without one it is unchanged", async () => {
+  await withProject(async (dir) => {
+    const { client, calls } = fakeClient();
+    const autoHandoff = buildWith(dir, client, on50, { activeWork: async () => "start-work" });
+    await cross(autoHandoff);
+    const text = promptTexts(calls)[0];
+    assert.doesNotMatch(text, /Do not start any other work/u);
+    assert.match(text, /end the turn\. The plugin then compacts the conversation and sends one prompt that continues the start-work run from this handoff\./u);
+    assert.match(text, /name the current row of the start-work run and its next step/u);
+  });
+  await withProject(async (dir) => {
+    const { client, calls } = fakeClient();
+    const autoHandoff = buildWith(dir, client, on50, { activeWork: async () => undefined });
+    await cross(autoHandoff);
+    const text = promptTexts(calls)[0];
+    assert.match(text, /The conversation is compacted right after your reply, so finish the handoff first\.$/u);
+    assert.doesNotMatch(text, /continues the/u);
+  });
+});
+
+test("B-STALL: auto status tells the user what follows the compaction", async () => {
+  await withProject(async (dir) => {
+    const settings = createAutoHandoffSettings({ stateFile: path.join(dir, "auto-handoff.json"), config: off, env: on50 });
+    const status = await settings.route("lit-handoff auto status", "chat");
+    assert.ok(status.includes(autoHandoffResumeNote));
+    const offStatus = await createAutoHandoffSettings({ stateFile: path.join(dir, "auto-handoff.json"), config: off, env: {} }).route("lit-handoff auto status", "chat");
+    assert.ok(!offStatus.includes(autoHandoffResumeNote), "an OFF status promises nothing");
+  });
+});
+
+// ---- M03: `on N` writes the handoff only, `on N compact` also compacts ----
+
+test("M03: the parser takes `on N compact` and nothing else after the percent", () => {
+  assert.deepEqual(parseAutoHandoffRoute("auto on 60 compact", "command"), { action: "on", percent: "60", compact: true });
+  assert.deepEqual(parseAutoHandoffRoute("lit-handoff auto on 60 compact", "chat"), { action: "on", percent: "60", compact: true });
+  assert.deepEqual(parseAutoHandoffRoute("auto on 60", "command"), { action: "on", percent: "60", compact: false });
+  assert.equal(parseAutoHandoffRoute("auto on 60 banana", "command").action, "invalid");
+  assert.equal(parseAutoHandoffRoute("auto on 60 compact now", "command").action, "invalid");
+});
+
+test("M03: on N saves a write-only choice, on N compact a compacting one; off and on keep it", async () => {
+  await withProject(async (dir) => {
+    const paths = createRuntimePaths(dir);
+    const settings = createAutoHandoffSettings({ stateFile: paths.autoHandoffFile, config: off, env: {} });
+    const writeOnly = await settings.route("auto on 60", "command");
+    assert.match(writeOnly, /ON at 60%/u);
+    assert.match(writeOnly, /does not compact/u);
+    assert.deepEqual(JSON.parse(await fs.readFile(paths.autoHandoffFile, "utf8")), { enabled: true, percent: 60, compact: false });
+    assert.equal((await settings.resolve()).compact, false);
+    const compacting = await settings.route("auto on 60 compact", "command");
+    assert.match(compacting, /compacts the conversation/u);
+    assert.equal((await settings.resolve()).compact, true);
+    await settings.route("auto off", "command");
+    await settings.route("auto on", "command");
+    assert.equal((await settings.resolve()).compact, true, "a bare on keeps the last choice");
+  });
+});
+
+test("M03 must never: on without a percent the user gave changes nothing", async () => {
+  await withProject(async (dir) => {
+    const paths = createRuntimePaths(dir);
+    const settings = createAutoHandoffSettings({ stateFile: paths.autoHandoffFile, config: off, env: {} });
+    assert.match(await settings.route("auto on compact", "command"), /1 to 99/u);
+    assert.match(await settings.route("auto on", "command"), /percent/u);
+    await assert.rejects(fs.readFile(paths.autoHandoffFile, "utf8"), { code: "ENOENT" });
+  });
+});
+
+test("M03: write-only: one handoff request per crossing, a reminder, no compaction call", async () => {
+  await withProject(async (dir) => {
+    const { client, calls } = fakeClient();
+    const paths = createRuntimePaths(dir);
+    await createAutoHandoffSettings({ stateFile: paths.autoHandoffFile, config: off, env: {} }).route("auto on 50", "command");
+    const autoHandoff = build(dir, client, {});
+    await cross(autoHandoff);
+    const text = promptTexts(calls)[0];
+    assert.doesNotMatch(text, /compacted right after/u);
+    assert.match(text, /Run \/compact/u);
+    await fs.writeFile(path.join(dir, "HANDOFF.md"), `# Handoff\n${markerFrom(calls)}\n`);
+    await autoHandoff.event({ event: busyEvent(SESSION) });
+    await autoHandoff.event({ event: idleEvent(SESSION) });
+    await tick();
+    assert.equal(kinds(calls, "summarize").length, 0, "write-only never compacts");
+    assert.ok(toasts(calls).includes("Handoff saved. Run /compact now."), JSON.stringify(toasts(calls)));
+    await autoHandoff.event({ event: assistantUpdate(SESSION, 700) });
+    await autoHandoff.event({ event: idleEvent(SESSION) });
+    assert.equal(kinds(calls, "promptAsync").length, 1, "no second request for the same crossing");
+  });
+});
+
+test("M03: write-only during a start-work run: the model writes the handoff and carries on", async () => {
+  await withProject(async (dir) => {
+    const { client, calls } = fakeClient();
+    const paths = createRuntimePaths(dir);
+    await createAutoHandoffSettings({ stateFile: paths.autoHandoffFile, config: off, env: {} }).route("auto on 50", "command");
+    const autoHandoff = buildWith(dir, client, {}, { activeWork: async () => "start-work" });
+    await cross(autoHandoff);
+    assert.match(promptTexts(calls)[0], /then carry on with the current row of the start-work run/u);
   });
 });

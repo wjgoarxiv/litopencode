@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
+import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { defaultOpenCodeConfigRoot } from "../state.ts";
+import { defaultOpenCodeConfigRoot, litOpenCodeConfigFileForOpenCodeRoot } from "../state.ts";
 import { compareStableVersions, parseStableVersion, requestRegistryLatestVersion } from "./update-notifier.ts";
 import { execCommand } from "./command-plan.ts";
 import { readPackageMetadata } from "./json.ts";
@@ -165,14 +166,30 @@ function truthyEnvironmentValue(value: string | undefined): boolean {
   return value !== undefined;
 }
 
-export function isAutoUpdateDisabled(env: NodeJS.ProcessEnv = process.env, argv: readonly string[] = []): boolean {
+function configDisablesAutoUpdate(configRoot?: string): boolean {
+  if (configRoot === undefined) return false;
+  try {
+    const raw = fsSync.readFileSync(litOpenCodeConfigFileForOpenCodeRoot(configRoot), "utf8");
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return parsed.autoUpdate === "off";
+  } catch {
+    return false;
+  }
+}
+
+export function isAutoUpdateDisabled(
+  env: NodeJS.ProcessEnv = process.env,
+  argv: readonly string[] = [],
+  configRoot?: string
+): boolean {
   return (
     argv.includes("--no-auto-update") ||
     truthyEnvironmentValue(env.LITOPENCODE_NO_AUTO_UPDATE) ||
     truthyEnvironmentValue(env.NO_UPDATE_NOTIFIER) ||
     truthyEnvironmentValue(env.LITOPENCODE_NO_UPDATE_CHECK) ||
     truthyEnvironmentValue(env[autoUpdateRecursionEnv]) ||
-    truthyEnvironmentValue(env.CI)
+    truthyEnvironmentValue(env.CI) ||
+    configDisablesAutoUpdate(configRoot)
   );
 }
 
@@ -181,7 +198,7 @@ export function shouldRunInteractiveAutoUpdate(input: InteractiveAutoUpdateGate)
   if (input.argv[0] !== "install" && input.argv[0] !== "doctor") return false;
   if (input.argv.some((arg) => arg === "--dry-run" || arg === "--json" || arg === "--help" || arg === "-h")) return false;
   if (input.stdinIsTTY !== true || input.stdoutIsTTY !== true || input.stderrIsTTY !== true) return false;
-  return !isAutoUpdateDisabled(input.env, input.argv);
+  return !isAutoUpdateDisabled(input.env, input.argv, input.configRoot);
 }
 
 /**

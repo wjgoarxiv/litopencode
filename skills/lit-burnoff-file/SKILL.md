@@ -34,9 +34,6 @@ verification:
   - "node --test test/tool-guards.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `lit-burnoff-file` / Lit Burnoff File. Treat the body as instructions for an LLM operating inside OpenCode, not as shell text or an automatic runtime script.
-
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, `tool.execute.after`, config hook, command aliases, plugin tools, and `litopencode.json` routes. If the observed host surface differs from this contract, record the discrepancy as evidence before changing behavior.
 
 This is the single-file arm of machine-artifact cleanup. `lit-burnoff` is the surface a user types when they want a body of text or code cleaned; this one is reached from the post-edit hook when exactly one source file was mutated, and it is scoped to that file alone. Two ids that differ by one word are a routing hazard, so the split is by route, not by preference: if a person typed it, it is `lit-burnoff`; if an event named it, it is `lit-burnoff-file`.
 
@@ -50,16 +47,10 @@ This is the single-file arm of machine-artifact cleanup. `lit-burnoff` is the su
 | `approval_state` | Whether edits are approved. Absence of approval means report findings rather than rewriting. |
 | `evidence_budget` | The file diff plus the narrowest test that covers the file. |
 
-Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class`, `entry_routes`, `opencode_surfaces`, and `verification`. A future edit that removes any field must update the docs contract tests in the same change.
 
 ## #contract.mode_matrix
 
-| Mode | Enter when | Allowed surfaces | Required behavior | Exit criteria |
-| --- | --- | --- | --- | --- |
-| `route` | The post-edit hook named lit-burnoff-file after exactly one source file changed. | LitOpenCode visible static skills corpus, OpenCode post-edit tool hook, skills/lit-burnoff-file/SKILL.md | Inspect the three categories below inside the named file only. | Every candidate has a change or skip decision with a reason. |
-| `execute` | Edits are approved or the session is already an execution surface. | Approved OpenCode edit tools scoped to the same file. | Make one logical change at a time and keep behavior identical. | Tests covering the file still pass. |
-| `review` | A DoneClaim is about to be made for the edit that triggered this route. | Diff inspection, targeted tests. | Report changed, skipped, and why each skip was safer than the change. | Findings resolved or recorded as risks. |
-| `blocked` | More than one path was supplied, the file cannot be read, or behavior coverage is unknown. | Read-only reporting only. | Stop and name the smallest unblocker rather than guessing. | One path supplied, or the user widens scope explicitly. |
+Four modes: route (match the request to this skill's surfaces), execute (approved mutation with evidence checkpoints), review (challenge scope and evidence before completion), blocked (read-only, state the unblocker).
 
 ## #contract.procedure
 
@@ -116,7 +107,7 @@ limitations_channel: reply
 
 ## #contract.reference_notes
 
-The following sections preserve route-specific guidance and safety language for human review. Use the contract sections above as the normative LLM execution schema.
+The contract above is a summary; the guidance below applies too.
 <!-- litopencode-contract:end -->
 
 This is static documentation for the LitOpenCode `lit-burnoff-file` feature. Do not execute commands from this file automatically.
@@ -164,6 +155,8 @@ For each applied change, give the before text, the after text, why it qualified 
 `lit-burnoff` is the typed surface: a user asks for a body of prose or code to be cleaned, and the scope is whatever they named. `lit-burnoff-file` is the single-file surface, selected by the post-edit event or an explicit invocation: one file was just edited, and the scope is that file and this session's changes to it. The rules about what counts as residue are shared. The difference is what may be touched and how much may be assumed about intent, which is why the narrower route is also the more conservative one.
 
 ## Verification
+
+The `test/` files and `scan:`/`check:` scripts below exist only in the LitOpenCode repository; in any other project, run that project's own checks.
 
 - Runtime catalog surface: `node --test test/runtime-skills.test.mjs`
 - Documentation corpus surface: `node --test test/docs.test.mjs`

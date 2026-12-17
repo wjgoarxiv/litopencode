@@ -32,7 +32,7 @@ test("interactive chooser offers only the contract provider and model rows", asy
     assert.match(result.stdout, /gpt-5\.6-sol\s+· xhigh/);
     assert.doesNotMatch(result.stdout, /OpenAI custom|Anthropic custom|Google custom|GitHub Copilot|OpenCode custom|Use OpenCode session default|Custom model/);
     const config = JSON.parse(await fs.readFile(path.join(dir, "litopencode.json"), "utf8"));
-    assert.equal(config.categories.planning.model, "gpt-6.2-astra");
+    assert.equal(config.categories.planning.model, "gpt-6.3-astra");
     assert.equal(config.categories.planning.variant, "xhigh");
     assert.equal(config.categories.execution.model, "gpt-6-luna");
     assert.equal(config.categories.execution.variant, "max");
@@ -90,7 +90,7 @@ test("custom routes are preserved by default and rewritten in managed keys only 
     assert.equal(forced.status, 0, forced.stderr);
     assert.match(forced.stdout, /Choose the provider for LitOpenCode agents/);
     const config = JSON.parse(await fs.readFile(filePath, "utf8"));
-    assert.equal(config.categories.planning.model, "gpt-6.2-astra");
+    assert.equal(config.categories.planning.model, "gpt-6.3-astra");
     assert.equal(config.categories.planning.variant, "xhigh");
     assert.equal(config.categories.execution.model, "gpt-6-luna");
     assert.equal(config.categories.execution.variant, "max");
@@ -123,7 +123,7 @@ test("agent-only and nonstandard routes are preserved by default and survive a f
       } else {
         assert.deepEqual(written.categories.custom, config.categories.custom);
       }
-      assert.equal(written.categories.planning.model, "gpt-6.2-astra");
+      assert.equal(written.categories.planning.model, "gpt-6.3-astra");
     });
   }
 });

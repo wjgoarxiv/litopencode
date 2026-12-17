@@ -8,9 +8,11 @@ import {
   type BoundedAuthorityOptions,
   type BoundedAuthorityState
 } from "./bounded-authority.ts";
-import { createAutopilot } from "./autopilot.ts";
+import { clearParkedForCancel, createAutopilot } from "./autopilot.ts";
 import { resolveLatestDurablePlan } from "./durable-plan.ts";
+import { updateIntent } from "./goal-pipeline.ts";
 import { parseScopeRoots } from "./plan-scope-roots.ts";
+import { agoText, lastRunActivity, otherSessionLine, staleRunMs } from "./run-activity.ts";
 
 // Typed start-work: the user's own typed `start-work [plan]`, `/start-work [plan]`, `lit approve`,
 // `lit deny` and `lit cancel` drive the schema-3 bounded-authority lifecycle without a pasted JSON
@@ -70,6 +72,15 @@ async function resolvePlan(projectRoot: string, explicit: string | undefined): P
   return open.length === 1 ? open[0] : undefined;
 }
 
+/** The plan a `go` with nothing waiting names: the latest saved plan, else the most recently changed plan with an open row. */
+export async function planToName(projectRoot: string): Promise<string | undefined> {
+  const durable = await resolveLatestDurablePlan(projectRoot).catch(() => undefined);
+  if (durable !== undefined) return durable.relativePath;
+  const open = await openPlans(projectRoot);
+  const changed = await Promise.all(open.map(async (plan) => (await fs.stat(path.join(projectRoot, plan)).catch(() => undefined))?.mtimeMs ?? 0));
+  return open.map((plan, index) => ({ plan, at: changed[index] })).sort((a, b) => b.at - a.at)[0]?.plan;
+}
+
 /** The plan's own `Scope roots:` lines, granted at start so the run never pauses for a folder the plan named. */
 async function planScopeGrants(projectRoot: string, plan: string): Promise<Array<{ action: string; root: string }>> {
   const file = path.resolve(projectRoot, plan);
@@ -122,12 +133,20 @@ export async function startTypedWork(input: {
       if (open.length < 2) return { started: false, quiet: true, text };
       return { started: false, text: `${text} These plans have open rows: ${open.join(", ")}. Ask the user which one, or tell them to type /start-work <plan>.` };
     }
-    const state = await currentState(lifecycle);
-    if (state !== undefined && state.status !== "cancelled" && state.status !== "completed") {
-      return {
-        started: false,
-        text: `LitOpenCode: a start-work run is already ${state.status} in this workspace. Continue it or let it finish before starting another.`
-      };
+    let state = await currentState(lifecycle);
+    let tookOver = "";
+    if (state !== undefined && state.status !== "cancelled" && state.status !== "completed" && state.status !== "ended") {
+      if (state.sessionID === input.sessionID) {
+        return {
+          started: false,
+          text: `LitOpenCode: a start-work run is already ${state.status} in this workspace. Continue it or let it finish before starting another.`
+        };
+      }
+      // Another session's run: taken over only once it has been idle for 2 hours (S15); a live one never is.
+      const idle = (input.options?.now?.().getTime() ?? Date.now()) - lastRunActivity(input.projectRoot, state);
+      if (idle < staleRunMs) return { started: false, text: otherSessionLine(idle) };
+      state = (await lifecycle.end({ schemaVersion: 3, requestId: `takeover-${randomUUID()}`, workId: state.workId, sessionID: state.sessionID, expectedRevision: state.revision, trustedUser: true })).state;
+      tookOver = `Took over the start-work run of another session, idle for ${agoText(idle)}; its run was ended and this session owns the new one.\n`;
     }
     const started = await lifecycle.init({
       schemaVersion: 3,
@@ -145,10 +164,15 @@ export async function startTypedWork(input: {
         ...(await planScopeGrants(input.projectRoot, plan))
       ]
     });
-    const autopilot = await createAutopilot(input.projectRoot, input.options).attach(input.sessionID, input.consentDigest);
+    // The user typed this start, so an unset `autonomy` setting means zero-touch (given a snapshot).
+    const driver = createAutopilot(input.projectRoot, input.options);
+    const autopilot = await driver.attach(input.sessionID, input.consentDigest, { userInvoked: true });
+    const refusal = (await driver.isZeroTouch(input.sessionID))
+      ? "A commit outside a run charter, a push, tag, publish, release or version step is refused and listed in the end report: make the shell call if a row needs it, then go on with the next row."
+      : "A commit outside a run charter, a push, tag, publish, release or version step is the user's to approve: make the shell call and the guard parks it, then go on with the next row.";
     return {
       started: true,
-      text: `${typedStartApproval}\nPlan to work: ${plan}\n${receipt(started.state)}\nLitOpenCode: start-work began from ${plan}. It may read, write and run commands under this workspace. A commit outside a run charter, a push, tag, publish, release or version step is the user's to approve: make the shell call and the guard parks it, then go on with the next row.${autopilot === undefined ? "" : `\n${autopilot}`}`
+      text: `${tookOver}${typedStartApproval}\nPlan to work: ${plan}\n${receipt(started.state)}\nLitOpenCode: start-work began from ${plan}. It may read, write and run commands under this workspace. ${refusal}${autopilot === undefined ? "" : `\n${autopilot}`}`
     };
   } catch (error) {
     if (error instanceof LifecycleConflictError || error instanceof LifecycleSafetyError) {
@@ -166,6 +190,26 @@ export function boundaryVerdict(text: string): BoundaryVerdict | undefined {
   return match === null ? undefined : (match[1].toLowerCase() as BoundaryVerdict);
 }
 
+/**
+ * The one line for an answer word that found no run of this session to answer: nothing ran, nothing was cleared,
+ * and no run starts (only `go` or `yes` to a plan question starts one).
+ */
+export function noRunAnswerLine(word: "approve" | "approve x" | "deny" | "clear"): string {
+  return word === "deny" || word === "clear"
+    ? `LitOpenCode start-work: no run is open in this session, so \`lit ${word}\` cleared 0 parked steps.`
+    : `LitOpenCode start-work: no run is open in this session, so \`lit ${word}\` ran nothing: nothing is parked.`;
+}
+
+/** `lit approve x` (or `lit 승인 x`) as the whole prompt, the form the autopilot answers when a run is open. */
+export function typedApproveX(text: string): boolean {
+  return /^lit\s+(?:approve|승인)\s+x[.!?]*$/iu.test(text.trim());
+}
+
+/** `lit clear` (or `lit 비우기`) as the whole prompt: empties a run's inbox without refusing anything. */
+export function typedClear(text: string): boolean {
+  return /^lit\s+(?:clear|비우기)[.!?]*$/iu.test(text.trim());
+}
+
 const describe = (entry: { readonly action: string; readonly root: string }): string => `${entry.action} on ${entry.root}`;
 
 /**
@@ -181,8 +225,11 @@ export async function answerBoundary(input: {
 }): Promise<string> {
   const lifecycle = createBoundedAuthorityLifecycle(input.projectRoot, input.options);
   const state = await currentState(lifecycle).catch(() => undefined);
-  if (state === undefined || state.status !== "active" || state.parkedBoundaries.length === 0) {
-    return "LitOpenCode: nothing is waiting for your approval (no step is parked), so lit approve and lit deny change nothing.";
+  if (state === undefined || (state.status !== "active" && state.status !== "paused")) return noRunAnswerLine(input.verdict);
+  if (state.parkedBoundaries.length === 0) {
+    return input.verdict === "deny"
+      ? "LitOpenCode start-work: nothing is parked, so `lit deny` cleared 0 parked steps."
+      : "LitOpenCode start-work: nothing is parked, so `lit approve` ran nothing.";
   }
   if (state.sessionID !== input.sessionID) {
     return "LitOpenCode: the parked steps belong to a run owned by another session; answer them there. Nothing changed.";
@@ -255,7 +302,17 @@ async function mainCheckoutOf(root: string): Promise<string | undefined> {
   return path.dirname(common);
 }
 
-/** Where a cancel looks: the plugin's project root, the host directory, then the main checkout of a linked worktree. */
+/** The folders above `start`, nearest first, up to the filesystem root. */
+function ancestorsOf(start: string): string[] {
+  const out: string[] = [];
+  for (let dir = start; path.dirname(dir) !== dir; ) {
+    dir = path.dirname(dir);
+    out.push(dir);
+  }
+  return out;
+}
+
+/** Where a cancel looks first: the plugin's project root, the host directory, then the main checkout of a linked worktree. */
 export async function cancelRoots(projectRoot: string, directory?: string): Promise<string[]> {
   const roots = [path.resolve(projectRoot)];
   if (directory !== undefined && directory.trim() !== "" && path.resolve(directory) !== roots[0]) roots.push(path.resolve(directory));
@@ -263,6 +320,15 @@ export async function cancelRoots(projectRoot: string, directory?: string): Prom
   if (main !== undefined && !roots.includes(main)) roots.push(main);
   return roots;
 }
+
+/** A cancel waits on a lock only while its holder is alive: a lock older than this whose holder died is taken over. */
+const cancelStaleLockMs = 1_000;
+
+export type TypedCancelResult = {
+  readonly text: string;
+  /** The session that owned the run the cancel closed, and the folder that held it. */
+  readonly closed?: { readonly ownerSessionID: string; readonly root: string };
+};
 
 /** Ends the project's start-work run from the user's own typed `lit cancel`, in whichever window they typed it. */
 export async function cancelTypedWork(input: {
@@ -272,40 +338,67 @@ export async function cancelTypedWork(input: {
   readonly directory?: string;
   readonly options?: BoundedAuthorityOptions;
 }): Promise<string> {
+  return (await cancelTypedWorkResult(input)).text;
+}
+
+/**
+ * The cancel itself: finds the run (see cancelRoots), closes it, which lifts the guard, empties its inbox, closes the
+ * goal LitOpenCode armed for its owner, and says in one line what it closed or where it looked.
+ */
+export async function cancelTypedWorkResult(input: {
+  readonly projectRoot: string;
+  readonly sessionID: string;
+  readonly messageID: string;
+  readonly directory?: string;
+  readonly options?: BoundedAuthorityOptions;
+}): Promise<TypedCancelResult> {
+  const options: BoundedAuthorityOptions = { ...input.options, staleLockMs: Math.min(input.options?.staleLockMs ?? cancelStaleLockMs, cancelStaleLockMs) };
   try {
-    const roots = await cancelRoots(input.projectRoot, input.directory);
+    const own = await cancelRoots(input.projectRoot, input.directory);
+    // Then every folder above them, so a window opened in a nested checkout still finds the run of the project
+    // around it. A folder above is searched for a live run only; a damaged run file there is left as it is.
+    const above = own.flatMap(ancestorsOf).filter((dir, index, all) => !own.includes(dir) && all.indexOf(dir) === index);
+    const roots = [...own, ...above];
     let target: string | undefined;
     for (const root of roots) {
       let status = await lifecycleStatusAt(root);
+      if (status === "unreadable" && !own.includes(root)) continue;
       // A file with a string status can still fail the schema; the guards then refuse every call, so it counts as
       // unreadable. Only a safety (schema) error counts: a busy lock keeps the file and gets the retry line below.
       if (status === "active" || status === "paused") {
-        const invalid = await createBoundedAuthorityLifecycle(root, input.options).read().then(() => false, (error: unknown) => error instanceof LifecycleSafetyError);
+        const invalid = await createBoundedAuthorityLifecycle(root, options).read().then(() => false, (error: unknown) => error instanceof LifecycleSafetyError);
         if (invalid) status = "unreadable";
       }
       if (status === "unreadable") {
         // The user's typed cancel is the way out of a damaged run: the file is kept beside, and no run is left.
         const aside = `${lifecycleFileAt(root)}.unreadable-${Date.now()}`;
         await fs.rename(lifecycleFileAt(root), aside);
-        return `LitOpenCode: the start-work run state could not be read, so the run is over and its file was moved aside to ${path.relative(root, aside)}. Stop its work and reply in one line that it was cancelled.`;
+        return { text: `LitOpenCode: the start-work run state could not be read, so the run is over and its file was moved aside to ${path.relative(root, aside)}. Stop its work and reply in one line that it was cancelled.` };
       }
       if (status === "active" || status === "paused") {
         target = root;
         break;
       }
     }
-    if (target === undefined) return "LitOpenCode: no start-work run is active here, so lit cancel changed nothing.";
-    const lifecycle = createBoundedAuthorityLifecycle(target, input.options);
+    const nothing = `LitOpenCode: no start-work run is active here (looked in ${own.join(" and ")} and the folders above it), so lit cancel changed nothing. Show the user that one line and start no work.`;
+    if (target === undefined) return { text: nothing };
+    const lifecycle = createBoundedAuthorityLifecycle(target, options);
     const result = await lifecycle.userCancel({ schemaVersion: 3, requestId: `typed-cancel-${input.messageID}`, sessionID: input.sessionID, trustedUser: true });
-    if (result.outcome === "nothing" || result.state === undefined) return "LitOpenCode: no start-work run is active here, so lit cancel changed nothing.";
+    if (result.outcome === "nothing" || result.state === undefined) return { text: nothing };
+    const cleared = await clearParkedForCancel(target, result.state.workId).catch(() => 0);
+    updateIntent(target, result.state.sessionID, { closed: "cancelled" });
     const plan = path.relative(target, result.state.plan.path) || result.state.plan.path;
-    return `${receipt(result.state)}\nLitOpenCode: the user cancelled the start-work run on ${plan}. It is over: stop its work, emit no progress fence, and reply in one line that it was cancelled.`;
+    const line = `LitOpenCode start-work cancelled the run on ${plan}: its guard is off and ${cleared === 1 ? "1 parked step was" : `${cleared} parked steps were`} cleared, none ran.`;
+    return {
+      text: `${receipt(result.state)}\nLitOpenCode: the user cancelled the start-work run on ${plan}. It is over: stop its work, emit no progress fence, and reply with this one line as written: ${line}`,
+      closed: { ownerSessionID: result.state.sessionID, root: target }
+    };
   } catch (error) {
     if (error instanceof LifecycleConflictError && /lock timed out/u.test(error.message)) {
-      return "LitOpenCode: the run is busy writing its state; send lit cancel again.";
+      return { text: "LitOpenCode: the run is busy writing its state; send lit cancel again." };
     }
     const name = error instanceof Error ? error.name : "Error";
-    return `LitOpenCode: the cancel was not applied (${name}). Nothing changed.`;
+    return { text: `LitOpenCode: the cancel was not applied (${name}). Nothing changed.` };
   }
 }
 

@@ -35,11 +35,15 @@ export type ThreadRow = {
   readonly done?: number;
   readonly total?: number;
   readonly facts: string;
+  /** A running helper (`task` lane) silent for ten minutes: drawn amber with `quiet for <duration>`. */
+  readonly quiet?: boolean;
 };
 
 export const threadRowCap = 4;
 /** A lane untouched for this long is shown as idle rather than working. */
 export const idleAfterMs = 5 * 60_000;
+/** A running helper silent this long is marked quiet, in amber, with a hint to wake it. */
+export const quietAfterMs = 10 * 60_000;
 /** A finished lane stays this long, so a glance still catches it, then leaves. */
 export const doneLingerMs = 60_000;
 const sessionRank: Readonly<Record<ThreadStatus, number>> = { working: 0, paused: 1, done: 2, failed: 2, idle: 3 };
@@ -84,12 +88,16 @@ export function threadsOf(sources: readonly ThreadSource[], now: number): Thread
   if (others.length === 0 && own.length < 2) return undefined;
   return [...own, ...others].map((source, index) => {
     const status = statusOf(source);
+    const quietFor = source.kind === "task" && source.status === "working" && source.settled !== true && source.touchedAt !== undefined && now - source.touchedAt >= quietAfterMs
+      ? minutes(source.touchedAt, now)
+      : undefined;
     return {
       key: `${source.kind}:${index}:${source.name}`,
       name: source.name,
       status,
       ...(isRealCount(source.done, source.total) ? { done: source.done, total: source.total } : {}),
-      facts: factsFor(source, status, now)
+      facts: quietFor === undefined ? factsFor(source, status, now) : `quiet for ${quietFor} · wake it?`,
+      ...(quietFor === undefined ? {} : { quiet: true })
     };
   });
 }
@@ -145,7 +153,7 @@ export function rail(row: ThreadRow, cells: number, options: { readonly now: num
 
 function rowLine(row: ThreadRow, index: number, last: boolean, palette: MissionPalette, width: number, options: ThreadDrawOptions): Line {
   const branch: Segment = { text: last ? "└─ " : "├─ ", fg: palette.borderSubtle };
-  const word: Segment = { text: statusWords[row.status].padEnd(statusWordCells), fg: statusColor(row.status, palette), bold: row.status === "working" };
+  const word: Segment = { text: statusWords[row.status].padEnd(statusWordCells), fg: row.quiet === true ? palette.warning : statusColor(row.status, palette), bold: row.status === "working" };
   const gap: Segment = { text: "  ", fg: palette.muted };
   const gaugeColor = options.gaugeColor?.(index) ?? palette.accent;
   const real = threadGauge(row.done, row.total, 8);
@@ -159,7 +167,7 @@ function rowLine(row: ThreadRow, index: number, last: boolean, palette: MissionP
     }
     const facts = truncateCells(row.facts, Math.max(0, room - (row.status === "working" ? 6 : 0)));
     const pulse: Segment[] = row.status !== "working" ? [] : palette.round === true ? [{ text: " ", fg: gaugeColor }, ...rail(row, 5, options, gaugeColor, palette)] : [{ text: ` ${pulseText(options.now, options.motion)}`, fg: gaugeColor }];
-    return [{ text: facts, fg: palette.muted }, ...pulse];
+    return [{ text: facts, fg: row.quiet === true ? palette.warning : palette.muted }, ...pulse];
   };
   const fixed = lineWidth([branch, gap, word, gap]);
   const room = Math.max(0, width - fixed);

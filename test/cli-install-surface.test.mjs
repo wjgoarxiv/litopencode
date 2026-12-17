@@ -127,7 +127,7 @@ test("install writes opencode plugin config with branded progress output", async
     assert.match(result.stdout, /command aliases written/);
     assert.match(result.stdout, /Agents\s+lit-loop, lit-plan, lit-implement/);
     assert.match(result.stdout, /Model\s+Role-split shipped defaults/);
-    assert.match(result.stdout, /Shipped defaults\s+GPT-6\.2 Astra\/xhigh lead \+ planning\/review; GPT-6 Luna\/max\s+execution\/research helpers/);
+    assert.match(result.stdout, /Shipped defaults\s+GPT-6\.3 Astra\/xhigh lead \+ planning\/review; GPT-6 Luna\/max\s+execution\/research helpers/);
     assert.match(result.stdout, /Override order\s+project merges after global; per-agent routes override\s+categories/);
     assert.doesNotMatch(result.stdout, /^\s*\{/);
 
@@ -140,7 +140,7 @@ test("install writes opencode plugin config with branded progress output", async
     assert.equal(litConfig.agents["lit-librarian"].category, "research");
     for (const category of ["planning", "review"]) {
       assert.equal(litConfig.categories[category].provider, "openai");
-      assert.equal(litConfig.categories[category].model, "gpt-6.2-astra");
+      assert.equal(litConfig.categories[category].model, "gpt-6.3-astra");
       assert.equal(litConfig.categories[category].variant, "xhigh");
     }
     assert.equal(litConfig.categories.execution.variant, "max");

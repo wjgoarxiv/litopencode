@@ -265,7 +265,7 @@ test("the plan windows show on a Go session's card from the host's usage source,
   assert.doesNotMatch(band(fake, "ses_go"), /5h/u, "nothing before the first answer");
   await settle();
   assert.equal(calls, 1);
-  assert.match(band(fake, "ses_go"), /5h 42% · 1w 18% · (?:⟳|⎇)/u);
+  assert.match(band(fake, "ses_go"), /5h 42% · \S+ 1w 18% · (?:⟳|⎇)/u);
   assert.doesNotMatch(band(fake, "ses_other"), /5h|1w/u, "another provider's session has no such allowance");
   await cleanup();
 });

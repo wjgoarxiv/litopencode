@@ -4,7 +4,9 @@
 // in. There are no provider response headers or rate-limit events for a plugin to read, so for any other
 // provider this module has nothing to show, and the card draws no figure rather than a made-up one.
 
-export type LimitWindow = { readonly label: "5h" | "1w" | "1mo"; readonly percent: number; readonly limited: boolean };
+import { formatRunsOut, runsOutMs } from "../tui/screen-status.ts";
+
+export type LimitWindow = { readonly label: "5h" | "1w" | "1mo"; readonly percent: number; readonly limited: boolean; readonly runOut?: string };
 
 /** The monthly window is shown only when it is close to the cap, so the card keeps LitClaude's 5h and 1w pair. */
 const monthlyShowPercent = 90;
@@ -17,7 +19,11 @@ function window(label: LimitWindow["label"], raw: unknown): LimitWindow | undefi
   const meter = record(raw);
   const percent = meter?.percent;
   if (typeof percent !== "number" || !Number.isFinite(percent)) return undefined;
-  return { label, percent: Math.round(Math.min(100, Math.max(0, percent))), limited: meter?.limited === true };
+  const rounded = Math.round(Math.min(100, Math.max(0, percent)));
+  const elapsedMs = typeof meter?.elapsedMs === "number" ? meter.elapsedMs : undefined;
+  const windowMs = typeof meter?.windowMs === "number" ? meter.windowMs : undefined;
+  const out = elapsedMs !== undefined && windowMs !== undefined ? runsOutMs({ percent: rounded, elapsedMs, windowMs }) : null;
+  return { label, percent: rounded, limited: meter?.limited === true, ...(out === null ? {} : { runOut: formatRunsOut(out) }) };
 }
 
 /** Reads the usage-limits reply (`{ data: Info | null }` or the bare Info) into the windows worth drawing. */

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { serializeInertData } from "./inert-data.ts";
+import { isLitSession } from "./lit-session.ts";
 import type { SessionLookup } from "./session-lineage.ts";
 import { litOpenCodeRuntimeSkills } from "./skills.ts";
 
@@ -237,28 +238,6 @@ export function postEditSkillRoutes(filePaths: readonly string[], projectRoot?: 
       line: "Skill(visual-qa): verify the changed interface with captured evidence before claiming it works."
     });
   }
-  if (sourcePaths.length > 0) {
-    candidates.push({
-      skillId: "comment-checker",
-      condition: "source file changed",
-      line: `Skill(comment-checker): check the comments added by this edit (inert path data: ${serializeInertPathData(sourcePaths)}).`
-    });
-    // The host edit and write tools mutate one path per call, so the single-file arm is what fires in
-    // practice; the multi-file arm stays reachable through postEditSkillRoutes for callers that batch.
-    candidates.push(
-      sourcePaths.length === 1
-        ? {
-            skillId: "lit-burnoff-file",
-            condition: "exactly one source file changed",
-            line: `Skill(lit-burnoff-file): one source file changed (inert path data: ${serializeInertPathData(sourcePaths)}); clean it against its own diff.`
-          }
-        : {
-            skillId: "lit-burnoff",
-            condition: "several source files changed",
-            line: `Skill(lit-burnoff): ${sourcePaths.length} source files changed; clean them as one pass.`
-          }
-    );
-  }
 
   // Naming a skill this package does not install is the same false promise as the generic sentence,
   // so a row whose skill is absent from the runtime catalog stays dormant rather than pointing at
@@ -270,6 +249,8 @@ export function postEditSkillRoutes(filePaths: readonly string[], projectRoot?: 
 export function applyLitOpenCodePostEditHook(input: ToolGuardRequest, output: ToolGuardAfterOutput, projectRoot?: string): void {
   if (input.tool !== "edit" && input.tool !== "write") return;
   if (!isNonEmptyText(input.sessionID) || !isNonEmptyText(input.callID)) return;
+  // Naming a skill after an edit is a suggestion the user did not ask for, so only a session where `lit` fired gets it.
+  if (!isLitSession(input.sessionID)) return;
 
   const routes = postEditSkillRoutes(mutatedFilePaths(input.args), projectRoot);
   if (routes.length === 0) return;

@@ -59,7 +59,7 @@ export function isGlyphChoice(value: unknown): value is GlyphChoice {
 
 /** What `LITOPENCODE_GLYPHS` says; `nerd` and `basic` are older names. */
 export function envGlyphChoice(env: Env): GlyphChoice | undefined {
-  const value = (env.LITOPENCODE_GLYPHS ?? "").toLowerCase();
+  const value = (env.LITOPENCODE_HUD_GLYPHS ?? env.LITOPENCODE_GLYPHS ?? "").toLowerCase();
   if (value === "nerd") return "round";
   if (value === "basic") return "square";
   return isGlyphChoice(value) ? value : undefined;

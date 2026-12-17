@@ -3,6 +3,8 @@
 // commands, the host todo list and running tool, the evidence ledger in
 // .litopencode/litgoal/lit-loop/goals.json, the bounded work record work-schema-3.json with its plan
 // checklist, and litresearch run folders. No new state is written for the TUI.
+import { parsePlanRows } from "../autopilot-plan.ts";
+import { runHold, type RunHold } from "./screen-status.ts";
 
 export type LitMark = {
   readonly at: number;
@@ -18,7 +20,7 @@ export type TodoInput = { readonly content: string; readonly status: string };
 export type PlanChecklist = { readonly done: number; readonly total: number; readonly next?: string };
 
 /** This session's bounded work from work-schema-3.json: its status, recorded progress turns and plan. */
-export type WorkInput = { readonly status: string; readonly iterations: number; readonly plan?: PlanChecklist; readonly boundary?: boolean; readonly parked?: number };
+export type WorkInput = { readonly status: string; readonly iterations: number; readonly plan?: PlanChecklist; readonly boundary?: boolean; readonly parked?: number; readonly hold?: RunHold };
 
 export type ResearchStage = "decompose" | "wave" | "expand" | "verify" | "synthesis";
 
@@ -49,8 +51,12 @@ export type MissionInput = {
   readonly work?: WorkInput;
   readonly research?: ResearchInput;
   readonly live?: LiveStep;
+  /** The OpenCode 1 litgoal autoloop: continuations used, the cap, and the time left. */
+  readonly autoloop?: AutoloopFigure;
   readonly now: number;
 };
+
+export type AutoloopFigure = { readonly n: number; readonly max: number; readonly leftMs: number };
 
 /**
  * Which stage table the map follows: the main chain, lit-loop's criterion loop (the same stages with
@@ -72,6 +78,7 @@ export type MissionGoal = {
   readonly passed: number;
   readonly total: number;
   readonly criteria: readonly MissionCriterion[];
+  readonly autoloop?: AutoloopFigure;
 };
 
 export type MissionEvent = { readonly ago: string; readonly kind: string; readonly label: string };
@@ -90,6 +97,8 @@ export type MissionView = {
   readonly iteration?: number;
   /** Steps the run parked outside its grants while it keeps working; never a "waits on the user" signal. */
   readonly parked?: number;
+  /** Set only when every open task is blocked: approval can still run a parked step, or only the user can. */
+  readonly hold?: RunHold;
   /** How many tasks the saved plan holds, shown beside the plan stage. */
   readonly planTasks?: number;
   readonly wave?: number;
@@ -208,17 +217,23 @@ export function planChecklist(text: string): PlanChecklist | undefined {
  * Lenient read of work-schema-3.json for one session: undefined when it is absent, another session's,
  * cancelled, or not the schema-3 shape. Iterations count the recorded `work.progressed` turns.
  */
-export function readWorkState(raw: unknown, sessionID: string): { readonly status: string; readonly iterations: number; readonly planPath: string; readonly boundary?: true; readonly parked?: number } | undefined {
+export function readWorkState(raw: unknown, sessionID: string, planText?: string): { readonly status: string; readonly iterations: number; readonly planPath: string; readonly boundary?: true; readonly parked?: number; readonly hold?: RunHold } | undefined {
   if (!isRecord(raw) || raw.schemaVersion !== 3 || raw.sessionID !== sessionID) return undefined;
   const status = text(raw.status);
-  if (status === "" || status === "cancelled") return undefined;
+  if (status === "" || status === "cancelled" || status === "ended") return undefined;
   const history = Array.isArray(raw.history) ? raw.history.filter(isRecord) : [];
   const plan = isRecord(raw.plan) ? text(raw.plan.path) : "";
   // Only the older paused shape (one boundary, the run stopped) waits for the user. A parked queue belongs
   // to a run that keeps working, so it is a count, never the amber signal.
   const boundary = status === "paused" && isRecord(raw.pendingBoundary);
-  const parked = Array.isArray(raw.parkedBoundaries) ? raw.parkedBoundaries.filter(isRecord).length : boundary ? 1 : 0;
-  return { status, iterations: history.filter((entry) => entry.type === "work.progressed").length, planPath: plan, ...(parked > 0 ? { parked } : {}), ...(boundary ? { boundary: true as const } : {}) };
+  const parkedList = Array.isArray(raw.parkedBoundaries) ? raw.parkedBoundaries.filter(isRecord) : [];
+  const parked = parkedList.length > 0 ? parkedList.length : boundary ? 1 : 0;
+  const planRows = planText === undefined ? [] : parsePlanRows(planText);
+  const openRows = planRows.filter((row) => !row.checked && row.impossible === undefined);
+  const blocked = openRows.filter((row) => row.blocked !== undefined).length;
+  const runnable = parkedList.filter((row) => row.runnable !== false).length;
+  const hold = planRows.length === 0 ? undefined : runHold({ parked: parkedList.length, open: openRows.length, blocked, runnable });
+  return { status, iterations: history.filter((entry) => entry.type === "work.progressed").length, planPath: plan, ...(parked > 0 ? { parked } : {}), ...(boundary ? { boundary: true as const } : {}), ...(hold === undefined ? {} : { hold }) };
 }
 
 type LedgerCriterion = { readonly id: string; readonly scenario: string; readonly status: string; readonly evidence: readonly { readonly kind: string; readonly ref: string; readonly at: string }[] };
@@ -420,6 +435,7 @@ export function buildMissionView(input: MissionInput): MissionView {
     ...(detail === undefined ? {} : { detail }),
     ...(iteration === undefined ? {} : { iteration }),
     ...(work !== undefined && (work.parked ?? 0) > 0 ? { parked: work.parked } : {}),
+    ...(work?.hold === undefined ? {} : { hold: work.hold }),
     ...(planList === undefined ? {} : { planTasks: planList.total }),
     ...(family === "research" && research !== undefined && research.waves > 0 ? { wave: research.waves } : {}),
     ...(live === undefined ? {} : { live }),
@@ -431,7 +447,8 @@ export function buildMissionView(input: MissionInput): MissionView {
             status: goal.status,
             passed: goal.criteria.filter((criterion) => criterion.status === "pass").length,
             total: goal.criteria.length,
-            criteria: goal.criteria.map((criterion) => ({ id: criterion.id, status: criterion.status }))
+            criteria: goal.criteria.map((criterion) => ({ id: criterion.id, status: criterion.status })),
+            ...(input.autoloop === undefined ? {} : { autoloop: input.autoloop })
           }
         }),
     blockers: blockers.map((blocker) => ({ id: blocker.id, detail: blocker.detail, needsUserDecision: blocker.needsUserDecision })),

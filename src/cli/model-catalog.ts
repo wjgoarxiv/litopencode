@@ -31,14 +31,15 @@ export const nativeReasoningEfforts = Object.freeze(["none", "minimal", "low", "
 
 // The efforts OpenCode itself offers for each OpenAI row: the model's `variants` in
 // `opencode models openai --verbose`, checked on OpenCode 1.18.35 (GPT-6.2 rows on 1.19.5).
+// GPT-6.3 Astra takes OpenAI's published list, low to max (1.05M context, 128K output).
 const hostEffortsWithNone: readonly InstallModelEffort[] = installModelEfforts;
 const hostEffortsFromLow: readonly InstallModelEffort[] = installModelEfforts.slice(1);
 
 export const defaultOpenAiRoutes = Object.freeze({
-  lead: Object.freeze({ provider: "openai", model: "gpt-6.2-astra", effort: "xhigh" }),
+  lead: Object.freeze({ provider: "openai", model: "gpt-6.3-astra", effort: "xhigh" }),
   helper: Object.freeze({ provider: "openai", model: "gpt-6-luna", effort: "max" })
 });
-// There is no GPT-6.2 Luna, so the helper stays on GPT-6 Luna.
+// There is no newer Luna, so the helper stays on GPT-6 Luna.
 export const newGenerationOpenAiModels = Object.freeze({
   astra: defaultOpenAiRoutes.lead.model,
   sol: "gpt-6.2-sol",
@@ -49,13 +50,18 @@ export const newGenerationOpenAiModels = Object.freeze({
 // Like the GPT-5.6 ids they are a previous generation, but they keep exact-id
 // semantics: no inferred -fast alias.
 export const previousGpt6OpenAiModels = Object.freeze({
+  astra62: "gpt-6.2-astra",
   astra: "gpt-6-astra",
   sol61: "gpt-6.1-sol",
   sol: "gpt-6-sol"
 } as const);
 
-// Both Astra ids share the lead's effort rules and native reasoningEffort mirroring.
-export const astraOpenAiModels: readonly string[] = Object.freeze([newGenerationOpenAiModels.astra, previousGpt6OpenAiModels.astra]);
+// Every Astra id shares the lead's effort rules and native reasoningEffort mirroring.
+export const astraOpenAiModels: readonly string[] = Object.freeze([
+  newGenerationOpenAiModels.astra,
+  previousGpt6OpenAiModels.astra62,
+  previousGpt6OpenAiModels.astra
+]);
 
 export const previousGenerationOpenAiModels = Object.freeze({
   sol: "gpt-5.6-sol",
@@ -83,6 +89,7 @@ export const openaiRows: readonly ModelMenuRow[] = [
   { provider: "openai", model: defaultOpenAiRoutes.lead.model, effort: defaultOpenAiRoutes.lead.effort, efforts: hostEffortsFromLow, hint: "frontier reasoning (recommended lead)" },
   { provider: "openai", model: newGenerationOpenAiModels.sol, effort: "xhigh", efforts: hostEffortsFromLow, hint: "coding lead (recommended alternative)" },
   { provider: "openai", model: defaultOpenAiRoutes.helper.model, effort: defaultOpenAiRoutes.helper.effort, efforts: hostEffortsWithNone, hint: "balanced (recommended helper)" },
+  { provider: "openai", model: previousGpt6OpenAiModels.astra62, effort: "xhigh", efforts: hostEffortsFromLow, hint: "frontier reasoning, previous generation" },
   { provider: "openai", model: previousGpt6OpenAiModels.astra, effort: "xhigh", efforts: hostEffortsFromLow, hint: "frontier reasoning, previous generation" },
   { provider: "openai", model: previousGpt6OpenAiModels.sol61, effort: "xhigh", efforts: hostEffortsFromLow, hint: "coding lead, previous generation" },
   { provider: "openai", model: previousGpt6OpenAiModels.sol, effort: "xhigh", efforts: hostEffortsWithNone, hint: "coding lead, previous generation" },
@@ -93,8 +100,9 @@ export const openaiRows: readonly ModelMenuRow[] = [
 ];
 
 export const openaiProviderModels = Object.freeze({
-  [newGenerationOpenAiModels.astra]: Object.freeze({ name: "GPT-6.2 Astra", reasoning: true, temperature: false, tool_call: true }),
+  [newGenerationOpenAiModels.astra]: Object.freeze({ name: "GPT-6.3 Astra", reasoning: true, temperature: false, tool_call: true }),
   [newGenerationOpenAiModels.sol]: Object.freeze({ name: "GPT-6.2 Sol", reasoning: true, temperature: false, tool_call: true }),
+  [previousGpt6OpenAiModels.astra62]: Object.freeze({ name: "GPT-6.2 Astra", reasoning: true, temperature: false, tool_call: true }),
   [previousGpt6OpenAiModels.astra]: Object.freeze({ name: "GPT-6 Astra", reasoning: true, temperature: false, tool_call: true }),
   [previousGpt6OpenAiModels.sol61]: Object.freeze({ name: "GPT-6.1 Sol", reasoning: true, temperature: false, tool_call: true }),
   [previousGpt6OpenAiModels.sol]: Object.freeze({ name: "GPT-6 Sol", reasoning: true, temperature: false, tool_call: true }),
@@ -132,7 +140,7 @@ export function openaiModelHelpLine(): string {
 }
 
 export function shippedDefaultsSummary(): string {
-  return `GPT-6.2 Astra/${defaultOpenAiRoutes.lead.effort} lead + planning/review; GPT-6 Luna/${defaultOpenAiRoutes.helper.effort} execution/research helpers`;
+  return `GPT-6.3 Astra/${defaultOpenAiRoutes.lead.effort} lead + planning/review; GPT-6 Luna/${defaultOpenAiRoutes.helper.effort} execution/research helpers`;
 }
 
 export function legacyFastAliasHelp(): string {
@@ -140,7 +148,7 @@ export function legacyFastAliasHelp(): string {
 }
 
 export function modelEffortHelp(): string {
-  return `GPT-6.2 Astra, GPT-6.2 Sol, GPT-6 Astra and GPT-6.1 Sol accept ${openAiModelEfforts(newGenerationOpenAiModels.astra).join(", ")}; GPT-6 Luna, GPT-6 Sol and the GPT-5.6 rows accept ${openAiModelEfforts(newGenerationOpenAiModels.luna).join(", ")}.`;
+  return `GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, GPT-6 Astra and GPT-6.1 Sol accept ${openAiModelEfforts(newGenerationOpenAiModels.astra).join(", ")}; GPT-6 Luna, GPT-6 Sol and the GPT-5.6 rows accept ${openAiModelEfforts(newGenerationOpenAiModels.luna).join(", ")}.`;
 }
 
 // Used only when the host catalog (~/.cache/opencode/models.json) is absent or unreadable.

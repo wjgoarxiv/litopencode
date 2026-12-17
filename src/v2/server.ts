@@ -3,14 +3,22 @@
 // the returned cleanup releases what the plugin itself holds. There is no automatic self-update here:
 // OpenCode 2 updates plugins itself (`opencode plugin update` and its update policy).
 import path from "node:path";
-import { createAutopilotDeliveryV2, createAutopilotRuntime } from "../autopilot-hooks.ts";
+import { noteReplyText } from "../adhd-next.ts";
+import { activeWorkFor, createAutopilotDeliveryV2, createAutopilotRuntime } from "../autopilot-hooks.ts";
 import { createBrainstormRun } from "../brainstorm-run.ts";
 import { suggestionNote } from "../suggestion-tier.ts";
+import { isLitSession } from "../lit-session.ts";
+import { createReceiptGate, receiptGateSettings } from "../receipt-gate.ts";
+import { createInterfaceProbeGate } from "../interface-probe-gate.ts";
+import { addedCommentNote } from "../added-comment-lines.ts";
+import { createPlanDraftSaver } from "../plan-draft-save.ts";
+import { createPlanNotice } from "../plan-notice.ts";
 import { createSkillPlanCheck } from "../skill-plan-check.ts";
 import { loadConfig } from "../config.ts";
 import { createDeliverableHedgeGuard } from "../deliverable-hedge-guard.ts";
 import { liveConsent } from "../goal-pipeline.ts";
 import { createLogger } from "../logger.ts";
+import { outputMarkNote, readOutputMark } from "../output-mark.ts";
 import { defaultOpenCodeConfigRoot, insideInstallFolder } from "../state.ts";
 import { applyLitAgents, createSessionModelRoute, enforcePlanningOnly, planLitAgents, registerOpenAiProviderModels } from "./agents.ts";
 import { createSessionLookupV2, projectRootFromLocation, type ServerContextLike } from "./context.ts";
@@ -21,6 +29,7 @@ import { createV2ToolHooks } from "./hooks.ts";
 import { appendNotice } from "./notices.ts";
 import { createV2SessionHooks, unwrapRunArgument } from "./session-hooks.ts";
 import { addLitTools, litToolsForProject } from "./tools.ts";
+import { createSessionArchiveSweep } from "../session-archive.ts";
 
 export async function setupLitOpenCodeServer(context: ServerContextLike): Promise<() => Promise<void>> {
   const root = projectRootFromLocation(context.location);
@@ -64,7 +73,53 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     } catch { // no-excuse-ok: catch -- a failed reminder leaves the turn as it ended; the plan asks only once.
     }
   };
+  const receiptGate = createReceiptGate({
+    projectRoot: root,
+    settings: () => receiptGateSettings(root),
+    disciplined: async (sessionID) => isLitSession(sessionID) || (await autopilot.autopilot.ownerOf()) === sessionID
+  });
+  // Q03: a lit turn that is not a start-work run of this session; start-work rows name their own probe.
+  const interfaceGate = createInterfaceProbeGate({
+    disciplined: async (sessionID) => isLitSession(sessionID) && (await autopilot.autopilot.ownerOf()) !== sessionID
+  });
+  // Q01/Q02 at the turn end: a hold is the driver's own prompt; a warning or the closing line is a notice.
+  const receiptGateTurnEnd = async (sessionID: string): Promise<void> => {
+    const probe = await interfaceGate.turnEnd(sessionID);
+    const decision = probe.kind === "none" ? await receiptGate.turnEnd(sessionID) : probe;
+    if (decision.kind === "none") return;
+    try {
+      if (decision.kind !== "hold") {
+        await appendNotice(loaded.paths.noticesFile, { title: "LitOpenCode receipt gate", message: decision.text, variant: "warning", duration: 10000 });
+        return;
+      }
+      autopilot.markSent(decision.text);
+      await context.session.prompt({ sessionID, text: decision.text });
+    } catch { // no-excuse-ok: catch -- the gate never stops a turn end by failing.
+    }
+  };
+  // Q08: a finished lit-plan reply is written as a draft, because the planner itself may not write.
+  const planDraft = createPlanDraftSaver({ projectRoot: root });
+  // X23: the newest saved plan, named once at the first turn of a session that runs no plan.
+  const planNotice = createPlanNotice({ projectRoot: root, ownerOf: () => autopilot.autopilot.ownerOf() });
+  const planDraftTurnEnd = async (sessionID: string): Promise<void> => {
+    let agent: string | undefined;
+    try {
+      agent = ((await getSession(sessionID)) as { readonly agent?: string } | undefined)?.agent;
+    } catch {
+      return;
+    }
+    const saved = await planDraft.turnEnd(sessionID, agent);
+    if (saved.kind === "none") return;
+    try {
+      await appendNotice(loaded.paths.noticesFile, { title: "LitOpenCode plan", message: saved.text, variant: "info", duration: 15000 });
+    } catch { // no-excuse-ok: catch -- the draft is on disk; a lost notice loses only the notice.
+    }
+  };
   const toolHooks = createV2ToolHooks({
+    onToolResult: (sessionID, tool, args, metadata, output) => {
+      receiptGate.afterTool(sessionID, tool, args, metadata);
+      interfaceGate.afterTool(sessionID, tool, args, metadata, output);
+    },
     projectRoot: root,
     knowledgeCaptureEnabled: loaded.config.knowledge.capture,
     getSession,
@@ -72,7 +127,8 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     baseDirectory: context.location.directory.trim() || root,
     onToolDone: brainstormRun.toolDone,
     autopilot,
-    onSkillLoaded: skillCheck.loaded
+    onSkillLoaded: skillCheck.loaded,
+    onFileChange: (sessionID, tool, args) => [skillCheck.fileChange(sessionID, tool, args), addedCommentNote(tool, args)].filter((note) => note !== undefined).join("\n\n") || undefined
   });
 
   await context.model.transform(registerOpenAiProviderModels);
@@ -98,15 +154,30 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
       sessionHooks.clear(sessionID);
       autopilot.forget(sessionID);
       skillCheck.forget(sessionID);
+      receiptGate.forget(sessionID);
+      interfaceGate.forget(sessionID);
+      planDraft.forget(sessionID);
+      planNotice.forget(sessionID);
     },
-    onText: skillCheck.text,
+    onText: (sessionID, text) => {
+      skillCheck.text(sessionID, text);
+      interfaceGate.text(sessionID, text);
+      planDraft.text(sessionID, text);
+      noteReplyText(sessionID, text);
+    },
+    onFailed: skillCheck.failed,
+    activeWork: activeWorkFor(autopilot, root),
+    onOwnText: (text) => autopilot.markSent(text),
     onIdle: async (sessionID, interrupted) => {
       // The user stopped the turn: the skill plan's reminder would answer that stop, so the plan is dropped.
       if (interrupted) skillCheck.forget(sessionID);
       if (interrupted) await brainstormRun.interrupt(sessionID);
       await brainstormRun.idle(sessionID);
-      // An interrupted turn is the user stopping the run; the driver waits for their next prompt.
-      if (!interrupted) await autopilotDelivery.onIdle(sessionID);
+      // An interrupted turn is the user stopping the run; the driver waits for their next prompt. While the
+      // automatic handoff owns the turn end (request, compaction, resume) the driver sends nothing on top of it.
+      if (!interrupted && !(await events.holdsTurnEnd(sessionID))) await autopilotDelivery.onIdle(sessionID);
+      if (!interrupted && !(await events.holdsTurnEnd(sessionID))) await receiptGateTurnEnd(sessionID);
+      if (!interrupted) await planDraftTurnEnd(sessionID);
     }
   });
   const nativeGoal = createNativeGoal({ projectRoot: root, host: { ...(context.rpc === undefined ? {} : { rpc: context.rpc }), session: context.session } });
@@ -118,7 +189,11 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     routeModel: createSessionModelRoute(agentPlan, context.session, context.model),
     requestOptions: agentPlan.requestOptions,
     autoHandoffRoute: events.route,
-    extraSystem: events.systemText,
+    // OpenCode 2 has no `shell.env` hook, so the stored `mark` reaches the engines through the model (read each turn).
+    extraSystem: async (sessionID) => {
+      const mark = outputMarkNote(readOutputMark());
+      return [...(await events.systemText(sessionID)), ...(await planNotice.systemText(sessionID)), ...(mark === undefined ? [] : [mark])];
+    },
     acceptCommandMark: commands.acceptMark,
     nativeGoal,
     extensionsNoticeRoot: defaultOpenCodeConfigRoot(),
@@ -130,7 +205,13 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     isOwnText: autopilot.isOwnText,
     onSkillPlan: skillCheck.plan
   });
+  const archiveSweep = createSessionArchiveSweep(root);
   await context.session.hook("prompt", async (event) => {
+    archiveSweep(event.sessionID);
+    if (!autopilot.isOwnText(event.prompt.text)) {
+      receiptGate.userPrompt(event.sessionID);
+      interfaceGate.userPrompt(event.sessionID);
+    }
     await brainstormRun.userText(event.sessionID, unwrapRunArgument(event.prompt.text));
     await sessionHooks.prompt(event);
   });
@@ -139,7 +220,7 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
   try {
     await context.session.hook("experimental.idle", async ({ sessionID }) => {
       await nativeGoal.idle(sessionID);
-      await skillPlanTurnEnd(sessionID);
+      if (!(await events.holdsTurnEnd(sessionID))) await skillPlanTurnEnd(sessionID);
     });
   } catch { // no-excuse-ok: catch -- an OpenCode 2 build without the idle hook has no native /goal either; the plugin still starts.
     // Activation-time goal handling still runs; only the finished-goal check is missing.

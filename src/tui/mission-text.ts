@@ -3,7 +3,8 @@
 // renders as spans. Every frame of motion is drawn from a MotionFrame, so all of it is testable here.
 import { ease, mixHex, rowEntryStart, seg, slideIn, motionTiming, type MotionFrame } from "./mission-motion.ts";
 import { currentStepIndex, missionRowKeys, missionStatus, stepName, type MissionStep, type MissionView, type StepState } from "./mission-model.ts";
-import { synthwaveChrome } from "../synthwave-mark.ts";
+import { tokyoPillStops, toneInk } from "../synthwave-mark.ts";
+import { spinnerCaption, workStageText } from "./screen-status.ts";
 
 export type Segment = { readonly text: string; readonly fg: string; readonly bg?: string; readonly bold?: boolean };
 export type Line = readonly Segment[];
@@ -376,27 +377,43 @@ export function liveSegments(view: MissionView, frame: MotionFrame, palette: Mis
   ];
 }
 
-/** The `🔥 LIT` pill: LIT pink to flame across its cells with dark ink, bright on light themes too. */
-function brandPill(palette: MissionPalette, sweep: number): Segment[] {
-  const chars = [" ", "🔥", " ", "L", "I", "T", " "];
+/** A letter's ink on its pill cell: the cell's own hue, deep enough for 4.5:1 (a dot a little lighter). */
+function pillInk(char: string, bg: string): string {
+  return toneInk(bg, char === "." ? 0.48 : 0.4);
+}
+
+/**
+ * The `🔥 LIT v<version>` pill on the prompt row: the Tokyo Night stops across its cells, each letter tone-on-tone.
+ * The version shows only where the host loaded one; the cards never carry it.
+ */
+function brandPill(palette: MissionPalette, sweep: number, version?: string): Segment[] {
+  const chars = [..." 🔥 LIT ", ...(version === undefined || version === "" ? [] : [...`v${version} `])];
   return chars.map((char, index) => {
     const position = index / (chars.length - 1);
-    return { text: char, fg: palette.onFill, bg: shine(mixHex(litColors.dark.pink, litColors.dark.flame, position), palette, position, sweep, 0.3), bold: true };
+    const bg = shine(gradientAt(tokyoPillStops, position), palette, position, sweep, 0.3);
+    return { text: char, fg: pillInk(char, bg), bg, bold: true };
   });
 }
 
 /** Cells of the Synthwave badge pill ` 🔥 LIT `. */
 export const synthwavePillWidth = 8;
-const synthwaveInk = "#0b0e14";
 
 /**
- * The Synthwave badge pill ` 🔥 LIT `: bold dark ink on a gradient from the LitOpenCode chrome's second
- * stop to its fifth, or on other `stops` lifted toward white. Callers draw it only when `palette.synthwave`
- * is set and keep their old look otherwise.
+ * The badge pill ` 🔥 LIT ` of the cards and the panel: the Tokyo Night stops lifted toward white by `lift` (the
+ * scene's breath), each letter tone-on-tone at 4.5:1 or better. Callers draw it only when `palette.synthwave` is
+ * set and keep their old look otherwise.
  */
-export function synthwavePill(stops: readonly string[] = [synthwaveChrome[1], synthwaveChrome[4]], lift = 0): Segment[] {
+export function synthwavePill(stops: readonly string[] = tokyoPillStops, lift = 0): Segment[] {
   const chars = [" ", "🔥", " ", "L", "I", "T", " "];
-  return chars.map((char, index) => ({ text: char, fg: synthwaveInk, bg: mixHex(gradientAt(stops, index / (chars.length - 1)), "#ffffff", lift), bold: true }));
+  return chars.map((char, index) => {
+    const bg = mixHex(gradientAt(stops, index / (chars.length - 1)), "#ffffff", lift);
+    return { text: char, fg: pillInk(char, bg), bg, bold: true };
+  });
+}
+
+/** A quarter ring of a rate window's share used: ◔ up to 25%, ◑ to 50%, ◕ to 75%, ● above. */
+export function rateRing(percent: number): string {
+  return "◔◑◕●"[Math.min(3, Math.max(0, Math.ceil(percent / 25) - 1))];
 }
 
 /** The badge shows on a dark theme when the terminal declares truecolor and NO_COLOR is unset. */
@@ -435,11 +452,17 @@ export type HudLook = {
  * COLORFGBG says the background is dark.
  */
 export function hudLook(env: Readonly<Record<string, string | undefined>>, mode: "dark" | "light"): HudLook {
-  const depth = announcedDepth(env);
-  const palette256 = depth === "256";
+  // F1 X34: LITOPENCODE_HUD_COLOR_DEPTH forces the depth (`plain`, `16`, `256`, `truecolor`) over what the terminal
+  // announces. There is no 16-colour card: `16` gets the plain card with every colour snapped to the 256 palette.
+  const forced = (env.LITOPENCODE_HUD_COLOR_DEPTH ?? "").trim().toLowerCase();
+  const depth = forced === "truecolor" || forced === "256" ? forced : forced === "16" || forced === "plain" ? undefined : announcedDepth(env);
+  const palette256 = depth === "256" || forced === "16";
   const plain = (why: string): HudLook => ({ synthwave: false, palette256, plain: why });
   if (env.NO_COLOR !== undefined) return plain("NO_COLOR is set; unset it");
   if (/^dumb$/iu.test(env.TERM ?? "")) return plain("TERM=dumb; use another terminal");
+  const locale = env.LC_ALL || env.LC_CTYPE || env.LANG || "";
+  if (locale !== "" && !/utf-?8/iu.test(locale)) return plain(`locale ${locale} is not UTF-8; set LANG=en_US.UTF-8`);
+  if (forced === "plain" || forced === "16") return plain(`LITOPENCODE_HUD_COLOR_DEPTH=${forced}; unset it for the full card`);
   if (mode === "light") return plain("light ground; use a dark theme");
   if (depth === undefined) return plain("no colour depth announced; set COLORTERM=truecolor or TERM=xterm-256color");
   if (env.TERM_PROGRAM === "Apple_Terminal" && palette256) {
@@ -525,7 +548,7 @@ export type ChipGroup = readonly Segment[];
  * (the one before, the running one with a seven-cell bar, the one after); medium keeps the running
  * stage and the next with a five-cell bar; tight keeps only the count.
  */
-export function chipGroups(view: MissionView, frame: MotionFrame, palette: MissionPalette, tier: ChipTier): ChipGroup[] {
+export function chipGroups(view: MissionView, frame: MotionFrame, palette: MissionPalette, tier: ChipTier, version?: string): ChipGroup[] {
   const space: Segment = { text: " ", fg: palette.muted };
   const flame: Segment = { text: "🔥", fg: palette.text };
   const count = view.steps.length;
@@ -542,7 +565,7 @@ export function chipGroups(view: MissionView, frame: MotionFrame, palette: Missi
   // A finished map keeps its last stages in view, so the completion moment can flip them in turn.
   const anchor = reached >= count ? count - 2 : current;
   if (tier === "full") {
-    groups.push(brandPill(palette, shimmerAt(frame)));
+    groups.push(brandPill(palette, shimmerAt(frame), version));
     trail(anchor - 1, anchor + 1, 7);
   } else if (tier === "medium") {
     groups.push([flame]);
@@ -594,22 +617,35 @@ export function chipSparkCells(t: number, palette: MissionPalette): Segment[] | 
   return cells;
 }
 
-export function chipTier(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, largest: ChipTier = "full"): ChipTier {
+export function chipTier(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, largest: ChipTier = "full", version?: string): ChipTier {
   for (const tier of largest === "full" ? (["full", "medium"] as const) : largest === "medium" ? (["medium"] as const) : []) {
-    if (groupsWidth(chipGroups(view, frame, palette, tier)) <= budget) return tier;
+    if (groupsWidth(chipGroups(view, frame, palette, tier, version)) <= budget) return tier;
   }
   return "tight";
 }
 
 /**
- * The map chip on the right of the prompt's agent/model row: `🔥 LIT  plan ✓ › WORK ▰▰▰▱▱▱▱ 3/7 › review`,
+ * The map chip on the right of the prompt's agent/model row: `🔥 LIT v9.8.7  plan ✓ › WORK ▰▰▰▱▱▱▱ 3/7 › review`,
  * then the live step when the full chip leaves room for it, shedding labels before values as `budget`
- * shrinks, and never larger than `largest`. Idle sessions render nothing.
+ * shrinks, and never larger than `largest`. `version` is the LitOpenCode version this start loaded, when known.
+ * Idle sessions render nothing.
  */
-export function chipLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, largest: ChipTier = "full"): Line {
+/**
+ * F1 X29: OpenCode 1's prompt-side line. While a workflow runs it leads with the spinner caption (`lit-loop 2/5`),
+ * the same words OpenCode 2 puts in its footer, then the chips in the room left.
+ */
+export function promptSideLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, version?: string): Line {
   if (!view.active) return [];
-  const tier = chipTier(view, frame, palette, budget, largest);
-  const groups = chipGroups(view, frame, palette, tier);
+  const caption: Line = [{ text: spinnerCaption(view), fg: palette.primary, bold: true }, { text: "  ", fg: palette.muted }];
+  const room = budget - lineWidth(caption);
+  const chips = room > 0 ? chipLine(view, frame, palette, room, "full", version) : [];
+  return chips.length > 0 && lineWidth(chips) <= room ? [...caption, ...chips] : chipLine(view, frame, palette, budget, "full", version);
+}
+
+export function chipLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, largest: ChipTier = "full", version?: string): Line {
+  if (!view.active) return [];
+  const tier = chipTier(view, frame, palette, budget, largest, version);
+  const groups = chipGroups(view, frame, palette, tier, version);
   if (tier === "full") {
     const live = liveSegments(view, frame, palette, 24);
     if (live.length > 0 && groupsWidth(groups) + 2 + lineWidth(live) <= budget) groups.push([{ text: "  ", fg: palette.muted }, ...live]);
@@ -669,7 +705,8 @@ function stepperRow(view: MissionView, index: number, frame: MotionFrame, palett
   const { state, doneMix } = shownState(step, index, frame);
   const counted = step.id === "work" && view.progress !== undefined ? ` ${countText(view)}` : "";
   const name = `${stepName(step.id, view)}${counted}`;
-  const note = step.id === "plan" && view.planTasks !== undefined ? `${view.planTasks} tasks` : step.id === "work" && view.iteration !== undefined ? `iter ${view.iteration}${(view.parked ?? 0) > 0 ? ` · ${view.parked} parked` : ""}` : step.id === "work" && (view.parked ?? 0) > 0 ? `${view.parked} parked` : "";
+  const parkedNote = workStageText({ parked: view.parked, hold: view.hold });
+  const note = step.id === "plan" && view.planTasks !== undefined ? `${view.planTasks} tasks` : step.id === "work" && view.iteration !== undefined ? `iter ${view.iteration}${parkedNote === "" ? "" : ` · ${parkedNote}`}` : step.id === "work" ? parkedNote : "";
   const live = mixHex(palette.info, palette.warning, state === "warn" ? Math.max(frame.warn, 0.5) : frame.warn);
   let head: Segment[];
   if (state === "done") {

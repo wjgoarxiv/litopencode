@@ -64,16 +64,17 @@ const settleDelayMs = 30;
 const letterEnterMs = 400;
 const promptHook = /^LITOPENCODE_\w+_PROMPT$/u;
 
-const pink = "#ff2d95";
-const violet = "#b48cff";
+// Tokyo Night, by role. The 256-colour codes follow from cubeIndex; the 16-colour ones from nearest16 below.
+const pink = "#bb9af7";
+const violet = "#7aa2f7";
 const accent = "#5fd7ff";
-const orange = "#ff8f3c";
-const ink = "#0b0e14";
-const ivory = "#f2efdf";
-const bar = "#34205c";
-const green = "#50e68c";
-const amber = "#ffb02e";
-const red = "#ff5577";
+const orange = "#ff9e64";
+const ink = "#16161e";
+const ivory = "#c0caf5";
+const bar = "#292e42";
+const green = "#9ece6a";
+const amber = "#e0af68";
+const red = "#f7768e";
 const neon = [pink, violet, accent] as const;
 
 const unicodeGlyphs = {
@@ -92,9 +93,12 @@ function channels(hex: string): readonly number[] {
   return [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
 }
 
+// The soft Tokyo tones are nearest to grey in sixteen colours, so these roles keep their own hue there.
+const roles16: ReadonlyMap<string, number> = new Map([[pink, 5], [green, 2], [red, 9]]);
+
 function nearest16(hex: string): number {
-  // The soft green is nearest to grey.
-  if (hex === green) return 2;
+  const role = roles16.get(hex);
+  if (role !== undefined) return role;
   const [r, g, b] = channels(hex);
   const distance = (other: string): number => {
     const [x, y, z] = channels(other);

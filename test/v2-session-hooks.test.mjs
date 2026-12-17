@@ -10,6 +10,7 @@ import { captureKnowledgeEvent, reviewKnowledgeRecord } from "../src/knowledge.t
 import { createLitGoalOperations } from "../src/ledger.ts";
 import { readerFacingCommunicationContract } from "../src/reader-facing-output.ts";
 import { setupLitOpenCodeServer } from "../src/v2/server.ts";
+import { pinAsk } from "../test-support/ask-config-home.mjs";
 import { createFakeV2Context, until } from "../test-support/opencode-v2-fake.mjs";
 
 // OpenCode 2 has no message parts to append to. A lit prompt is marked in the user message metadata at
@@ -18,7 +19,7 @@ import { createFakeV2Context, until } from "../test-support/opencode-v2-fake.mjs
 async function withSession(fn, before = async () => undefined) {
   const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-v2-session-")));
   const previous = process.env.XDG_CONFIG_HOME;
-  process.env.XDG_CONFIG_HOME = path.join(dir, "xdg");
+  process.env.XDG_CONFIG_HOME = pinAsk(path.join(dir, "xdg"));
   const sessions = { ses_root: { id: "ses_root", agent: "lit-loop" }, ses_child: { id: "ses_child", parentID: "ses_root" }, ...(await before(dir)) };
   const fake = createFakeV2Context({ directory: dir, sessions });
   const cleanup = await setupLitOpenCodeServer(fake.context);
@@ -108,6 +109,13 @@ test("agent request settings that OpenCode 2 does not send yet ride the context 
 // D-OC6: OpenCode 1 leaves a synthetic part marked typed:"suggestion"; OpenCode 2 has no parts, so a fired rule
 // leaves the same mark on the prompt's metadata and one ledger line a test or a QA script can read.
 test("a prompt that fires a suggestion rule leaves a mark and one suggestion.offered ledger line, a catalog-only prompt leaves none", async () => {
+  // The rule's skill is a moved one, so its extension copy is installed here; without it nothing is offered.
+  const installExtension = async (dir) => {
+    const skillDir = path.join(dir, "xdg", "opencode", "skills", "lit-scientific-visualization");
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.writeFile(path.join(skillDir, ".litfamily-extension.json"), JSON.stringify({ id: "lit-scientific-visualization", variant: "litopencode" }));
+    return {};
+  };
   await withSession(async (dir, fake) => {
     const admitted = await fake.run("session", "prompt", prompt("plot the numbers in results.csv as a line chart"));
     assert.equal(admitted.metadata?.litopencode?.typed, "suggestion");
@@ -122,7 +130,26 @@ test("a prompt that fires a suggestion rule leaves a mark and one suggestion.off
     const plain = await fake.run("session", "prompt", prompt("what does this function return?", "ses_root", "msg_2"));
     assert.equal(plain.metadata, undefined);
     assert.equal((await createLitGoalOperations(dir).read()).filter((entry) => entry.type === "suggestion.offered").length, 1);
-  });
+  }, installExtension);
+});
+
+test("QUIET-NO-LIT S1/S3: without lit, a missing extra is not offered and the bundled humanizer rule waits for the first lit prompt", async () => {
+  // A session id no earlier test in this process has used: which sessions saw `lit` is per process.
+  const quietSession = "ses_quiet_no_lit";
+  await withSession(async (dir, fake) => {
+    const admitted = await fake.run("session", "prompt", prompt("plot the numbers in results.csv as a line chart", quietSession));
+    assert.equal(admitted.metadata, undefined, "a rule that fired only for a missing extra leaves no mark");
+    const quiet = await fake.run("session", "context", context(quietSession));
+    assert.ok(!quiet.system.some((part) => /may fit this request|not installed|extensions install/u.test(part.text)));
+    assert.ok(!quiet.system.some((part) => /lit-humanizer\.md/u.test(part.text)), "no humanizer rule before lit");
+    assert.equal((await createLitGoalOperations(dir).read()).filter((entry) => entry.type === "suggestion.offered").length, 0);
+
+    await fake.run("session", "prompt", prompt("lit tidy the release notes", quietSession, "msg_2"));
+    for (let request = 0; request < 2; request += 1) {
+      const event = await fake.run("session", "context", context(quietSession));
+      assert.ok(event.system.some((part) => /lit-humanizer\.md/u.test(part.text)), `humanizer rule after lit, request ${request}`);
+    }
+  }, async () => ({ [quietSession]: { id: quietSession, agent: "lit-loop" } }));
 });
 
 test("a prompt sent with `opencode2 run \"lit …\"` is unwrapped from the quotes run adds, while quoted text inside a prompt stays inactive", async () => {
@@ -246,7 +273,7 @@ test("v2 B2: the inbox the driver sent starts no route when it comes back", asyn
   });
 });
 
-test("v2 A3: a build without experimental.idle starts, still asks for load or SKIP, and never nudges", async () => {
+test("v2 A3: a build without experimental.idle starts, still asks for load or skip, and never nudges", async () => {
   const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-v2-no-idle-")));
   const previous = process.env.XDG_CONFIG_HOME;
   process.env.XDG_CONFIG_HOME = path.join(dir, "xdg");
@@ -260,7 +287,7 @@ test("v2 A3: a build without experimental.idle starts, still asks for load or SK
   try {
     await fake.run("session", "prompt", prompt("lit make slides and a report with a chart of the experiment results"));
     const event = await fake.run("session", "context", context("ses_root", "build"));
-    assert.ok(event.system.some((part) => /SKIP <id>: <reason>/u.test(part.text)), "the plan block still asks for load or SKIP");
+    assert.ok(event.system.some((part) => /`Skills: <id> skip: <reason>`/u.test(part.text)), "the plan block still asks for load or skip");
     fake.emit({ type: "session.execution.succeeded", data: { sessionID: "ses_root" } });
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(fake.prompts.filter((sent) => sent.text.startsWith("<litopencode-skill-plan-check>")).length, 0);
@@ -276,5 +303,26 @@ test("v2 B2: a user prompt with the same words still routes", async () => {
   await withRun(async (_dir, fake) => {
     const admitted = await fake.run("session", "prompt", prompt(routedRow, "ses_root", "m1"));
     assert.equal(admitted.metadata?.litopencode?.trigger, "lit");
+  });
+});
+
+test("v2: a bounded bare lit writes no ledger event, as on OpenCode 1, and an explicit lit loop writes one", async () => {
+  await withSession(async (dir, fake) => {
+    const activated = async () => (await createLitGoalOperations(dir).read()).filter((entry) => entry.type === "prompt.activated").map((entry) => entry.mode);
+    await fake.run("session", "prompt", prompt("lit fix the typo in README.md"));
+    assert.deepEqual(await activated(), []);
+    await fake.run("session", "prompt", prompt("lit loop the migration", "ses_root", "msg_2"));
+    assert.deepEqual(await activated(), ["lit-loop"]);
+  });
+});
+
+test("v2: a typed start-work that starts the run does not also say BLOCKED", async () => {
+  await withRun(async (_dir, fake) => {
+    await fake.run("session", "prompt", prompt("start-work plans/p.md"));
+    const started = await fake.run("session", "context", { ...userTurn("start-work plans/p.md"), agent: "build" });
+    assert.ok(lastUserText(started).some((part) => /start-work began from plans\/p\.md/u.test(part)));
+    const mode = started.system.find((part) => part.text.includes("<start-work-mode>"));
+    assert.ok(mode !== undefined);
+    assert.doesNotMatch(mode.text, /BLOCKED: Natural-language start-work activation/u);
   });
 });

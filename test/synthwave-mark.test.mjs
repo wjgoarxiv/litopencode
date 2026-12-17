@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { MONO_ROWS, PIXEL_ROWS, SHARED_COLOURS, SPEC_DIGEST } from "../src/synthwave-data.ts";
-import { cubeIndex, sampleStops, synthwaveChrome, synthwaveFallback, synthwaveRows, synthwaveSize, terminalSynthwave } from "../src/synthwave-mark.ts";
+import { contrastRatio, cubeIndex, sampleStops, synthwaveChrome, synthwaveFallback, synthwaveRows, synthwaveSize, terminalSynthwave, tokyoPillStops, toneInk } from "../src/synthwave-mark.ts";
 import { renderLitOpenCodeWordmark } from "../src/cli/install-tui.ts";
 import { buildMissionView } from "../src/tui/mission-model.ts";
 import { restingFrameFor } from "../src/tui/mission-motion.ts";
-import { lineWidth, missionPanel, paletteFromTheme, panelInnerWidth, synthwaveBadgeAllowed, synthwavePill, synthwavePillWidth } from "../src/tui/mission-text.ts";
+import { chipLine, lineWidth, missionPanel, paletteFromTheme, panelInnerWidth, rateRing, synthwaveBadgeAllowed, synthwavePill, synthwavePillWidth } from "../src/tui/mission-text.ts";
 import { statusCard } from "../src/tui/mission-band.ts";
 import { withMarkTerminal } from "../test-support/lit-mark-fixture.mjs";
 
@@ -126,15 +126,58 @@ const ledger = { version: 1, activeGoalId: "g1", goals: [{ id: "g1", sessionId: 
 const view = buildMissionView({ marks: [{ at: now - 60_000, mode: "lit-loop" }], todos: [], ledger, now });
 const base = paletteFromTheme(undefined, "dark");
 const badged = { ...base, synthwave: true };
-const hasPill = (line) => line.some((segment) => segment.bg === synthwavePill()[0].bg) && line.some((segment) => segment.text === "L" && segment.fg === "#0b0e14" && segment.bold === true);
+const hasPill = (line) => line.some((segment) => segment.bg === synthwavePill()[0].bg) && line.some((segment) => segment.text === "L" && segment.fg === toneInk(segment.bg ?? "#000000") && segment.bold === true);
+const letters = (line) => line.filter((segment) => segment.bg !== undefined && /[A-Za-z0-9.]/u.test(segment.text));
 
-test("the badge pill is bold dark ink on the chrome's second to fifth stop", () => {
+test("the badge pill runs the Tokyo Night stops, each letter tone-on-tone", () => {
   const pill = synthwavePill();
   assert.equal(lineWidth(pill), synthwavePillWidth);
   assert.equal(pill.map((segment) => segment.text).join(""), " 🔥 LIT ");
-  assert.equal(pill[0].bg, synthwaveChrome[1]);
-  assert.equal(pill.at(-1).bg, synthwaveChrome[4]);
-  for (const segment of pill) assert.deepEqual([segment.fg, segment.bold], ["#0b0e14", true]);
+  assert.deepEqual(tokyoPillStops, ["#7dcfff", "#7aa2f7", "#bb9af7", "#f7768e"]);
+  assert.equal(pill[0].bg, "#7dcfff");
+  assert.equal(pill.at(-1).bg, "#f7768e");
+  for (const segment of pill) {
+    assert.equal(segment.bold, true);
+    assert.equal(segment.fg, toneInk(segment.bg));
+  }
+  // The ink keeps the cell's hue: a cyan cell gets a deep cyan, a red cell a deep red, never one shared ink.
+  const [l, , t] = letters(pill);
+  assert.notEqual(l.fg, t.fg);
+});
+
+test("every letter of every brand pill reads at 4.5:1 or better, lifted, swept or with a version", () => {
+  const pills = [synthwavePill(), synthwavePill(undefined, 0.22), synthwavePill(undefined, 0.11)];
+  for (let frameAt = 0; frameAt <= 4000; frameAt += 100) {
+    for (const version of ["9.8.7", undefined]) {
+      const line = chipLine(view, { ...restingFrameFor(view, now), celebrate: frameAt }, badged, 200, "full", version);
+      pills.push(line.filter((segment) => segment.bg !== undefined && segment.bold === true).slice(0, 16));
+    }
+  }
+  for (const pill of pills) {
+    for (const segment of letters(pill)) {
+      const ratio = contrastRatio(segment.fg, segment.bg);
+      assert.ok(ratio >= 4.5, `${segment.text} ${segment.fg} on ${segment.bg}: ${ratio.toFixed(2)}`);
+    }
+  }});
+
+test("the prompt-row pill carries v<version> where it is known; the cards never do", () => {
+  const frame = restingFrameFor(view, now);
+  const text = (line) => line.map((segment) => segment.text).join("");
+  assert.match(text(chipLine(view, frame, badged, 200, "full", "9.8.7")), /^ 🔥 LIT v9\.8\.7 /u);
+  assert.match(text(chipLine(view, frame, badged, 200)), /^ 🔥 LIT  /u);
+  for (const width of [60, 98, 160]) {
+    const card = statusCard({ view, frame, chips: [], figures: { contextPercent: 20, inLane: false, limits: [{ label: "5h", percent: 42, limited: false }, { label: "1w", percent: 0, limited: false }] } }, badged, width);
+    assert.doesNotMatch(card.map(text).join("\n"), /v\d+\.\d+|⚡|↯/u, `${width}`);
+  }
+});
+
+test("a card leads each rate window with a quarter ring of its share used", () => {
+  assert.deepEqual([0, 1, 25, 26, 50, 51, 75, 76, 100, 140].map(rateRing), ["◔", "◔", "◔", "◑", "◑", "◕", "◕", "●", "●", "●"]);
+  const frame = restingFrameFor(view, now);
+  const card = statusCard({ view, frame, chips: [], figures: { contextPercent: 20, inLane: false, limits: [{ label: "5h", percent: 42, limited: false }, { label: "1w", percent: 80, limited: false }] } }, badged, 160);
+  const bottom = card.at(-1).map((segment) => segment.text).join("");
+  assert.match(bottom, /◑ 5h 42%/u);
+  assert.match(bottom, /● 1w 80%/u);
 });
 
 test("the badge shows only on a dark theme on a truecolor terminal with colour on", () => {

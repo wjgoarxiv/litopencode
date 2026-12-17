@@ -7,6 +7,7 @@ import { litOpenCodeDefaultAgents } from "../src/agents/defaults.ts";
 import { createBoundedAuthorityLifecycle, parseFencedProgress } from "../src/bounded-authority.ts";
 import { answerBoundary, boundaryVerdict, startTypedWork, typedCancel, typedStartArgument } from "../src/start-work-typed.ts";
 import { createLitOpenCodePlugin } from "../src/server.ts";
+import { pinAsk } from "../test-support/ask-config-home.mjs";
 
 async function workspace(run) {
   const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-typed-")));
@@ -108,11 +109,12 @@ test("lit deny refuses the parked step and the run keeps going without pointing 
 
 test("approve and deny change nothing when no root is pending, for another session, or after the run ended", async () => {
   await workspace(async (dir) => {
-    assert.match(await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "approve" }), /nothing is waiting/u);
+    assert.match(await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "approve" }), /no run is open in this session, so `lit approve` ran nothing: nothing is parked/u);
+    assert.match(await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "deny" }), /no run is open in this session, so `lit deny` cleared 0 parked steps/u);
     await startTypedWork({ projectRoot: dir, sessionID: "ses_a" });
     const before = await createBoundedAuthorityLifecycle(dir).read();
-    assert.match(await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "approve" }), /nothing is waiting/u);
-    assert.match(await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "deny" }), /nothing is waiting/u);
+    assert.match(await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "approve" }), /nothing is parked, so `lit approve` ran nothing/u);
+    assert.match(await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "deny" }), /nothing is parked, so `lit deny` cleared 0 parked steps/u);
     assert.equal((await createBoundedAuthorityLifecycle(dir).read()).revision, before.revision);
   });
 });
@@ -126,7 +128,7 @@ test("a forbidden action can never become a pending boundary, so approve cannot 
       await assert.rejects(() => pauseOn(lifecycle, state, action), /forbidden/u, action);
     }
     assert.equal((await lifecycle.read()).pendingBoundary, null);
-    assert.match(await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "approve" }), /nothing is waiting/u);
+    assert.match(await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "approve" }), /nothing is parked/u);
   });
 });
 
@@ -142,7 +144,7 @@ test("a stale approve is rejected: the run moved on between the read and the ans
     assert.equal(paused.outcome, "applied");
     const first = await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "approve" });
     assert.match(first, /approved/u);
-    assert.match(await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "approve" }), /nothing is waiting/u);
+    assert.match(await answerBoundary({ projectRoot: dir, sessionID: "ses_a", verdict: "approve" }), /nothing is parked/u);
   });
 });
 
@@ -157,10 +159,13 @@ test("typed start-work through the chat hook and the command hook inits the run;
       await hooks["chat.message"]({ sessionID: "ses_a", messageID: "msg_1", agent: "build" }, output);
       const text = output.parts.slice(1).map((part) => part.text).join("\n");
       assert.match(text, /start-work began from plans\/one\.md/u);
+      assert.match(text, /<start-work-mode>/u);
+      assert.doesNotMatch(text, /BLOCKED: Natural-language start-work activation/u, "a started run is not also called blocked");
       assert.equal((await createBoundedAuthorityLifecycle(dir).read()).status, "active");
       const planOutput = { message: { id: "msg_2", sessionID: "ses_b", role: "user" }, parts: [{ id: "prt_2", sessionID: "ses_b", messageID: "msg_2", type: "text", text: "start-work" }] };
       await hooks["chat.message"]({ sessionID: "ses_b", messageID: "msg_2", agent: "lit-plan" }, planOutput);
       assert.doesNotMatch(planOutput.parts.slice(1).map((part) => part.text).join("\n"), /began from/u);
+      assert.match(planOutput.parts.slice(1).map((part) => part.text).join("\n"), /BLOCKED: Natural-language start-work activation/u);
     } finally {
       await hooks.dispose();
       if (previous === undefined) delete process.env.XDG_CONFIG_HOME;
@@ -191,13 +196,20 @@ test("/start-work with a plan path inits the run through the command hook", asyn
 // parks it as an [X] step, the run goes on. No line may tell the model to leave it uncalled or to write BLOCKED.
 test("the start text tells the model to make a push, tag, publish or bump call so the guard parks it", async () => {
   await workspace(async (dir) => {
-    await fs.writeFile(path.join(dir, "plans", "one.md"), "# plan\n\nRun charter: commit on feat/x in .\n\n- [ ] 1. first\n- [ ] 2. publish with git pu" + "sh origin main\n");
-    const result = await startTypedWork({ projectRoot: dir, sessionID: "ses_a" });
-    assert.equal(result.started, true);
-    assert.match(result.text, /push, tag, publish, release or version[^.]*make the shell call[^.]*guard parks it/u);
-    assert.match(result.text, /do not write `BLOCKED:` for it/u);
-    assert.doesNotMatch(result.text, /need a separate yes from the user/u);
-    assert.doesNotMatch(result.text, /never push, tag, publish, reset or a version bump/u);
+    const previous = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = pinAsk(path.join(dir, "xdg"));
+    try {
+      await fs.writeFile(path.join(dir, "plans", "one.md"), "# plan\n\nRun charter: commit on feat/x in .\n\n- [ ] 1. first\n- [ ] 2. publish with git pu" + "sh origin main\n");
+      const result = await startTypedWork({ projectRoot: dir, sessionID: "ses_a" });
+      assert.equal(result.started, true);
+      assert.match(result.text, /push, tag, publish, release or version[^.]*make the shell call[^.]*guard parks it/u);
+      assert.match(result.text, /do not write `BLOCKED:` for it/u);
+      assert.doesNotMatch(result.text, /need a separate yes from the user/u);
+      assert.doesNotMatch(result.text, /never push, tag, publish, reset or a version bump/u);
+    } finally {
+      if (previous === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = previous;
+    }
   });
 });
 

@@ -153,14 +153,27 @@ test("a failed step leaves the work card and adds a red card with stage, reason 
   await assert.rejects(progress.run("Read OpenCode config", async () => { throw new Error("the file is read only"); }));
   await progress.fail("Installer stopped before completion.", "the file is read only");
   assert.match(term.text(), /✗ Host config[\s\S]*╯\n\n ╭─ {2}LIT {2}· INSTALL STOPPED[\s\S]*✗ Stage {14}Host config[\s\S]*✗ Reason {13}the file is read only[\s\S]*· Next {15}Fix the reason/u);
-  assert.match(term.written().split("INSTALL STOPPED")[1], /38;2;255;85;119/u);
+  assert.match(term.written().split("INSTALL STOPPED")[1], /38;2;247;118;142/u);
   assert.deepEqual(term.raw, [true, false]);
 });
 
 test("the mark is centred over the cards and sized to the window's height", () => {
-  const height = (rows, columns = 120) => cardWordmark("@litfamily/litopencode@1.0.0", { columns, rows }).length;
-  assert.ok(height(60) > height(40) && height(40) > height(24), [height(60), height(40), height(24)].join(" "));
-  assert.ok(height(60, 50) <= height(40), "a narrow window takes a narrower mark");
+  // The mark draws its art only under a UTF-8 locale and a non-dumb TERM; pin both so the shell does not decide.
+  const saved = { LANG: process.env.LANG, LC_ALL: process.env.LC_ALL, LC_CTYPE: process.env.LC_CTYPE, TERM: process.env.TERM };
+  process.env.LANG = "en_US.UTF-8";
+  process.env.TERM = "xterm-256color";
+  delete process.env.LC_ALL;
+  delete process.env.LC_CTYPE;
+  try {
+    const height = (rows, columns = 120) => cardWordmark("@litfamily/litopencode@1.0.0", { columns, rows }).length;
+    assert.ok(height(60) > height(40) && height(40) > height(24), [height(60), height(40), height(24)].join(" "));
+    assert.ok(height(60, 50) <= height(40), "a narrow window takes a narrower mark");
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
   const term = fakeTerminal();
   term.cards.banner(["x".repeat(20)]);
   assert.equal(term.lines()[1].indexOf("x"), 1 + Math.floor((98 - 20) / 2));

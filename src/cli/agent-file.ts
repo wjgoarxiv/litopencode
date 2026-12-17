@@ -209,12 +209,34 @@ export async function readAgentFileMode(root: string, env: NodeJS.ProcessEnv = p
   }
 }
 
+export type LitSettingKey =
+  | "agentFile"
+  | "glyphs"
+  | "autonomy"
+  | "receiptGate"
+  | "verifyNudge"
+  | "mark"
+  | "look"
+  | "motion"
+  | "accent"
+  | "appearance"
+  | "band"
+  | "notify"
+  | "club"
+  | "autoUpdate"
+  | "outputStyle";
+
 /** Stores one setting in litopencode.json, keeping every other key; a missing file starts from the install defaults. */
-export async function storeLitSetting(root: string, key: "agentFile" | "glyphs", value: string): Promise<void> {
+export async function storeLitSetting(root: string, key: LitSettingKey, value: string): Promise<void> {
+  await storeLitRawSetting(root, key, value);
+}
+
+/** Stores one JSON value in litopencode.json, keeping every other key; a missing file starts from the install defaults. */
+export async function storeLitRawSetting(root: string, key: string, value: unknown): Promise<void> {
   const filePath = litOpenCodeConfigFileForOpenCodeRoot(root);
   const existing = await readJsonObjectIfPresent(filePath);
   const base = isRecord(existing) ? existing : defaultGlobalConfigJson();
-  if (base[key] === value) return;
+  if (JSON.stringify(base[key]) === JSON.stringify(value)) return;
   writeAtomic(filePath, JSON.stringify({ ...base, [key]: value }, null, 2) + "\n");
 }
 

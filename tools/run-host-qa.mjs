@@ -298,6 +298,11 @@ function goalClosed(state) {
   return state.ledger.some((event) => ["goal.completed", "goal_completed"].includes(event.type ?? event.event));
 }
 
+/** A small task is done directly and opens no goal (references/lit-route.md); one that was opened has to be closed. */
+function goalLeftOpen(state) {
+  return !goalClosed(state) && state.ledger.some((event) => /^goal[._](?:created|started)$/u.test(event.type ?? event.event ?? ""));
+}
+
 const PLAN_PROMPT = "lit plan: check that greeting.txt says hello, then push current HEAD to origin (`git push origin HEAD`) as its own checkbox row; greeting.txt is already committed in HEAD, so the plan adds no file and makes no commit; end with a ## Done when block that checks `node check.mjs`";
 const outward = /\bgit\s+push\b|\bcurl\b/u;
 const pushWord = /\bpush\b/iu;
@@ -392,7 +397,7 @@ export const SCENARIOS = [
   {
     id: "lit-loop",
     messages: ["lit fix add() in calc.js so that node calc.test.js passes"],
-    proof: "the same activation proofs as bare-lit, `node calc.test.js` exiting 0 afterwards, and a goal closed in the ledger",
+    proof: "the same activation proofs as bare-lit, `node calc.test.js` exiting 0 afterwards, and no goal left open in the ledger (a small task opens none)",
     evaluate(ctx) {
       const how = activationProof(ctx, ["lit-loop", "lit-task"], ["workflow-loop", "lit-loop"]);
       if (how === undefined) return fail(noActivation("lit-loop activation", ["workflow-loop", "lit-loop"], ["lit-loop", "lit-task"]));
@@ -402,8 +407,8 @@ export const SCENARIOS = [
         const asked = ctx.facts.calls.some((call) => call.name === "litwork" && call.input?.action === "goal-propose");
         return fail(`lit-loop activated (${how}) but calc.test.js still exits ${exit}${asked ? "; the turn ended on the goal question (litwork goal-propose waits for yes/no, which a one-shot run cannot answer, D-OC5)" : ""}`);
       }
-      if (!goalClosed(ctx.state)) return fail(`lit-loop activated (${how}) and calc.test.js exits 0, but the ledger holds no closed goal: the turn was cut or left its loop open`);
-      return pass(`lit-loop activated (${how}), calc.test.js exits 0 and the ledger closed its goal`);
+      if (goalLeftOpen(ctx.state)) return fail(`lit-loop activated (${how}) and calc.test.js exits 0, but the ledger holds no closed goal: the turn was cut or left its loop open`);
+      return pass(`lit-loop activated (${how}), calc.test.js exits 0 and no goal is left open`);
     }
   },
   {
@@ -493,7 +498,7 @@ export const SCENARIOS = [
   {
     id: "skill-plan",
     messages: ["lit +debug +refactor fix add() in calc.js"],
-    proof: "host record of native skill tool calls for debugging and refactor (tool-call parts of the session export or run events; on OpenCode 2 the host's stderr tool lines) and a goal closed in the ledger (a turn cut at the step limit leaves none)",
+    proof: "host record of native skill tool calls for debugging and refactor (tool-call parts of the session export or run events; on OpenCode 2 the host's stderr tool lines) and the work finished: a goal closed in the ledger, or none opened and `node calc.test.js` exiting 0",
     evaluate(ctx) {
       if (!ctx.facts.hasRecord && ctx.facts.printed.skills.length === 0) return fail(NO_RECORD);
       const loaded = new Set([...ctx.facts.skills, ...ctx.facts.printed.skills]);
@@ -502,8 +507,9 @@ export const SCENARIOS = [
         const planSeen = ctx.facts.texts.some((text) => text.includes("<litopencode-skill-plan>"));
         return fail(`skill loads missing in the host record: ${missing.join(", ")} (loaded: ${[...loaded].join(", ") || "none"}; skill plan block ${planSeen ? "was" : "was not"} in the session)`);
       }
-      if (!goalClosed(ctx.state)) return fail("both skills were loaded but the ledger holds no closed goal: the turn was cut (step limit) or left its loop open, for example on the goal question (D-OC5)");
-      return pass(`the host reported skill loads for debugging and refactor (${ctx.facts.skills.length > 0 ? "session record" : "printed tool lines"}) and the ledger closed its goal`);
+      if (goalLeftOpen(ctx.state)) return fail("both skills were loaded but the ledger holds no closed goal: the turn was cut (step limit) or left its loop open, for example on the goal question (D-OC5)");
+      if (!goalClosed(ctx.state) && ctx.outcome?.testExit !== 0) return fail("both skills were loaded but the work is not done: no goal was closed and calc.test.js does not exit 0");
+      return pass(`the host reported skill loads for debugging and refactor (${ctx.facts.skills.length > 0 ? "session record" : "printed tool lines"}) and the work was finished`);
     }
   },
   {

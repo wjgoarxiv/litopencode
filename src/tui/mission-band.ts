@@ -5,10 +5,11 @@
 // the band always move together.
 import { ease, mixHex, motionTiming, seg, type MotionFrame } from "./mission-motion.ts";
 import { contextWarnPercent, currentStepIndex, missionStatus, stepName, type MissionView } from "./mission-model.ts";
+import { clipPrompt, formatWindowLabel } from "./screen-status.ts";
 import { laneColor, reviewLanes, reviewMark, turnColor, turnMark, type LaneReports } from "./mission-looks.ts";
 import { isRainbowSkill, rainbowColor, rainbowPill, rainbowText, rewindMark, type Rainbow } from "./mission-rainbow.ts";
 import type { ChipShimmer, SkillChip } from "./mission-skills.ts";
-import { neonAt, neonRow, paintSky, sceneBreath, stageFrom, sunsetBrand, type Scene } from "./mission-sunset.ts";
+import { neonAt, neonRow, paintSky, sceneBreath, stageFrom, type Scene } from "./mission-sunset.ts";
 import { threadLines, type ThreadRow } from "./mission-threads.ts";
 import {
   cellWidth,
@@ -23,6 +24,7 @@ import {
   liveSegments,
   missionPanel,
   progressBar,
+  rateRing,
   roundPills,
   shimmerAt,
   shine,
@@ -182,15 +184,20 @@ export const limitWarnPercent = 90;
 function figureParts(view: MissionView, figures: CardFigures, palette: MissionPalette): Segment[] {
   const parts: Segment[] = [];
   if (figures.restartTo !== undefined) parts.push({ text: `restart to ${truncateCells(figures.restartTo, 16)}`, fg: palette.warning });
+  if (figures.model !== undefined && figures.model !== "") parts.push({ text: figures.effort ? `${clipPrompt(figures.model)} [${clipPrompt(figures.effort)}]` : clipPrompt(figures.model), fg: palette.muted });
   if (figures.contextPercent !== null) {
     const percent = Math.round(figures.contextPercent);
-    parts.push({ text: `ctx ${percent}%`, fg: percent >= contextWarnPercent ? palette.warning : palette.muted });
+    const window = figures.windowTokens === undefined ? "" : ` ${formatWindowLabel(figures.windowTokens)}`;
+    parts.push({ text: `ctx ${percent}%${window}`, fg: percent >= contextWarnPercent ? palette.warning : palette.muted });
   }
   for (const limit of figures.limits ?? []) {
-    parts.push({ text: `${limit.label} ${limit.percent}%${limit.limited ? " limited" : ""}`, fg: limit.limited || limit.percent >= limitWarnPercent ? palette.warning : palette.muted });
+    const out = limit.runOut === undefined || limit.runOut === "" ? "" : ` out ${limit.runOut}`;
+    parts.push({ text: `${rateRing(limit.percent)} ${clipPrompt(limit.label)} ${limit.percent}%${limit.limited ? " limited" : ""}${out}`, fg: limit.limited || limit.percent >= limitWarnPercent ? palette.warning : palette.muted });
   }
   if (view.active) parts.push({ text: `⟳ ${elapsedText(view.elapsedMinutes)}${figures.inLane ? " · in lane" : ""}`, fg: palette.muted });
-  if (figures.branch !== undefined) parts.push({ text: `⎇ ${truncateCells(figures.branch, 24)}`, fg: palette.muted });
+  if (figures.branch !== undefined) parts.push({ text: `⎇ ${truncateCells(clipPrompt(figures.branch), 24)}`, fg: palette.muted });
+  if (figures.turn !== undefined && figures.turn !== "") parts.push({ text: figures.turn, fg: palette.muted });
+  if (figures.handoff !== undefined && figures.handoff !== "") parts.push({ text: figures.handoff, fg: palette.muted });
   return parts;
 }
 
@@ -316,10 +323,21 @@ export function skillRow(chips: readonly SkillChip[], shimmer: ChipShimmer | und
 }
 
 /** `restartTo`: an installed LitOpenCode version newer than the code this OpenCode start loaded. */
-export type CardFigures = { readonly contextPercent: number | null; readonly branch?: string; readonly inLane: boolean; readonly restartTo?: string; readonly limits?: readonly CardLimit[] };
+export type CardFigures = {
+  readonly contextPercent: number | null;
+  readonly branch?: string;
+  readonly inLane: boolean;
+  readonly restartTo?: string;
+  readonly limits?: readonly CardLimit[];
+  readonly model?: string;
+  readonly effort?: string;
+  readonly windowTokens?: number;
+  readonly turn?: string;
+  readonly handoff?: string;
+};
 
 /** A plan window the host reports (`5h 42%`), shown after the context figure; absent when the host reports none. */
-export type CardLimit = { readonly label: string; readonly percent: number; readonly limited: boolean };
+export type CardLimit = { readonly label: string; readonly percent: number; readonly limited: boolean; readonly runOut?: string };
 
 export type CardInputs = {
   readonly view: MissionView;
@@ -395,7 +413,7 @@ export function statusCard(input: CardInputs, palette: MissionPalette, width: nu
   const inner = Math.max(0, width - 4);
   const mark = turn !== undefined ? turnMark(palette, turn.glow) : rainbow !== undefined ? rewindMark(rainbow) : lanes !== undefined ? reviewMark(lanes, palette) : undefined;
   const badge = palette.synthwave === true;
-  const pill = !badge ? undefined : rainbow !== undefined ? rainbowPill(" 🔥 LIT ", rainbow, 90) : scene === undefined ? synthwavePill() : synthwavePill(sunsetBrand, 0.22 * sceneBreath(scene.t));
+  const pill = !badge ? undefined : rainbow !== undefined ? rainbowPill(" 🔥 LIT ", rainbow, 90) : scene === undefined ? synthwavePill() : synthwavePill(undefined, 0.22 * sceneBreath(scene.t));
   const ruledTop = topLine(view, frame, palette, width, border, rest, mark, pill);
   const top = lanes === undefined ? ruledTop : laneRule(ruledTop, lanes, palette);
   const threadRows = input.threads === undefined ? [] : threadLines(input.threads, trackPalette, inner, {
@@ -454,7 +472,8 @@ export function bandCard(view: MissionView, frame: MotionFrame, palette: Mission
   }
   if (view.next !== undefined && !view.complete) rows.push([{ text: "next  ", fg: palette.muted }, { text: truncateCells(`▸ ${view.next}`, inner - 6), fg: palette.text }]);
   if (view.goal !== undefined) {
-    const criteria = view.goal.criteria.map((criterion) => `${criterion.status === "pass" ? "✓" : criterion.status === "fail" ? "✗" : "○"}${criterion.id}`).join(" ");
+    const loop = view.goal.autoloop === undefined ? "" : ` ↻${view.goal.autoloop.n}/${view.goal.autoloop.max} ${Math.ceil(view.goal.autoloop.leftMs / 60_000)}m`;
+    const criteria = view.goal.criteria.map((criterion) => `${criterion.status === "pass" ? "✓" : criterion.status === "fail" ? "✗" : "○"}${criterion.id}`).join(" ") + loop;
     const title = truncateCells(view.goal.title, Math.max(4, inner - 8 - cellWidth(criteria)));
     rows.push([
       { text: "goal  ", fg: palette.muted },

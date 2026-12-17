@@ -65,6 +65,17 @@ export type LoopArgs = {
   readonly summary?: string;
   readonly directive?: string;
   readonly resolve?: string;
+  readonly inputs: readonly string[];
+  readonly question?: string;
+  readonly probe?: string;
+  readonly critical: boolean;
+  readonly askUser: boolean;
+  readonly unknownId?: string;
+  readonly unknownAction?: string;
+  readonly condition?: string;
+  readonly workerMode?: string;
+  readonly workerName?: string;
+  readonly execute: boolean;
 };
 
 export type InstallModelRoute = {

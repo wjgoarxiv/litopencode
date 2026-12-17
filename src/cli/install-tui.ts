@@ -2,13 +2,14 @@ import { cardsTerminal, createInstallCards, type CardTerminal } from "./install-
 import type { GlyphChoice } from "../round-glyphs.ts";
 import type { InstallProgress, InstallStageLabel } from "./types.ts";
 import { markColorMode } from "../lit-mark.ts";
-import { terminalSynthwave } from "../synthwave-mark.ts";
+import { cubeIndex, terminalSynthwave } from "../synthwave-mark.ts";
 
 const reset = "\u001b[0m";
 const bold = "\u001b[1m";
-const green = "\u001b[38;5;82m";
+// Tokyo Night green (#9ece6a) and amber (#e0af68) in their 256-colour cube entries.
+const green = `\u001b[38;5;${cubeIndex("#9ece6a")}m`;
 const muted = "\u001b[38;5;245m";
-const amber = "\u001b[38;5;221m";
+const amber = `\u001b[38;5;${cubeIndex("#e0af68")}m`;
 const litLoopOrange = "\u001b[38;2;255;90;31m";
 const litPlanYellow = "\u001b[38;2;250;204;21m";
 const boxContentWidth = 56;

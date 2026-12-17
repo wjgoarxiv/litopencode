@@ -74,6 +74,7 @@ test("explicit flags route lead and helper categories separately across provider
 
 test("openai lead models default to their policy effort while an omitted helper keeps Luna/max", async () => {
   const matrix = [
+    ["gpt-6.3-astra", "xhigh"],
     ["gpt-6.2-astra", "xhigh"],
     ["gpt-6.2-sol", "xhigh"],
     ["gpt-6-astra", "xhigh"],
@@ -112,6 +113,7 @@ test("an unknown model id or forbidden pair is refused before any write", async 
         [["--provider", "openai", "--model", "gpt-5.5"], /gpt-5\.5/u],
         [["--model", "anthropic"], /provider\/model/u],
         [["--provider", "openai", "--model", "gpt-6-astra", "--effort", "none"], /gpt-6-astra.*none/iu],
+        [["--provider", "openai", "--model", "gpt-6.3-astra", "--effort", "none"], /gpt-6\.3-astra.*none/iu],
         [["--provider", "openai", "--model", "gpt-6.2-astra", "--effort", "none"], /gpt-6\.2-astra.*none/iu],
         [["--provider", "openai", "--model", "gpt-6.2-sol-fast"], /gpt-6\.2-sol-fast|not offered/iu],
         [["--provider", "openai", "--model", "gpt-6-astra", "--effort", "ultra"], /--effort must be one of none, low, medium, high, xhigh, max/u],
@@ -185,21 +187,22 @@ test("openai menu lists Astra plus the legacy rows and the helper menu defaults 
       const result = runCli(["install", "--root", dir, "--model-prompt"], { env, input: "\n\n\n\n\n" });
       assert.equal(result.status, 0, result.stderr);
       const out = result.stdout;
-      assert.match(out, /0\. gpt-6\.2-astra\s+· xhigh\s+— frontier reasoning \(recommended lead\)/u);
+      assert.match(out, /0\. gpt-6\.3-astra\s+· xhigh\s+— frontier reasoning \(recommended lead\)/u);
       assert.match(out, /1\. gpt-6\.2-sol\s+· xhigh\s+— coding lead \(recommended alternative\)/u);
       assert.match(out, /2\. gpt-6-luna\s+· max\s+— balanced \(recommended helper\)/u);
-      assert.match(out, /3\. gpt-6-astra\s+· xhigh\s+— frontier reasoning, previous generation/u);
-      assert.match(out, /4\. gpt-6\.1-sol\s+· xhigh\s+— coding lead, previous generation/u);
-      assert.match(out, /5\. gpt-6-sol\s+· xhigh\s+— coding lead, previous generation/u);
-      assert.match(out, /6\. gpt-5\.6-sol\s+· xhigh\s+— deepest reasoning, previous generation/u);
-      assert.match(out, /7\. gpt-5\.6-luna\s+· max\s+— balanced, previous generation/u);
-      assert.match(out, /8\. gpt-5\.6\s+· high\s+— previous generation/u);
-      assert.match(out, /9\. gpt-5\.6-terra\s+· xhigh\s+— previous generation/u);
-      assert.match(out, /Choose the HELPER model[^\n]*\n[\s\S]*?Select 0-9 \[2\]:/u);
+      assert.match(out, /3\. gpt-6\.2-astra\s+· xhigh\s+— frontier reasoning, previous generation/u);
+      assert.match(out, /4\. gpt-6-astra\s+· xhigh\s+— frontier reasoning, previous generation/u);
+      assert.match(out, /5\. gpt-6\.1-sol\s+· xhigh\s+— coding lead, previous generation/u);
+      assert.match(out, /6\. gpt-6-sol\s+· xhigh\s+— coding lead, previous generation/u);
+      assert.match(out, /7\. gpt-5\.6-sol\s+· xhigh\s+— deepest reasoning, previous generation/u);
+      assert.match(out, /8\. gpt-5\.6-luna\s+· max\s+— balanced, previous generation/u);
+      assert.match(out, /9\. gpt-5\.6\s+· high\s+— previous generation/u);
+      assert.match(out, /10\. gpt-5\.6-terra\s+· xhigh\s+— previous generation/u);
+      assert.match(out, /Choose the HELPER model[^\n]*\n[\s\S]*?Select 0-10 \[2\]:/u);
       assert.doesNotMatch(out, /Warning/u);
       const routes = await readRoutes(dir);
       for (const id of leadCategories) {
-        assert.equal(routes[id].model, "gpt-6.2-astra");
+        assert.equal(routes[id].model, "gpt-6.3-astra");
         assert.equal(routes[id].variant, "xhigh");
       }
       for (const id of helperCategories) {
@@ -230,7 +233,7 @@ test("--model-prompt forces the prompt on a gpt56_other route; without it the ro
       assert.equal(forced.status, 0, forced.stderr);
       assert.match(forced.stdout, /Choose the provider for LitOpenCode agents/u);
       const routes = await readRoutes(dir);
-      assert.equal(routes.planning.model, "gpt-6.2-astra");
+      assert.equal(routes.planning.model, "gpt-6.3-astra");
       assert.equal(routes.execution.model, "gpt-6-luna");
     });
   });
@@ -245,7 +248,7 @@ test("--yes keeps today's split shipped route and never prompts", async () => {
       const routes = await readRoutes(dir);
       for (const id of leadCategories) {
         assert.equal(routes[id].provider, "openai");
-        assert.equal(routes[id].model, "gpt-6.2-astra");
+        assert.equal(routes[id].model, "gpt-6.3-astra");
         assert.equal(routes[id].variant, "xhigh");
       }
       for (const id of helperCategories) {

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createRuntimePaths, type RuntimePaths } from "./state.ts";
@@ -231,7 +231,8 @@ export function createLitGoalOperations(projectRoot: string): LitGoalOperations 
 // holds the machine state, brief.md holds the human-readable rendering, and every mutation still
 // appends one audit line so the trail and the state can never silently disagree.
 
-export const criterionStatuses = ["pending", "in_progress", "blocked", "pass", "fail"] as const;
+// stale is set by the ledger, never by hand: a passing criterion whose bound input file changed or vanished.
+export const criterionStatuses = ["pending", "in_progress", "blocked", "pass", "fail", "stale"] as const;
 export type CriterionStatus = (typeof criterionStatuses)[number];
 
 // review_blocked and needs_user_decision exist so a goal stopped in review is distinguishable from
@@ -248,11 +249,14 @@ export type SteeringKind = (typeof steeringKinds)[number];
 
 export const evidenceLedgerVersion = 1;
 
+export type EvidenceInput = { readonly path: string; readonly sha256: string };
+
 export type EvidenceEntry = {
   readonly kind: EvidenceKind;
   readonly ref: string;
   readonly detail: string;
   readonly at: string;
+  readonly inputs?: readonly EvidenceInput[];
 };
 
 export type Criterion = {
@@ -262,6 +266,24 @@ export type Criterion = {
   readonly testRef: string;
   readonly status: CriterionStatus;
   readonly evidence: readonly EvidenceEntry[];
+  /** The bound input files that changed or vanished, set when the ledger reopens a pass as stale. */
+  readonly staleInputs?: readonly string[];
+};
+
+// KK known-known, KU known-unknown, UK unknown-known, UU unknown-unknown. Every kind but KK needs a probe
+// (a command or check that settles it) unless only the user can answer it.
+export const unknownKinds = ["KK", "KU", "UK", "UU"] as const;
+export type UnknownKind = (typeof unknownKinds)[number];
+
+export type UnknownItem = {
+  readonly id: string;
+  readonly kind: UnknownKind;
+  readonly question: string;
+  readonly critical: boolean;
+  readonly askUser: boolean;
+  readonly probe: string;
+  readonly status: "open" | "resolved";
+  readonly evidence: string;
 };
 
 export type Checkpoint = {
@@ -298,6 +320,7 @@ export type Goal = {
   readonly checkpoints: readonly Checkpoint[];
   readonly steering: readonly SteeringEntry[];
   readonly reviewBlockers: readonly ReviewBlocker[];
+  readonly unknowns?: readonly UnknownItem[];
 };
 
 export type EvidenceLedgerState = {
@@ -386,11 +409,29 @@ function asString(value: unknown, fallback = ""): string {
 
 function parseEvidenceEntry(value: unknown): EvidenceEntry {
   const record = isRecord(value) ? value : {};
+  const inputs = Array.isArray(record["inputs"])
+    ? record["inputs"].filter(isRecord).map((entry) => ({ path: asString(entry["path"]), sha256: asString(entry["sha256"]) }))
+    : [];
   return {
     kind: requireOneOf(asString(record["kind"], "note"), evidenceKinds, "evidence kind"),
     ref: asString(record["ref"]),
     detail: asString(record["detail"]),
-    at: asString(record["at"])
+    at: asString(record["at"]),
+    ...(inputs.length === 0 ? {} : { inputs })
+  };
+}
+
+function parseUnknown(value: unknown): UnknownItem {
+  const record = isRecord(value) ? value : {};
+  return {
+    id: asString(record["id"]),
+    kind: requireOneOf(asString(record["kind"], "KU"), unknownKinds, "unknown kind"),
+    question: asString(record["question"]),
+    critical: record["critical"] === true,
+    askUser: record["askUser"] === true,
+    probe: asString(record["probe"]),
+    status: record["status"] === "resolved" ? "resolved" : "open",
+    evidence: asString(record["evidence"])
   };
 }
 
@@ -408,7 +449,8 @@ function parseCriterion(value: unknown): Criterion {
     qaChannel: asString(record["qaChannel"]),
     testRef: asString(record["testRef"]),
     status: requireOneOf(rawStatus === "passed" ? "pass" : rawStatus === "failed" ? "fail" : rawStatus, criterionStatuses, "criterion status"),
-    evidence
+    evidence,
+    ...(Array.isArray(record["staleInputs"]) ? { staleInputs: record["staleInputs"].filter((entry): entry is string => typeof entry === "string") } : {})
   };
 }
 
@@ -418,6 +460,7 @@ function parseGoal(value: unknown): Goal {
   const checkpoints = Array.isArray(record["checkpoints"]) ? record["checkpoints"] : [];
   const steering = Array.isArray(record["steering"]) ? record["steering"] : [];
   const blockers = Array.isArray(record["reviewBlockers"]) ? record["reviewBlockers"] : [];
+  const unknowns = Array.isArray(record["unknowns"]) ? record["unknowns"].map(parseUnknown) : [];
   const rawStatus = asString(record["status"], "active");
   return {
     id: asString(record["id"]),
@@ -455,7 +498,8 @@ function parseGoal(value: unknown): Goal {
         resolved: bl["resolved"] === true,
         needsUserDecision: bl["needsUserDecision"] === true
       };
-    })
+    }),
+    ...(unknowns.length === 0 ? {} : { unknowns })
   };
 }
 
@@ -1076,14 +1120,77 @@ export function evaluateGoalGate(goal: Goal): GateVerdict {
   if (goal.criteria.length === 0) reasons.push("no success criteria defined");
   for (const criterion of goal.criteria) {
     const kinds = new Set(criterion.evidence.map((entry) => entry.kind));
-    if (criterion.status !== "pass") reasons.push(`${criterion.id} status is '${criterion.status}' (need 'pass')`);
+    if (criterion.status === "stale") {
+      reasons.push(`${criterion.id} is stale: ${(criterion.staleInputs ?? []).join(", ") || "an input"} changed or vanished since its evidence was recorded`);
+    } else if (criterion.status !== "pass") reasons.push(`${criterion.id} status is '${criterion.status}' (need 'pass')`);
     if (!kinds.has("green")) reasons.push(`${criterion.id} missing RED to GREEN proof (green evidence)`);
     if (!kinds.has("scenario")) reasons.push(`${criterion.id} missing real-surface scenario evidence`);
   }
   for (const blocker of goal.reviewBlockers) {
     if (!blocker.resolved) reasons.push(`unresolved review blocker ${blocker.id}: ${blocker.detail}`);
   }
+  for (const unknown of openCriticalUnknowns(goal)) {
+    reasons.push(`open critical unknown ${unknown.id} (${unknown.kind}${unknown.askUser ? ", user must answer" : ""}): ${unknown.question}`);
+  }
   return { passed: reasons.length === 0, goalId: goal.id, reasons: Object.freeze(reasons) };
+}
+
+function openCriticalUnknowns(goal: Goal): readonly UnknownItem[] {
+  return (goal.unknowns ?? []).filter((unknown) => unknown.status === "open" && unknown.critical);
+}
+
+async function fileSha256(projectRoot: string, file: string): Promise<string | undefined> {
+  try {
+    return createHash("sha256").update(await fs.readFile(path.resolve(projectRoot, file))).digest("hex");
+  } catch { // no-excuse-ok: catch -- an unreadable input reads as vanished, which reopens the criterion.
+    return undefined;
+  }
+}
+
+/**
+ * X10: a passing criterion whose newest input-bound evidence names a file that changed or vanished is reopened
+ * as stale, with the files named. Runs before any completion decision.
+ */
+export async function reopenStaleCriteria(projectRoot: string, goal: Goal): Promise<Goal> {
+  let changed = false;
+  const criteria: Criterion[] = [];
+  for (const criterion of goal.criteria) {
+    const bound = [...criterion.evidence].reverse().find((entry) => (entry.inputs ?? []).length > 0);
+    if (criterion.status !== "pass" || bound === undefined) {
+      criteria.push(criterion);
+      continue;
+    }
+    const staleInputs: string[] = [];
+    for (const input of bound.inputs ?? []) {
+      if ((await fileSha256(projectRoot, input.path)) !== input.sha256) staleInputs.push(input.path);
+    }
+    if (staleInputs.length === 0) {
+      criteria.push(criterion);
+      continue;
+    }
+    changed = true;
+    criteria.push({ ...criterion, status: "stale", staleInputs });
+  }
+  return changed ? { ...goal, criteria } : goal;
+}
+
+/** Reopens stale criteria on the active goal and saves them; returns the goal as it now stands. */
+export async function refreshStaleEvidence(projectRoot: string, options: { readonly now?: string } = {}): Promise<Goal | undefined> {
+  const at = nowIso(options.now);
+  return mutateEvidenceLedger<Goal | undefined>(projectRoot, async (state) => {
+    const goal = state.goals.find((candidate) => candidate.id === state.activeGoalId);
+    const checked: LedgerEvent = { type: "evidence.freshness.checked", timestamp: at };
+    if (goal === undefined || goal.status === "complete") return { state, event: checked, result: goal };
+    const next = await reopenStaleCriteria(projectRoot, goal);
+    if (next === goal) return { state, event: checked, result: goal };
+    const event: LedgerEvent = {
+      type: "evidence.stale",
+      goalId: goal.id,
+      criteria: next.criteria.filter((criterion) => criterion.status === "stale").map((criterion) => criterion.id).join(","),
+      timestamp: at
+    };
+    return { state: replaceGoal(state, next, at), event, result: next };
+  });
 }
 
 export function countRecordedEvidence(goal: Goal): number {
@@ -1172,6 +1279,8 @@ export type RecordEvidenceInput = {
   readonly ref: string;
   readonly detail?: string;
   readonly status?: string;
+  /** Files (relative to the project) whose SHA-256 this evidence is bound to; a later change makes it stale. */
+  readonly inputs?: readonly string[];
   readonly now?: string;
 };
 
@@ -1179,6 +1288,13 @@ export async function recordEvidence(projectRoot: string, input: RecordEvidenceI
   const at = nowIso(input.now);
   const kind = requireOneOf(input.kind, evidenceKinds, "evidence kind");
   const status = input.status === undefined ? undefined : requireOneOf(input.status, criterionStatuses, "criterion status");
+  if (status === "stale") throw new EvidenceLedgerError("invalid_value", "stale is set by the ledger when an input changes; record pass, fail or another status");
+  const inputs: EvidenceInput[] = [];
+  for (const file of input.inputs ?? []) {
+    const sha256 = await fileSha256(projectRoot, file);
+    if (sha256 === undefined) throw new EvidenceLedgerError("invalid_value", `input '${file}' cannot be read, so the evidence cannot be bound to it`);
+    inputs.push({ path: file, sha256 });
+  }
   return mutateEvidenceLedger(projectRoot, (state) => {
     const goal = mutableActiveGoalOf(state);
     const criterion = goal.criteria.find((candidate) => candidate.id === input.criterionId);
@@ -1188,10 +1304,12 @@ export async function recordEvidence(projectRoot: string, input: RecordEvidenceI
 
     // Evidence is append-only per criterion. A retry adds a new entry; it never rewrites an old one,
     // so a second attempt cannot erase the proof that the first attempt failed.
+    const { staleInputs: _cleared, ...rest } = criterion;
+    const nextStatus = status ?? criterion.status;
     const updated: Criterion = {
-      ...criterion,
-      status: status ?? criterion.status,
-      evidence: [...criterion.evidence, { kind, ref: input.ref, detail: input.detail ?? "", at }]
+      ...(nextStatus === "stale" ? criterion : rest),
+      status: nextStatus,
+      evidence: [...criterion.evidence, { kind, ref: input.ref, detail: input.detail ?? "", at, ...(inputs.length === 0 ? {} : { inputs }) }]
     };
     const nextGoal: Goal = {
       ...goal,
@@ -1379,6 +1497,72 @@ export async function resolveReviewBlocker(
   });
 }
 
+export type AddUnknownInput = {
+  readonly kind: string;
+  readonly question: string;
+  readonly critical?: boolean;
+  readonly probe?: string;
+  readonly askUser?: boolean;
+  readonly now?: string;
+};
+
+/** X09: records one unknown on the active goal. KU, UK and UU need a probe unless only the user can answer. */
+export async function addUnknown(projectRoot: string, input: AddUnknownInput): Promise<UnknownItem> {
+  const at = nowIso(input.now);
+  const kind = unknownKinds.find((candidate) => candidate === input.kind);
+  if (kind === undefined) throw new EvidenceLedgerError("invalid_value", `unknown kind '${input.kind}' (valid: ${unknownKinds.join(", ")})`);
+  const question = input.question.trim();
+  if (question === "") throw new EvidenceLedgerError("invalid_value", "an unknown needs a question");
+  const probe = (input.probe ?? "").trim();
+  if (kind !== "KK" && probe === "" && input.askUser !== true) {
+    throw new EvidenceLedgerError("invalid_value", `a ${kind} unknown needs a probe that settles it (--probe), or --ask-user when only the user can answer`);
+  }
+  return mutateEvidenceLedger(projectRoot, (state) => {
+    const goal = mutableActiveGoalOf(state);
+    const unknowns = goal.unknowns ?? [];
+    const item: UnknownItem = {
+      id: nextId("U", unknowns.map((entry) => entry.id)),
+      kind,
+      question,
+      critical: input.critical === true,
+      askUser: input.askUser === true,
+      probe,
+      status: "open",
+      evidence: ""
+    };
+    return {
+      state: replaceGoal(state, { ...goal, unknowns: [...unknowns, item] }, at),
+      event: { type: "unknown.added", goalId: goal.id, unknownId: item.id, unknownKind: kind, critical: item.critical, timestamp: at },
+      result: item
+    };
+  });
+}
+
+/** X09: closes one unknown; closing needs evidence. A goal waiting on the user goes back to active. */
+export async function resolveUnknown(
+  projectRoot: string,
+  input: { readonly unknownId: string; readonly evidence: string; readonly now?: string }
+): Promise<UnknownItem> {
+  const at = nowIso(input.now);
+  const evidence = input.evidence.trim();
+  if (evidence === "") throw new EvidenceLedgerError("invalid_value", "closing an unknown needs evidence (--ref)");
+  return mutateEvidenceLedger(projectRoot, (state) => {
+    const goal = mutableActiveGoalOf(state);
+    const unknowns = goal.unknowns ?? [];
+    const found = unknowns.find((entry) => entry.id === input.unknownId);
+    if (found === undefined) throw new EvidenceLedgerError("criterion_not_found", `unknown '${input.unknownId}' not found on ${goal.id}`);
+    const resolved: UnknownItem = { ...found, status: "resolved", evidence };
+    const nextUnknowns = unknowns.map((entry) => (entry.id === resolved.id ? resolved : entry));
+    const waitsOnUser = goal.reviewBlockers.some((blocker) => !blocker.resolved && blocker.needsUserDecision);
+    const status = goal.status === "needs_user_decision" && !waitsOnUser ? "active" : goal.status;
+    return {
+      state: replaceGoal(state, { ...goal, status, unknowns: nextUnknowns }, at),
+      event: { type: "unknown.resolved", goalId: goal.id, unknownId: resolved.id, timestamp: at },
+      result: resolved
+    };
+  });
+}
+
 export type CompleteGoalsResult = {
   readonly completed: boolean;
   readonly goalId: string;
@@ -1387,8 +1571,10 @@ export type CompleteGoalsResult = {
 
 export async function completeGoals(projectRoot: string, options: { readonly now?: string } = {}): Promise<CompleteGoalsResult> {
   const at = nowIso(options.now);
-  return mutateEvidenceLedger<CompleteGoalsResult>(projectRoot, (state) => {
-    const goal = mutableActiveGoalOf(state);
+  return mutateEvidenceLedger<CompleteGoalsResult>(projectRoot, async (state) => {
+    const before = mutableActiveGoalOf(state);
+    // Stale evidence is reopened before the gate reads it, so a changed input can never count as a pass.
+    const goal = await reopenStaleCriteria(projectRoot, before);
     const verdict = evaluateGoalGate(goal);
     if (!verdict.passed) {
       const result: CompleteGoalsResult = { completed: false, goalId: goal.id, reasons: verdict.reasons };
@@ -1398,8 +1584,12 @@ export async function completeGoals(projectRoot: string, options: { readonly now
         reasons: verdict.reasons.length,
         timestamp: at
       };
+      // When the only thing left is a question only the user can answer, the goal waits for the user.
+      const open = openCriticalUnknowns(goal);
+      const onlyUserQuestions = open.length > 0 && open.every((unknown) => unknown.askUser) && verdict.reasons.length === open.length;
+      const next = onlyUserQuestions ? { ...goal, status: "needs_user_decision" as GoalStatus } : goal;
       return {
-        state,
+        state: next === before ? state : replaceGoal(state, next, at),
         event,
         result
       };

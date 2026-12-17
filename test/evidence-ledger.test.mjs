@@ -56,7 +56,7 @@ async function seedGoal(dir, sessionId = "s1") {
 }
 
 test("evidence ledger publishes the status, kind, and steering vocabularies", () => {
-  assert.deepEqual([...criterionStatuses], ["pending", "in_progress", "blocked", "pass", "fail"]);
+  assert.deepEqual([...criterionStatuses], ["pending", "in_progress", "blocked", "pass", "fail", "stale"]);
   assert.deepEqual([...evidenceKinds], ["red", "green", "scenario", "cleanup", "note"]);
   // review_blocked and needs_user_decision are the two the plan requires to be distinguishable.
   assert.ok(goalStatuses.includes("review_blocked"));

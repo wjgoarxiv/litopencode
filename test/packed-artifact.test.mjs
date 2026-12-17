@@ -522,7 +522,7 @@ test("fresh packed consumer install exposes host-safe tool schemas", async () =>
     ], { cwd: consumer });
 
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /^host-safe:lit,lit-model,litwork,review-work,start-work,wikify:plan-deny:depth-one:subagent-discoverable:reader-contract:structured-preserved:text-complete-clean:schema3-event:wikify-five-surfaces\s*$/);
+    assert.match(result.stdout, /^host-safe:lit,lit-fetch,lit-model,litwork,review-work,start-work,wikify:plan-deny:depth-one:subagent-discoverable:reader-contract:structured-preserved:text-complete-clean:schema3-event:wikify-five-surfaces\s*$/);
   });
 });
 
@@ -603,7 +603,7 @@ test("installed packed binary writes opencode plugin config", async () => {
       ].join(" ")
     ], { cwd: consumer });
     assert.equal(serverImport.status, 0, serverImport.stderr);
-    assert.match(serverImport.stdout, /^function:function:lit-loop:all:openai\/gpt-6\.2-astra\s*$/);
+    assert.match(serverImport.stdout, /^function:function:lit-loop:all:openai\/gpt-6\.3-astra\s*$/);
 
     const result = run(
       path.join(consumer, "node_modules", ".bin", "litopencode"),
@@ -653,10 +653,10 @@ test("installed packed binary writes opencode plugin config", async () => {
     assert.match(loaded.origin, new RegExp(consumer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/node_modules/@litfamily/litopencode/dist/host/server\\.js$"));
     assert.doesNotMatch(loaded.origin, new RegExp(process.cwd().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     for (const agentId of ["lit-plan", "lit-oracle"]) {
-      assert.equal(loaded.agents[agentId].model, "openai/gpt-6.2-astra");
+      assert.equal(loaded.agents[agentId].model, "openai/gpt-6.3-astra");
       assert.equal(loaded.agents[agentId].variant, "xhigh");
     }
-    assert.equal(loaded.agents["lit-loop"].model, "openai/gpt-6.2-astra");
+    assert.equal(loaded.agents["lit-loop"].model, "openai/gpt-6.3-astra");
     assert.equal(loaded.agents["lit-loop"].variant, "xhigh");
     assert.equal(loaded.agents["lit-librarian"].model, "openai/gpt-6-luna");
     assert.equal(loaded.agents["lit-librarian"].variant, "max");

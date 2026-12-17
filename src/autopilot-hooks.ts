@@ -7,8 +7,20 @@
 // Delivery differs by host and lives in the two adapters at the bottom.
 import type { PluginInput } from "@opencode-ai/plugin";
 import { createHash } from "node:crypto";
+import type { AutoHandoffWork } from "./auto-handoff.ts";
+import { readIntent } from "./goal-pipeline.ts";
 import { autopilotContextBytes, createAutopilot, guardLead, type AutopilotOptions, type Lane, type ParkedStep, type PromptAnswer, type TurnEndDecision } from "./autopilot.ts";
+import { classifyShellCommand } from "./autopilot-shell.ts";
+import { checkBackReport, isCheckBack } from "./check-back.ts";
+import { isPrunePrompt, prunePromptReply } from "./prune.ts";
+import { inviteShareLine, isBareInvitePrompt, parseInvitePrompt, recordInvite } from "./invite.ts";
+import { formatConfigList } from "./cli/config-command.ts";
+import { evidenceReport, isEvidencePrompt } from "./cli/evidence-command.ts";
+import { parkNoticeText, takeParkNotice } from "./tui/screen-status.ts";
+import { createBoundedAuthorityLifecycle, type BoundedAuthorityState } from "./bounded-authority.ts";
+import { lastRunActivity, otherSessionLine, staleRunMs } from "./run-activity.ts";
 import type { SessionLookup } from "./session-lineage.ts";
+import type { TurnRoute } from "./bounded-authority-hooks.ts";
 import { skillPlanCheckMarker } from "./skill-plan-check.ts";
 
 type ToolCall = { readonly tool: string; readonly sessionID: string; readonly callID: string };
@@ -54,12 +66,18 @@ export type AutopilotRuntimeOptions = {
   readonly directory: string;
   readonly getSession?: SessionLookup;
   readonly autopilot?: AutopilotOptions;
+  /** The clock for the 2-hour idle rule other sessions follow; tests move it. */
+  readonly now?: () => number;
+  /** Optional home directory override for tests (e.g. invite.json). */
+  readonly homeDir?: string;
 };
 
 export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
   const autopilot = createAutopilot(options.projectRoot, options.autopilot);
   const lanes = new Map<string, Lane & { readonly owner: string }>();
   const sent = new Set<string>();
+  /** Sessions whose current turn is a check-back report: no writes, lanes or changing shell steps. */
+  const reportOnly = new Set<string>();
   let parkPing: ((step: ParkedStep) => void) | undefined;
 
   async function ownerFor(sessionID: string): Promise<string | undefined> {
@@ -83,9 +101,15 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
     // `litwork goal-propose` dry-runs its check, which is a command run: it takes the shell guard's verdict like a bash call.
     const goalCheck = call.tool === "litwork" && isRecord(args) && args.action === "goal-propose" && typeof args.check === "string" && args.check.trim() !== "";
     if (!goalCheck && !shellTools.has(call.tool) && !fileTools.has(call.tool) && !laneTools.has(call.tool)) return;
-    const owner = await ownerFor(call.sessionID);
-    if (owner === undefined) return;
     const record = isRecord(args) ? args : {};
+    if (reportOnly.has(call.sessionID) && !(shellTools.has(call.tool) && readsOnly(record))) {
+      throw new Error("LitOpenCode: this check-back turn is report-only, so this call was refused. Report what the check-back said and end the turn; the next prompt the user types lifts this.");
+    }
+    const owner = await ownerFor(call.sessionID);
+    if (owner === undefined) {
+      await guardOtherSession(call, record);
+      return;
+    }
     if (laneTools.has(call.tool)) {
       lanes.set(call.callID, { id: call.callID, startedAt: Date.now(), owner });
       return;
@@ -115,6 +139,34 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
       }
       throw new Error(result.message);
     }
+  }
+
+  /**
+   * A session that neither owns the live run nor is one of its lanes may read; a file write, a lane or a shell step
+   * that does more than read is refused while the owner was active in the last 2 hours (S15). A run idle that long
+   * limits nobody. Nothing here is parked: the other session is told to wait or take the work over.
+   */
+  async function guardOtherSession(call: ToolCall, record: Record<string, unknown>): Promise<void> {
+    if (call.tool === "litwork" || laneTools.has(call.tool)) return;
+    let state: BoundedAuthorityState;
+    try {
+      state = await createBoundedAuthorityLifecycle(options.projectRoot).read();
+    } catch {
+      return;
+    }
+    if (state.status !== "active" && state.status !== "paused") return;
+    const idle = (options.now?.() ?? Date.now()) - lastRunActivity(options.projectRoot, state);
+    if (idle >= staleRunMs) return;
+    if (shellTools.has(call.tool) && readsOnly(record)) return;
+    throw new Error(otherSessionLine(idle));
+  }
+
+  /** A shell call the guard reads as a plain read inside the project (no write grant, nothing unasked). */
+  function readsOnly(record: Record<string, unknown>): boolean {
+    const command = typeof record.command === "string" ? record.command : "";
+    const cwd = typeof record.workdir === "string" ? record.workdir : typeof record.cwd === "string" ? record.cwd : options.directory;
+    const verdict = classifyShellCommand(command, { cwd, projectRoot: options.projectRoot, grants: [{ action: "read", root: options.projectRoot }] });
+    return verdict.kind === "allow" && verdict.unasked !== true;
   }
 
   /** The park ping is on wherever the host can show a notice; it approves nothing. */
@@ -152,7 +204,55 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
     if (sent.size > 64) sent.delete(sent.values().next().value as string);
   }
 
+  /**
+   * `lit lane-finalize <lane>` typed alone in the session that owns the run closes a lane whose task never returned,
+   * so a lost stop no longer holds the run open. Any other session is refused and changes nothing.
+   */
+  async function finalizeLane(sessionID: string, text: string, typed: boolean): Promise<PromptAnswer | undefined> {
+    const match = /^lit lane-finalize ([\w.:-]{1,128})$/u.exec(text);
+    if (match === null || !typed || isOwnText(text)) return undefined;
+    const owner = await autopilot.ownerOf();
+    if (owner === undefined) return { handled: true, word: "lane-finalize", reply: "No start-work run is active, so there is no lane to close." };
+    if (owner !== sessionID) return { handled: true, word: "lane-finalize", reply: "Not closed: only the session that owns the run can close one of its lanes. Type it there." };
+    const lane = lanes.get(match[1]);
+    if (lane === undefined || lane.owner !== sessionID) return { handled: true, word: "lane-finalize", reply: `No running lane ${match[1]} in this run; nothing changed.` };
+    lanes.delete(match[1]);
+    return { handled: true, word: "lane-finalize", reply: `Closed lane ${match[1]}. It no longer holds the run open; if its task still returns, its result is ignored by the run.` };
+  }
+
   async function answer(sessionID: string, text: string, typed: boolean): Promise<PromptAnswer> {
+    const typedByUser = typed && !isOwnText(text);
+    // Any prompt the user types ends a report-only check-back turn; a typed `lit check-back` starts one.
+    if (typedByUser) reportOnly.delete(sessionID);
+    if (typedByUser && isCheckBack(text)) {
+      const report = await checkBackReport(options.projectRoot, sessionID, options.now?.() ?? Date.now());
+      reportOnly.add(sessionID);
+      return { handled: true, word: "check-back", reply: report.reply };
+    }
+    if (typedByUser && isPrunePrompt(text)) {
+      reportOnly.add(sessionID);
+      return { handled: true, word: "prune", reply: prunePromptReply(options.projectRoot) };
+    }
+    if (typedByUser && isEvidencePrompt(text)) {
+      reportOnly.add(sessionID);
+      return { handled: true, word: "evidence", reply: evidenceReport(options.projectRoot) };
+    }
+    if (typedByUser && text.trim().toLowerCase() === "lit config") {
+      reportOnly.add(sessionID);
+      return { handled: true, word: "config", reply: `LitOpenCode config (read-only): show this list to the user and change nothing.\n\n${await formatConfigList()}` };
+    }
+    if (typedByUser && isBareInvitePrompt(text)) {
+      reportOnly.add(sessionID);
+      return { handled: true, word: "invite", reply: `LitOpenCode invite: share this line with the user and do nothing else.\n${inviteShareLine}` };
+    }
+    const inviteHandle = typedByUser ? parseInvitePrompt(text) : undefined;
+    if (inviteHandle !== undefined) {
+      reportOnly.add(sessionID);
+      const res = recordInvite(inviteHandle, { homeDir: options.homeDir });
+      return { handled: true, word: "invite", reply: `LitOpenCode invite (${res.status}): report this to the user and do nothing else.\n${res.message}` };
+    }
+    const finalized = await finalizeLane(sessionID, text, typed).catch(() => undefined);
+    if (finalized !== undefined) return finalized;
     let result: PromptAnswer;
     try {
       result = await autopilot.answerPrompt({ sessionID, text, typed: typed && !isOwnText(text) });
@@ -171,21 +271,34 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
 
 export type AutopilotRuntime = ReturnType<typeof createAutopilotRuntime>;
 
+/**
+ * What the automatic handoff resumes after its compaction: this session's own live start-work run, else its armed
+ * goal (a loop goal is lit-loop's; a plan goal belongs to start-work). Nothing active means no resume prompt.
+ */
+export function activeWorkFor(runtime: AutopilotRuntime, projectRoot: string): (sessionID: string) => Promise<AutoHandoffWork | undefined> {
+  return async (sessionID) => {
+    if (await runtime.autopilot.drives(sessionID)) return "start-work";
+    const intent = readIntent(projectRoot, sessionID);
+    if (intent === undefined) return undefined;
+    return intent.plan === null ? "lit-loop" : "start-work";
+  };
+}
+
 export function parkPingText(step: ParkedStep): string {
-  return `Parked [${step.tier}] for your answer at the end of the run: ${step.command}`;
+  return parkNoticeText(step);
 }
 
 /** The user-facing header every inbox, completion and impossible message starts with. */
 export function decisionMessage(decision: TurnEndDecision): string | undefined {
   if (decision.kind === "silent" || decision.kind === "continue") return undefined;
-  const header = decision.kind === "done" ? "LitOpenCode start-work is done" : "LitOpenCode start-work is waiting on you";
+  const header = decision.kind === "done" ? "LitOpenCode start-work is done" : decision.kind === "ended" ? "LitOpenCode start-work has ended" : "LitOpenCode start-work is waiting on you";
   return `${header}\n${decision.text}`;
 }
 
 type OpenCodeClient = PluginInput["client"];
 
 /** OpenCode 1: a continuation is a new prompt; the inbox and the closing line are added without a reply. */
-export function createAutopilotDeliveryV1(runtime: AutopilotRuntime, client: OpenCodeClient | undefined, projectRoot: string) {
+export function createAutopilotDeliveryV1(runtime: AutopilotRuntime, client: OpenCodeClient | undefined, projectRoot: string, routeOf: (sessionID: string) => TurnRoute = () => ({})) {
   async function prompt(sessionID: string, text: string, noReply: boolean): Promise<void> {
     if (client === undefined) return;
     runtime.markSent(text);
@@ -193,7 +306,7 @@ export function createAutopilotDeliveryV1(runtime: AutopilotRuntime, client: Ope
       await client.session.promptAsync({
         path: { id: sessionID },
         query: { directory: projectRoot },
-        body: { ...(noReply ? { noReply: true } : {}), parts: [{ type: "text", text }] }
+        body: { ...(noReply ? { noReply: true } : {}), ...routeOf(sessionID), parts: [{ type: "text", text }] }
       } as Parameters<OpenCodeClient["session"]["promptAsync"]>[0]);
     } catch { // no-excuse-ok: catch -- a failed delivery leaves the run state as recorded; the next idle retries the next state.
     }
@@ -218,7 +331,11 @@ export function createAutopilotDeliveryV1(runtime: AutopilotRuntime, client: Ope
     return decision;
   }
 
-  runtime.onPark((step) => toast(parkPingText(step), "info"));
+  const pinged = new Set<string>();
+  runtime.onPark((step) => {
+    const text = takeParkNotice(pinged, step);
+    if (text !== undefined) toast(text, "info");
+  });
 
   return { onIdle };
 }
@@ -251,6 +368,10 @@ export function createAutopilotDeliveryV2(runtime: AutopilotRuntime, session: V2
     }
     return decision;
   }
-  runtime.onPark((step) => notify?.(parkPingText(step), "info"));
+  const pinged = new Set<string>();
+  runtime.onPark((step) => {
+    const text = takeParkNotice(pinged, step);
+    if (text !== undefined) notify?.(text, "info");
+  });
   return { onIdle };
 }

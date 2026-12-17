@@ -29,6 +29,7 @@ test("classifies exact fresh, legacy, current, other GPT-5.6, and custom boundar
     [homogeneous("gpt-5.6-fast", "openai"), { class: "gpt56_other", originalDispatchId: "openai/gpt-5.6-fast" }],
     [homogeneous("gpt-5.6-luna", "openai"), { class: "gpt56_managed", originalDispatchId: "openai/gpt-5.6-luna" }],
     [homogeneous("gpt-6-astra", "openai", "xhigh"), { class: "astra_managed", originalDispatchId: "openai/gpt-6-astra" }],
+    [homogeneous("gpt-6.3-astra", "openai", "xhigh"), { class: "astra_managed", originalDispatchId: "openai/gpt-6.3-astra" }],
     [homogeneous("gpt-6.2-astra", "openai", "xhigh"), { class: "astra_managed", originalDispatchId: "openai/gpt-6.2-astra" }],
     [homogeneous("gpt-5.60", "openai"), { class: "custom", originalDispatchId: "openai/gpt-5.60" }],
     [homogeneous("custom-model", "custom-provider"), { class: "custom", originalDispatchId: "custom-provider/custom-model" }]

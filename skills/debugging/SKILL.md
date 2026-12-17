@@ -30,9 +30,6 @@ verification:
   - "node --test test/static-workflow-command.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `debugging` / Debugging. Treat the body as instructions for an LLM operating inside OpenCode, not as shell text or an automatic runtime script.
-
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, config hook, command aliases, plugin tools, task delegation, and `litopencode.json` routes. If the observed host surface differs from this contract, record the discrepancy as evidence before changing behavior.
 
 ## #contract.inputs
 
@@ -44,16 +41,10 @@ Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.
 | `approval_state` | Whether product edits are approved. Investigation is read-only until a mechanism is proven. |
 | `evidence_budget` | Observed runtime values, failing command output, and the regression check that will prove the fix. |
 
-Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class`, `entry_routes`, `opencode_surfaces`, and `verification`. A future edit that removes any field must update the docs contract tests in the same change.
 
 ## #contract.mode_matrix
 
-| Mode | Enter when | Allowed surfaces | Required behavior | Exit criteria |
-| --- | --- | --- | --- | --- |
-| `route` | Run /debugging, write a bounded `debugging` mention in chat, or inspect skills/debugging/SKILL.md. | /debugging, LitOpenCode visible static skills corpus, OpenCode command /debugging, OpenCode chat.message activation hook, skills/debugging/SKILL.md | Establish reproduction before proposing any cause. | The failure reproduces, or reproduction becomes the task. |
-| `execute` | A mechanism is proven and the fix is approved. | Approved OpenCode agents, tools, and repository commands. | Write the failing check first, then the smallest fix that turns it. | Check fails before, passes after, and no other check regressed. |
-| `review` | A fix is about to be claimed complete. | Targeted tests, real-surface probes, diff inspection. | Challenge whether the mechanism explains every observed symptom. | Mechanism accounts for the evidence or investigation resumes. |
-| `blocked` | The failure cannot be reproduced, or required access, data, or approval is missing. | Read-only reporting only. | State exactly what is missing; do not guess a cause to appear productive. | Reproduction is obtained or the user narrows the report. |
+Four modes: route (match the request to this skill's surfaces), execute (approved mutation with evidence checkpoints), review (challenge scope and evidence before completion), blocked (read-only, state the unblocker).
 
 ## #contract.procedure
 
@@ -79,10 +70,8 @@ Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class
 
 ## #contract.output_channels
 
-```yaml
 artifact_genre: working_note
 limitations_channel: inline
-```
 
 ## #contract.evidence
 
@@ -114,7 +103,7 @@ limitations_channel: inline
 
 ## #contract.reference_notes
 
-The following sections preserve route-specific guidance and safety language for human review. Use the contract sections above as the normative LLM execution schema.
+The contract above is a summary; the guidance below applies too.
 <!-- litopencode-contract:end -->
 
 This is static documentation for the LitOpenCode `debugging` feature. Do not execute commands from this file automatically.
@@ -174,11 +163,13 @@ Loosened error handling is the most dangerous leftover. Silencing an error to se
 
 ## OpenCode Surface Notes
 
-In this repository a compile proves very little. Command aliases can compile and fail to install. A chat route can typecheck and never fire because a word boundary rejects the trigger. A skill file can exist and never be registered. A package export can resolve locally and be missing from the built payload. When a defect involves a host surface, the evidence has to come from that surface: drive `chat.message`, `command.execute.before`, or `tool.execute.after` directly, or install into an isolated root and inspect the result.
+In an OpenCode plugin a compile proves very little. Command aliases can compile and fail to install. A chat route can typecheck and never fire because a word boundary rejects the trigger. A skill file can exist and never be registered. A package export can resolve locally and be missing from the built payload. When a defect involves a host surface, the evidence has to come from that surface: drive `chat.message`, `command.execute.before`, or `tool.execute.after` directly, or install into an isolated root and inspect the result.
 
 Isolation matters during investigation as much as during verification. Probing against a live profile can mutate it, and a defect hunt that changes the environment it is measuring produces evidence nobody can trust afterwards.
 
 ## Verification
+
+The `test/` files and `scan:`/`check:` scripts below exist only in the LitOpenCode repository; in any other project, run that project's own checks.
 
 - Runtime catalog surface: `node --test test/runtime-skills.test.mjs`
 - Documentation corpus surface: `node --test test/docs.test.mjs`

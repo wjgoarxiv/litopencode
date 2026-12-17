@@ -83,7 +83,7 @@ test("A3: a plan block over its byte limit drops the catalog, then companions fr
   const many = ["lit-docx", "lit-pptx", "lit-diagram-drawer", "frontend-ui-ux", "visual-qa", "litresearch", "debugging", "refactor"];
   const installed = new Set(["lit-docx", "lit-pptx", "lit-diagram-drawer", "frontend-ui-ux", "visual-qa"]);
   const built = buildSkillPlan({ primary: "lit-loop", companions: many, raw: "explain them" });
-  assert.ok(Buffer.byteLength(skillPlanContext(built, installed), "utf8") <= skillPlanByteLimit, "a real plan fits the 3000-byte budget");
+  assert.ok(Buffer.byteLength(skillPlanContext(built, installed), "utf8") <= skillPlanByteLimit, "a real plan fits its budget");
   assert.match(skillPlanContext(built, installed), /Catalog/u);
   const block = skillPlanContext(built, installed, 1000);
   assert.ok(Buffer.byteLength(block, "utf8") <= 1000, `${Buffer.byteLength(block, "utf8")} bytes`);
@@ -92,7 +92,8 @@ test("A3: a plan block over its byte limit drops the catalog, then companions fr
   assert.ok(cut.length > 0, block);
   for (const id of cut) assert.doesNotMatch(block.split("\n")[0], new RegExp(`\\d ${id}(?:\\s|$)`, "u"), `${id} is out of the plan line`);
   assert.equal(cut.at(-1), "refactor", "companions go from the end");
-  assert.equal(skillPlanByteLimit, 3000);
+  // 3000 bytes for the plan plus the 2400-byte budget of the companion cores (skill-cores.ts), raised 2026-12-15.
+  assert.equal(skillPlanByteLimit, 5400);
 });
 
 test("A3: bare lit plans lit-loop as the base; lit plan and lit review keep their own lead", () => {
@@ -108,10 +109,12 @@ test("A3: bare lit plans lit-loop as the base; lit plan and lit review keep thei
   assert.equal(detectChatActivationMode("lit review the diff that adds a chart of the experiment results"), "review-work");
 });
 
-test("A3: each planned skill is required: load it with the native skill tool or write SKIP <id>: <reason>", () => {
+test("A3: each planned skill is required: load it with the native skill tool or skip it on the one `Skills:` line", () => {
   const block = plan("lit make slides and a report with a chart of the experiment results");
   assert.match(block, /required/u);
-  assert.match(block, /SKIP <id>: <reason>/u);
+  assert.match(block, /`Skills: <id> skip: <reason>`/u);
+  assert.doesNotMatch(block, /SKIP/u, "the block shows one format");
+  assert.doesNotMatch(plan("lit +debug +refactor the invoice total is wrong, fix it") ?? "", /SKIP/u);
   assert.match(block, /native skill tool/u);
   assert.doesNotMatch(block, /never all up front/u);
 });

@@ -191,7 +191,7 @@ export {
   type ToolGuardMarker,
   type ToolGuardRequest
 } from "./tool-guards.ts";
-export { litOpenCodeTools, litTool, litworkTool, reviewWorkTool, startWorkTool, wikifyTool } from "./tools.ts";
+export { litOpenCodeTools, litTool, litworkTool, reviewWorkTool, startWorkTool, wikifyTool, litFetchTool } from "./tools.ts";
 export {
   findLitOpenCodeFeature,
   litOpenCodeFeatures,

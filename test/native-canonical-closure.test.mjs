@@ -55,7 +55,7 @@ for (const id of ["lit-handoff"]) {
     await withDefaultInstall(async ({ root, cli }) => {
       const canonical = await declaredRoot(root, id);
       const command = await fs.readFile(path.join(root, "command", `${id}.md`), "utf8");
-      assert.match(command, /Load the native .* skill from OpenCode first/);
+      assert.match(command, /The whole lit-handoff skill is below; do not load the skill or read its files again/);
       assert.match(command, /exact_source_root: \.\/canonical/);
       assert.ok(!command.includes(manifest.skills[id].canonicalRoot), "command must not send the user to an absent config vendor tree");
       const assets = manifest.skills[id].canonicalFiles;

@@ -6,6 +6,7 @@ import {
   endsWithStandaloneLitInvocation,
   unwrapOpenCodeRunMessage,
   promptForChatActivationMode,
+  routeLineForPrompt,
   skillPlanOf,
   type ChatActivationMode
 } from "./activation-routing.ts";
@@ -143,11 +144,11 @@ export type ChatMessageActivationOptions = {
   /** The start-work driver's answer words (`lit approve`, `lit skip-row`, ...): the reply, or undefined when not one. */
   readonly autopilotAnswer?: (sessionID: string, text: string, typed: boolean) => Promise<string | undefined>;
   /** The suggestion tier for a prompt without `lit`: one note for the model, or undefined. */
-  readonly suggestion?: (text: string) => string | undefined;
+  readonly suggestion?: (text: string, installed: ReadonlySet<string>) => string | undefined;
   /** True for a prompt the start-work driver sent itself; its echoed row text must not start a route. */
   readonly isOwnText?: (text: string) => boolean;
   /** The skills a lit activation's plan requires (empty when it has none), for the turn-end check. */
-  readonly onSkillPlan?: (sessionID: string, required: readonly string[]) => void;
+  readonly onSkillPlan?: (sessionID: string, required: readonly string[], decide?: readonly string[]) => void;
 };
 
 // Activation belongs to root user sessions only: a delegated child prompt that
@@ -233,6 +234,7 @@ export function createChatMessageActivationHook(
       !childSession &&
       options.autoHandoffRoute !== undefined &&
       nonEmptyTextParts.length === 1 &&
+      nonEmptyTextParts[0].synthetic !== true &&
       output.parts.every((part) => part.type === "text")
     ) {
       const reply = await options.autoHandoffRoute(nonEmptyTextParts[0].text, "chat");
@@ -253,17 +255,19 @@ export function createChatMessageActivationHook(
     // A continuation or inbox the driver sent comes back here; it keeps the answer-word guard below but routes nothing.
     const ownText = options.isOwnText !== undefined && nonEmptyTextParts.length > 0 &&
       nonEmptyTextParts.every((part) => options.isOwnText?.(part.text) === true);
+    // Only a part the user typed can activate: a host-made (synthetic) part that quotes or relays `lit` is not the user's words.
     const exactBareMode =
       !ownText &&
       output.parts.every((part) => part.type === "text") &&
       nonEmptyTextParts.length === 1 &&
+      nonEmptyTextParts[0].synthetic !== true &&
       detectChatActivationMode(nonEmptyTextParts[0].text, agent);
     const mode = ownText
       ? undefined
       : exactBareMode === "lit-handoff" || exactBareMode === "lit-scientific-visualization"
       ? exactBareMode
       : output.parts.reduce<ChatActivationMode | undefined>((detected, part) => {
-          if (detected !== undefined || part.type !== "text") return detected;
+          if (detected !== undefined || part.type !== "text" || part.synthetic === true) return detected;
           const candidate = detectChatActivationMode(unwrapOpenCodeRunMessage(part.text, options.hostArgv ?? process.argv), agent);
           return candidate === "lit-handoff" || candidate === "lit-scientific-visualization" ? undefined : candidate;
         }, undefined);
@@ -334,7 +338,7 @@ export function createChatMessageActivationHook(
     }
     if (mode === undefined && !childSession && !ownText && options.suggestion !== undefined && output.parts.every((part) => part.type === "text")) {
       const typedText = nonEmptyTextParts.filter((part) => part.synthetic !== true).map((part) => part.text).join("\n");
-      const note = typedText === "" ? undefined : options.suggestion(typedText);
+      const note = typedText === "" ? undefined : options.suggestion(typedText, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot));
       if (note !== undefined) {
         output.parts.push({
           id: `prt_litopencode_suggestion_${idSuffix(input.messageID ?? output.message.id)}`,
@@ -357,7 +361,8 @@ export function createChatMessageActivationHook(
       ? undefined
       : skillPlanOf(mode, triggerText, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot));
     if (skillPlan !== undefined) activationText = `${activationText}\n${skillPlan.text}`;
-    options.onSkillPlan?.(input.sessionID, skillPlan?.required ?? []);
+    const routeLine = triggerText === undefined ? undefined : routeLineForPrompt(mode, triggerText, agent);
+    if (routeLine !== undefined) activationText = `${activationText}\n${routeLine}`;
     if (mode === "lit-adhd") activationText = `${activationText}\n${adhdSessionNote(input.sessionID)}`;
     if (mode === "start-work" && agent !== "lit-plan" && nonEmptyTextParts.length === 1) {
       const directive = parseStartWorkLifecycleDirective(nonEmptyTextParts[0].text, { chat: true });
@@ -369,7 +374,8 @@ export function createChatMessageActivationHook(
           ...(planArgument === "" ? {} : { plan: planArgument }),
           ...(options.boundedAuthority === undefined ? {} : { options: options.boundedAuthority })
         });
-        if (started.quiet !== true) activationText = `${started.text}\n${activationText}`;
+        // A started run is not blocked on the agent switch, so it gets the execution text without the chat BLOCKED line.
+        if (started.quiet !== true) activationText = `${started.text}\n${started.started ? startWorkPromptInjection : activationText}`;
       }
       if (directive?.action === "resume") {
         try {
@@ -398,7 +404,12 @@ export function createChatMessageActivationHook(
           text: triggerText ?? ""
         }), mode);
     const markMode = reentry.kind === "continue" ? reentry.mode : mode;
-    if (reentry.kind === "continue") activationText = reentry.text;
+    // The turn-end check holds the model to this plan, so a short re-entry note carries it too; a bare repeat keeps the running one.
+    if (reentry.kind !== "continue" || reentry.bare !== true) options.onSkillPlan?.(input.sessionID, skillPlan?.required ?? [], skillPlan?.decide ?? []);
+    if (reentry.kind === "continue") {
+      const plan = reentry.bare === true || skillPlan === undefined ? [] : ["This skill plan replaces any earlier skill plan in this session.", skillPlan.text];
+      activationText = [reentry.text, ...plan, ...(reentry.bare === true || routeLine === undefined ? [] : [routeLine])].join("\n");
+    }
     else if (reentry.kind === "resume") activationText = `${reentry.line}\n${activationText}`;
     else if (reentry.kind === "confirm") activationText = `${activationText}\n${reentry.line}`;
 

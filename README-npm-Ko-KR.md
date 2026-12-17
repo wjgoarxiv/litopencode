@@ -1,13 +1,13 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitOpenCode의 모서리가 둥근 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITOPENCODE가 켜지고, 아래에서는 /lit-loop 프롬프트가 기다립니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/assets/cover-motion.webp" width="100%" alt="LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitOpenCode의 모서리가 둥근 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITOPENCODE가 켜지고, 아래에서는 /lit-loop 프롬프트가 기다립니다." /></picture></p>
 
 # LitOpenCode
 
 **LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이번 세션이 멈춘 곳에서 바로 시작하도록 기록을 남깁니다.**
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/assets/readme/badge-version.svg" alt="1.0.69" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/assets/readme/badge-version.svg" alt="1.1.0" /></a>
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://img.shields.io/npm/dm/@litfamily/litopencode?label=downloads&color=D7F75B" alt="월간 npm 다운로드 수" /></a>
-<a href="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/assets/readme/badge-license.svg" alt="MIT 라이선스" /></a>
+<a href="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/assets/readme/badge-license.svg" alt="MIT 라이선스" /></a>
 <a href="https://github.com/wjgoarxiv/litopencode"><img src="https://img.shields.io/github/stars/wjgoarxiv/litopencode?style=social" alt="GitHub 스타" /></a>
 </p>
 
@@ -17,7 +17,7 @@ OpenCode에 기능 하나를 부탁하면 코드를 쓰고 끝났다고 말합�
 
 ## 두 가지 사용법
 
-**간단하게.** 설치한 뒤 OpenCode를 다시 시작하면 `lit-loop` 에이전트로 열립니다. 다른 에이전트가 떠 있으면 Tab으로 바꾸면 됩니다. 평소처럼 요청을 쓰고 앞이나 끝에 `lit`을 붙이세요. 예: `src/dates.js의 날짜 파싱 버그 고쳐줘 lit`. `🔥 LIT IGNITED` 알림이 뜨고, 에이전트가 버그를 고치고 테스트를 돌린 뒤 확인한 내용을 알려 줍니다. `lit`을 끝에 붙여도 앞에 붙인 것과 똑같이 동작합니다. 프로젝트에 테스트 명령이 있으면 LitOpenCode가 목표를 정할지 한 번 묻고, `lit` 앞에 쓴 말을 목표로 삼습니다. `로그인 버튼 고쳐줘 lit`이라고 보내면 `로그인 버튼 고쳐줘`를 목표로 제안하고, `yes`라고 답하면 목표가 정해집니다. `lit loop`, `lit-loop`, `litwork`도 앞뒤 어디에 붙여도 되고, `/lit-loop <작업>`과 `/litwork <작업>`도 같은 질문을 합니다. `lit-plan` 에이전트에서는 같은 문장을 계획 요청으로 받으니, 무언가를 만들 때는 `lit-loop`에 두세요. `lit`을 붙이지 않은 요청에도 힌트가 붙을 수 있습니다. "plot this csv"라고 쓰면 모델은 과학 그림 스킬과 "none"을 고를 수 있는 메모를 보고 직접 정하며, 저절로 불러오는 스킬은 없습니다. 정확도 기준을 통과한 힌트는 그림, 다이어그램, Word 문서, 브레인스토밍 네 가지이고, 다른 요청에는 자주 쓰는 스킬을 적은 짧은 한 줄이 붙습니다.
+**간단하게.** 설치한 뒤 OpenCode를 다시 시작하면 `lit-loop` 에이전트로 열립니다. 다른 에이전트가 떠 있으면 Tab으로 바꾸면 됩니다. 평소처럼 요청을 쓰고 앞이나 끝에 `lit`을 붙이세요. 예: `src/dates.js의 날짜 파싱 버그 고쳐줘 lit`. `🔥 LIT IGNITED` 알림이 뜨고, 에이전트가 버그를 고치고 테스트를 돌린 뒤 확인한 내용을 알려 줍니다. `lit`을 끝에 붙여도 앞에 붙인 것과 똑같이 동작합니다. 프로젝트에 테스트 명령이 있으면 LitOpenCode가 목표를 정할지 한 번 묻고, `lit` 앞에 쓴 말을 목표로 삼습니다. `로그인 버튼 고쳐줘 lit`이라고 보내면 `로그인 버튼 고쳐줘`를 목표로 제안하고, `yes`라고 답하면 목표가 정해집니다. `lit loop`, `lit-loop`, `litwork`도 앞뒤 어디에 붙여도 되고, `/lit-loop <작업>`과 `/litwork <작업>`도 같은 질문을 합니다. `lit-plan` 에이전트에서는 같은 문장을 계획 요청으로 받으니, 무언가를 만들 때는 `lit-loop`에 두세요. `lit` 없이는 아무 일도 일어나지 않습니다. `lit`을 붙이지 않은 요청은 워크플로를 시작하지 않고, 스킬 핵심 단계를 싣지 않고, 도우미를 부르지 않습니다. 짧은 상시 규칙과 안전 가드는 그대로 적용됩니다. 붙을 수 있는 것은 힌트 하나뿐입니다. "plot this csv"라고 쓰면 모델은 과학 그림 스킬과 "none"을 고를 수 있는 메모를 보고 직접 정하며, 저절로 불러오는 스킬은 없습니다. 힌트는 그림, 다이어그램, Word 문서 세 가지이고, 모두 확장 스킬을 가리켜 그 확장이 설치되어 있을 때만 붙습니다. 다른 요청에는 아무것도 붙지 않습니다.
 
 **본격적으로.** 큰 작업은 한 단계씩 나아갑니다. 각 단계의 결과를 다음 단계가 이어받고, 필요 없는 단계는 건너뛰면 됩니다.
 
@@ -55,7 +55,7 @@ lit 외부 의존성 없이 index.html 하나로 할 일 목록을 만들고, �
 | 입력 | 하는 일 |
 | --- | --- |
 | `lit` 또는 `/lit` | 일을 정리하고, 계획하고, 만들고, 확인하고, 요약하며 단계마다 기록을 남깁니다. |
-| `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | 계획하고, 계획을 검토하고, 승인하고, 실행하고, 검토합니다. 계획 에이전트는 파일을 고치거나 셸 명령을 실행할 수 없습니다. |
+| `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | 계획하고, 계획을 검토하고, 승인하고, 실행하고, 검토합니다. 계획 에이전트는 파일을 고치거나 셸 명령을 실행할 수 없습니다. `start-work`는 묻지 않고 실행합니다. 먼저 복원 지점을 저장하고, 짧은 목록(푸시, 배포, 태그, 버전 올리기, 리셋, 비밀 파일, 프로젝트 밖에 쓰기)만 거절하며, 끝에 보고합니다. `litopencode start-work restore <work-id>`는 파일을 되돌리고, `litopencode autonomy ask`는 실행이 다시 묻게 합니다. |
 | `handoff` · `/lit-adhd` | 다음 세션이 이어 갈 인수인계 파일을 남기고, 돌아오면 바뀐 것, 할 일 하나, 입력할 말을 짧은 카드로 보여 줍니다. `lit adhd recap`은 세션별로 다시 읽어 줍니다. |
 | `/ultra-brainstorm` | 몇 개를 띄울지와 비용을 한 번 물은 뒤, 값싼 아이디어 레인 백 개 이상에 한꺼번에 묻습니다. |
 | `lit team <목표>` | 이 세션이 목표를 나눠 작은 팀(서브에이전트, worktree, herdr 창)을 굴리고 보고서 하나로 답합니다. |
@@ -64,6 +64,8 @@ lit 외부 의존성 없이 index.html 하나로 할 일 목록을 만들고, �
 | `/lit-humanizer` | 딱딱한 영어나 한국어 문장을 사실은 그대로 두고 다시 씁니다. |
 
 OpenCode 화면 맨 아래에는 작업 단계, 진행률, 지금 도는 도구를 보여 주는 작은 LIT 카드가 붙습니다. 어두운 테마에 트루컬러나 256색 터미널이면 알약과 막대 끝이 둥글어지고(터미널이 그릴 수 있을 때), 일하는 동안 카드가 늘어나며, 노을이 깔리고, 바다는 에이전트가 일하는 동안 흐르다가 차례가 끝나면 멈춥니다.
+
+`lit` 프롬프트에서는 LitOpenCode가 맞는 스킬의 핵심 단계를 모델에게 주고, 일의 모양에 따라 도우미를 고릅니다. 저장소 전체를 읽을 때는 탐색 도우미 하나, 작업 단위마다 도우미 하나, 위험한 변경에는 새 검토 에이전트, 비슷한 항목이 수십 개면 먼저 질문입니다. `litopencode why "<프롬프트>"`는 프롬프트의 경로와 스킬 계획을 출력합니다. `litopencode config`는 모든 설정을 보여 주고 바꾸며, 나머지 명령은 [GitHub의 사용 안내](https://github.com/wjgoarxiv/litopencode/blob/main/docs/guide-Ko-KR.md#cli-명령과-설정)에 있습니다. 웹과 데스크톱 앱용 별도 판은 없고 앱에서는 테스트하지 않았습니다. 옵션은 터미널의 `litopencode config`로 바꾸세요.
 
 스킬마다 만들어 내는 결과의 그림은 [GitHub의 스킬 갤러리](https://github.com/wjgoarxiv/litopencode/blob/main/docs/skills-Ko-KR.md)에서 볼 수 있습니다.
 
@@ -80,9 +82,9 @@ printf '{"id":"%s","source":"%s","variant":"litopencode","installed_at":"%s"}\n'
 
 ## 업데이트와 제거
 
-LitOpenCode는 대화형으로 시작할 때와 install·doctor가 성공한 뒤 새 버전을 확인합니다. 업데이트 시점을 직접 정하고 싶다면 `--no-auto-update`를 붙이거나 `LITOPENCODE_NO_AUTO_UPDATE=1`을 설정하세요. `npm exec --package @litfamily/litopencode@latest -- litopencode doctor`는 설치 상태를 확인할 뿐 아무것도 바꾸지 않습니다.
+LitOpenCode는 대화형으로 시작할 때와 install·doctor가 성공한 뒤 새 버전을 확인하고, `litopencode update`는 요청할 때 백업을 남기며 업데이트합니다. 업데이트 시점을 직접 정하고 싶다면 `--no-auto-update`를 붙이거나 `LITOPENCODE_NO_AUTO_UPDATE=1`을 설정하세요. `npm exec --package @litfamily/litopencode@latest -- litopencode doctor`는 설치 상태를 확인할 뿐 아무것도 바꾸지 않습니다.
 
-제거하려면 OpenCode의 `opencode.jsonc`에서 `plugin` 배열의 `@litfamily/litopencode` 항목을 지우고 OpenCode를 다시 시작하세요. 전역으로 설치했다면 다음 명령도 실행합니다.
+제거하려면 `litopencode uninstall --dry-run`으로 미리 보고 `litopencode uninstall`을 실행하세요. LitOpenCode 자신의 항목을 지우고 사용자의 설정은 남깁니다. 전역으로 설치했다면 다음 명령도 실행합니다.
 
 ```sh
 npm uninstall -g @litfamily/litopencode
@@ -91,9 +93,9 @@ npm uninstall -g @litfamily/litopencode
 ## 더 보기
 
 - [GitHub의 사용 안내](https://github.com/wjgoarxiv/litopencode/blob/main/docs/guide-Ko-KR.md): 설치 옵션, 자동 인수인계, 문제 해결, 제거
-- [워크플로 상세 안내](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/reference-Ko-KR.md) · [English reference](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/reference.md)
-- [마이그레이션 안내](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/migration.md) · [Changelog](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/CHANGELOG.md) · [개인정보와 네트워크 동작](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/privacy.md)
-- [LitFamily 허브](https://github.com/wjgoarxiv/litfamily) · [MIT 라이선스](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/LICENSE) · [상표 정책](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/TRADEMARK.md) · [ASCII 글꼴 라이선스](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/assets/readme/JetBrainsMono-OFL.txt)
+- [워크플로 상세 안내](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/reference-Ko-KR.md) · [English reference](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/reference.md)
+- [마이그레이션 안내](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/migration.md) · [Changelog](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/CHANGELOG.md) · [개인정보와 네트워크 동작](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/privacy.md)
+- [LitFamily 허브](https://github.com/wjgoarxiv/litfamily) · [MIT 라이선스](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/LICENSE) · [상표 정책](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/TRADEMARK.md) · [ASCII 글꼴 라이선스](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/assets/readme/JetBrainsMono-OFL.txt)
 
 <details>
 <summary>ASCII 로고 복사</summary>

@@ -33,3 +33,11 @@ test("unrelated media, slides, prose, and infrastructure words stay out of the i
     "Audit the deployment pipeline",
   ]) assert.notEqual(detectChatActivationMode(request), "frontend-ui-ux", request);
 });
+
+test("X16: a refused harden is not harden; audit stays audit and audit-and-fix edits", () => {
+  assert.equal(frontendUiUxModeForPrompt("lit harden the signup form"), "harden");
+  assert.notEqual(frontendUiUxModeForPrompt("lit don't harden it, just style the signup form"), "harden");
+  assert.notEqual(frontendUiUxModeForPrompt("lit 가입 폼 튼튼하게 하지 말고 스타일만 다듬어줘"), "harden");
+  assert.equal(frontendUiUxModeForPrompt("lit audit the settings page"), "audit");
+  assert.equal(frontendUiUxModeForPrompt("lit audit and fix the settings page"), "build");
+});

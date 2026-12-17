@@ -5,7 +5,7 @@
 **LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이번 세션이 멈춘 곳에서 바로 시작하도록 기록을 남깁니다.**
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.0.69" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.0" /></a>
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://img.shields.io/npm/dm/@litfamily/litopencode?label=downloads&color=D7F75B" alt="월간 npm 다운로드 수" /></a>
 <a href="./LICENSE"><img src="./docs/assets/readme/badge-license.svg" alt="MIT 라이선스" /></a>
 <a href="https://github.com/wjgoarxiv/litopencode"><img src="https://img.shields.io/github/stars/wjgoarxiv/litopencode?style=social" alt="GitHub 스타" /></a>
@@ -21,7 +21,7 @@ OpenCode에 기능 하나를 부탁하면 코드를 쓰고 끝났다고 말합�
 
 ## 두 가지 사용법
 
-**간단하게.** 설치한 뒤 OpenCode를 다시 시작하면 `lit-loop` 에이전트로 열립니다. 다른 에이전트가 떠 있으면 Tab으로 바꾸면 됩니다. 평소처럼 요청을 쓰고 앞이나 끝에 `lit`을 붙이세요. 예: `src/dates.js의 날짜 파싱 버그 고쳐줘 lit`. `🔥 LIT IGNITED` 알림이 뜨고, 에이전트가 버그를 고치고 테스트를 돌린 뒤 확인한 내용을 알려 줍니다. `lit`을 끝에 붙여도 앞에 붙인 것과 똑같이 동작합니다. 프로젝트에 테스트 명령이 있으면 LitOpenCode가 목표를 정할지 한 번 묻고, `lit` 앞에 쓴 말을 목표로 삼습니다. `로그인 버튼 고쳐줘 lit`이라고 보내면 `로그인 버튼 고쳐줘`를 목표로 제안하고, `yes`라고 답하면 목표가 정해집니다. `lit loop`, `lit-loop`, `litwork`도 앞뒤 어디에 붙여도 되고, `/lit-loop <작업>`과 `/litwork <작업>`도 같은 질문을 합니다. `lit-plan` 에이전트에서는 같은 문장을 계획 요청으로 받으니, 무언가를 만들 때는 `lit-loop`에 두세요. `lit`을 붙이지 않은 요청에도 힌트가 붙을 수 있습니다. "plot this csv"라고 쓰면 모델은 과학 그림 스킬과 "none"을 고를 수 있는 메모를 보고 직접 정하며, 저절로 불러오는 스킬은 없습니다. 정확도 기준을 통과한 힌트는 그림, 다이어그램, Word 문서, 브레인스토밍 네 가지이고, 다른 요청에는 자주 쓰는 스킬을 적은 짧은 한 줄이 붙습니다.
+**간단하게.** 설치한 뒤 OpenCode를 다시 시작하면 `lit-loop` 에이전트로 열립니다. 다른 에이전트가 떠 있으면 Tab으로 바꾸면 됩니다. 평소처럼 요청을 쓰고 앞이나 끝에 `lit`을 붙이세요. 예: `src/dates.js의 날짜 파싱 버그 고쳐줘 lit`. `🔥 LIT IGNITED` 알림이 뜨고, 에이전트가 버그를 고치고 테스트를 돌린 뒤 확인한 내용을 알려 줍니다. `lit`을 끝에 붙여도 앞에 붙인 것과 똑같이 동작합니다. 프로젝트에 테스트 명령이 있으면 LitOpenCode가 목표를 정할지 한 번 묻고, `lit` 앞에 쓴 말을 목표로 삼습니다. `로그인 버튼 고쳐줘 lit`이라고 보내면 `로그인 버튼 고쳐줘`를 목표로 제안하고, `yes`라고 답하면 목표가 정해집니다. `lit loop`, `lit-loop`, `litwork`도 앞뒤 어디에 붙여도 되고, `/lit-loop <작업>`과 `/litwork <작업>`도 같은 질문을 합니다. `lit-plan` 에이전트에서는 같은 문장을 계획 요청으로 받으니, 무언가를 만들 때는 `lit-loop`에 두세요. `lit` 없이는 아무 일도 일어나지 않습니다. `lit`을 붙이지 않은 요청은 워크플로를 시작하지 않고, 스킬 핵심 단계를 싣지 않고, 도우미를 부르지 않습니다. 짧은 상시 규칙과 안전 가드는 그대로 적용됩니다. 붙을 수 있는 것은 힌트 하나뿐입니다. "plot this csv"라고 쓰면 모델은 과학 그림 스킬과 "none"을 고를 수 있는 메모를 보고 직접 정하며, 저절로 불러오는 스킬은 없습니다. 힌트는 그림, 다이어그램, Word 문서 세 가지이고, 모두 확장 스킬을 가리켜 그 확장이 설치되어 있을 때만 붙습니다. 다른 요청에는 아무것도 붙지 않습니다.
 
 **본격적으로.** 큰 작업은 한 단계씩 나아갑니다. 각 단계의 결과를 다음 단계가 이어받고, 필요 없는 단계는 건너뛰면 됩니다.
 
@@ -53,7 +53,7 @@ Node.js와 npm, 그리고 모델 제공자를 설정해 둔 [OpenCode](https://o
 npm exec --package @litfamily/litopencode@latest -- litopencode install
 ```
 
-설치 도중 어떤 모델을 쓸지, 에이전트에게 권한을 얼마나 줄지 카드로 하나씩 묻고, 화살표와 Enter로 답합니다. 권한은 무언가 하기 전에 OpenCode가 먼저 물어보는 `safe`에서 시작합니다. OpenAI 제공자로 새로 설치하면 계획과 검토는 GPT-6.2 Astra가, 만들기는 GPT-6 Luna가 맡으며, 다른 모델은 설치 중에 고를 수 있습니다. 모델 메뉴에는 OpenAI와 xAI만 있는 게 아닙니다. OpenCode가 아는 제공자가 모두 나오고, `opencode.json`에 직접 추가한 제공자도 함께 나옵니다. 회사 게이트웨이나 OpenAI API 방식으로 응답하는 로컬 서버가 그런 예입니다. 먼저 OpenCode에 제공자를 등록하고(`opencode models`에 보이면 됩니다), 설치 프로그램의 목록에서 고르면 됩니다(모델이 많으면 글자를 몇 개 입력해 좁힙니다). `Type provider/model`을 골라 이름을 직접 적어도 됩니다. 나중에 바꿀 때는 채팅에 `/lit-model`을 입력합니다. 모델이 번호 목록으로 나오고, `/lit-model 7`은 7번 모델을 리드와 헬퍼 모두로 정합니다. 하나만 바꾸려면 `/lit-model lead 7`이나 `/lit-model helper 7`을 씁니다. 고른 값은 `litopencode.json`에 저장되므로, OpenCode를 다시 켜면 새 터미널에서도 그대로 쓰입니다. 스크립트에서는 `--model my-gateway/deepseek-chat`이 같은 일을 하고, OpenCode 목록에 없는 이름은 설치 프로그램이 받지 않습니다.
+설치 도중 어떤 모델을 쓸지, 에이전트에게 권한을 얼마나 줄지 카드로 하나씩 묻고, 화살표와 Enter로 답합니다. 권한은 무언가 하기 전에 OpenCode가 먼저 물어보는 `safe`에서 시작합니다. OpenAI 제공자로 새로 설치하면 계획과 검토는 GPT-6.3 Astra가, 만들기는 GPT-6 Luna가 맡으며, 다른 모델은 설치 중에 고를 수 있습니다. 모델 메뉴에는 OpenAI와 xAI만 있는 게 아닙니다. OpenCode가 아는 제공자가 모두 나오고, `opencode.json`에 직접 추가한 제공자도 함께 나옵니다. 회사 게이트웨이나 OpenAI API 방식으로 응답하는 로컬 서버가 그런 예입니다. 먼저 OpenCode에 제공자를 등록하고(`opencode models`에 보이면 됩니다), 설치 프로그램의 목록에서 고르면 됩니다(모델이 많으면 글자를 몇 개 입력해 좁힙니다). `Type provider/model`을 골라 이름을 직접 적어도 됩니다. 나중에 바꿀 때는 채팅에 `/lit-model`을 입력합니다. 모델이 번호 목록으로 나오고, `/lit-model 7`은 7번 모델을 리드와 헬퍼 모두로 정합니다. 하나만 바꾸려면 `/lit-model lead 7`이나 `/lit-model helper 7`을 씁니다. 고른 값은 `litopencode.json`에 저장되므로, OpenCode를 다시 켜면 새 터미널에서도 그대로 쓰입니다. 스크립트에서는 `--model my-gateway/deepseek-chat`이 같은 일을 하고, OpenCode 목록에 없는 이름은 설치 프로그램이 받지 않습니다.
 
 OpenCode는 세션을 시작할 때마다 전역 `AGENTS.md` 하나를 읽습니다. 설치 프로그램은 거기에 `lit`이 무슨 뜻인지, 허락 없이는 push나 배포를 하지 않는다는 것을 적은 짧은 표시 블록을 넣자고 제안하며, 한 번만 묻습니다.
 
@@ -78,7 +78,7 @@ OpenCode는 세션을 시작할 때마다 전역 `AGENTS.md` 하나를 읽습니
 2. 미리 보기. 이 명령을 실행해: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --dry-run --round
    무엇이 바뀌는지 보여줘. JSON만 출력하고 아무것도 쓰지 않아.
 3. 기본값을 모두 그대로 쓸지, 바꿀 것이 있는지 나한테 물어봐:
-   리드 모델: OpenAI의 gpt-6.2-astra (--provider <openai|xai> --model <id> 또는 --model <provider/id>), 추론 강도 xhigh (--effort <e>).
+   리드 모델: OpenAI의 gpt-6.3-astra (--provider <openai|xai> --model <id> 또는 --model <provider/id>), 추론 강도 xhigh (--effort <e>).
    헬퍼 모델: OpenAI의 gpt-6-luna (--model과 함께 --subagent-model <provider/id>), 추론 강도 max (--subagent-effort <e>).
    권한: Safe (--permission-mode <safe|balanced|yolo>). AGENTS.md의 LitFamily 블록: 예 (--no-agent-file).
    플래그가 없어서 나중에 내가 고르는 것: 모델 경로는 채팅의 /lit-model, 출력 스타일(None)은 내 터미널에서 실행하는 install.
@@ -119,7 +119,7 @@ lit 외부 의존성 없이 index.html 하나로 할 일 목록을 만들고, �
 | --- | --- |
 | 요청 끝에 `lit`, 또는 `/lit` | 일을 정리하고, 계획하고, 만들고, 확인하고, 요약하는 순서로 진행합니다 |
 | Tab을 눌러 `lit-plan` | 계획 에이전트가 체크리스트를 쓰고 명시적인 사용자 승인을 기다립니다. 파일 수정, 셸 실행, 위임은 할 수 없습니다 |
-| `/start-work` | 승인한 계획을 한 조각씩 실행합니다. 자리를 떠도 혼자 끝내고, `git push` 같은 단계는 보류했다가 마지막 편지함에 모아 보여 줍니다([방법](./docs/guide-Ko-KR.md#자리를-비워도-끝나는-실행)) |
+| `/start-work` | 승인한 계획을 한 조각씩 실행합니다. 자리를 떠도 묻지 않고 끝내며, 시작 전에 복원 지점을 저장하고 거절한 단계는 끝의 보고에 적어 줍니다([방법](./docs/guide-Ko-KR.md#자리를-비워도-끝나는-실행)) |
 | `/review-work`, `/review-plan` | 다섯 가지 관점에서 변경 내용을 검토해 심각한 문제부터 알려 줍니다. `/review-plan`은 저장한 계획을 검토하고, 행마다 누가 맡는지도 살핍니다 |
 | `handoff` 단독 입력, 또는 `/lit-handoff` | 다음 세션이 읽고 이어 갈 인수인계 파일을 남깁니다. 원하면 컨텍스트 창이 차기 전에 [자동 인수인계](#자동-인수인계)가 대신 써 줍니다 |
 | `/lit-adhd` | 바뀐 것, 지금 할 일 하나, 그대로 입력할 말을 보여 줍니다. `lit adhd recap`은 세션별로 다시 읽어 줍니다(예전 `/lit-recap`도 같은 화면을 엽니다) |
@@ -131,7 +131,7 @@ lit 외부 의존성 없이 index.html 하나로 할 일 목록을 만들고, �
 
 ## 만들 수 있는 것
 
-LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나타납니다. 프롬프트 아래에서 작업을 따라가는 카드, 중요한 순간에 뜨는 토스트, 답마다 무슨 일이 일어나는지 알려 주는 질문, 그리고 스스로 하지 않은 단계를 끝에 모아 두는 받은 편지함입니다. 마지막 줄 앞까지의 그림은 모두 그 출력이며, 패키지에서 맥 한 대의 임시 홈과 임시 프로젝트로 뽑았고 주제는 꾸며 낸 csv-kit 작업입니다.
+LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나타납니다. 프롬프트 아래에서 작업을 따라가는 카드, 중요한 순간에 뜨는 토스트, 답마다 무슨 일이 일어나는지 알려 주는 질문, 그리고 스스로 거절한 단계를 끝에 적어 두는 보고입니다. 마지막 줄 앞까지의 그림은 모두 그 출력이며, 패키지에서 맥 한 대의 임시 홈과 임시 프로젝트로 뽑았고 주제는 꾸며 낸 csv-kit 작업입니다(lit adhd 카드는 꾸며 낸 payments-api 프로젝트를 따라갑니다).
 
 먼저 설치 프로그램이 나옵니다. 마크와 밟을 다섯 단계를 그리고, 단계마다 체크 표시를 하고, 마지막에 다음 할 일을 알려 줍니다. OpenCode를 다시 시작하고, Tab을 누르고, lit-loop을 고르면 됩니다.
 
@@ -154,14 +154,14 @@ LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나�
 <img src="./docs/assets/readme/showcase-card-loop.webp" width="800" alt="기준 3개 중 1번째에 있는 lit-loop의 LIT 카드. 다음 기준이 적혀 있습니다." />
 <img src="./docs/assets/readme/showcase-card-turn.webp" width="800" alt="호박색으로 바뀌어 YOUR TURN이라고 적힌 LIT 카드. 사용자의 답을 기다린다고 알려 줍니다." />
 
-자리를 비워도 실행은 혼자 끝납니다. 버전 올리기, 태그, 배포, 푸시처럼 프로젝트 밖에 닿는 단계는 끝에 받은 편지함 하나에 모입니다. 단계마다 전체 명령이 보이고, 그 단계를 처리할 답도 함께 적혀 있습니다. 보류된 단계가 없으면 계획의 검사 조건이 실행을 끝냅니다.
+자리를 비워도 실행은 묻지 않고 끝납니다. `start-work <계획>`을 입력하면 LitOpenCode가 먼저 파일의 복원 지점을 저장하고, 로컬 단계는 모두 실행하며, 짧은 목록만 거절합니다. 푸시, 배포, 태그, 버전 올리기, 리셋, 계획의 `Run charter` 밖 커밋, 비밀 파일이나 설정 파일, 프로젝트 밖에 쓰기, 내려받은 것을 바로 셸에 넘기기, 관리자 권한을 요구하는 명령입니다. 계획의 검사 조건이 실행을 끝내고, 보고 하나가 한 일, 거절한 일, 복원 방법을 알려 줍니다. `litopencode start-work restore <work-id>`는 파일을 시작 때 모습으로 되돌리고, `--exact`를 붙이면 실행이 만든 파일도 지웁니다. 복원 지점을 저장할 수 없으면(git이 없거나 프로젝트가 500MB를 넘을 때) 실행은 대신 묻습니다. 늘 묻게 하려면 `litopencode autonomy ask`를 실행하세요. `litopencode autonomy zero-touch`는 다시 묻지 않는 쪽으로 돌려 놓고, `litopencode autonomy`는 현재 설정을 보여 줍니다. 묻는 실행(에이전트가 스스로 시작한 실행도 여기에 해당합니다)에서는 프로젝트 밖에 닿는 단계가 끝에 받은 편지함 하나에 모이고, 단계마다 전체 명령과 그 단계를 처리할 답이 적혀 있습니다. 다음 그림이 그 편지함입니다.
 
-<img src="./docs/assets/readme/showcase-inbox.webp" width="800" alt="실행이 끝난 뒤의 받은 편지함. 보류된 단계 네 개(npm version patch, git tag, npm publish, git push)와 lit approve x, lit deny, lit skip-row, lit pause 답이 보입니다." />
+<img src="./docs/assets/readme/showcase-inbox.webp" width="800" alt="묻는 실행이 끝난 뒤의 받은 편지함. 보류된 단계 네 개(npm version patch, git tag, npm publish, git push)와 lit approve x, lit deny, lit skip-row, lit pause 답이 보입니다." /> <img src="./docs/assets/readme/showcase-end-report.webp" width="800" alt="묻지 않는 실행의 끝 보고서. 행 네 개 중 세 개는 끝났고 게시 행은 막혔으며, 단계 네 개(npm version patch, git tag, npm publish, git push)는 실행되지 않고 건너뛰었습니다. 복원 명령 litopencode start-work restore 2026-10-13-quoted-commas가 있고, 답을 기다리는 것은 없습니다." />
 <img src="./docs/assets/readme/showcase-card-done.webp" width="800" alt="COMPLETE 상태의 LIT 카드. 기준 3개 중 3개를 마쳤고 노을은 어두워졌습니다." />
 
 쉬었다가 돌아오면 `lit adhd`가 대여섯 줄로 답합니다. 바뀐 것, 지금 할 일 하나, 입력할 말입니다. 기본은 한국어이고, `--en`이나 "in English"를 붙이면 영어로 답합니다.
 
-<img src="./docs/assets/readme/showcase-adhd-ko.webp" width="400" alt="한국어로 나온 lit adhd 카드. 21:54 이후 두 건 끝났고 기다리는 것은 없으며, 지금 할 일은 Release csv-kit 작업 시작, 입력할 말은 start-work plans/release-0.3.1.md입니다." />
+<img src="./docs/assets/readme/showcase-adhd-ko.webp" width="400" alt="한국어로 나온 lit adhd 카드. 09:10 이후 한 건 끝났고 한 건이 기다리며, 지금 할 일은 Refund webhook retries 세션의 질문에 답하기입니다. 입력할 말은 없고 그 세션에서 직접 답합니다." />
 
 발표자료, 워드 문서, 도면, 화면 페이지는 확장 모음 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에서 만듭니다. 아래 세 그림은 그 모음으로 만들었고, 가상의 하이드레이트 실험실 예시 값을 썼습니다. 모음을 추가하는 방법은 [확장 스킬](#확장-스킬)에 있습니다.
 
@@ -175,7 +175,7 @@ LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나�
 
 설치하기 전에는 스킬마다 같은 이름의 작은 안내 폴더가 남아 있습니다. `lit`으로 발표자료를 부탁하면 안내 폴더가 스킬이 옮겨 간 곳과 OpenCode에 복사해 넣는 명령을 알려 줍니다([목록](./docs/skills-Ko-KR.md#wjgoarxiv-skills로-옮긴-스킬)). 설치 프로그램도 실행할 때 확장 스킬을 안내하고, 설치나 업데이트 뒤 첫 세션에서 한 번 더 알려 줍니다.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/core-extensions.ko.dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/core-extensions.ko.light.png" /><img src="./docs/assets/readme/core-extensions.ko.light.png" width="900" alt="왼쪽은 litopencode install이 설치하는 LitOpenCode 핵심 스킬 41개로, 계획하고 만들기, 검토하고 고치기, 기억하고 이어 가기, 조사하고 쓰기, 코드 도구로 묶여 있고 전체 목록은 docs/skills.md에 있습니다. 가운데는 발표자료, 문서, 그림, 디자인, 영상·커버를 맡던 스킬의 같은 이름 안내 폴더 아홉 개입니다. 오른쪽은 wjgoarxiv-skills 확장 모음으로, 묶음마다 variants/litopencode 복사본이 안내 폴더 자리를 대신합니다. 아래에는 --yes 전까지는 출력만 하는 litopencode extensions 명령(list, check, install, update, remove, prune-backups)과, install이 스킬 하나에 하는 네 가지 일, 곧 같은 이름 사본 확인, 예전 폴더를 extension-backups로 통째로 옮기기, OpenCode용 복사본 넣기, 설치 기록 남기기가 있습니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/core-extensions.ko.dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/core-extensions.ko.light.png" /><img src="./docs/assets/readme/core-extensions.ko.light.png" width="900" alt="왼쪽은 litopencode install이 설치하는 LitOpenCode 핵심 스킬 41개로, 계획하고 만들기, 검토하고 고치기, 기억하고 이어 가기, 조사하고 쓰기, 코드 도구로 묶여 있고 전체 목록은 docs/skills.md에 있습니다. 가운데는 발표자료, 문서, 표, 그림, 디자인, 영상·커버를 맡던 스킬의 같은 이름 안내 폴더 열 개입니다. 오른쪽은 wjgoarxiv-skills 확장 모음으로, 묶음마다 variants/litopencode 복사본이 안내 폴더 자리를 대신합니다. 아래에는 --yes 전까지는 출력만 하는 litopencode extensions 명령(list, check, install, update, remove, prune-backups)과, install이 스킬 하나에 하는 네 가지 일, 곧 같은 이름 사본 확인, 예전 폴더를 extension-backups로 통째로 옮기기, OpenCode용 복사본 넣기, 설치 기록 남기기가 있습니다." /></picture></p>
 
 설치는 LitOpenCode에 맡겨도 됩니다. 무언가 바꾸는 명령은 할 일을 출력만 하고, `--yes`를 붙여야 실제로 바꿉니다. 모음은 git으로 자기 캐시에 받아 오거나 `--from <clone>`으로 준 폴더를 쓰며, 전역 설치가 아니라면 앞에 `npm exec --package @litfamily/litopencode@latest --`를 붙입니다.
 
@@ -216,7 +216,7 @@ LitOpenCode를 설치하면 OpenCode 세션 화면 맨 아래에 작은 카드�
 
 **작업 중.** `lit`을 붙인 프롬프트를 보내면 카드가 깨어납니다. 제목에 워크플로 이름과 지금 단계가 나오고, 지도는 그 단계를 개수와 함께 밝힙니다. 이 lit-loop 목표는 기준 세 개 중 하나를 통과해 둘째 줄에 `criterion 1/3`과 끝난 몫을 그린 막대, 다음 기준이 나오고, 지도에서 건너뛴 단계에는 `–`가 붙습니다. 도는 도구의 이름과 걸린 시간은 오른쪽 끝에 있습니다. 여기서는 하위 에이전트 둘이 일하고 있어 저마다 한 줄씩 차지합니다.
 
-<p align="center"><img src="./docs/assets/readme/status-card-working.webp" width="760" alt="lit-loop 요청이 진행 중인 LIT 상태 카드. 위 테두리에 🔥 LIT · lit-loop과 오른쪽 CRITERION ●이 적혀 있고, 주황에서 물드는 둥근 분홍색 LIT 배지가 눈에 띈다. 첫 줄에는 작업 흐름 지도 interview – ━━ plan – ━━ CRITERION ── review · ── done ·이 있고 지금 단계는 라벤더색에서 하늘색으로 물든 둥근 알약으로 보이며, 오른쪽 끝에 2 lanes 0m이 있다. 둘째 줄에는 └ criterion 1/3과 3분의 1쯤 찬 둥근 막대, next ▸ C2 the default greeting is unchanged, 오른쪽 끝에 지금 하는 일 ⠏ bash · 0:09가 있다. 셋째 줄은 lit-loop 작업으로 초록 막대와 1/3 running이 보인다. 그 아래 2 lanes in parallel에는 1분이 안 되게 일하는 중인 explore와 test-writer가 가는 선과 함께 있고, 그 옆으로 어두운 틈이 난 금빛, 주황, 분홍 세 줄짜리 해가 별 몇 개 아래 빛나는 바다에 잠긴다. 마지막 줄은 skills lit-loop이고 lit-loop이 밝은 하늘색 칩이다. 테두리는 분홍에서 하늘색으로 빛난다. 아래 테두리에는 ctx 4%와 짧은 둥근 막대, ⎇ main이 보인다." /></p>
+<p align="center"><img src="./docs/assets/readme/status-card-working.webp" width="760" alt="lit-loop 요청이 진행 중인 LIT 상태 카드. 위 테두리에 🔥 LIT · lit-loop과 오른쪽 CRITERION ●이 적혀 있고, 하늘색에서 파랑과 자색을 거쳐 물드는 둥근 분홍색 LIT 배지가 눈에 띈다. 첫 줄에는 작업 흐름 지도 interview – ━━ plan – ━━ CRITERION ── review · ── done ·이 있고 지금 단계는 라벤더색에서 하늘색으로 물든 둥근 알약으로 보이며, 오른쪽 끝에 2 lanes 0m이 있다. 둘째 줄에는 └ criterion 1/3과 3분의 1쯤 찬 둥근 막대, next ▸ C2 the default greeting is unchanged, 오른쪽 끝에 지금 하는 일 ⠏ bash · 0:09가 있다. 셋째 줄은 lit-loop 작업으로 초록 막대와 1/3 running이 보인다. 그 아래 2 lanes in parallel에는 1분이 안 되게 일하는 중인 explore와 test-writer가 가는 선과 함께 있고, 그 옆으로 어두운 틈이 난 하늘색, 파랑, 자색 세 줄짜리 해가 별 몇 개 아래 빛나는 바다에 잠긴다. 마지막 줄은 skills lit-loop이고 lit-loop이 밝은 하늘색 칩이다. 테두리는 분홍에서 하늘색으로 빛난다. 아래 테두리에는 ctx 4%와 짧은 둥근 막대, ⎇ main이 보인다." /></p>
 
 **가라앉음.** 차례가 끝나면 제목이 `IDLE ○`로 바뀌고, 밝게 켜진 단계가 없어지며, 카드가 쉬는 높이로 돌아옵니다. 끝난 하위 에이전트는 1분 안에 카드에서 빠집니다. 다음 프롬프트를 보내면 카드가 다시 깨어납니다.
 
@@ -248,11 +248,11 @@ OpenCode 2.2가 추가한 `/goal`은 평가자가 목표를 이뤘다고 볼 때
 
 | 메시지 | 하는 일 |
 | --- | --- |
-| `lit-handoff auto on 70` | 70%에서, 또는 70 자리에 넣은 숫자에서 켭니다. `/lit-handoff auto on 70`을 실행해도 같습니다 |
+| `lit-handoff auto on 70` | 70%에서, 또는 70 자리에 넣은 숫자에서 켜고, 핸드오프를 저장한 뒤 `/compact`를 알려 줍니다. 압축까지 하려면 `compact`를 붙입니다(`lit-handoff auto on 70 compact`). `/lit-handoff auto on 70`을 실행해도 같습니다 |
 | `lit-handoff auto status` | 지금 상태와 설정이 어디서 왔는지 알려 줍니다 |
 | `lit-handoff auto off` | 기능을 끄면서 숫자는 기억해 두기 때문에, 나중에 숫자 없이 `lit-handoff auto on`만 보내도 그 숫자로 다시 켜집니다 |
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/auto-handoff-settings-dark.webp" /><img src="./docs/assets/readme/auto-handoff-settings-light.webp" width="760" alt="OpenCode에서 보낸 채팅 메시지 세 개와 각각에 대한 LitOpenCode의 답. lit-handoff auto on 70: Auto-handoff is ON at 70%. When a conversation reaches 70% of the model's context window, LitOpenCode asks the model to save a handoff, compacts the conversation, and loads the handoff back. lit-handoff auto status: 같은 문장 뒤에 The switch comes from the saved setting and the percent from the saved setting과 litopencode doctor 안내가 붙는다. lit-handoff auto off: Auto-handoff is OFF. The last percent, 70%, is kept for the next time you switch it on." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/auto-handoff-settings-dark.webp" /><img src="./docs/assets/readme/auto-handoff-settings-light.webp" width="760" alt="OpenCode에서 보낸 채팅 메시지 세 개와 각각에 대한 LitOpenCode의 답. lit-handoff auto on 70: Auto-handoff is ON at 70%. When a conversation reaches 70% of the model's context window, LitOpenCode asks the model to save a handoff and reminds you to run /compact; it does not compact by itself. Use lit-handoff auto on 70 compact to compact as well. lit-handoff auto on 70 compact: Auto-handoff is ON at 70%. When a conversation reaches 70% of the model's context window, LitOpenCode asks the model to save a handoff, compacts the conversation, and loads the handoff back. lit-handoff auto status의 답은 이 압축 문장으로 시작하고 뒤에 The switch comes from the saved setting and the percent from the saved setting과 litopencode doctor 안내가 붙는다. lit-handoff auto off: Auto-handoff is OFF. The last percent, 70%, is kept for the next time you switch it on." /></picture></p>
 
 1. 대화가 정한 퍼센트에 닿고 진행 중인 차례가 끝나면, LitOpenCode가 모델에게 인수인계를 써 달라고 부탁합니다.
 2. 저장된 파일에는 그 메시지에 적힌 표시 줄이 있어야 하므로, 예전에 남은 인수인계 파일은 인정되지 않습니다.
@@ -267,6 +267,10 @@ OpenCode 2.2가 추가한 `/goal`은 평가자가 목표를 이뤘다고 볼 때
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/auto-handoff-doctor-dark.webp" /><img src="./docs/assets/readme/auto-handoff-doctor-light.webp" width="694" alt="LITOPENCODE_AUTO_HANDOFF=1 LITOPENCODE_AUTO_HANDOFF_PERCENT=70 litopencode doctor 결과를 jq로 걸러 autoHandoff 블록 일부만 보여 주는 터미널 창. enabled true, percent 70, sources의 enabled env와 percent env, host의 autoCompaction true와 compactionPercent 90, 그리고 빈 warnings 목록이 나온다." /></picture></p>
 
 환경 변수와 설정 파일로도 정할 수 있습니다. 단계별 설명과 그 두 방법은 [사용 안내](./docs/guide-Ko-KR.md#자동-인수인계)에, 모든 설정과 디스크에 남는 내용은 [레퍼런스](./docs/reference-Ko-KR.md#자동-인수인계)에 있습니다.
+
+## 알아서 쓰는 스킬과 하위 에이전트
+
+프롬프트를 `lit`으로 시작하면 LitOpenCode가 맞는 스킬을 고르고, 결과를 가르는 핵심 단계만 골라 모델에게 줍니다(디버깅, 리팩터링, 리뷰, 조사, 구조 검색, 휴머나이저, 크루서블에 있습니다). 모델은 첫 편집 전에 `Skills: debugging use`처럼 한 줄로 선택을 밝히거나, 이유를 달아 `skip`이라고 적습니다. 도우미는 요청 문장에서 읽은 일의 모양을 따릅니다. 저장소 전체를 읽는 일에는 탐색 하위 에이전트 하나를 둡니다. 이름을 댄 패키지처럼 서로 떨어진 단위에는 단위마다 하위 에이전트를 두고, 파일을 쓰는 쪽은 각자 git worktree에서 일합니다. 위험한 변경(보안, 데이터, 인증, 배포)에는 끝났다고 말하기 전에 새 검토 에이전트를 두며, 제한은 5분 안팎입니다. 비슷한 항목이 수십 개면 먼저 묻고 yes를 기다립니다. 그 밖의 일은 혼자 하므로 작은 작업이 쪼개지는 일은 없습니다. `litopencode why "<프롬프트>"`는 그 프롬프트가 받는 경로와 스킬 계획을 출력하고 아무것도 쓰지 않습니다. `lit` 없는 프롬프트에는 이 중 아무것도 붙지 않습니다.
 
 ## 동작 방식
 
@@ -292,7 +296,7 @@ npm exec --package @litfamily/litopencode@latest -- litopencode doctor
 
 LitOpenCode는 대화형으로 시작할 때와 install이나 doctor가 성공한 뒤에 새 버전을 확인합니다. 설치 명령을 다시 실행해도 업데이트되며, 손봐 둔 모델 경로 설정은 그대로 남습니다. 버전을 고정해 두고 업데이트 시점을 직접 정하고 싶다면 `--no-auto-update`를 붙이거나 `LITOPENCODE_NO_AUTO_UPDATE=1`을 설정하세요.
 
-제거하려면, 전역 `AGENTS.md`에 블록을 넣었을 경우 먼저 `litopencode agent-file remove`를 실행하세요. `--round`로 설치했다면 `litopencode icon-font remove`가 넣었던 글꼴을 다시 뺍니다. 그런 다음 OpenCode의 `opencode.jsonc`에서 `plugin` 배열의 `@litfamily/litopencode` 항목을 지우고 OpenCode를 다시 시작합니다. 복사된 명령과 스킬 파일을 정리하는 방법, 다시 쓸 생각이라면 남겨 둘 파일은 [제거 상세 안내](./docs/guide-Ko-KR.md#제거)에 있고, 전역으로 설치했다면 다음 명령도 실행합니다.
+`litopencode update`는 npm을 확인하고 백업을 남기며 업데이트하고(`--dry-run`은 하려는 일만 보여 줍니다), `litopencode path`는 설치된 플러그인 폴더를 출력하며, `litopencode run -- <opencode 인자>`는 설치가 확인된 뒤 OpenCode를 시작합니다. `doctor`는 `OFFICIAL_BUILD:` 줄도 출력해 이 복사본이 공식 패키지인지 알려 줍니다. 모든 설정은 `litopencode config`(예: `litopencode config autonomy ask`) 하나로 다루고, `evidence`, `prune`, `sessions`, `invite`, `workflow-check`, `extensions prune-versions` 같은 나머지 명령은 [사용 안내](./docs/guide-Ko-KR.md#cli-명령과-설정)에 있습니다. 설치 프로그램 없이 플러그인만 쓰려면 `opencode.json`의 `plugin` 배열에 `"@litfamily/litopencode"`를 더하고 OpenCode를 다시 시작하세요. 경로는 하나만 고르세요. 두 방식으로 모두 등록하면 훅이 두 번 로드되고 doctor가 경고합니다(`DOUBLE_LOAD_WARNING`). 전역 설치(`npm install -g`)는 패키지를 내려받아 설치 명령 한 줄만 출력할 뿐 스스로 아무것도 설정하지 않습니다(기본 npm 실행에서는 보이지 않을 수 있습니다). 웹과 데스크톱 앱용 별도 판은 없고 앱에서는 테스트하지 않았습니다(doctor의 `appSurfaces` 문구와 같습니다). 옵션은 터미널의 `litopencode config`로 바꾸세요. 제거하려면 `litopencode uninstall --dry-run`으로 미리 보고 `litopencode uninstall`을 실행하세요. LitOpenCode 자신의 항목, `AGENTS.md` 블록, 바뀌지 않은 `--round` 아이콘 글꼴과 스킬을 지우고 사용자의 설정은 남깁니다. 각 단계의 설명과 다시 쓸 생각이라면 남겨 둘 파일은 [제거 상세 안내](./docs/guide-Ko-KR.md#제거)에 있습니다. 전역으로 설치했다면 다음 명령도 실행합니다.
 
 ```sh
 npm uninstall -g @litfamily/litopencode

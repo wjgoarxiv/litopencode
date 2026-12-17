@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { withNamedReferences } from "../test-support/named-references.mjs";
 import litOpenCodePlugin from "../src/index.ts";
 
 async function withPlugin(run) {
@@ -24,14 +25,36 @@ function beforeRequest(tool, callID, args) {
   return { tool, sessionID: "humanizer-host-session", callID, args };
 }
 
-test("the real system-transform hook injects the always-on humanizer rule", async () => {
-  await withPlugin(async (_root, hooks) => {
-    const output = { system: ["host system prompt"] };
-    await hooks["experimental.chat.system.transform"]({ sessionID: "humanizer-system-session" }, output);
-    const injected = output.system.join("\n");
-    assert.match(injected, /Preserve the user(?:&#39;|')s meaning/u);
-    assert.match(injected, /lit-humanizer/u);
-    assert.match(injected, /material risk once/u);
+test("QUIET-NO-LIT S3: the bundled humanizer rule joins the system prompt only once lit fired in the session", async () => {
+  await withPlugin(async (root, hooks) => {
+    await fs.writeFile(path.join(root, "CONTEXT.md"), "PROJECT_RULE_STAYS");
+    const system = async () => {
+      const output = { system: ["host system prompt"] };
+      await hooks["experimental.chat.system.transform"]({ sessionID: "humanizer-system-session" }, output);
+      return output.system.join("\n");
+    };
+    const message = (text, id) => [
+      { sessionID: "humanizer-system-session", messageID: id, agent: "lit-loop" },
+      { message: { id, sessionID: "humanizer-system-session", role: "user" }, parts: [{ id: `prt-${id}`, sessionID: "humanizer-system-session", messageID: id, type: "text", text }] }
+    ];
+
+    // A session with no `lit`: the project's own rule arrives, the bundled humanizer rule does not.
+    const quiet = await system();
+    assert.match(quiet, /PROJECT_RULE_STAYS/u);
+    assert.doesNotMatch(quiet, /lit-humanizer\.md/u);
+    assert.doesNotMatch(quiet, /Preserve the user(?:&#39;|')s meaning/u);
+    await hooks["chat.message"](...message("rename the helper in utils.ts", "msg-plain"));
+    assert.doesNotMatch(await system(), /lit-humanizer\.md/u);
+
+    // The first `lit` prompt brings it, and it stays for the rest of the session.
+    await hooks["chat.message"](...message("lit tidy the release notes", "msg-lit"));
+    for (let call = 0; call < 2; call += 1) {
+      const injected = await system();
+      assert.match(injected, /Preserve the user(?:&#39;|')s meaning/u);
+      assert.match(injected, /lit-humanizer\.md/u);
+      assert.match(withNamedReferences(injected), /material risk once/u);
+      assert.match(injected, /PROJECT_RULE_STAYS/u);
+    }
   });
 });
 
@@ -100,7 +123,8 @@ test("Office text is checked after creation and tells the model to fix and rebui
     const output = { title: "Write", output: `Created ${relative}`, metadata: {} };
     await hooks["tool.execute.after"](request, output);
     assert.match(output.output, /LIT_HUMANIZER_OFFICE_BLOCK_HIT/u);
-    assert.match(output.output, /fix the source and rebuild/iu);
+    assert.match(output.output, /fix your own text in the source and rebuild/iu);
+    assert.match(output.output, /leave text the user wrote as it is/iu);
   });
 });
 

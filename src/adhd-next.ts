@@ -7,7 +7,7 @@ import { createActivationMemory, decideReentry, recordActivation, type Activatio
 import type { ChatActivationMode } from "./activation-routing.ts";
 import { startWorkPromptInjection } from "./activation-workflow-prompts.ts";
 import { createBoundedAuthorityLifecycle, type BoundedAuthorityOptions } from "./bounded-authority.ts";
-import { answerBoundary, boundaryVerdict, cancelTypedWork, startTypedWork, typedCancel } from "./start-work-typed.ts";
+import { answerBoundary, boundaryVerdict, cancelTypedWorkResult, noRunAnswerLine, planToName, startTypedWork, typedApproveX, typedCancel, typedClear } from "./start-work-typed.ts";
 import { createRuntimePaths } from "./state.ts";
 
 // The brief from lit-adhd ends with one recommended next step and the word `go`. The collector writes that
@@ -15,7 +15,7 @@ import { createRuntimePaths } from "./state.ts";
 // Without it `go`, `고` and `진행` are ordinary words and nothing routes.
 
 export const adhdNextSchema = "litopencode.adhd-next/v1";
-export const adhdNextTtlMs = 30 * 60_000;
+export const adhdNextTtlMs = 2 * 60 * 60_000;
 
 export type NextKind = "continue" | "work" | "plan" | "elsewhere";
 
@@ -180,7 +180,18 @@ export async function routeGo(input: {
     ...(record.target === "" ? {} : { plan: record.target }),
     ...(input.boundedAuthority === undefined ? {} : { options: input.boundedAuthority })
   });
+  // A refused start keeps the step, so the same go works once the reason is gone.
+  if (!started.started) await writeNext(input.projectRoot, { kind: record.kind, target: record.target, at: record.at, sessionID: record.sessionID }).catch(() => undefined);
   return { text: `${started.text}\n${startWorkPromptInjection}`, mode: "start-work", kind: "plan", ...(started.started ? { started: true } : {}) };
+}
+
+/** `go` with nothing waiting for it: the model shows one line naming the plan to type, and starts nothing. */
+async function goHint(projectRoot: string): Promise<string> {
+  const plan = await planToName(projectRoot).catch(() => undefined);
+  const line = plan === undefined
+    ? "LitOpenCode go: no plan is waiting for approval in this session; write one with `lit plan <task>`, then answer its question with `go` or `yes`."
+    : `LitOpenCode go: no plan is waiting for approval in this session; type \`start-work ${plan}\` to start it.`;
+  return `The user typed \`go\`, but nothing was waiting for it, so LitOpenCode started nothing. Show the user this one line exactly as written and start no work: ${line}`;
 }
 
 /** A run the typed answer started becomes the remembered discipline, as a typed /start-work does, so a later lit continue speaks for the run and not for the plan. */
@@ -192,7 +203,7 @@ async function rememberStartedRun(projectRoot: string, sessionID: string, memory
 export type TypedPromptReply = {
   readonly text: string;
   readonly mode: ChatActivationMode;
-  readonly kind: "approve" | "deny" | "cancel" | "goal" | NextKind;
+  readonly kind: "approve" | "deny" | "clear" | "cancel" | "goal" | NextKind;
   readonly continued: boolean;
   /** Set when the user's `yes` armed a goal condition; OpenCode 2 sets it as its native `/goal`. */
   readonly goalCondition?: string;
@@ -200,10 +211,27 @@ export type TypedPromptReply = {
   readonly goalRoute?: "lit-loop";
   /** True when this answer started a start-work run; the callers then drop the session's skill plan. */
   readonly started?: boolean;
+  /** Set when `lit cancel` closed a run another session owned; OpenCode 2 clears that session's native goal too. */
+  readonly cancelledOwner?: string;
 };
 
+// The last reply text per session, so a `yes` to the model's own question is not read as one to a goal question.
+const lastReplies = new Map<string, string>();
+
+export function noteReplyText(sessionID: string, text: string): void {
+  lastReplies.delete(sessionID);
+  lastReplies.set(sessionID, text);
+  if (lastReplies.size > 64) lastReplies.delete(lastReplies.keys().next().value as string);
+}
+
+/** True when the last reply ended on a question and did not show the goal question itself. */
+function askedSomethingElse(sessionID: string): boolean {
+  const reply = lastReplies.get(sessionID)?.trim() ?? "";
+  return /[?？]["'*_)\]]*$/u.test(reply) && !/\/goal\b|\(yes \/ /u.test(reply);
+}
+
 /**
- * The whole-prompt typed words of a ROOT user session: `lit cancel`, `lit approve`, `lit deny` and a live
+ * The whole-prompt typed words of a ROOT user session: `lit cancel`, `lit approve`, `lit deny`, `lit clear` and a live
  * `go`. Callers pass only prompts that came from the user in a root session; anything else never reaches here.
  */
 export async function typedPromptReply(
@@ -221,7 +249,7 @@ export async function typedPromptReply(
   const live = liveConsent(projectRoot, sessionID);
   if (live?.kind === "loop") {
     // The lit-loop goal question: `yes` arms its goal and starts nothing; `no` and any other prompt drop it.
-    const consent = answerConsent(projectRoot, sessionID, text, goalHost === "advisory");
+    const consent = askedSomethingElse(sessionID) ? undefined : answerConsent(projectRoot, sessionID, text, goalHost === "advisory");
     if (consent === undefined) dropLoopConsent(projectRoot, sessionID);
     else {
       const mode = memory?.active(sessionID) === "lit-task" ? "lit-task" : "lit-loop";
@@ -239,7 +267,11 @@ export async function typedPromptReply(
       };
     }
   }
-  const word = consentAnswer(text);
+  // A whole-prompt `go` answers this session's plan question as `yes` does (same record, same 2 hours); it
+  // never answers a lit-loop goal question, and it never arms an offered goal (that takes `yes goal`).
+  const goAnswersPlan = detectGoWord(text) && live !== undefined && live.kind !== "loop" && live.plan !== null;
+  const answerText = goAnswersPlan ? "yes" : text;
+  const word = consentAnswer(answerText);
   const asked = word === undefined || live === undefined || live.kind === "loop" || !answersConsent(live, word) ? undefined : live;
   if (asked !== undefined && asked.plan !== null) {
     // `yes` and `yes goal` both start the work; only `yes goal` (or `yes` to a `goal: native` plan) arms the goal.
@@ -252,10 +284,12 @@ export async function typedPromptReply(
           ...(asked.grantDigest === undefined ? {} : { consentDigest: asked.grantDigest })
         })
       : undefined;
-    const consent = answerConsent(projectRoot, sessionID, text, goalHost === "advisory", Date.now(), start);
+    const consent = answerConsent(projectRoot, sessionID, answerText, goalHost === "advisory", Date.now(), start);
     if (consent !== undefined) {
       const started = start?.started === true;
       if (started) await rememberStartedRun(projectRoot, sessionID, memory);
+      // The saved-plan step a later go would read is spent by this start too.
+      if (started && goAnswersPlan) await consumeNext(projectRoot, sessionID, Date.now());
       return {
         text: started ? `${start.text}\n${consent.line}\n${startWorkPromptInjection}` : consent.line,
         mode: "start-work",
@@ -268,20 +302,29 @@ export async function typedPromptReply(
   }
   if (typedCancel(text)) {
     updateIntent(projectRoot, sessionID, { closed: "cancelled" });
-    const reply = await cancelTypedWork({
+    const reply = await cancelTypedWorkResult({
       projectRoot,
       sessionID,
       messageID: messageID ?? `unkeyed-${Date.now()}`,
       ...(directory === undefined ? {} : { directory }),
       ...(boundedAuthority === undefined ? {} : { options: boundedAuthority })
     });
-    return { text: reply, mode: "start-work", kind: "cancel", continued: false };
+    return {
+      text: reply.text,
+      mode: "start-work",
+      kind: "cancel",
+      continued: false,
+      ...(reply.closed === undefined || reply.closed.ownerSessionID === sessionID ? {} : { cancelledOwner: reply.closed.ownerSessionID })
+    };
   }
   const verdict = boundaryVerdict(text);
   if (verdict !== undefined) {
     const reply = await answerBoundary({ projectRoot, sessionID, verdict, ...(boundedAuthority === undefined ? {} : { options: boundedAuthority }) });
     return { text: reply, mode: "start-work", kind: verdict, continued: false };
   }
+  // The autopilot answers `lit approve x` while this session owns a run; reaching here means it does not.
+  if (typedApproveX(text)) return { text: noRunAnswerLine("approve x"), mode: "start-work", kind: "approve", continued: false };
+  if (typedClear(text)) return { text: noRunAnswerLine("clear"), mode: "start-work", kind: "clear", continued: false };
   const go = await routeGo({
     projectRoot,
     sessionID,
@@ -290,5 +333,6 @@ export async function typedPromptReply(
     ...(boundedAuthority === undefined ? {} : { boundedAuthority })
   });
   if (go?.started === true) await rememberStartedRun(projectRoot, sessionID, memory);
+  if (go === undefined && detectGoWord(text)) return { text: await goHint(projectRoot), mode: "start-work", kind: "elsewhere", continued: false };
   return go === undefined ? undefined : { text: go.text, mode: go.mode, kind: go.kind, continued: go.kind !== "plan" && go.kind !== "elsewhere", ...(go.started === true ? { started: true } : {}) };
 }

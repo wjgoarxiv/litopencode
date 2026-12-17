@@ -9,6 +9,7 @@ import { applyTrustedStartWorkDirective } from "../src/bounded-authority-hooks.t
 import { autopilotContextCap, createAutopilotRuntime, patchTargets } from "../src/autopilot-hooks.ts";
 import { lifecyclePaths } from "../src/bounded-authority.ts";
 import { createLitOpenCodePlugin } from "../src/server.ts";
+import { pinAsk } from "../test-support/ask-config-home.mjs";
 
 const sessionID = "ses_owner";
 
@@ -17,7 +18,8 @@ async function started(rows, doneCheck) {
   fs.writeFileSync(path.join(root, "PLAN.md"), ["# Plan", "", "## Todos", ...rows, "", ...(doneCheck === undefined ? [] : ["## Done when", "", `check: \`${doneCheck}\``]), ""].join("\n"));
   await applyTrustedStartWorkDirective(root, sessionID, {
     action: "init",
-    payload: { schemaVersion: 3, requestId: "init-1", expectedRevision: 0, planPath: "PLAN.md", worktree: null, authorized: true, authority: [{ action: "write", root: "." }] }
+    // A read-only run, so a file step such as `touch fresh.txt` parks as [B] instead of running unasked.
+    payload: { schemaVersion: 3, requestId: "init-1", expectedRevision: 0, planPath: "PLAN.md", worktree: null, authorized: true, authority: [{ action: "read", root: "." }] }
   });
   const runtime = createAutopilotRuntime({ projectRoot: root, directory: root });
   return { root, runtime, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
@@ -133,7 +135,7 @@ test("the snapshot holds only the steps the inbox shows, so lit approve x never 
 test("a plain prompt or a side lit route mid-run does not switch the guard off", async () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-autopilot-side-")));
   const previous = process.env.XDG_CONFIG_HOME;
-  process.env.XDG_CONFIG_HOME = path.join(root, "xdg");
+  process.env.XDG_CONFIG_HOME = pinAsk(path.join(root, "xdg"));
   const { createLitOpenCodePlugin } = await import("../src/server.ts");
   fs.mkdirSync(path.join(root, "plans"));
   fs.writeFileSync(path.join(root, "plans", "p.md"), "# p\n\n## Todos\n\n- [ ] 1. a\n");
@@ -202,13 +204,13 @@ test("B8: every guard refusal opens with Not a crash, then gives its reason", as
       ["park", await message("bash", { command: "touch fresh.txt" }), /parked \[B\] `touch fresh\.txt`/u],
       ["already parked", await message("bash", { command: "touch fresh.txt" }), /already parked for the user/u],
       ["refuse", await message("bash", { command: "cat ~/.ssh/config" }), /refused `cat ~\/\.ssh\/config`/u],
-      ["split", await message("bash", { command: "cat PLAN.md || true" }), /refused only for its shape/u],
+      ["split", await message("bash", { command: "cat PLAN.md; echo \"exit=$?\"" }), /refused only for its shape/u],
       ["too long", await message("bash", { command: `git pu${"sh"} ${"a".repeat(5000)}` }), /the limit is 4096/u],
       ["write", await message("write", { filePath: ".git/config" }), /refused this write/u],
       ["patch", await message("apply_patch", { patchText: "nothing a guard can read" }), /names no file/u]
     ];
     for (let index = 0; index < 16; index += 1) await message("bash", { command: `git ta${"g"} v${index}` });
-    cases.push(["full list", await message("bash", { command: "git ta" + "g v16" }), /parking list is full/u]);
+    cases.push(["full list", await message("bash", { command: "git ta" + "g v16" }), /irreversible commands already wait for the user's OK/u]);
     await run.runtime.autopilot.turnEnd({ sessionID });
     await run.runtime.autopilot.answerPrompt({ sessionID, text: "lit deny", typed: true });
     cases.push(["denied", await message("bash", { command: "touch fresh.txt" }), /The user denied/u]);
@@ -259,7 +261,7 @@ const routedPlan = `# p\n\n## Todos\n\n- [ ] 1. ${routedRow}\n\n## Done when\n\n
 async function withPlugin(fn) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-autopilot-own-text-")));
   const previous = process.env.XDG_CONFIG_HOME;
-  process.env.XDG_CONFIG_HOME = path.join(dir, "xdg");
+  process.env.XDG_CONFIG_HOME = pinAsk(path.join(dir, "xdg"));
   fs.mkdirSync(path.join(dir, "plans"));
   fs.writeFileSync(path.join(dir, "plans", "p.md"), routedPlan);
   fs.writeFileSync(path.join(dir, "check.mjs"), "process.exit(0);\n");
@@ -287,6 +289,18 @@ async function withPlugin(fn) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+
+test("OpenCode 1: a turn the user stopped is not driven on until their next prompt", async () => {
+  await withPlugin(async ({ prompts, send, idle, hooks }) => {
+    await send("start-work plans/p.md", "m1");
+    await hooks.event({ event: { type: "session.error", properties: { sessionID, error: { name: "MessageAbortedError", data: { message: "aborted" } } } } });
+    await idle();
+    assert.equal(prompts.length, 0, "the stop is not answered with another turn");
+    await send("use the second parser instead", "m2");
+    await idle();
+    assert.equal(prompts.length, 1, "the next turn end drives the run again");
+  });
+});
 
 /** A part that starts a route: an activation mark (which carries any skill plan) or a suggestion note. */
 function routeParts(parts) {
@@ -326,4 +340,90 @@ test("v1 B2: a user prompt with the same words still routes", async () => {
     const added = await send(routedRow, "m1");
     assert.ok(added.some((part) => part.metadata?.litopencode?.trigger === "lit"), JSON.stringify(added.map((part) => part.metadata)));
   });
+});
+
+test("S13: a running lane holds completion, a 30-minute lane names lit lane-finalize, only the owner session closes it", async () => {
+  const run = await started(["- [x] 1. row"]);
+  try {
+    await run.runtime.beforeTool({ tool: "task", sessionID, callID: "call_slow" }, { prompt: "x" });
+    const held = await run.runtime.turnEnd(sessionID);
+    assert.equal(held.kind, "continue", "a running lane keeps the run open");
+    const old = await run.runtime.autopilot.turnEnd({ sessionID, lanes: [{ id: "call_slow", startedAt: Date.now() - 31 * 60_000 }] });
+    assert.match(old.text, /lit lane-finalize call_slow/u, "the 30-minute note names the close command");
+    const other = await run.runtime.answer("ses_other", "lit lane-finalize call_slow", true);
+    assert.equal(other.handled, true);
+    assert.match(other.reply, /only the session that owns the run/u);
+    assert.equal((await run.runtime.turnEnd(sessionID)).kind !== "done", true, "another session closed nothing");
+    const relayed = await run.runtime.answer(sessionID, "lit lane-finalize call_slow", false);
+    assert.equal(relayed.handled === true && /Closed lane/u.test(relayed.reply), false, "only a typed answer closes a lane");
+    const unknown = await run.runtime.answer(sessionID, "lit lane-finalize call_none", true);
+    assert.match(unknown.reply, /No running lane call_none/u);
+    const closed = await run.runtime.answer(sessionID, "lit lane-finalize call_slow", true);
+    assert.match(closed.reply, /Closed lane call_slow/u);
+    assert.equal((await run.runtime.turnEnd(sessionID)).kind, "done");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("S15: another session may read but not change the project while the owner is active; after 2 idle hours it is not limited", async () => {
+  const run = await started(["- [ ] 1. row"]);
+  try {
+    const other = { tool: "edit", sessionID: "ses_other", callID: "o1" };
+    await assert.rejects(run.runtime.beforeTool(other, { filePath: path.join(run.root, "x.txt") }), /belongs to another session \(last activity \d+m ago\)[\s\S]*idle for 2 hours/u);
+    await assert.rejects(run.runtime.beforeTool({ tool: "bash", sessionID: "ses_other", callID: "o2" }, { command: "touch x.txt" }), /belongs to another session/u);
+    await run.runtime.beforeTool({ tool: "bash", sessionID: "ses_other", callID: "o3" }, { command: "cat PLAN.md" });
+    const later = createAutopilotRuntime({ projectRoot: run.root, directory: run.root, now: () => Date.now() + 2 * 60 * 60_000 + 5 * 60_000 });
+    await later.beforeTool(other, { filePath: path.join(run.root, "x.txt") });
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("S15: start-work in another session takes the run over only once it has been idle for 2 hours", async () => {
+  const { startTypedWork } = await import("../src/start-work-typed.ts");
+  const { createBoundedAuthorityLifecycle } = await import("../src/bounded-authority.ts");
+  const run = await started(["- [ ] 1. row"]);
+  try {
+    const refused = await startTypedWork({ projectRoot: run.root, sessionID: "ses_other", plan: "PLAN.md" });
+    assert.equal(refused.started, false);
+    assert.match(refused.text, /belongs to another session \(last activity \d+m ago\)/u);
+    assert.equal((await createBoundedAuthorityLifecycle(run.root).read()).sessionID, sessionID, "a live run is never taken over");
+    const later = () => new Date(Date.now() + 2 * 60 * 60_000 + 5 * 60_000);
+    const taken = await startTypedWork({ projectRoot: run.root, sessionID: "ses_other", plan: "PLAN.md", options: { now: later } });
+    assert.equal(taken.started, true, taken.text);
+    assert.match(taken.text, /Took over the start-work run of another session, idle for 2h 0\dm/u);
+    const state = await createBoundedAuthorityLifecycle(run.root).read();
+    assert.equal(state.sessionID, "ses_other");
+    assert.equal(state.status, "active");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("S17: lit check-back is a report-only turn from saved state, quiet when nothing changed; nothing is ever scheduled", async () => {
+  const run = await started(["- [x] 1. first", "- [ ] 2. second"]);
+  try {
+    const first = await run.runtime.answer(sessionID, "lit check-back", true);
+    assert.equal(first.handled, true);
+    assert.match(first.reply, /^LitOpenCode check-back \(report only\)/u);
+    assert.match(first.reply, /start-work: 1 of 2 rows done/u);
+    assert.doesNotMatch(first.reply, /\d{1,2}:\d{2}/u, "no clock values, so the same state gives the same words");
+    await assert.rejects(run.runtime.beforeTool({ tool: "edit", sessionID, callID: "cb1" }, { filePath: path.join(run.root, "x.txt") }), /check-back turn is report-only/u);
+    await assert.rejects(run.runtime.beforeTool({ tool: "bash", sessionID, callID: "cb2" }, { command: "touch x.txt" }), /check-back turn is report-only/u);
+    await assert.rejects(run.runtime.beforeTool({ tool: "task", sessionID, callID: "cb3" }, { prompt: "x" }), /check-back turn is report-only/u);
+    await run.runtime.beforeTool({ tool: "bash", sessionID, callID: "cb4" }, { command: "cat PLAN.md" });
+    const same = await run.runtime.answer(sessionID, "lit check-back", true);
+    assert.match(same.reply, /Nothing changed since the last check-back/u);
+    fs.writeFileSync(path.join(run.root, "PLAN.md"), fs.readFileSync(path.join(run.root, "PLAN.md"), "utf8").replace("- [ ] 2.", "- [x] 2."));
+    const changed = await run.runtime.answer(sessionID, "lit check-back", true);
+    assert.match(changed.reply, /2 of 2 rows done/u);
+    // Any other typed prompt ends the report-only turn.
+    await run.runtime.answer(sessionID, "thanks, carry on", true);
+    await run.runtime.beforeTool({ tool: "bash", sessionID, callID: "cb5" }, { command: "cat PLAN.md" });
+    const relayed = await run.runtime.answer(sessionID, "lit check-back", false);
+    assert.equal(relayed.handled === true && /check-back/u.test(relayed.reply), false, "only a typed check-back counts");
+  } finally {
+    run.cleanup();
+  }
 });

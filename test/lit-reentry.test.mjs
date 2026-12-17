@@ -262,3 +262,38 @@ test("OpenCode 2: lit plan carries a pointer to the skill, not its body", async 
     assert.doesNotMatch(activation, /# Installed skill body/u);
   });
 });
+
+// The turn-end check holds the model to the plan of the latest lit prompt, so a repeated lit must show that plan.
+const companionPrompt = "lit make slides and a report with a chart of the experiment results";
+
+test("a repeated lit that needs other skills carries its skill plan and route line, and a bare repeat adds none", async () => {
+  await withPlugin(async ({ send }) => {
+    await send("lit fix the typo");
+    const note = await send(companionPrompt);
+    assert.match(note, /already active/u);
+    assert.doesNotMatch(note, /<lit-loop-mode>/u);
+    assert.match(note, /Skill plan: 1 lit-loop/u);
+    assert.match(note, /`Skills: <id> skip: <reason>`/u);
+    assert.match(note, /replaces any earlier skill plan/u);
+    assert.doesNotMatch(await send("lit continue"), /Skill plan:/u);
+  });
+});
+
+test("OpenCode 2: a repeated lit swaps in its own skill plan, a bare repeat keeps it, and a task without companions drops it", async () => {
+  await withV2(async ({ fake }) => {
+    let n = 0;
+    const plans = async (text) => {
+      n += 1;
+      await fake.run("session", "prompt", { sessionID: "ses_a", messageID: `m${n}`, prompt: { text }, delivery: "queue" });
+      const event = await fake.run("session", "context", {
+        sessionID: "ses_a", agent: "lit-loop", model: { providerID: "openai", id: "gpt-test" }, system: [], messages: [], options: {}, tools: {}
+      });
+      return event.system.flatMap((part) => part.text.match(/Skill plan: 1 lit-loop[^\n]*/gu) ?? []);
+    };
+    assert.deepEqual(await plans("lit fix the typo"), []);
+    const planned = await plans(companionPrompt);
+    assert.equal(planned.length, 1);
+    assert.deepEqual(await plans("lit continue"), planned);
+    assert.deepEqual(await plans("lit fix the other typo"), []);
+  });
+});

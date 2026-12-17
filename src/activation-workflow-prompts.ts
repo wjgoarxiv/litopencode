@@ -471,7 +471,8 @@ Use the sections needed for this explanation, in order:
 Korean prose by default; --en switches body to English but headers stay Korean;
 --md produces Markdown fallback. Technical tokens stay verbatim.
 
-Before claiming done, run: node --experimental-strip-types skills/lit-comprehend/scripts/verify-explainer.ts <artifact>
+Before claiming done, run: node --experimental-strip-types <lit-comprehend skill folder>/scripts/verify-explainer.ts <artifact>
+That folder holds the installed lit-comprehend SKILL.md (OpenCode's skill tool names it), not the project.
 The verifier must exit 0.
 `;
 

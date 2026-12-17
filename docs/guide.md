@@ -17,7 +17,7 @@ Restart OpenCode, press **Tab**, and pick **lit-loop**.
 
 Along the way the installer asks which models to use, how much freedom to give the agents, and how replies should look. Each question is a card: arrow keys move, Enter takes the highlighted row, `y` or `n` answers a yes/no at once, and in a long model list you type a few letters to narrow it down. Answered cards fold to one line. Permissions start at `safe`, where OpenCode asks you before acting. Logins and API keys stay with the provider you already set up in OpenCode.
 
-On the OpenAI provider, a fresh install plans and reviews with GPT-6.2 Astra (`gpt-6.2-astra`) at `xhigh`, and does the building and research with GPT-6 Luna (`gpt-6-luna`) at `max`. You can pick other supported models and effort levels during install.
+On the OpenAI provider, a fresh install plans and reviews with GPT-6.3 Astra (`gpt-6.3-astra`) at `xhigh`, and does the building and research with GPT-6 Luna (`gpt-6-luna`) at `max`. You can pick other supported models and effort levels during install.
 
 If you'd like to see the changes first, or skip the questions, add one of these:
 
@@ -42,7 +42,11 @@ OpenCode 1 and OpenCode 2 can sit on the same machine, and they load plugins in 
 | OpenCode 2 | The host fetches the package itself, so install only clears duplicate entries and keeps a backup of `cli.json` |
 | Both | Read the same config folder; install leaves your `permissions` and `policies` alone |
 
-This checkout is `@litfamily/litopencode@1.0.69`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
+You can also use the plugin without the installer: add `"@litfamily/litopencode"` to the `plugin` array in `opencode.json` and restart OpenCode. Pick one route only. Registering both ways loads the hooks twice, and `litopencode doctor` warns with `DOUBLE_LOAD_WARNING`. A global `npm install -g` downloads the package and prints the one setup line (`npx @litfamily/litopencode@latest install`), and a default npm run may hide that line. It writes nothing and sets nothing up. `doctor` also prints an `OFFICIAL_BUILD:` line and warns when the copy names another package or repository.
+
+There is no separate edition of LitOpenCode for the OpenCode web or desktop app. The same plugin is what an app loads, the terminal is the supported surface, and the apps are untested. `doctor` prints an `app surfaces:` line that says so. Change the card and the other options with `litopencode config` in a terminal. `config look off` asks an app for no theme and no motion, and `config look still` asks for the theme without motion.
+
+This checkout is `@litfamily/litopencode@1.1.0`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
 
 ## Your first task
 
@@ -76,25 +80,79 @@ Say you approved a plan with two rows and this block at the end:
 check: `node scripts/done.mjs`
 ```
 
-You type `start-work plans/my-plan.md` and walk away. Each time a turn ends, LitOpenCode reads the plan. A row still open means the run gets a nudge to carry on with it. When both rows are ticked, LitOpenCode runs `node scripts/done.mjs` itself, with no shell and a 90 second limit. If it exits 0, the run closes and you see one line saying so. Only `node <script>` with plain arguments is run this way; any other check line keeps the run open until you change it.
+You type `start-work plans/my-plan.md` and walk away. Each time a turn ends, LitOpenCode reads the plan. A row still open means the run gets a nudge to carry on with it. When both rows are ticked, LitOpenCode runs `node scripts/done.mjs` itself, with no shell and a 90 second limit. If it exits 0, the run closes and you see one line saying so. Only `node <script>` or a project test command such as `npm test` or `pytest`, with plain arguments, is run this way. Any other check line is handed to the model once at the end, and then the run closes and says the check was not run.
 
-The run asks for nothing in the middle. When the model tries a shell step the run may not take, the step is parked and the model goes on with the next row. You see a toast on OpenCode 1, or a notice on OpenCode 2, naming the command. Some steps are never parked: anything that reads a secret, a settings file, your real `~/.config/opencode` or `~/.local/share/opencode`, or anything inside `.git`. Those are refused and forgotten. A step the guard cannot read safely, such as one with a glob, a `$` or a `sudo` in front, is held. It is counted in the inbox, but it never runs. Plain reads run without parking, `git grep`, `git -C <dir>` reads and `gh` reads such as `gh pr view` included; a read outside the run's folders is refused with one hint line and never stored. Every guard message opens with "Not a crash", so a parked or refused step does not look like an error.
+There are two kinds of run, and the `autonomy` setting picks one. The no-question run (`zero-touch`) is what you get when you type `start-work` yourself. The asking run (`ask`) is what an agent gets when it starts a run on its own. Each is described below, and [switching](#switching-between-them) takes one command.
+
+### The no-question run
+
+When the run starts, LitOpenCode saves a restore point. It records the files of your project in `.litopencode/snapshots.git`, a private git store with its own index, so your own git (its index, refs and hooks) is never touched. Plans, handoffs and evidence files are saved too, even when git ignores them. Left out are `.git`, the state folder, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` and any file over 5 MB. The five newest runs are kept. When no restore point can be made (git is missing, the project is over 500 MB or 50,000 files, or saving takes over 20 seconds), the run asks instead, as described below, and says why in one line.
+
+With a restore point, the run does every local step and refuses only these:
+
+- a forbidden action: a push, a publish, a tag, a version bump, a reset, `git clean`, a config change, `gh release create`, `defaults write`, a commit outside the plan's `Run charter`, or a git command that destroys history;
+- a secret or a settings file;
+- a write, move or delete inside `.git`, the state folder, or outside the project, the run's granted folders, the system temp folder and the host's session folders;
+- a download piped into a shell, or `sudo`.
+
+A refused step waits for nobody. The model is told it did not run, to leave it and go on with the next row, and to write `BLOCKED: <reason>` under a row that cannot be done without it. Reads of your credentials and printing the environment (`gh auth token`, `git credential fill`, `printenv`) are refused in both kinds of run.
+
+When the run ends, one report says how many rows are done, which rows are blocked, which steps were refused (each with the command and the rule) and how to restore. It asks for nothing. To put your project back as it was at the start, run the line the report prints:
+
+```sh
+litopencode start-work restore <work-id>
+```
+
+Restore writes every saved file back. A file the run made stays, unless you add `--exact`, which removes it too. A folder that holds its own `.git` is recorded as a link, so restore never changes anything inside it, and `.env` files are neither saved nor removed. Restore brings files back. It cannot take back what a step already sent out of your machine. `lit pause` and `lit cancel` work in both kinds of run.
+
+### Switching between them
+
+`litopencode autonomy` shows the setting. `litopencode autonomy ask` makes every run ask, and `litopencode autonomy zero-touch` makes every run ask nothing. `litopencode config autonomy ask` does the same, and `--dry-run` shows what would be stored without writing it. The value lives in `litopencode.json`. With nothing stored, a run you start is zero-touch and a run an agent starts asks.
+
+### The asking run
+
+In the asking run, nothing waits for an answer in the middle. When the model tries a shell step the run may not take, the step is parked and the model goes on with the next row. You see a toast on OpenCode 1, or a notice on OpenCode 2, naming the command. Some steps are never parked: anything that reads a secret, a settings file, your real `~/.config/opencode` or `~/.local/share/opencode`, or anything inside `.git`. Those are refused and forgotten. A step the guard cannot read safely, such as one with a glob, a `$` or a `sudo` in front, is held. It is counted in the inbox, but it never runs. Plain reads run without parking, `git grep`, `git -C <dir>` reads and `gh` reads such as `gh pr view` included, and so do `;` chains of reads and flat wait loops such as `until grep -q done logs/run.log; do sleep 30; done`; a loop that writes or runs a program still parks. `npm test` and `npm run <script>` for a script the project's `package.json` declares run under the run's execute grant, unless the script's name or body (its pre and post hooks and the `npm run` steps it names included) publishes, tags, pushes or bumps a version. A read outside the run's folders is refused with one hint line and never stored. When a list is full, only the call that needs parking is refused; reads and granted steps still run. Every guard message opens with "Not a crash", so a parked or refused step does not look like an error.
+
+A command that prints a credential or the environment, such as `gh auth token`, `git credential fill` or `printenv`, is refused here too and never parked, so `lit approve x` can never run it.
 
 The nudging has a limit. The same plan state gets at most two nudges, then one inbox, then silence until something changes. The inbox lists the rows that wait on you (`BLOCKED:`), the rows that cannot be done (`IMPOSSIBLE:`), the folders the run asked for, and the parked commands an answer can run, numbered `1.` to `n.` in run order, up to eight per tier and each written out in full. A step's folder is shown only when it is not the project root. Held steps fold into one count line; their full text stays in the run's state file. The answers follow one per line under "Answer with one of:", and after `lit approve x` the reply opens with how many of the listed [X] steps ran. Steps marked [B] stay inside the project and can be undone. Steps marked [X] can reach outside, like `git push`.
 
 | Answer | What happens |
 | --- | --- |
-| `lit approve` / `lit 승인` | Grants the listed folders, then runs the listed [B] steps in order, each in its own folder, within 100 s; the first failure stops the rest |
+| `lit approve` / `lit 승인` | Grants the listed folders, then runs the listed [B] steps in order, each in its own folder, within 100 s. A failure stops only the later steps parked under the same prompt; the rest still run. A list shown more than 30 minutes ago is shown again instead of run, and a step nobody asked for again in 12 hours drops off the list |
 | `lit approve x` / `lit 승인 x` | Runs the listed [X] steps; it counts only when typed exactly, alone, with single spaces |
 | `lit deny` / `lit 거절` | Drops every parked step; the same commands stay refused for this run |
+| `lit clear` / `lit 비우기` | Empties the list, held steps too, without running or refusing anything; the model may try those commands again |
 | `lit skip-row`, `lit skip-row N` | Ticks the BLOCKED or IMPOSSIBLE rows (or row N) as skipped and drops the steps parked under them |
-| `lit pause` / `lit 멈춤`, `lit resume` / `lit 재개` | Stops the nudges and inbox, then starts them again |
+| `lit pause` / `lit 멈춤`, `lit resume` / `lit 재개` | Stops the nudges and inbox, then starts them again. A plain `stop` or `pause` also pauses |
 
 Only steps that were in the list you saw can run. A step parked after the list was drawn waits for the next one. What a replayed step prints is shown to the model as untrusted data, never as instructions.
 
+### Plan lines and other sessions
+
 Two plan lines change what a run may do. `Run charter: commit on feat/x in .` lets it run `git add <files>` and `git commit -m ...` on that branch of that repository once you approved the plan with that line in it; editing the line afterwards drops the charter. `goal: native` asks for OpenCode 2's `/goal` as well. Without it, the plan question is `(yes / yes goal / no)`: `yes` only starts the work, and `yes goal` starts it and sets the goal shown under the question, so you never have to edit the plan to get one. BLOCKED: OpenCode 1 has no `/goal`, so there `goal: native` stays an advisory check when each turn ends.
 
-A prompt without `lit` can also get a hint. If you write "plot this csv", the model sees a note offering the scientific plot skill, with "none" as an option, and decides. Four hints passed the accuracy gate: plots, diagrams, Word documents and brainstorming. Other prompts get one short line listing common skills.
+Another OpenCode session in the project may read a live run and cannot change it. Its file writes, helper lanes and changing shell steps are refused with a line that names the owner session and how long ago it was last active. After 2 idle hours, typing `start-work` there ends the old run and takes the work over. Typing `lit check-back` as the whole prompt gives a report from saved state: rows done, status, parked steps, whether the plan has been idle, and the goal. It sets no timer, because OpenCode gives a plugin none. A helper that never returned keeps the run open, and after 30 minutes the turn-end line names `lit lane-finalize <lane>`, which only the session that owns the run can type.
+
+## Without `lit`
+
+Nothing happens without `lit`. A prompt without it starts no workflow, loads no skill steps and calls no helpers. The short always-on rules and the safety guards still apply. It can get one hint: if you write "plot this csv", the model sees a note offering the scientific plot skill, with "none" as an option, and decides. Three hints exist: plots, diagrams and Word documents. Each names an extension and shows only when that extension is installed. Other prompts get nothing added.
+
+## Skills and helpers on a `lit` prompt
+
+When a prompt starts with `lit`, LitOpenCode picks the skills that fit and writes their key steps into the plan block, so the model has them without a trip to the skill tool. A key step list is a few lines per skill (debugging, refactor, review-work, litresearch, structural-search, lit-humanizer and lit-crucible have one). Before the first file change the model writes one line, such as `Skills: debugging use`, or `<id> skip: <reason>` for a skill that does not fit, and the turn-end check asks for that line once. `lit +viz +ui <task>` names skills yourself.
+
+Helpers follow the shape of the task, read from your words. A prompt is one of five shapes:
+
+| Shape | When | What the model is told |
+| --- | --- | --- |
+| single | everything else, and any question about the code | do it yourself; coupled edits and small tasks are never split |
+| explore | a read across the whole repository | one explore subagent reads and returns a short list with file and line |
+| parallel | separate units (each package, each service) | shared pieces first, then one subagent per unit, each writer in its own git worktree, then merge and run every unit's tests yourself |
+| fan-out | many similar items (dozens of files or pages) | ask you once, with the cost, and start nothing before your yes |
+| review | a risky change (security, data, auth, a release) | one fresh reviewer gets the task, the diff and the checks, with a limit of about five minutes, the likeliest failures first |
+
+A subagent cannot start further subagents. `litopencode why "<prompt>"` prints the route, the rule that chose it and the skill plan for a prompt, and writes nothing. The shape itself reaches the model as one `Route:` line.
 
 ## Automatic handoff
 
@@ -111,8 +169,9 @@ OpenCode lets a plugin start compaction, so on OpenCode every step runs by itsel
 | Check that the handoff was saved | Automatic. Without a saved handoff the conversation is left as it is and a short toast tells you |
 | Compact the conversation | Automatic |
 | Load the handoff again | Automatic, once, as background notes |
+| Carry on with a running start-work plan or goal | Automatic, once: LitOpenCode sends "Read HANDOFF.md and continue the current row" itself. With nothing running it sends nothing |
 
-The model writes the handoff, and a model can miss an instruction. That is why the check comes before the compaction. If OpenCode cannot start the compaction, a toast tells you once: "Handoff saved. Run /compact now."
+The model writes the handoff, and a model can miss an instruction. That is why the check comes before the compaction. If OpenCode cannot start the compaction, a toast tells you once: "Handoff saved. Run /compact now." During a running plan the toast adds that the run continues by itself after your `/compact`. A running plan never holds the compaction back; only a turn that is still going does, and then a toast says so once.
 
 To pick another percent, send `lit-handoff auto on 60` as a chat message, or run `/lit-handoff auto on 60`, with the number you want in place of 60. `lit-handoff auto off` turns it off and remembers your number, so a later `lit-handoff auto on` without a number reuses it. `lit-handoff auto status` shows where things stand. The setting is saved in your project's `.litopencode` folder.
 
@@ -132,7 +191,9 @@ The [README](../README.md#the-lit-card) shows the card in its three states. Each
 
 The track is a map of the whole workflow. A request that starts with an interview walks through `interview › plan › work › review › done`, and the step you are on is lit with its count, such as `WORK 3/7` while `/start-work` works through a saved plan. A lit-loop goal counts its criteria and loop turns instead, and a litresearch run follows its own steps from `decompose` through each `wave` to `synthesis`. The chip beside the prompt shows the same map around the current step, the sidebar draws it top to bottom with a line that fills as you move forward, and while a tool runs its name and elapsed time sit beside it, like `⠹ bash · 0:48`.
 
-The installer, `doctor` and `--help` open with the synthwave LIT mark. On a dark theme in a truecolor terminal (`COLORTERM=truecolor`) or a 256-colour one (`TERM=…256color`), with no `NO_COLOR`, the sidebar panel carries the same chrome as a gradient ` 🔥 LIT ` pill, and the card wears a sunset: its pill runs from orange to pink, its border glows, and behind the words a sun sinks into a sea that moves while a turn runs and rests when it ends. It stays out of every cell the words use. At 74 columns or wider this card grows while work runs, up to nine rows, and shrinks to five or six at rest. Pills and bars end in round caps in Windows Terminal, VS Code, WezTerm, Ghostty and kitty, or when an icon font (a Nerd Font) is installed on this machine; `litopencode install --glyphs round`, `square` or `auto` saves your choice in `litopencode.json`, and `LITOPENCODE_GLYPHS` (`auto`, `round` or `square`; `nerd` and `basic` still work) wins over it for one terminal. Installing a symbols font is sometimes half the work: a terminal also has to use it. If you see boxes, choose `square`, then set the terminal's font to a full Nerd Font or add Symbols Nerd Font Mono as its fallback font (iTerm2 Non-ASCII Font, VS Code `fontFamily`, kitty `symbol_map`; Terminal.app has no fallback setting, so it needs a full Nerd Font). `install` and `doctor` say where you stand in one `ROUND_ENDS:` line. A 256-colour terminal gets the same card in colours that are exact entries of the 256-colour palette; Apple Terminal, whose default profile is light, keeps the plain card unless `COLORFGBG` says the background is dark (for example `COLORFGBG=15;0`); a window under 42 columns gets one clean line. `doctor` prints a `HUD:` line saying which form your terminal gets and why. Anywhere else both keep their usual look. The mark itself needs a terminal of at least 24 columns with UTF-8; with colour off it is drawn in one tone, and a pipe, a CI log or a terminal without UTF-8 gets the plain line `LIT · opencode`.
+The card also reports facts when it has them. Its bottom border shows the model, the context window with the share used, and the git branch. The 5-hour and weekly limits, with a run-out estimate such as `~15m`, appear only when the host sends them. After a turn, `turn +1.7k · cache 91%` gives the turn's weight and cache rate, and it stays hidden when the host reports no usage. `handoff@70%` shows while automatic handoff is on. A helper that has been silent for ten minutes turns amber and reads `quiet for 12m`. Parked steps and rows that wait on you are named: `paused · approval needed` means a parked step can run on your `lit approve`, and `paused · waiting on you` means every open row needs an answer. A toast marks each change of workflow, stage, goal or lane. A parked step gets its own notice, which names the step and says to type `lit approve` or `lit deny`. `litopencode config notify finish` sends one more notice when a turn of three minutes or more ends, and `NO_COLOR` or `TERM=dumb` paints no colour at all. `LITOPENCODE_HUD_COLOR_DEPTH` (`plain`, `16`, `256` or `truecolor`) forces a depth for one terminal.
+
+The installer, `doctor` and `--help` open with the synthwave LIT mark. On a dark theme in a truecolor terminal (`COLORTERM=truecolor`) or a 256-colour one (`TERM=…256color`), with no `NO_COLOR`, the sidebar panel carries the same chrome as a gradient ` 🔥 LIT ` pill, and the card wears a sunset: its pill takes the Tokyo Night gradient, cyan through blue and violet to rose, with tone-on-tone letters, its border glows, and behind the words a sun sinks into a sea that moves while a turn runs and rests when it ends. It stays out of every cell the words use. At 74 columns or wider this card grows while work runs, up to nine rows, and shrinks to five or six at rest. Pills and bars end in round caps in Windows Terminal, VS Code, WezTerm, Ghostty and kitty, or when an icon font (a Nerd Font) is installed on this machine; `litopencode install --glyphs round`, `square` or `auto` saves your choice in `litopencode.json`, and `LITOPENCODE_GLYPHS` (`auto`, `round` or `square`; `nerd` and `basic` still work) wins over it for one terminal. Installing a symbols font is sometimes half the work: a terminal also has to use it. If you see boxes, choose `square`, then set the terminal's font to a full Nerd Font or add Symbols Nerd Font Mono as its fallback font (iTerm2 Non-ASCII Font, VS Code `fontFamily`, kitty `symbol_map`; Terminal.app has no fallback setting, so it needs a full Nerd Font). `install` and `doctor` say where you stand in one `ROUND_ENDS:` line. A 256-colour terminal gets the same card in colours that are exact entries of the 256-colour palette; Apple Terminal, whose default profile is light, keeps the plain card unless `COLORFGBG` says the background is dark (for example `COLORFGBG=15;0`); a window under 42 columns gets one clean line. `doctor` prints a `HUD:` line saying which form your terminal gets and why. Anywhere else both keep their usual look. The mark itself needs a terminal of at least 24 columns with UTF-8; with colour off it is drawn in one tone, and a pipe, a CI log or a terminal without UTF-8 gets the plain line `LIT · opencode`.
 
 ## Safety and updates
 
@@ -171,22 +232,53 @@ A crashed process can leave one of LitOpenCode's lock folders behind. You rarely
 
 When one still blocks, the error names its path and holder, such as `(held by pid 4123, age 42s)` or `(no owner record, age 3s)`. Close the OpenCode sessions in that project, delete the named folder and try again.
 
+## CLI commands and settings
+
+- `litopencode config [<key> <value>] [--root <dir>]`: list every setting read-only, or store one in `litopencode.json`. A change applies from the next turn. `attribution` is listed as `host-no` because OpenCode adds no commit attribution trailer (`lit-commit` forbids AI trailers). A mistyped key or value stops with exit 64 and writes nothing. `config` prints the current value of each setting, and these are the choices:
+
+| Setting | Choices | What it does |
+| --- | --- | --- |
+| `autonomy` | `zero-touch`, `ask` | How a start-work run treats a step it would stop; unset means zero-touch for a run you start and ask for a run an agent starts |
+| `receiptGate` | `off`, `shadow`, `enforce` | Notices a code edit with no passing check after it; `shadow` (default) warns once, `enforce` continues the turn at most twice |
+| `verifyNudge` | `on`, `off` | Asks once per edit for a check; off by default |
+| `mark` | `on`, `meta`, `off` | The LIT mark that file-making extensions put on what they make |
+| `look` | `on`, `still`, `off` | In an app, `on` asks for the card's theme and its motion, `still` for the theme alone, `off` for neither; a terminal asks for neither |
+| `motion` | `full`, `subtle`, `off` | How much the card moves |
+| `glyphs` | `auto`, `round`, `square` | How pills and bars end |
+| `accent` | `flame`, `lime`, `ivory`, `cyan` | The card's accent colour |
+| `appearance` | `dark`, `light`, `auto` | The card's light or dark form |
+| `band` | `always`, `auto`, `off` | Whether the card sits under the prompt |
+| `notify` | `off`, `finish`, `finish+sound` | A notice when a turn of three minutes or more ends |
+| `club` | `on`, `off` | The gold club look after `litopencode invite` |
+| `agentFile` | `on`, `off` | The short block in OpenCode's global `AGENTS.md` |
+| `autoHandoff` | `on`, `off`, 10-95 | The automatic handoff switch and percent |
+| `autoUpdate` | `on`, `off` | The update check at start |
+| `outputStyle` | `off`, `asd-ste100`, `asd-ste100-ko`, `eli5`, `eli5-ko` | A reply style |
+
+- `litopencode autonomy [zero-touch|ask] [--dry-run] [--root <dir>]`: shows or sets the start-work run kind, as [described above](#switching-between-them).
+- `litopencode start-work restore <work-id> [--exact] [--root <dir>]`: puts the files of a no-question run back as they were at its start (`--exact` also removes files the run made). An unknown work id exits 1 with `no snapshot for <id>; the last 5 runs are kept`, or with `no snapshot store` in a project where no run saved one.
+- `litopencode why "<prompt>"`: prints the route, the rule that chose it and the skill plan of a prompt. It reads and writes nothing.
+- `litopencode evidence [--project <dir>]` (or the whole prompt `lit evidence`): prints the goal's criteria, helper lanes and gates. It changes nothing.
+- `litopencode prune [--json] [--root <dir>]` (or the whole prompt `lit prune`): read-only report of always-loaded memory and rule files with token estimates, repo-restatement flags, lint-or-test flags, and an ablation hint. Changes zero files.
+- `litopencode sessions [--project <dir>] [--json]`: read-only list of live project sessions, newest first, with run ownership and active goal.
+- `litopencode invite [@<github-id>] [--json]` (or the whole prompt `lit invite @<github-id>`): records your inviter locally in `~/.litopencode/invite.json` and enables the gold club look (`config club off` hides it).
+- `litopencode extensions prune-versions [--yes] [--dry-run]`: lists old cached extension versions and deletes them only with `--yes`, keeping the active copy intact.
+- `litopencode workflow-check [--json] [--root <dir>]`: readiness check for workflow gates; records the outcomes to `.litopencode/gates.json`, which `evidence` reads.
+- `litopencode workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]`: updates the session's workflow stack for the status card.
+- `litopencode update [--dry-run] [--no-auto-update] [--root <dir>]`: checks the npm registry and updates to the latest release with backup and rollback.
+- `litopencode path [--root <dir>]`: prints the installed plugin folder (one line); stops with the install line and a non-zero exit when this copy is not registered in that config root. `--dry-run` takes the bare flag or `=true`, `=1`, `=yes`; any other `--dry-run=<value>` stops with exit 64 before anything runs.
+- `litopencode run [--dry-run] [--root <dir>] -- <opencode args>`: starts OpenCode with inherited stdio after the install check, and exits with the host's status. Under `--dry-run` it prints the host command (arguments with spaces quoted) and starts nothing; a missing host binary says `failed to start opencode:`.
+
 ## Uninstall
 
-There's no `litopencode uninstall` command. Removing it by hand takes a few steps:
+Run one command to remove LitOpenCode's own entries and restore your files:
 
-1. If install added the LitFamily block to OpenCode's global `AGENTS.md`, run `litopencode agent-file remove` first. It returns the file to your own text, and deletes it if install created it. If you installed with `--round`, also run `litopencode icon-font remove`: it takes back the font files it added, as long as they are unchanged, and your other products may then draw square ends.
-2. Delete the `@litfamily/litopencode` or `@litfamily/litopencode@<version>` entry from the `plugin` array in OpenCode's `opencode.jsonc` (or a custom root's `opencode.json`). Remove any legacy `litopencode` package entries too.
-3. If you installed it globally, remove the npm binary:
+```sh
+litopencode uninstall --dry-run   # preview what will be removed
+litopencode uninstall             # remove LitOpenCode entries and keep your settings
+```
 
-   ```sh
-   npm uninstall -g @litfamily/litopencode
-   ```
-
-4. Look over the installed command and skill files before you remove the installer's copies, and keep anything you created or edited.
-5. Restart OpenCode.
-
-Keep `litopencode.json` if you still want its routes, and keep a project's `.litopencode/` records if you plan to resume. The [removal reference](./reference.md#remove) has the details.
+`uninstall` removes only LitOpenCode's entries from `opencode.json`/`opencode.jsonc`, `tui.json`/`tui.jsonc`/`cli.json`, the LitFamily block in global `AGENTS.md`, unchanged `--round` icon fonts, and LitOpenCode-generated skill folders, leaving your own plugins, skills, and `litopencode.json` preferences intact. If you installed globally, also run `npm uninstall -g @litfamily/litopencode` and restart OpenCode. The [removal reference](./reference.md#remove) has the details.
 
 ## License and bundled sources
 

@@ -292,3 +292,20 @@ test("liveness names a sibling by its herdr pane, settles idle and ended, and a 
     assert.equal(later.some((name) => name.startsWith("start-work")), false);
   });
 });
+
+test("S13: a helper silent for ten minutes turns amber with `quiet for 12m` and a wake hint; fresh activity clears it", () => {
+  const rows = threadsOf([lane("helper", { touchedAt: now - 12 * 60_000 }), lane("busy"), lane("short", { touchedAt: now - 7 * 60_000 })], now);
+  const byName = (name) => rows.find((row) => row.name === name);
+  assert.equal(byName("helper").quiet, true);
+  assert.match(byName("helper").facts, /^quiet for 12m · wake it\?$/u);
+  assert.equal(byName("short").quiet, undefined);
+  const drawn = threadLines(rows, palette, 100, { now, motion: false });
+  const helperLine = drawn.find((line) => text(line).includes("helper"));
+  assert.match(text(helperLine), /quiet for 12m · wake it\?/u);
+  assert.ok(helperLine.some((segment) => segment.text.includes("quiet for") && segment.fg === palette.warning));
+  assert.ok(helperLine.some((segment) => segment.text.trim() === "idle" && segment.fg === palette.warning));
+
+  const woke = threadsOf([lane("helper", { touchedAt: now - 10_000 }), lane("busy")], now);
+  assert.equal(woke[0].quiet, undefined);
+  assert.equal(woke[0].status, "working");
+});

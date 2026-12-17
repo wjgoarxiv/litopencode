@@ -40,12 +40,15 @@ export type WaitSignals = {
   readonly blockedReply: boolean;
   /** A typed start-work run is paused on a boundary only the user can approve. */
   readonly boundary: boolean;
+  /** The last reply opens with `WAITING-ON-USER:`. */
+  readonly waitingReply?: boolean;
 };
 
 /** True while the session waits on the user: asked now, or idle on a decision, a BLOCKED reply or a boundary. */
-export function waitingOnYou(view: Pick<MissionView, "active" | "warnings">, busy: boolean | undefined, signals: WaitSignals): boolean {
+export function waitingOnYou(view: Pick<MissionView, "active" | "warnings"> & { readonly hold?: MissionView["hold"] }, busy: boolean | undefined, signals: WaitSignals): boolean {
   if (signals.asked) return true;
   if (signals.userSpokeLast || busy === true) return false;
+  if (signals.waitingReply === true || view.hold === "user") return true;
   const decision = view.active && view.warnings.some((warning) => warning.kind === "decision");
   return decision || signals.blockedReply || signals.boundary;
 }

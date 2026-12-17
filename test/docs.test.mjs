@@ -281,7 +281,7 @@ test("bilingual quick starts preserve executable package names and resolve the r
   assert.equal(still.subarray(0, 4).toString("ascii"), "RIFF");
   assert.equal(still.subarray(8, 12).toString("ascii"), "WEBP");
   assert.equal(createHash("sha256").update(still).digest("hex"), "9d7f730df4c9d75d71c8cf57be4b92ea3b0ad32dda1347603e519cb4b275e12c");
-  const npmAssets = "https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/assets";
+  const npmAssets = "https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/assets";
   const pages = [
     { file: "README.md", assets: "./docs/assets", english: true, github: true },
     { file: "README-Ko-KR.md", assets: "./docs/assets", english: false, github: true },
@@ -970,4 +970,15 @@ test("R6: README table rows stay one per line, and the guide's Done-when paragra
     assert.match(paragraph, /\(yes \/ yes goal \/ no\)/u, `${file} names the offer question`);
     assert.match(paragraph, /goal: native/u, `${file} says which plans get the (yes / edit / no) question`);
   }
+});
+
+test("R07: the changelog states the `go` window the code uses (2 hours), not the old 30 minutes", async () => {
+  const { consentTtlMs } = await import("../src/goal-pipeline.ts");
+  assert.equal(consentTtlMs, 2 * 60 * 60_000);
+  const text = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
+  const recent = text.slice(0, text.indexOf("\n## 1.0.69"));
+  const entry = recent.split("\n").find((line) => line.startsWith("- `go` answers the plan approval question"));
+  assert.ok(entry !== undefined);
+  assert.match(entry, /2-hour window/u);
+  assert.doesNotMatch(entry, /30-minute/u);
 });

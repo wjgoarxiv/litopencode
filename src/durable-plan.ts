@@ -415,6 +415,6 @@ export function formatResolvedPlanNotice(plan: DurablePlan): string {
 
 export function formatSavedPlanNotice(plan: DurablePlan, replayed: boolean, goArmed = false): string {
   const verb = replayed ? "Durable plan already persisted" : "Saved durable plan";
-  const go = goArmed ? " To start it, type `go` within 30 minutes in this session." : "";
+  const go = goArmed ? " To start it, type `go` within 2 hours in this session." : "";
   return `${verb}: ${plan.relativePath}. Discovery only. This does not grant start-work authority.${go}`;
 }

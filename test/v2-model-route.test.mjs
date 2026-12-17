@@ -12,10 +12,10 @@ import { createFakeV2Context, createModelEditor } from "../test-support/opencode
 // without a model, so lit-loop's route never ran there. The prompt hook now routes such a session to its
 // agent's model, and the model transform registers the OpenAI rows LitOpenCode routes to, as the
 // OpenCode 1 `config` hook does.
-const route = { providerID: "openai", id: "gpt-6.2-astra", variant: "xhigh" };
+const route = { providerID: "openai", id: "gpt-6.3-astra", variant: "xhigh" };
 const catalog = [
   { providerID: "openai", id: "gpt-6.1-sol", enabled: true },
-  { providerID: "openai", id: "gpt-6.2-astra", enabled: true },
+  { providerID: "openai", id: "gpt-6.3-astra", enabled: true },
   { providerID: "openai", id: "gpt-6-luna", enabled: true }
 ];
 

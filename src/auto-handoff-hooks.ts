@@ -4,11 +4,13 @@ import {
   assistantTokenTotal,
   autoHandoffDirective,
   autoHandoffMarker,
+  autoHandoffResumeText,
   createAutoHandoffSettings,
   handoffDigestText,
   readFreshHandoff,
   type AutoHandoffRouteMode,
-  type AutoHandoffResolution
+  type AutoHandoffResolution,
+  type AutoHandoffWork
 } from "./auto-handoff.ts";
 import type { AutoHandoffConfig } from "./config.ts";
 import { createSessionLookup, type SessionLookup } from "./session-lineage.ts";
@@ -19,8 +21,11 @@ type EventHook = NonNullable<Hooks["event"]>;
 type SystemTransformHook = NonNullable<Hooks["experimental.chat.system.transform"]>;
 
 export const compactReminder = "Handoff saved. Run /compact now.";
+export const compactReminderWithResume = "Handoff saved, but OpenCode did not start the compaction. Run /compact now; the run continues by itself after it.";
+export const compactionWaitsNotice = "Handoff saved. Compaction waits until the current turn of this session ends; /compact works by hand.";
 
-type Phase = "armed" | "crossed" | "sent" | "compacting" | "done";
+// `resumed`: the one resume prompt of the crossing was sent and its turn has not started yet.
+type Phase = "armed" | "crossed" | "sent" | "compacting" | "resumed" | "done";
 
 type SessionState = {
   phase: Phase;
@@ -31,6 +36,16 @@ type SessionState = {
   marker: string | undefined;
   sawActivity: boolean;
   digestArmed: boolean;
+  /** The run or goal active when the handoff was asked for. */
+  work: AutoHandoffWork | undefined;
+  /** One resume per crossing: set when the request is sent, spent by the first compaction after it. */
+  resumeArmed: boolean;
+  resumedAt: number | undefined;
+  resumeIdles: number;
+  waitNoticeShown: boolean;
+  finishing: boolean;
+  /** False for a write-only crossing: the handoff is saved and the user is reminded; nothing is compacted. */
+  compact: boolean;
 };
 
 export type AutoHandoffOptions = {
@@ -40,10 +55,19 @@ export type AutoHandoffOptions = {
   readonly config: AutoHandoffConfig;
   readonly env?: NodeJS.ProcessEnv;
   readonly getSession?: SessionLookup;
+  /** The start-work run or lit-loop goal this session is driving now, if any. */
+  readonly activeWork?: (sessionID: string) => Promise<AutoHandoffWork | undefined>;
+  /** Told about each prompt LitOpenCode sends itself, so the prompt hook does not route it as the user's text. */
+  readonly onOwnText?: (text: string) => void;
 };
 
 export type AutoHandoff = {
   readonly event: EventHook;
+  /**
+   * True while a turn end belongs to the handoff (request sent, compaction running, resume not yet started), so the
+   * start-work driver does not send its own continuation on top of it. Ask after the idle event was handed in.
+   */
+  readonly holdsTurnEnd: (sessionID: string) => Promise<boolean>;
   readonly systemTransform: SystemTransformHook;
   readonly route: (text: string, mode: AutoHandoffRouteMode) => Promise<string | undefined>;
   readonly resolve: () => Promise<AutoHandoffResolution>;
@@ -86,7 +110,14 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
         sentAt: undefined,
         marker: undefined,
         sawActivity: false,
-        digestArmed: false
+        digestArmed: false,
+        work: undefined,
+        resumeArmed: false,
+        resumedAt: undefined,
+        resumeIdles: 0,
+        waitNoticeShown: false,
+        finishing: false,
+        compact: true
       };
       sessions.set(sessionID, state);
     }
@@ -143,9 +174,8 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
     const state = stateFor(sessionID);
 
     const created = isRecord(info.time) ? info.time.created : undefined;
-    if (state.phase === "sent" && state.sentAt !== undefined && typeof created === "number" && created >= state.sentAt) {
-      state.sawActivity = true;
-    }
+    const since = state.phase === "sent" ? state.sentAt : state.phase === "resumed" ? state.resumedAt : undefined;
+    if (since !== undefined && typeof created === "number" && created >= since) state.sawActivity = true;
     if (info.summary === true || (info.error !== undefined && info.error !== null)) return;
     const tokens = assistantTokenTotal(info);
     if (tokens === 0 || typeof info.providerID !== "string" || typeof info.modelID !== "string") return;
@@ -169,15 +199,29 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
     }
   }
 
-  async function sendHandoffRequest(sessionID: string, state: SessionState): Promise<void> {
+  async function workOf(sessionID: string): Promise<AutoHandoffWork | undefined> {
+    try {
+      return await options.activeWork?.(sessionID);
+    } catch {
+      return undefined;
+    }
+  }
+
+  async function sendHandoffRequest(sessionID: string, state: SessionState, compact: boolean): Promise<void> {
+    state.compact = compact;
     const sentAt = Date.now();
     state.phase = "sent";
     state.sentAt = sentAt;
     state.marker = autoHandoffMarker(sessionID, sentAt);
     state.sawActivity = false;
     state.digestArmed = false;
+    state.waitNoticeShown = false;
+    state.work = await workOf(sessionID);
+    state.resumeArmed = compact;
+    const text = autoHandoffDirective(state.observedPercent, state.marker, state.work, compact);
     try {
       if (client === undefined) throw new Error("no client");
+      options.onOwnText?.(text);
       const result: unknown = await client.session.promptAsync({
         path: { id: sessionID },
         query: { directory },
@@ -185,14 +229,72 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
           ...(state.model?.agent === undefined ? {} : { agent: state.model.agent }),
           ...(state.model === undefined ? {} : { model: { providerID: state.model.providerID, modelID: state.model.modelID } }),
           system: litHandoffPromptInjection,
-          parts: [{ type: "text", text: autoHandoffDirective(state.observedPercent, state.marker) }]
+          parts: [{ type: "text", text }]
         }
       });
       if (failed(result)) throw new Error("promptAsync refused");
     } catch {
       state.phase = "done";
       state.marker = undefined;
+      state.resumeArmed = false;
       toast("The automatic handoff could not be started. The conversation was left as it is.", "warning");
+    }
+  }
+
+  /**
+   * The one resume turn of a crossing, after a compaction: only while a start-work run or lit-loop goal of this
+   * session is still active, and only when the handoff that carries this crossing's marker is there to read.
+   */
+  async function resume(sessionID: string, state: SessionState): Promise<void> {
+    if (!state.resumeArmed || state.marker === undefined || state.sentAt === undefined) return;
+    state.resumeArmed = false;
+    const work = await workOf(sessionID);
+    if (work === undefined) return;
+    const fresh = await readFreshHandoff(options.projectRoot, state.marker, state.sentAt);
+    if (fresh === undefined) {
+      toast("The conversation was compacted, but no handoff carrying this session's marker was found, so the run was not continued by itself. Send a message to continue.", "warning");
+      return;
+    }
+    const text = autoHandoffResumeText(fresh.relativePath, work);
+    state.phase = "resumed";
+    state.resumedAt = Date.now();
+    state.resumeIdles = 0;
+    state.sawActivity = false;
+    try {
+      if (client === undefined) throw new Error("no client");
+      options.onOwnText?.(text);
+      const result: unknown = await client.session.promptAsync({
+        path: { id: sessionID },
+        query: { directory },
+        body: {
+          ...(state.model?.agent === undefined ? {} : { agent: state.model.agent }),
+          ...(state.model === undefined ? {} : { model: { providerID: state.model.providerID, modelID: state.model.modelID } }),
+          parts: [{ type: "text", text }]
+        }
+      });
+      if (failed(result)) throw new Error("promptAsync refused");
+      toast(`Compacted. Continuing ${work === "start-work" ? "the start-work run" : "the lit-loop goal"} from ${fresh.relativePath}.`);
+    } catch {
+      if (state.phase === "resumed") state.phase = "done";
+      toast(`The conversation was compacted, but the run could not be continued by itself. Send: Read ${fresh.relativePath} and continue.`, "warning");
+    }
+  }
+
+  /**
+   * A compaction after this crossing's handoff ended (the plugin's own or anyone's): arm the digest and resume.
+   * The phase stays `compacting` until the resume is decided, so no turn end in between slips to the driver; the
+   * summarize answer and the compaction event can both arrive, and only the first one does the work.
+   */
+  async function finishCompaction(sessionID: string, state: SessionState): Promise<void> {
+    if (state.finishing) return;
+    state.finishing = true;
+    state.phase = "compacting";
+    state.digestArmed = true;
+    try {
+      await resume(sessionID, state);
+    } finally {
+      state.finishing = false;
+      if (state.phase === "compacting") state.phase = "done";
     }
   }
 
@@ -218,21 +320,24 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
         body: { providerID: state.model.providerID, modelID: state.model.modelID }
       });
       if (failed(result)) throw new Error("summarize refused");
-      if (state.phase === "compacting") {
-        state.phase = "done";
-        state.digestArmed = true;
-      }
+      if (state.phase === "compacting") await finishCompaction(sessionID, state);
     } catch {
-      if (state.phase === "compacting") {
+      if (state.phase === "compacting" && !state.finishing) {
         state.phase = "done";
-        toast(compactReminder);
+        toast(state.work === undefined ? compactReminder : compactReminderWithResume);
       }
     }
   }
 
   async function afterHandoffReply(sessionID: string, state: SessionState): Promise<void> {
     if (!state.sawActivity || state.marker === undefined || state.sentAt === undefined) return;
-    if (await sessionIsBusy(sessionID)) return;
+    if (await sessionIsBusy(sessionID)) {
+      if (!state.waitNoticeShown && state.phase === "sent") {
+        state.waitNoticeShown = true;
+        toast(compactionWaitsNotice);
+      }
+      return;
+    }
     if (state.phase !== "sent") return;
     const fresh = await readFreshHandoff(options.projectRoot, state.marker, state.sentAt);
     if (state.phase !== "sent") return;
@@ -245,11 +350,18 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
       );
       return;
     }
+    if (!state.compact) {
+      // Write-only: the handoff is saved; the user compacts when they choose. The crossing is spent.
+      state.phase = "done";
+      state.marker = undefined;
+      toast(compactReminder);
+      return;
+    }
     // Compaction runs in the background: the host answers the request only when it has finished.
     void startCompaction(sessionID, state);
   }
 
-  async function onIdle(sessionID: string): Promise<void> {
+  async function onIdle(sessionID: string, statusOnly = false): Promise<void> {
     const state = sessions.get(sessionID);
     if (state === undefined) return;
     if (state.phase === "crossed") {
@@ -259,13 +371,19 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
         state.phase = "armed";
         return;
       }
-      await sendHandoffRequest(sessionID, state);
+      await sendHandoffRequest(sessionID, state, resolved.compact);
       return;
     }
     if (state.phase === "sent") await afterHandoffReply(sessionID, state);
+    else if (state.phase === "resumed" && !statusOnly) {
+      // OpenCode 1 publishes each turn end twice, as a status idle and as an idle; only the second is counted.
+      // The compaction's own late turn end is held once; a second idle with no sign of the resume turn lets go.
+      state.resumeIdles += 1;
+      if (state.sawActivity || state.resumeIdles > 1) state.phase = "done";
+    }
   }
 
-  function onCompacted(sessionID: string): void {
+  async function onCompacted(sessionID: string): Promise<void> {
     const state = sessions.get(sessionID);
     if (state === undefined) return;
     // A compaction that arrives before any request was sent has already freed the context.
@@ -274,8 +392,8 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
       return;
     }
     if (state.marker === undefined) return;
-    if (state.phase === "sent" || state.phase === "compacting") state.phase = "done";
-    if (state.phase === "done") state.digestArmed = true;
+    // The user's own /compact after the handoff (or after a refused compaction) continues the run the same way.
+    if (state.phase === "sent" || state.phase === "compacting" || state.phase === "done") await finishCompaction(sessionID, state);
   }
 
   async function handle(hostEvent: Parameters<EventHook>[0]["event"]): Promise<void> {
@@ -291,9 +409,9 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
         if (typeof sessionID !== "string" || !isRecord(status)) return;
         if (status.type === "busy") {
           const state = sessions.get(sessionID);
-          if (state?.phase === "sent") state.sawActivity = true;
+          if (state?.phase === "sent" || state?.phase === "resumed") state.sawActivity = true;
         } else if (status.type === "idle") {
-          await onIdle(sessionID);
+          await onIdle(sessionID, true);
         }
         return;
       }
@@ -301,7 +419,7 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
         if (typeof properties.sessionID === "string") await onIdle(properties.sessionID);
         return;
       case "session.compacted":
-        if (typeof properties.sessionID === "string") onCompacted(properties.sessionID);
+        if (typeof properties.sessionID === "string") await onCompacted(properties.sessionID);
         return;
       case "session.deleted": {
         const info = properties.info;
@@ -335,5 +453,12 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
     output.system.push(handoffDigestText(fresh.relativePath, fresh.text));
   };
 
-  return { event, systemTransform, route: settings.route, resolve: settings.resolve };
+  const holdsTurnEnd = async (sessionID: string): Promise<boolean> => {
+    await queue;
+    const state = sessions.get(sessionID);
+    if (state === undefined) return false;
+    return state.phase === "sent" || state.phase === "compacting" || (state.phase === "resumed" && !state.sawActivity);
+  };
+
+  return { event, holdsTurnEnd, systemTransform, route: settings.route, resolve: settings.resolve };
 }

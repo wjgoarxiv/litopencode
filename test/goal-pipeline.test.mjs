@@ -68,7 +68,9 @@ test("only an exact yes arms the goal; edit and no answer without arming; a plan
     assert.equal(answerConsent(dir, "ses_c", "edit", true), undefined, "a start-only question offers no edit");
     assert.equal(answerConsent(dir, "ses_c", "yes", true, Date.now(), { started: true, text: "started" }).line, "No goal set: this plan is marked goal: never");
     assert.equal(readIntent(dir, "ses_c"), undefined, "yes started the work and set no goal");
-    assert.equal(answerConsent(dir, "ses_a", "yes", true, Date.now() + 31 * 60_000), undefined);
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: planText(), sessionID: "ses_d", run: exits(1) });
+    assert.equal(answerConsent(dir, "ses_d", "yes", true, Date.now() + 121 * 60_000), undefined, "a question 121 minutes old is no question");
+    assert.match(answerConsent(dir, "ses_d", "yes", true, Date.now() + 90 * 60_000)?.line ?? "", /armed/u, "a question 90 minutes old is answered");
   });
 });
 
@@ -186,7 +188,7 @@ test("a refused start arms no goal and says why; no, edit and silence start noth
     assert.match((await typedPromptReply(dir, "ses_a", "yes", undefined, undefined, "m1")).text, /start-work began/u);
     proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: planText(), sessionID: "ses_b", run: exits(1) });
     const refused = await typedPromptReply(dir, "ses_b", "yes", undefined, undefined, "m2");
-    assert.match(refused.text, /^Work not started and no goal set: a start-work run is already active/u, refused.text);
+    assert.match(refused.text, /^Work not started and no goal set: the start-work run here belongs to another session/u, refused.text);
     assert.equal(readIntent(dir, "ses_b"), undefined);
     proposeGoal({ projectRoot: dir, plan: "plans/missing.md", planText: planText(), sessionID: "ses_c", run: exits(1) });
     assert.match((await typedPromptReply(dir, "ses_c", "yes", undefined, undefined, "m3")).text, /^Work not started and no goal set: /u, "plan not found");

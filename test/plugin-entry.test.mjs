@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import plugin, { pluginModule } from "../src/index.ts";
+import { markLitSession } from "../src/lit-session.ts";
 import { createLitOpenCodePlugin } from "../src/server.ts";
 
 function assertPlainObject(value, label) {
@@ -90,6 +91,8 @@ test("exports an OpenCode plugin function with agent config and dispose lifecycl
     "experimental.text.complete",
     // Keeps the completion mark on screen and out of the model's history.
     "experimental.chat.messages.transform",
+    // F1 C08: the stored output mark reaches every shell the session runs.
+    "shell.env",
     // The rules engine's static lane and its post-compact budget reset.
     "experimental.chat.system.transform",
     "experimental.session.compacting",
@@ -130,6 +133,8 @@ test("system-transform hook encodes hostile rule bodies and attributes inside on
     await fs.writeFile(path.join(dir, ".cursor", "rules", 'evil" path.mdc'), "---\nalwaysApply: true\n---\nattribute probe");
     const hooks = await pluginModule.server({ directory: dir, worktree: dir });
     const output = { system: ["host"] };
+    // The bundled humanizer rule joins only in a session where `lit` fired; this one stands for such a session.
+    markLitSession("hostile-rule-session");
 
     await hooks["experimental.chat.system.transform"]({ sessionID: "hostile-rule-session" }, output);
 
@@ -164,7 +169,7 @@ test("config hook applies Astra lead defaults and registers native model metadat
     const config = {};
     await hooks.config(config);
 
-    assert.equal(config.agent["lit-loop"].model, "openai/gpt-6.2-astra");
+    assert.equal(config.agent["lit-loop"].model, "openai/gpt-6.3-astra");
     assert.equal(config.agent["lit-loop"].variant, "xhigh");
     assert.equal(config.agent["lit-loop"].reasoningEffort, "xhigh");
     assert.equal(config.agent["lit-librarian"].model, "openai/gpt-6-luna");

@@ -6,7 +6,9 @@ import { test } from "node:test";
 import { buildMissionView, idleMission, lastMission, leadingNotice, missionNotices, missionRowKeys, readLitMark } from "../src/tui/mission-model.ts";
 import { ease, idleMotion, motionTiming, mixHex, planMotion, restingFrameFor, sampleMotion } from "../src/tui/mission-motion.ts";
 import { cellWidth, chipLine, chipTier, colorToHex, homeLine, lineWidth, missionPanel, paletteFromTheme, panelInnerWidth, progressBar, truncateCells } from "../src/tui/mission-text.ts";
+import { assistantTokenTotal } from "../src/auto-handoff.ts";
 import { createLedgerReader, missionProjectRoot, readMissionInput } from "../src/tui/mission-source.ts";
+import { toneInk } from "../src/synthwave-mark.ts";
 
 // The OpenCode TUI plugin is a thin host binding over these pure parts: a view model built from the
 // marks LitOpenCode already writes, a terminal layout that counts Hangul and emoji as two cells, and
@@ -245,9 +247,9 @@ test("the chip is the breadcrumb around the running stage with a gradient bar an
   assert.equal(plan.fg, mixHex("#ff6337", "#ff2d95", 0.5), "each stage takes its place on the LIT flame-pink-accent ramp");
   const brand = line.slice(0, 7);
   assert.equal(text(brand), " 🔥 LIT ");
-  assert.equal(brand[0].bg, "#ff2d95", "the brand pill starts LIT pink");
-  assert.equal(brand[6].bg, "#ff6337", "and ends LIT flame");
-  assert.ok(brand.every((segment) => segment.fg === "#0b0f14" && segment.bold), "with dark bold ink");
+  assert.equal(brand[0].bg, "#7dcfff", "the brand pill starts Tokyo Night cyan");
+  assert.equal(brand[6].bg, "#f7768e", "and ends Tokyo Night red");
+  assert.ok(brand.every((segment) => segment.fg === toneInk(segment.bg) && segment.bold), "with bold tone-on-tone ink");
   const filled = line.filter((segment) => segment.text === "▰").map((segment) => segment.fg);
   assert.equal(filled[0], "#ff6337");
   assert.notEqual(filled.at(-1), palette.primary, "the bar runs along the primary-secondary-accent ramp");
@@ -404,6 +406,24 @@ test("the TUI state slice becomes mission input: marks from user parts, last age
   assert.equal(missionProjectRoot(state.path), "/tmp/project");
   assert.equal(missionProjectRoot({ worktree: "/repo", directory: "/repo/sub" }), "/repo");
   assert.equal(buildMissionView(input).phase, "work");
+});
+
+test("the card's context figure is the count the automatic handoff compares with its percent", () => {
+  const percent = (tokens) => {
+    const state = {
+      path: { directory: "/tmp/project" },
+      provider: [{ id: "openai", models: { "gpt-x": { limit: { context: 100_000 } } } }],
+      session: { messages: () => [{ id: "m1", role: "assistant", providerID: "openai", modelID: "gpt-x", tokens }], todo: () => [], status: () => ({ type: "idle" }), permission: () => [], question: () => [] },
+      part: () => []
+    };
+    const shown = readMissionInput(state, "s1", undefined, now).contextPercent;
+    assert.equal(shown, (assistantTokenTotal({ tokens }) * 100) / 100_000);
+    return shown;
+  };
+  // OpenCode 1: the total is given, and its output already holds the reasoning tokens.
+  assert.equal(percent({ total: 70_000, input: 50_000, output: 20_000, reasoning: 12_000, cache: { read: 0, write: 0 } }), 70);
+  // OpenCode 2: no total, reasoning beside output.
+  assert.equal(percent({ input: 50_000, output: 8_000, reasoning: 12_000, cache: { read: 0, write: 0 } }), 70);
 });
 
 test("the ledger reader reads goals.json, caches it, and refuses a symbolic link", async () => {

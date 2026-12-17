@@ -75,3 +75,12 @@ test("text from records cannot carry terminal control sequences onto the card", 
   const rows = statusCard({ view, frame: restingFrameFor(view, now), chips: [{ name: "lit-loop", current: false }], busy: false, figures: { contextPercent: 4, branch: `main${hostile}`, inLane: false } }, paletteFromTheme(undefined), 98);
   for (const row of rows) for (const segment of row) assert.doesNotMatch(segment.text, /[\u0000-\u001f\u007f-\u009f]/u, JSON.stringify(segment.text));
 });
+
+test("X08: the goal row carries the autoloop count and minutes left while the loop runs", () => {
+  const looping = buildMissionView({ marks, todos: [], ledger: ledger({ criteria: [criterion("C1", "pass"), criterion("C2", "pending")] }), autoloop: { n: 3, max: 8, leftMs: 21 * 60_000 + 5_000 }, now });
+  assert.deepEqual(looping.goal.autoloop, { n: 3, max: 8, leftMs: 21 * 60_000 + 5_000 });
+  const rows = bandCard(looping, restingFrameFor(looping), palette, 160).rows.map(text);
+  assert.ok(rows.some((row) => /goal .*✓C1 ○C2 ↻3\/8 22m/u.test(row)), rows.join("\n"));
+  assert.equal(working.goal.autoloop, undefined);
+  assert.ok(bandCard(working, restingFrameFor(working), palette, 160).rows.map(text).every((row) => !row.includes("↻")));
+});

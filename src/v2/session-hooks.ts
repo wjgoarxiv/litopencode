@@ -13,7 +13,7 @@ import { loopGoalContext, offerLoopGoal } from "../loop-goal.ts";
 import { savedPlanStop } from "../commands.ts";
 import { formatSavedPlanNotice, parsePlanSaveArgument, persistApprovedPlan, PlanScopeError } from "../durable-plan.ts";
 import { createActivationMemory, decideReentry, recordActivation, shownReentry } from "../activation-reentry.ts";
-import { detectChatActivationMode, promptForChatActivationMode, skillPlanOf, type ChatActivationMode } from "../activation-routing.ts";
+import { detectChatActivationMode, promptForChatActivationMode, routeLineForPrompt, skillPlanOf, type ChatActivationMode } from "../activation-routing.ts";
 import { installedExtensionSkills } from "../skill-plan.ts";
 import { adhdSessionNote, litAdhdPromptInjection, startWorkPromptInjection } from "../activation-workflow-prompts.ts";
 import { autoHandoffSettingText, type AutoHandoffRouteMode } from "../auto-handoff.ts";
@@ -24,6 +24,7 @@ import { queryKnowledge } from "../knowledge.ts";
 import { startTypedWork, takeCancelNotice, typedStartArgument } from "../start-work-typed.ts";
 import { takePendingExtensionsNotice } from "../extensions-notice.ts";
 import { createRuntimePaths } from "../state.ts";
+import { precompactNote } from "../precompact-note.ts";
 import { firedSuggestionRules } from "../suggestion-tier.ts";
 import { appendNotice } from "./notices.ts";
 import { createLitGoalOperations } from "../ledger.ts";
@@ -34,6 +35,7 @@ import type { AgentRequestOptions } from "./agents.ts";
 import { aliasGoalRoute, type NativeGoal } from "./native-goal-runtime.ts";
 import { nativeGoalRoute } from "./native-goal.ts";
 import { sessionMode } from "../lit-loop-request.ts";
+import { forgetLitSession, markLitSession } from "../lit-session.ts";
 
 export type SystemPartLike = { readonly type: "text"; readonly text: string };
 
@@ -79,16 +81,18 @@ export type V2SessionHookOptions = {
   /** The start-work driver's answer words (`lit approve`, `lit skip-row`, ...): the reply, or undefined when not one. */
   readonly autopilotAnswer?: (sessionID: string, text: string) => Promise<string | undefined>;
   /** The suggestion tier for a prompt without `lit`: one note for the model, or undefined. */
-  readonly suggestion?: (text: string) => string | undefined;
+  readonly suggestion?: (text: string, installed: ReadonlySet<string>) => string | undefined;
   /** True for a prompt the start-work driver sent itself; its echoed row text must not start a route. */
   readonly isOwnText?: (text: string) => boolean;
   /** The skills a lit activation's plan requires (empty when it has none), for the turn-end check. */
-  readonly onSkillPlan?: (sessionID: string, required: readonly string[]) => void;
+  readonly onSkillPlan?: (sessionID: string, required: readonly string[], decide?: readonly string[]) => void;
 };
 
 type SessionContext = {
   /** The latest activation stays with the session, the way an OpenCode 1 activation part stays in its history. */
   activation?: string;
+  /** The skill plan and route line of the latest lit prompt that named work; a short re-entry replaces only these. */
+  plan?: string;
   /** LitOpenCode's own text that belongs to the current turn only, such as a re-entry note. */
   turn: string[];
   /** Data for the current turn that belongs to the user message: local knowledge, a receipt, a setting reply. */
@@ -144,6 +148,12 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     return state;
   }
 
+  /** A lit activation: the session now gets the lit-only surfaces (bundled humanizer rule, post-edit nudge). */
+  function activated(sessionID: string, mode: ChatActivationMode | string): void {
+    markLitSession(sessionID);
+    options.onActivation?.(sessionID, mode);
+  }
+
   /** Starts the native-goal step for a qualifying route; it never holds up or fails the prompt. */
   function startNativeGoal(sessionID: string, route: ReturnType<typeof nativeGoalRoute>, work: string): void {
     if (route === undefined || options.nativeGoal === undefined) return;
@@ -189,7 +199,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       return undefined;
     }
     event.metadata = { ...rest, litopencode: { command: accepted.command, banner: accepted.banner, source: "command" } };
-    options.onActivation?.(event.sessionID, accepted.command);
+    activated(event.sessionID, accepted.command);
     const work = accepted.work ?? "";
     if (!(accepted.command === "start-work" && /^save-plan(?:\s|$)/u.test(work.trim()))) startNativeGoal(event.sessionID, nativeGoalRoute(accepted.command, ""), work);
     return { command: accepted.command, work };
@@ -305,11 +315,12 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       if (typed.started === true) options.onSkillPlan?.(event.sessionID, []);
       if (typed.goalCondition !== undefined) void options.nativeGoal?.arm(event.sessionID, typed.goalRoute);
       if (typed.kind === "cancel") void options.nativeGoal?.cancel(event.sessionID);
+      if (typed.cancelledOwner !== undefined) void options.nativeGoal?.cancel(typed.cancelledOwner);
       if (typed.kind === "cancel" && /cancelled the start-work run/u.test(typed.text)) {
         appendNotice(createRuntimePaths(options.projectRoot).noticesFile, { title: "LitOpenCode", message: "start-work run cancelled", variant: "warning", duration: 8000 });
       }
       event.metadata = { ...(event.metadata ?? {}), litopencode: { mode: typed.mode, trigger: "lit", source: "prompt", typed: typed.kind } };
-      if (typed.continued) options.onActivation?.(event.sessionID, typed.mode);
+      if (typed.continued) activated(event.sessionID, typed.mode);
       return;
     }
 
@@ -321,7 +332,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     if (input.trimStart().startsWith(litAdhdPromptInjection.trim())) {
       state.turn.push(adhdSessionNote(event.sessionID));
       event.metadata = { ...(event.metadata ?? {}), litopencode: { mode: "lit-adhd", trigger: "lit", source: "alias" } };
-      options.onActivation?.(event.sessionID, "lit-adhd");
+      activated(event.sessionID, "lit-adhd");
       return;
     }
 
@@ -344,7 +355,9 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
 
     const mode = detectChatActivationMode(input, session.agent);
     if (mode === undefined) {
-      const note = alias === undefined ? options.suggestion?.(input) : undefined;
+      const note = alias === undefined
+        ? options.suggestion?.(input, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot))
+        : undefined;
       if (note !== undefined) {
         state.turn.push(note);
         await recordSuggestion(event, input);
@@ -357,8 +370,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     const trigger = mode === "lit-handoff" ? "handoff" : mode === "lit-scientific-visualization" ? mode : "lit";
     let activation = promptForChatActivationMode(mode, input);
     const skillPlan = skillPlanOf(mode, input, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot));
-    if (skillPlan !== undefined) activation = `${activation}\n${skillPlan.text}`;
-    options.onSkillPlan?.(event.sessionID, skillPlan?.required ?? []);
+    const routeLine = routeLineForPrompt(mode, input, session.agent);
     if (mode === "lit-adhd") activation = `${activation}\n${adhdSessionNote(event.sessionID)}`;
     if (mode === "start-work" && session.agent !== "lit-plan") {
       const directive = parseStartWorkLifecycleDirective(input, { chat: true });
@@ -371,6 +383,8 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
           options: options.config.boundedAuthority as BoundedAuthorityOptions
         });
         if (started.quiet !== true) state.user.push(started.text);
+        // A started run is not blocked on the agent switch, so it gets the execution text without the chat BLOCKED line.
+        if (started.started) activation = startWorkPromptInjection;
       }
       if (directive?.action === "resume") {
         try {
@@ -389,6 +403,11 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       mode: behaviour,
       text: input
     }), mode);
+    // The turn-end check holds the model to this plan, so every request shows it; a bare repeat keeps the running one.
+    if (reentry.kind !== "continue" || reentry.bare !== true) {
+      options.onSkillPlan?.(event.sessionID, skillPlan?.required ?? [], skillPlan?.decide ?? []);
+      state.plan = [skillPlan?.text, routeLine].filter((entry) => entry !== undefined).join("\n") || undefined;
+    }
     if (reentry.kind === "continue") {
       state.turn.push(reentry.text);
       // A repeated lit asks again only when this session's earlier goal has closed.
@@ -398,7 +417,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
         state.turn.push(loopGoalContext(again.line));
       }
       event.metadata = { ...(event.metadata ?? {}), litopencode: { mode: reentry.mode, trigger, source: "prompt", reentry: "continue" } };
-      options.onActivation?.(event.sessionID, reentry.mode);
+      activated(event.sessionID, reentry.mode);
       return;
     }
     if (reentry.kind === "resume") activation = `${reentry.line}\n${activation}`;
@@ -420,9 +439,9 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       ...(event.metadata ?? {}),
       litopencode: { mode, trigger, source: "prompt", ...(reentry.kind === "full" ? {} : { reentry: reentry.kind }) }
     };
-    options.onActivation?.(event.sessionID, mode);
+    activated(event.sessionID, mode);
 
-    if (mode === "lit-task" || mode === "lit-brainstorm" || mode === "ultra-brainstorm" || isReadOnlyWorkflowFamilyPlan(mode)) return;
+    if (behaviour === "lit-task" || mode === "lit-brainstorm" || mode === "ultra-brainstorm" || isReadOnlyWorkflowFamilyPlan(mode)) return;
     try {
       await operations.init();
       await operations.append({
@@ -443,6 +462,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
   async function context(event: ContextEvent): Promise<void> {
     const state = sessions.get(event.sessionID);
     if (state?.activation !== undefined) event.system.push(text(state.activation));
+    if (state?.plan !== undefined) event.system.push(text(state.plan));
     for (const entry of state?.turn ?? []) event.system.push(text(entry));
     const user = state?.user ?? [];
     if (user.length > 0 && !appendToLatestUserMessage(event.messages, user)) {
@@ -470,6 +490,8 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
   async function compaction(event: ContextEvent): Promise<void> {
     const output = { context: [] as string[] };
     await applyCompactionRuleReset({ sessionID: event.sessionID }, output);
+    const note = await precompactNote(options.projectRoot, event.sessionID);
+    if (note !== undefined) output.context.push(note);
     for (const entry of output.context) event.system.push(text(entry));
   }
 
@@ -480,6 +502,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     clear(sessionID: string): void {
       sessions.delete(sessionID);
       activationMemory.forget(sessionID);
+      forgetLitSession(sessionID);
     }
   };
 }

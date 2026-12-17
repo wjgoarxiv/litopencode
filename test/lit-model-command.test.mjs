@@ -38,7 +38,7 @@ test("an empty pick lists OpenAI, xAI and every host model by number and writes 
   await withTempDir(async (dir) => {
     const result = await runModelPick({ choice: "", root: dir, hostModels: host });
     assert.equal(result.changed, false);
-    assert.match(result.text, /^\s+1\. openai\/gpt-6\.2-astra$/mu);
+    assert.match(result.text, /^\s+1\. openai\/gpt-6\.3-astra$/mu);
     assert.match(result.text, /\d+\. my-gateway\/deepseek-chat$/mu);
     assert.match(result.text, /\/lit-model lead <number>/u);
     await assert.rejects(fs.stat(path.join(dir, "litopencode.json")));
@@ -64,9 +64,9 @@ test("a number sets both roles; lead or helper sets one; the file keeps its othe
 
     await runModelPick({ choice: "lead 1", root: dir, hostModels: host });
     saved = await routes(dir);
-    assert.deepEqual([saved.planning.provider, saved.planning.model, saved.planning.variant], ["openai", "gpt-6.2-astra", "xhigh"]);
+    assert.deepEqual([saved.planning.provider, saved.planning.model, saved.planning.variant], ["openai", "gpt-6.3-astra", "xhigh"]);
     assert.equal(saved.execution.model, "qwen-coder");
-    assert.match((await runModelPick({ choice: "", root: dir, hostModels: host })).text, /Lead \(plans, reviews\): openai\/gpt-6\.2-astra · xhigh\. Helper \(workers, research\): my-gateway\/qwen-coder\./u);
+    assert.match((await runModelPick({ choice: "", root: dir, hostModels: host })).text, /Lead \(plans, reviews\): openai\/gpt-6\.3-astra · xhigh\. Helper \(workers, research\): my-gateway\/qwen-coder\./u);
   });
 });
 

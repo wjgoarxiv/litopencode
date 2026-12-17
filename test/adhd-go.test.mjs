@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { adhdNextTtlMs, consumeNext, detectGoWord, nextFile, routeGo, writeNext } from "../src/adhd-next.ts";
+import { consumeNext, detectGoWord, nextFile, routeGo, writeNext } from "../src/adhd-next.ts";
 import { createBoundedAuthorityLifecycle } from "../src/bounded-authority.ts";
 import { createLitOpenCodePlugin } from "../src/server.ts";
 import { emptyStack, pauseSpine, startSpine, writeStack } from "../src/workflow-stack.ts";
@@ -48,17 +48,17 @@ test("detectGoWord accepts the whole prompt only", () => {
   for (const word of ["go to the store", "let's go", "고마워", "go `ls`", "`go`", "진행 상황 알려줘", "lit go fix", ""]) assert.equal(detectGoWord(word), false, word);
 });
 
-test("a next-step record is read once, only for its own session and only within 30 minutes", async () => {
+test("a next-step record is read once, only for its own session and only within 2 hours", async () => {
   await workspace(async (dir) => {
     const now = Date.now();
     await writeNext(dir, { kind: "continue", target: "lit-loop", at: now - 60_000, sessionID: "ses_a" });
     assert.equal((await consumeNext(dir, "ses_b", now))?.kind, undefined);
     assert.equal((await consumeNext(dir, "ses_a", now))?.kind, "continue");
     assert.equal(await consumeNext(dir, "ses_a", now), undefined, "read once");
-    await writeNext(dir, { kind: "continue", target: "lit-loop", at: now - adhdNextTtlMs - 60_000, sessionID: "ses_a" });
-    assert.equal(await consumeNext(dir, "ses_a", now), undefined, "31 minutes is expired");
-    await writeNext(dir, { kind: "continue", target: "lit-loop", at: now - adhdNextTtlMs + 60_000, sessionID: "ses_a" });
-    assert.equal((await consumeNext(dir, "ses_a", now))?.kind, "continue", "29 minutes is alive");
+    await writeNext(dir, { kind: "continue", target: "lit-loop", at: now - 121 * 60_000, sessionID: "ses_a" });
+    assert.equal(await consumeNext(dir, "ses_a", now), undefined, "121 minutes is expired");
+    await writeNext(dir, { kind: "continue", target: "lit-loop", at: now - 90 * 60_000, sessionID: "ses_a" });
+    assert.equal((await consumeNext(dir, "ses_a", now))?.kind, "continue", "90 minutes is alive");
     await fs.writeFile(nextFile(dir, "ses_a"), "{not json");
     assert.equal(await consumeNext(dir, "ses_a", now), undefined);
     await fs.writeFile(nextFile(dir, "ses_a"), JSON.stringify({ schema: "litopencode.adhd-next/v1", kind: "continue", target: "x", at: now, sessionID: "ses_other" }));
@@ -120,11 +120,11 @@ test("go on a single open plan starts it through the typed path; an expired reco
     await fs.mkdir(path.join(dir, "plans"), { recursive: true });
     await fs.writeFile(path.join(dir, "plans", "one.md"), "# plan\n\n- [ ] 1. first\n");
     await withPlugin(dir, async (send) => {
-      await writeNext(dir, { kind: "plan", target: "plans/one.md", at: Date.now() - adhdNextTtlMs - 1000, sessionID: "ses_a" });
+      await writeNext(dir, { kind: "plan", target: "plans/one.md", at: Date.now() - 121 * 60_000, sessionID: "ses_a" });
       assert.doesNotMatch(await send("go"), /start-work began/u);
       await assert.rejects(() => createBoundedAuthorityLifecycle(dir).read());
-      await writeNext(dir, { kind: "plan", target: "plans/one.md", at: Date.now(), sessionID: "ses_a" });
-      assert.match(await send("go"), /start-work began from plans\/one\.md/u);
+      await writeNext(dir, { kind: "plan", target: "plans/one.md", at: Date.now() - 90 * 60_000, sessionID: "ses_a" });
+      assert.match(await send("go"), /start-work began from plans\/one\.md/u, "a go 90 minutes after the brief still starts");
       assert.equal((await createBoundedAuthorityLifecycle(dir).read()).status, "active");
     });
   });

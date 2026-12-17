@@ -386,7 +386,7 @@
         },
         {
           "path": "scripts/guard-scan.mjs",
-          "sha256": "6567964e02e5a6843a8b2b5920cfcad4f80f2642ccf84eb2eb316facb714e6a7"
+          "sha256": "246e38f209884f0135442c6f685e8b11590758414acff9602ddec975a99324ef"
         },
         {
           "path": "scripts/ko-metrics.mjs",
@@ -735,6 +735,247 @@
         {
           "path": "scripts/estimate.mjs",
           "sha256": "947eea1f14d7b44c85e6cc70145f40d5c1c4a3ae25e355e7686bfec35713c56b"
+        }
+      ]
+    },
+    "lit-code": {
+      "distributionFiles": [
+        "SKILL.md"
+      ],
+      "canonicalFiles": [
+        {
+          "path": "references/README.md",
+          "sha256": "31d2324ae18619762ef1286c60d114e4895c533afcbbadbccb6240d32ee2a7be"
+        },
+        {
+          "path": "references/go/README.md",
+          "sha256": "d55056ed5033bfb13b51a7fae84dd56ebf3cb9a4a2db86d64159372b502d6b3c"
+        },
+        {
+          "path": "references/go/concurrency.md",
+          "sha256": "6a4f25c81d98a93dd839f0efcbe1b642d82095fd0acdc0f4277dde94ba22c2a5"
+        },
+        {
+          "path": "references/go/error-handling.md",
+          "sha256": "a842a3b5f6c4ef58f3e716b3adb354fa07bd40dd7d0bd0b6abb95e100e76b75e"
+        },
+        {
+          "path": "references/go/testing.md",
+          "sha256": "918e5b8038fd9943053fd14a9ca37412fe1a56f0a6555253cc8066716c905e45"
+        },
+        {
+          "path": "references/go/tooling.md",
+          "sha256": "6cece9eff5175cf6de2019c39f2e74d388e1a61a77b9f62159068f25a9e5af70"
+        },
+        {
+          "path": "references/go/type-patterns.md",
+          "sha256": "c8aaed79add2c74f5eecfa3c2eaa86c4c0ee4b5d1f8dabb616df348cfb95b8b5"
+        },
+        {
+          "path": "references/python/README.md",
+          "sha256": "8b0cf82fa6a93c9ec502850448e116312325c77e7bc122f92a85cd4790e10f00"
+        },
+        {
+          "path": "references/python/async.md",
+          "sha256": "bacc68f3cfa528df7d0104558a3bc2da9ab3eea6880a678fd45d231cdc229fa2"
+        },
+        {
+          "path": "references/python/error-handling.md",
+          "sha256": "812a99ef5a5222cdb613b61ee51b378b123d35a4dc3ec6e4540890e97d3a63c7"
+        },
+        {
+          "path": "references/python/testing.md",
+          "sha256": "940eba51280b308422ca51db1c2b58bd33bd4c97f923a8927027cbd511e7658e"
+        },
+        {
+          "path": "references/python/tooling.md",
+          "sha256": "f45cef02fb35b68432431ac6ea778e15a6a00f9cac6f6f8f776f708cb16a2a90"
+        },
+        {
+          "path": "references/python/type-patterns.md",
+          "sha256": "a586b5f5cb9c3e68a2da2a45c1f786ec128ddb3732b8c8afa221886e0680d3d6"
+        },
+        {
+          "path": "references/rust/README.md",
+          "sha256": "304de513dff07a85d64b9ca7b6c7cbd17b141a672d0d2bb47d93b5dd2295fda7"
+        },
+        {
+          "path": "references/rust/concurrency.md",
+          "sha256": "eabd9e81c80d01be17f961974f5aa103db3db0711c70ff60eb8837baec834dce"
+        },
+        {
+          "path": "references/rust/error-handling.md",
+          "sha256": "3f7a57be15726018d50e22a2ca4ee0554883116289c8218baa60a7db89f2cd83"
+        },
+        {
+          "path": "references/rust/tooling.md",
+          "sha256": "7e9c7dae9c74b4811d9d81137ac1101b32929eea4bc07455056380cf79b1e7f3"
+        },
+        {
+          "path": "references/rust/type-patterns.md",
+          "sha256": "5763c430cad5d206ee2cdfb4477a861989168edbf338cea64cc1ae608f0c28ca"
+        },
+        {
+          "path": "references/rust/unsafe.md",
+          "sha256": "d872accb1534a64ea25ce121ebb144051a37281ec032926071d268c655585904"
+        },
+        {
+          "path": "references/typescript/README.md",
+          "sha256": "97071a788879c433ccb3122b8c5ef41205122e90b5aa493e2a100e09517d4f8f"
+        },
+        {
+          "path": "references/typescript/error-handling.md",
+          "sha256": "d531f36bb496ed5f4b45c3950da91caea0f4514f569cee1b8aff697f9b7d6b21"
+        },
+        {
+          "path": "references/typescript/testing.md",
+          "sha256": "a1ed220d627e1473d49d160cd5288273d87d30aaa88ce498bd49bdfc9afcb1af"
+        },
+        {
+          "path": "references/typescript/tsconfig-strict.md",
+          "sha256": "bb18d37aa1cc65285cbd4698dbd3455c5fe0fc81822ecc521b3f3bfb80764a2f"
+        },
+        {
+          "path": "references/typescript/type-patterns.md",
+          "sha256": "61c817ac6588dd8e4ceb85af21a7b875ddbd3560ec852905d41a13f688874d0c"
+        }
+      ]
+    },
+    "debugging": {
+      "distributionFiles": [
+        "SKILL.md"
+      ],
+      "canonicalFiles": [
+        {
+          "path": "references/README.md",
+          "sha256": "737fad2c5a8557c233eeea0f4be6dfe6b9496cc75e8806541affe8be2bee7d8b"
+        },
+        {
+          "path": "references/escalation.md",
+          "sha256": "81ba021bdf62428dde1ccecde2506f1744b3f11ef2376e08bd84037a404a1e19"
+        },
+        {
+          "path": "references/runtimes/README.md",
+          "sha256": "9e8f71f3851af171085272611affdaf86f612f044eabf9e04a6d600d22de925b"
+        },
+        {
+          "path": "references/runtimes/bundled-js-binary.md",
+          "sha256": "9eab69ce2c3f8c2ca9c8711fc7c89cd16bfef83c5ee75f27556b4d2c47412e64"
+        },
+        {
+          "path": "references/runtimes/go.md",
+          "sha256": "171a1bb06aed426c3b406b2ef1017fe68a2adda61a19ce898b6336d5d87987cd"
+        },
+        {
+          "path": "references/runtimes/native-binary.md",
+          "sha256": "ee04914b994a51e104022194f8045defb5391caf60ce03fba30da1f7195dc83b"
+        },
+        {
+          "path": "references/runtimes/node.md",
+          "sha256": "3279ed38baa0108f2467b1e6524cfcf1f29e07f91242226a49d8195bcf4607f3"
+        },
+        {
+          "path": "references/runtimes/python.md",
+          "sha256": "365bb003667fbdb279472e2c746b8e9333969bd49010e029512edeb6677802b3"
+        },
+        {
+          "path": "references/runtimes/rust.md",
+          "sha256": "6f41e040b938aea1a91c8e69b931d0ab638aa5e1052df7f250a35de40a94eb8d"
+        },
+        {
+          "path": "references/tools.md",
+          "sha256": "ef24c1ff588709274ee1ac1de661692a52a8f7ab337cf727bc844d6f3e679697"
+        }
+      ]
+    },
+    "lsp-setup": {
+      "distributionFiles": [
+        "SKILL.md"
+      ],
+      "canonicalFiles": [
+        {
+          "path": "references/README.md",
+          "sha256": "57b7618a070dad6477bf52f259b9652cf219de1d1f7ab83731e696e4028e8eeb"
+        },
+        {
+          "path": "references/bash.md",
+          "sha256": "1fc9482b5da53dc69a192cd5457e501cf61abea773d452235a14db558a40b4ed"
+        },
+        {
+          "path": "references/c-cpp.md",
+          "sha256": "2ab6c73412367ac26001cc6f52135cecaa8d052a2de22ce9ddb81e29b66b09fc"
+        },
+        {
+          "path": "references/csharp.md",
+          "sha256": "8e4894720dab11e9a07bf45ee80f591c85a7e015ff01e7d1713b0ace3b719f6f"
+        },
+        {
+          "path": "references/dart.md",
+          "sha256": "2965adeb20e80c3ddb8b6856a6212febad84bfba270830c092da6e372e45289f"
+        },
+        {
+          "path": "references/elixir.md",
+          "sha256": "ded0a87acc66c341292e1cd1c92f5663032e0922df7a905cc96e50fb8c87ee42"
+        },
+        {
+          "path": "references/go.md",
+          "sha256": "d16cfc4df627616a0eff64073bba7207f2a436af5ff23f1ff10c2c9be60c4f73"
+        },
+        {
+          "path": "references/haskell.md",
+          "sha256": "8076f8b7d8e03faf8fec480b2412b2c34d59039d50653ed4c59a9618f4c19351"
+        },
+        {
+          "path": "references/java.md",
+          "sha256": "5e9d6aab3b45c63df00df19435447b7257931f458112df0b883e487d43d2dfe8"
+        },
+        {
+          "path": "references/julia.md",
+          "sha256": "203c8996077df3adbad244920859dd89147f04a374d383ab7267a155a4311c8f"
+        },
+        {
+          "path": "references/kotlin.md",
+          "sha256": "ec35ae9040a34e0ed852eff3d6dbdbb1bc36925acc902897c4d781d7780e2fd4"
+        },
+        {
+          "path": "references/lua.md",
+          "sha256": "d9a63310921704c2f64ddacf37c71938d3e3e28d08fc1c61ec71eb6c4a37ef61"
+        },
+        {
+          "path": "references/php.md",
+          "sha256": "ecbeaac6d7f744460528b67de1c311865bd5cf6616672805c485b0ae6f47376d"
+        },
+        {
+          "path": "references/python.md",
+          "sha256": "a430eae703c962d28f283f6fd406c8fd74734a8ac5d22e88de58e9806d64182d"
+        },
+        {
+          "path": "references/ruby.md",
+          "sha256": "23048ae93c54fd10736abbc0fb986c2e433443ee0ad0da6a2b90a486cce7e344"
+        },
+        {
+          "path": "references/rust.md",
+          "sha256": "c39855aa73565fada671cf758de4b28da67d4207fef63b3bbfcf397853830252"
+        },
+        {
+          "path": "references/swift.md",
+          "sha256": "0efe7bf1b3b3bd7389621edf1b249891a5072bb1b7da638a5b24195809aebb61"
+        },
+        {
+          "path": "references/terraform.md",
+          "sha256": "10fad42e741d4646273b1bd8f17b19939a8e94466d277fbec07e40cbcb9fb84d"
+        },
+        {
+          "path": "references/typescript.md",
+          "sha256": "00bfe0aaa862091ffb2ff3ca49e5c461017506f32163bd044c1571c33a5ab9da"
+        },
+        {
+          "path": "references/yaml.md",
+          "sha256": "08db0cb244d779889995f82f73e45633a6977dfe41107ecec788db84846f3e67"
+        },
+        {
+          "path": "references/zig.md",
+          "sha256": "134c2092b0913e20af537a7b130a9aab0a14e00cdb5a20c82e615eb74335fcc1"
         }
       ]
     },

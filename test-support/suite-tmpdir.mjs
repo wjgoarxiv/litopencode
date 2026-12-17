@@ -1,0 +1,17 @@
+// Preloaded by `npm test` (node --test --import). A run must leave the system temp dir as it found it (9.160):
+// TMPDIR points at one suite folder that is removed when the process exits, so whatever a test, a fixture or a
+// process it spawns with this environment makes in the temp dir goes with it. Test files run in child processes
+// that inherit LITOPENCODE_TEST_TMPDIR and reuse the runner's folder instead of making their own.
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+if (!process.env.LITOPENCODE_TEST_TMPDIR) {
+  const suiteTmp = realpathSync(mkdtempSync(path.join(tmpdir(), "litopencode-suite-")));
+  // os.tmpdir() reads TMPDIR on POSIX and TEMP/TMP on Windows.
+  process.env.TMPDIR = suiteTmp;
+  process.env.TEMP = suiteTmp;
+  process.env.TMP = suiteTmp;
+  process.env.LITOPENCODE_TEST_TMPDIR = suiteTmp;
+  process.on("exit", () => rmSync(suiteTmp, { recursive: true, force: true }));
+}

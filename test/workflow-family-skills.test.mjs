@@ -1376,3 +1376,11 @@ test("README is current-behavior documentation, not cumulative prepared-release 
   assert.match(npmignore, /^tests\/$/mu);
   assert.doesNotMatch(npmignore, /scientific-visualization/u, "the moved plot source needs no package exception");
 });
+
+test("a family prompt names its contract through the installed skill, not a path in the user's project", () => {
+  for (const [id, family, mode] of [["autoresearch-debug", "autoresearch", "debug"], ["autoconference", "autoconference", "core"], ["wikify-query", "wikify", "query"]]) {
+    const prompt = workflowFamilyPrompt(id);
+    assert.doesNotMatch(prompt, /Read skills\//u, id);
+    assert.ok(prompt.includes(`Load the ${family} skill with OpenCode's native skill tool, then read modes/${mode}.md in that skill's folder`), id);
+  }
+});

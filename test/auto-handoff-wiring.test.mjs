@@ -152,7 +152,7 @@ test("/lit-handoff auto on <percent> replaces the handoff template and saves the
     assert.match(output.parts[0].text, /ON at 70%/);
     assert.match(output.parts[0].text, /Do not write a handoff/);
     const saved = JSON.parse(await fs.readFile(path.join(dir, ".litopencode", "auto-handoff.json"), "utf8"));
-    assert.deepEqual(saved, { enabled: true, percent: 70 });
+    assert.deepEqual(saved, { enabled: true, percent: 70, compact: false });
 
     const status = { parts: [{ type: "text", text: litHandoffPromptInjection }] };
     await hooks["command.execute.before"]({ command: "/lit-handoff", sessionID: "ses_w", arguments: "auto status" }, status);
@@ -161,7 +161,7 @@ test("/lit-handoff auto on <percent> replaces the handoff template and saves the
     const offOutput = { parts: [{ type: "text", text: litHandoffPromptInjection }] };
     await hooks["command.execute.before"]({ command: "/lit-handoff", sessionID: "ses_w", arguments: "auto off" }, offOutput);
     assert.match(offOutput.parts[0].text, /OFF/);
-    assert.deepEqual(JSON.parse(await fs.readFile(path.join(dir, ".litopencode", "auto-handoff.json"), "utf8")), { enabled: false, percent: 70 });
+    assert.deepEqual(JSON.parse(await fs.readFile(path.join(dir, ".litopencode", "auto-handoff.json"), "utf8")), { enabled: false, percent: 70, compact: false });
   });
 });
 
@@ -202,7 +202,7 @@ test("the exact chat message lit-handoff auto on <percent> is a settings route, 
     assert.equal(output.parts.length, 2);
     assert.match(output.parts[1].text, /ON at 65%/);
     assert.doesNotMatch(output.parts[1].text, new RegExp(handoffBanner));
-    assert.deepEqual(JSON.parse(await fs.readFile(path.join(dir, ".litopencode", "auto-handoff.json"), "utf8")), { enabled: true, percent: 65 });
+    assert.deepEqual(JSON.parse(await fs.readFile(path.join(dir, ".litopencode", "auto-handoff.json"), "utf8")), { enabled: true, percent: 65, compact: false });
   });
 });
 

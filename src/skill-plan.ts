@@ -1,10 +1,11 @@
 // The skill plan of a `lit <prompt>` message. The routing cascade in activation-routing.ts still picks ONE
 // mode, first match wins; a bare `lit <task>` routes to lit-loop, the base loop. This module turns every other
 // content route the same prompt matched into a companion (cascade order, no duplicates; only past 8 companions
-// or a 3000-byte block is one cut, and each cut is named), adds lit-crucible when the ask is a large or risky
-// design, and writes the block the model reads: each planned skill is required, loaded with OpenCode's native
-// skill tool when its part starts or skipped with one `SKIP <id>: <reason>` line, plus at most one from a short
-// catalog of what is installed here. skill-plan-check.ts checks that at turn end. `lit +viz +ui <task>` names
+// or a block over skillPlanByteLimit is one cut, and each cut is named), adds lit-crucible when the ask is a large
+// or risky design, and writes the block the model reads: each planned skill is required, loaded with OpenCode's
+// native skill tool when its part starts or skipped on one `Skills: <id> skip: <reason>` line, plus at most one from a
+// short catalog of what is installed here. A cored companion (skill-cores.ts) also brings its working core and
+// the one-line `Skills: <id> use|skip` decision asked for before the first file change. skill-plan-check.ts checks that at turn end. `lit +viz +ui <task>` names
 // the plan outright.
 //
 // A moved skill (the ten LitFamily extensions in wjgoarxiv-skills) is offered only when its extension copy is
@@ -13,11 +14,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { movedSkillFamilies, type MovedSkillId } from "./moved-skills.ts";
+import { coresFor, coresMaxBytes, skillCores } from "./skill-cores.ts";
 
 /** More companions than this are cut from the end, each named. */
 export const skillPlanCompanionLimit = 8;
-/** A plan block longer than this drops companions from the end until it fits, each named. */
-export const skillPlanByteLimit = 3000;
+/**
+ * A plan block longer than this drops companions from the end until it fits, each named: 3000 bytes for the
+ * plan itself plus the companion cores' own budget, so cores never push a companion out of an ordinary plan.
+ */
+export const skillPlanByteLimit = 3000 + coresMaxBytes;
 
 /** `lit +<alias>` names: short words a user can type without looking anything up. */
 export const skillPlanAliases: Readonly<Record<string, string>> = Object.freeze({
@@ -257,13 +262,38 @@ export function skillPlanRequired(plan: SkillPlan | undefined): readonly string[
   return plan === undefined ? [] : plan.entries.slice(1).filter((entry) => entry.installed).map(({ id }) => id);
 }
 
+/**
+ * The companions whose core rides in the block: bundled, installed skills with a core, in a plan led by a
+ * primary that writes. A `lit +debug +refactor …` plan counts too, because debugging, refactor, review-work and
+ * lit-humanizer are routed primaries here and reach a plan as companions only when the user names them.
+ * review-work comes after the edits, so it is carried but not decided up front.
+ */
+export function skillPlanCored(plan: SkillPlan): { readonly cored: readonly string[]; readonly decide: readonly string[] } {
+  if (plan.readOnly) return { cored: [], decide: [] };
+  const cored = plan.entries.slice(1).filter((entry) => !entry.moved && entry.installed && Object.hasOwn(skillCores, entry.id)).map(({ id }) => id);
+  return { cored, decide: cored.filter((id) => id !== "review-work") };
+}
+
+/** The ids the first-write reminder and the decision line name: the cored companions except review-work. */
+export function skillPlanDecide(plan: SkillPlan | undefined): readonly string[] {
+  return plan === undefined ? [] : skillPlanCored(plan).decide;
+}
+
+function decisionLine(ids: readonly string[]): string {
+  return `Before the first file change, write one line \`Skills: ${ids.map((id) => `${id} use`).join(" | ")}\` (or \`<id> skip: <reason>\` for one that does not fit). \`use\` means following its core below. Reading and checks may come first.`;
+}
+
 function skillPlanBlock(plan: SkillPlan, installed: ReadonlySet<string>): string {
   const lines = [skillPlanLine(plan)];
   if (plan.forced) {
     lines.push("The user named this plan with `lit +…`: keep it exactly, add nothing and drop nothing.");
     if (plan.unknown.length > 0) lines.push(`Ignored unknown plan names: ${plan.unknown.map((name) => `+${name}`).join(" ")}.`);
   }
-  lines.push("Every skill after the primary is required for this request: load each one with OpenCode's native skill tool when its part of the work starts, or write one line `SKIP <id>: <reason>` when it truly does not fit." + (plan.forced ? "" : " Add at most one skill from the catalog below when the work clearly needs it."));
+  const { cored, decide } = skillPlanCored(plan);
+  const cores = coresFor(cored);
+  if (decide.length > 0 && cores.length > 0) lines.push(decisionLine(decide));
+  lines.push(...cores);
+  lines.push("Every skill after the primary is required for this request: load each one with OpenCode's native skill tool when its part of the work starts, or skip one that truly does not fit on one line `Skills: <id> skip: <reason>`." + (plan.forced ? "" : " Add at most one skill from the catalog below when the work clearly needs it."));
   for (const { id, why } of plan.dropped) lines.push(`Left out: ${id} (${why}).`);
   if (plan.budget !== undefined && plan.budget.cut.length > 0) lines.push(`Left out to keep this block within ${plan.budget.bytes} bytes: ${plan.budget.cut.join(", ")}.`);
   lines.push("State the final plan on the line right after the LIT IGNITED probe line, in the same `Skill plan: 1 … → 2 …` form. The primary is already active. A skill marked not installed is not loaded: give its install line once and carry on without it. Where OpenCode reports the end of a turn, LitOpenCode sends one reminder naming any planned skill that was neither loaded nor skipped.");

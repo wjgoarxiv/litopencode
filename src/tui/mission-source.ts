@@ -7,6 +7,7 @@ import {
   planChecklist,
   readLitMark,
   readWorkState,
+  type AutoloopFigure,
   type LitMark,
   type LiveStep,
   type MissionInput,
@@ -18,10 +19,12 @@ import {
 import { isLaneResult, isReviewLane, type LaneReports, type ReviewLane, type LaneResult } from "./mission-looks.ts";
 import { readSkillUse, skillChips, type SkillChip, type SkillUse } from "./mission-skills.ts";
 import { isRealCount, type ThreadRow, type ThreadSource } from "./mission-threads.ts";
+import { assistantTokenTotal } from "../auto-handoff.ts";
 import { readSiblingStacksSync, readStackSync, type WorkflowStack } from "../workflow-stack.ts";
 import { readLivenessSync, type LivenessRecord } from "../session-liveness.ts";
 import { noticeHash, noticeShown, recordNotice } from "../shown-record.ts";
 import { createRuntimePaths } from "../state.ts";
+import { addTurnUsage, clipPrompt, emptyTurn, formatTurnWeight, readHandoffMark } from "./screen-status.ts";
 
 const ledgerByteLimit = 1024 * 1024;
 
@@ -50,7 +53,8 @@ export type MissionStateSource = {
 };
 
 /** The same root the server plugin uses: the worktree unless it is the filesystem root, else the directory. */
-export function missionProjectRoot(paths: MissionStateSource["path"]): string | undefined {
+export function missionProjectRoot(paths: MissionStateSource["path"] | undefined): string | undefined {
+  if (paths === undefined) return undefined;
   const worktree = paths.worktree?.trim();
   if (worktree !== undefined && worktree !== "" && worktree !== "/") return worktree;
   const directory = paths.directory?.trim();
@@ -102,14 +106,18 @@ export function createLedgerReader(): (root: string | undefined) => unknown {
  */
 export function createWorkReader(): (root: string | undefined, sessionID: string) => WorkInput | undefined {
   const readState = createFileReader<unknown>((text) => JSON.parse(text));
-  const readPlan = createFileReader(planChecklist);
+  const readPlanText = createFileReader((text: string) => text);
   return (root, sessionID) => {
     if (root === undefined) return undefined;
-    const work = readWorkState(readState(path.join(litLoopDir(root), "work-schema-3.json")), sessionID);
+    const raw = readState(path.join(litLoopDir(root), "work-schema-3.json"));
+    const preview = readWorkState(raw, sessionID);
+    if (preview === undefined) return undefined;
+    const inside = preview.planPath !== "" && path.isAbsolute(preview.planPath) && !path.relative(path.resolve(root), preview.planPath).startsWith("..");
+    const planText = inside ? readPlanText(preview.planPath) : undefined;
+    const work = readWorkState(raw, sessionID, planText);
     if (work === undefined) return undefined;
-    const inside = work.planPath !== "" && path.isAbsolute(work.planPath) && !path.relative(path.resolve(root), work.planPath).startsWith("..");
-    const plan = inside ? readPlan(work.planPath) : undefined;
-    return { status: work.status, iterations: work.iterations, ...(plan === undefined ? {} : { plan }), ...(work.boundary === true ? { boundary: true } : {}), ...(work.parked === undefined ? {} : { parked: work.parked }) };
+    const plan = planText === undefined ? undefined : planChecklist(planText);
+    return { status: work.status, iterations: work.iterations, ...(plan === undefined ? {} : { plan }), ...(work.boundary === true ? { boundary: true } : {}), ...(work.parked === undefined ? {} : { parked: work.parked }), ...(work.hold === undefined ? {} : { hold: work.hold }) };
   };
 }
 
@@ -215,9 +223,10 @@ function num(value: unknown): number {
 function contextPercent(state: MissionStateSource, messages: ReadonlyArray<MessageLike>): number | null {
   const last = [...messages].reverse().find((message) => message.role === "assistant" && num(message.tokens?.output) > 0);
   if (last === undefined) return null;
-  const tokens = num(last.tokens?.input) + num(last.tokens?.output) + num(last.tokens?.reasoning) + num(last.tokens?.cache?.read) + num(last.tokens?.cache?.write);
+  // The same count the automatic handoff compares with its percent, so the card and the handoff agree.
+  const tokens = assistantTokenTotal(last);
   const limit = state.provider.find((provider) => provider.id === last.providerID)?.models[String(last.modelID)]?.limit?.context;
-  return typeof limit === "number" && limit > 0 ? (tokens / limit) * 100 : null;
+  return tokens > 0 && typeof limit === "number" && limit > 0 ? (tokens / limit) * 100 : null;
 }
 
 /**
@@ -238,7 +247,7 @@ export function readLiveStep(state: MissionStateSource, messages: ReadonlyArray<
   return live;
 }
 
-export type MissionRecords = { readonly work?: WorkInput; readonly research?: ResearchInput };
+export type MissionRecords = { readonly work?: WorkInput; readonly research?: ResearchInput; readonly autoloop?: AutoloopFigure };
 
 export function readMissionInput(state: MissionStateSource, sessionID: string, ledger: unknown, now: number, records: MissionRecords = {}): MissionInput {
   const messages = state.session.messages(sessionID);
@@ -267,6 +276,7 @@ export function readMissionInput(state: MissionStateSource, sessionID: string, l
     contextPercent: contextPercent(state, messages),
     ...(records.work === undefined ? {} : { work: records.work }),
     ...(records.research === undefined ? {} : { research: records.research }),
+    ...(records.autoloop === undefined ? {} : { autoloop: records.autoloop }),
     ...(live === undefined ? {} : { live }),
     now
   };
@@ -289,6 +299,16 @@ export type CardInput = {
   readonly userSpokeLast?: boolean;
   /** The last reply opens with `BLOCKED:`. */
   readonly blockedReply?: boolean;
+  /** The last reply opens with `WAITING-ON-USER:`. */
+  readonly waitingReply?: boolean;
+  /** The latest assistant model, when the host named one. */
+  readonly model?: string;
+  /** The model's context window, when the host published it. */
+  readonly windowTokens?: number;
+  /** This turn's weight, hidden when the host sent no token counts. */
+  readonly turn?: string;
+  /** The automatic-handoff mark, hidden when the file is absent or off. */
+  readonly handoff?: string;
 };
 
 /** A completed `review-work` call with action `lane`: one lane's reported result. */
@@ -315,6 +335,22 @@ export function opensBlocked(parts: readonly unknown[]): boolean {
     }
     if (fenced || trimmed === "" || trimmed.includes("LIT IGNITED")) continue;
     return /^BLOCKED:/u.test(trimmed);
+  }
+  return false;
+}
+
+/** True when the reply's first line of prose opens with `WAITING-ON-USER:`. Same skip rules as `opensBlocked`. */
+export function opensWaiting(parts: readonly unknown[]): boolean {
+  const text = parts.map((part) => (isRecord(part) && part.type === "text" && typeof part.text === "string" ? part.text : "")).join("\n");
+  let fenced = false;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("```")) {
+      fenced = !fenced;
+      continue;
+    }
+    if (fenced || trimmed === "" || trimmed.includes("LIT IGNITED")) continue;
+    return /^WAITING-ON-USER:/u.test(trimmed);
   }
   return false;
 }
@@ -358,7 +394,31 @@ export function readCardInput(state: MissionStateSource, sessionID: string): Car
     ...(lanes === undefined ? {} : { lanes }),
     ...(asked ? { asked } : {}),
     ...(last?.role === "user" ? { userSpokeLast: true } : {}),
-    ...(last?.role === "assistant" && opensBlocked(state.part(last.id)) ? { blockedReply: true } : {})
+    ...(last?.role === "assistant" && opensBlocked(state.part(last.id)) ? { blockedReply: true } : {}),
+    ...(last?.role === "assistant" && opensWaiting(state.part(last.id)) ? { waitingReply: true } : {}),
+    ...sessionFigures(state, messages)
+  };
+}
+
+/** Model, window and this turn's weight from the latest assistant message, plus the handoff file when it is on. */
+function sessionFigures(state: MissionStateSource, messages: ReadonlyArray<MessageLike>): Pick<CardInput, "model" | "windowTokens" | "turn" | "handoff"> {
+  const last = [...messages].reverse().find((message) => message.role === "assistant");
+  const root = missionProjectRoot(state.path);
+  const handoff = root === undefined ? undefined : readHandoffMark(createRuntimePaths(root).autoHandoffFile);
+  const model = last !== undefined && typeof last.modelID === "string" ? clipPrompt(last.modelID) : "";
+  const limit = last === undefined ? undefined : state.provider?.find((provider) => provider.id === last.providerID)?.models[String(last.modelID)]?.limit?.context;
+  const cache = last?.tokens?.cache;
+  const usage = last?.tokens === undefined ? undefined : {
+    input: last.tokens.input,
+    ...(cache !== undefined && Object.hasOwn(cache, "write") ? { created: cache.write } : {}),
+    ...(cache !== undefined && Object.hasOwn(cache, "read") ? { read: cache.read } : {})
+  };
+  const turn = formatTurnWeight(addTurnUsage(emptyTurn(), usage));
+  return {
+    ...(model === "" ? {} : { model }),
+    ...(typeof limit === "number" && limit > 0 ? { windowTokens: limit } : {}),
+    ...(turn === undefined ? {} : { turn }),
+    ...(handoff === undefined ? {} : { handoff })
   };
 }
 

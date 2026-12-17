@@ -9,7 +9,7 @@ import { useTerminalDimensions } from "@opentui/solid";
 import { jsx } from "@opentui/solid/jsx-runtime";
 import { buildMissionView, lastMission, leadingNotice, missionNotices, type MissionNotice, type MissionView } from "./tui/mission-model.ts";
 import { idleMotion, motionTiming, planMotion, sampleMotion, type MotionState } from "./tui/mission-motion.ts";
-import { chipBudget, chipLine, homeLine, hudLook, missionPanel, nearest256Hex, paletteFromTheme, panelWidth, type LastMission, type Line, type MissionPalette } from "./tui/mission-text.ts";
+import { chipBudget, homeLine, promptSideLine, hudLook, missionPanel, nearest256Hex, paletteFromTheme, panelWidth, type LastMission, type Line, type MissionPalette } from "./tui/mission-text.ts";
 import { adhdNudgeText, adhdSuggestDue, createLedgerReader, createWorkReader, earlierWorkWindowMs, hasEarlierWork, messageTimes, missionProjectRoot, wayBackDue, readCardInput, readLatestResearchRun, readMissionInput, readThreadSources, type CardInput, type MissionStateSource } from "./tui/mission-source.ts";
 import { chipShimmer, idleChipMotion, planChipMotion, type ChipMotion } from "./tui/mission-skills.ts";
 import { bandCard, readBandOptions, readNotifyOptions } from "./tui/mission-band.ts";
@@ -20,8 +20,10 @@ import { sceneTickMs, type Scene } from "./tui/mission-sunset.ts";
 import { threadLineCount, threadsOf } from "./tui/mission-threads.ts";
 import { createPollGate, entryBusy } from "./tui/mission-poll.ts";
 import { roundGlyphs } from "./round-glyphs.ts";
+import { readAutoloopFigure } from "./goal-autoloop-figure.ts";
 import { readPackageMetadata } from "./cli/json.ts";
 import { readInstalledVersions, restartVersion } from "./restart-notice.ts";
+import { accentHex, appearanceMode, finishNotice, motionRuns, oneToast, readSavedScreen, screenChanges, screenSnapOf, type ScreenSnap } from "./tui/screen-status.ts";
 
 export const litOpenCodeTuiPluginId = "litopencode";
 
@@ -60,13 +62,16 @@ function lineElement(line: Line): unknown {
 }
 
 const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
-  const motionEnabled = (options as Record<string, unknown> | undefined)?.motion !== false;
+  const savedScreen = readSavedScreen();
+  // A terminal draws no app look, so the look plan claims no theme or motion here; the motion setting governs.
+  const motionEnabled = motionRuns(savedScreen.motion, (options as Record<string, unknown> | undefined)?.motion);
   const band = readBandOptions(options);
   const notify = readNotifyOptions(options);
   const readLedger = createLedgerReader();
   const readWork = createWorkReader();
   const gate = createPollGate(ledgerPollMs);
   const sessions = new Map<string, SessionEntry>();
+  const snaps = new Map<string, ScreenSnap>();
   const tracked: string[] = [];
   const [revision, setRevision] = createSignal(0);
   const [clock, setClock] = createSignal(Date.now());
@@ -99,8 +104,10 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
 
   const state = (): MissionStateSource => api.state as unknown as MissionStateSource;
   const palette = (): MissionPalette => {
-    const mode = api.theme.mode();
-    const base = paletteFromTheme(api.theme.current as unknown as Record<string, unknown>, mode);
+    const mode = appearanceMode(process.env, savedScreen.appearance) ?? api.theme.mode();
+    const accent = savedScreen.accent === undefined ? undefined : accentHex(savedScreen.accent);
+    const themed = paletteFromTheme(api.theme.current as unknown as Record<string, unknown>, mode);
+    const base = accent === undefined || savedScreen.accent === "cyan" ? themed : { ...themed, accent, info: accent };
     const look = hudLook(process.env, mode);
     const depth = look.palette256 ? { palette256: true, ...(base.panel === undefined ? {} : { panel: nearest256Hex(base.panel) }) } : {};
     return { ...base, ...depth, ...(look.synthwave ? { synthwave: true, round: roundGlyphs() } : {}) };
@@ -194,7 +201,9 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
 
   // The finish alert is off unless tui.json opts in; OpenCode's own attention settings still decide
   // whether a desktop notification or a sound actually plays.
-  function alertFinish(notice: MissionNotice): void {
+  function alertFinish(notice: MissionNotice, elapsedMinutes: number | undefined, title: string): void {
+    const finished = finishNotice({ notify: savedScreen.notify ?? "off", elapsedMs: (elapsedMinutes ?? 0) * 60_000, title });
+    if (finished !== undefined) api.ui.toast({ variant: "success", title: "🔥 LIT", message: finished, duration: toastMs });
     if (!notify.enabled) return;
     void api.attention
       .notify({ title: "🔥 LIT complete", message: notice.message, notification: notify.desktop, sound: notify.sound ? { name: "done" } : false })
@@ -227,7 +236,8 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
     const root = missionProjectRoot(source.path);
     const ledger = readLedger(root);
     const work = readWork(root, sessionID);
-    const next = buildMissionView(readMissionInput(source, sessionID, ledger, now, { work, research: readLatestResearchRun(root) }));
+    const autoloop = root === undefined ? undefined : readAutoloopFigure(root, sessionID, now);
+    const next = buildMissionView(readMissionInput(source, sessionID, ledger, now, { work, research: readLatestResearchRun(root), ...(autoloop === undefined ? {} : { autoloop }) }));
     const threads = threadsOf(readThreadSources(source, sessionID, root, now), now);
     const times = messageTimes(source, sessionID);
     const card: CardInput = {
@@ -238,16 +248,22 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
     const entry = sessions.get(sessionID);
     const viewChanged = entry === undefined || JSON.stringify(entry.view) !== JSON.stringify(next);
     const rainbowSeen = rainbowActive(next, card.chips, card.busy) ? now : entry?.rainbowSeen;
-    const waiting = waitingOnYou(next, card.busy, { asked: card.asked === true, userSpokeLast: card.userSpokeLast === true, blockedReply: card.blockedReply === true, boundary: work?.boundary === true });
+    const waiting = waitingOnYou(next, card.busy, { asked: card.asked === true, userSpokeLast: card.userSpokeLast === true, blockedReply: card.blockedReply === true, boundary: work?.boundary === true, waitingReply: card.waitingReply === true });
     const promptMoved = entry?.lastPromptAt !== times.lastPromptAt;
     const last = next.active ? undefined : lastMission(ledger);
     if (!viewChanged && !promptMoved && JSON.stringify(entry.last) === JSON.stringify(last) && JSON.stringify(entry.card) === JSON.stringify(card) && entry.rainbowSeen === rainbowSeen && entry.waiting === waiting) return;
-    if (entry !== undefined && viewChanged) {
-      const notices = missionNotices(entry.view, next);
+    const snap: ScreenSnap = screenSnapOf(next, threads ?? []);
+    const previousSnap = snaps.get(sessionID);
+    snaps.set(sessionID, snap);
+    if (entry !== undefined) {
+      const notices = viewChanged ? missionNotices(entry.view, next) : [];
       const notice = leadingNotice(notices);
       if (notice !== undefined) api.ui.toast({ variant: notice.variant, title: notice.title, message: notice.message, duration: toastMs });
       const finish = notices.find((candidate) => candidate.celebrate === true);
-      if (finish !== undefined) alertFinish(finish);
+      if (finish !== undefined) alertFinish(finish, next.elapsedMinutes, next.discipline);
+      // A lane change alone leaves the view as it was, so this toast is checked on every refresh (F1 X29).
+      const changed = oneToast(screenChanges(previousSnap, snap));
+      if (changed !== undefined && notice === undefined) api.ui.toast({ variant: "info", title: "🔥 LIT", message: changed, duration: toastMs });
     }
     sessions.set(sessionID, {
       view: next,
@@ -376,7 +392,7 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
               const snapshot = current();
               if (snapshot === undefined) return null;
               const budget = chipBudget({ width: dimensions().width, sidebar: sidebarSetting(), child: isChildSession(props.session_id) });
-              return lineElement(chipLine(snapshot.view, snapshot.frame, palette(), budget));
+              return lineElement(promptSideLine(snapshot.view, snapshot.frame, palette(), budget, loaded?.version));
             }
           });
         };
@@ -476,6 +492,10 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
                   figures: {
                     contextPercent: snapshot.card.contextPercent,
                     ...(snapshot.card.branch === undefined ? {} : { branch: snapshot.card.branch }),
+                    ...(snapshot.card.model === undefined ? {} : { model: snapshot.card.model }),
+                    ...(snapshot.card.windowTokens === undefined ? {} : { windowTokens: snapshot.card.windowTokens }),
+                    ...(snapshot.card.turn === undefined ? {} : { turn: snapshot.card.turn }),
+                    ...(snapshot.card.handoff === undefined ? {} : { handoff: snapshot.card.handoff }),
                     inLane: snapshot.inLane,
                     ...(restartTo() === undefined ? {} : { restartTo: restartTo() })
                   },

@@ -28,9 +28,8 @@ verification:
   - "node --test test/static-workflow-command.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `browser-drive` / Browser Drive. Treat the body as instructions for an LLM operating inside OpenCode, not as shell text or an automatic runtime script.
+Static documentation for LitOpenCode. Do not execute commands from this file automatically.
 
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, config hook, command aliases, plugin tools, host capabilities, and `litopencode.json` routes. If the observed host surface differs from this contract, record the discrepancy as evidence before changing behavior.
 
 LitOpenCode bundles no browser and no driver, and installs nothing. This skill describes how to operate one the environment may already provide, and exactly how to behave when it does not. Verifying how a rendered surface *looks* is `visual-qa`, not this contract.
 
@@ -81,10 +80,8 @@ LitOpenCode bundles no browser and no driver, and installs nothing. This skill d
 
 ## #contract.output_channels
 
-```yaml
 artifact_genre: working_note
 limitations_channel: inline
-```
 
 ## #contract.evidence
 

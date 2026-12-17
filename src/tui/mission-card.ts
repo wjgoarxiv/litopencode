@@ -5,11 +5,12 @@
 import { borderColor, elapsedText, fitLine, idleHint, idleText, laneRule, limitWarnPercent, resting, ruled, skillRow, statusCard, type CardFigures, type CardInputs } from "./mission-band.ts";
 import { laneColor, reviewLanes, reviewMark, turnColor, turnMark, type LaneReports } from "./mission-looks.ts";
 import { contextWarnPercent, currentStepIndex, missionStatus, stepName, type MissionView, type StepState } from "./mission-model.ts";
+import { clipPrompt, formatStatusLine, formatWindowLabel } from "./screen-status.ts";
 import { mixHex, motionTiming, type MotionFrame } from "./mission-motion.ts";
 import { rainbowColor, rainbowPill, rewindMark, type Rainbow } from "./mission-rainbow.ts";
-import { neonAt, neonRow, paintSky, sceneBreath, stageFrom, sunColumn, sunsetBrand } from "./mission-sunset.ts";
+import { neonAt, neonRow, paintSky, sceneBreath, stageFrom, sunColumn } from "./mission-sunset.ts";
 import { rail, type ThreadRow, type ThreadStatus } from "./mission-threads.ts";
-import { cellWidth, chipSparkCells, chipSparkWidth, depthLine, gauge, gradientAt, lineWidth, linkColor, liveSegments, roundPills, shimmerAt, shine, stageColor, stageFlash, statusSegments, synthwavePill, truncateCells, type LastMission, type Line, type MissionPalette, type Segment } from "./mission-text.ts";
+import { cellWidth, chipSparkCells, chipSparkWidth, depthLine, gauge, gradientAt, lineWidth, linkColor, liveSegments, rateRing, roundPills, shimmerAt, shine, stageColor, stageFlash, statusSegments, synthwavePill, truncateCells, type LastMission, type Line, type MissionPalette, type Segment } from "./mission-text.ts";
 
 /** Below this width the plain card reads better. */
 export const fullCardMinimum = 72;
@@ -245,14 +246,22 @@ function bottomEdge(figures: CardFigures, palette: MissionPalette, width: number
   const parts: Line[] = [];
   const percentInk = (percent: number, limit: number): string => (percent >= limit ? palette.warning : palette.accent);
   if (figures.restartTo !== undefined) parts.push([plainText(`restart to ${truncateCells(figures.restartTo, 16)}`, palette.warning, true)]);
+  if (figures.model !== undefined && figures.model !== "") parts.push([plainText(figures.effort ? `${clipPrompt(figures.model)} [${clipPrompt(figures.effort)}]` : clipPrompt(figures.model), palette.muted)]);
   if (figures.contextPercent !== null) {
     const percent = Math.round(figures.contextPercent);
     const ink = rainbow === undefined ? percentInk(percent, contextWarnPercent) : rainbowColor(rainbow.hue + 120);
-    parts.push([plainText("ctx ", palette.muted), plainText(`${percent}%`, ink, true), plainText(" ", palette.muted), ...gauge(percent / 100, 6, (x) => (percent >= contextWarnPercent ? palette.warning : mixHex(stageFrom, ink, x)), palette)]);
+    const window = figures.windowTokens === undefined ? "" : ` ${formatWindowLabel(figures.windowTokens)}`;
+    parts.push([plainText("ctx ", palette.muted), plainText(`${percent}%${window}`, ink, true), plainText(" ", palette.muted), ...gauge(percent / 100, 6, (x) => (percent >= contextWarnPercent ? palette.warning : mixHex(stageFrom, ink, x)), palette)]);
   }
-  for (const limit of figures.limits ?? []) parts.push([plainText(`${limit.label} `, palette.muted), plainText(`${limit.percent}%`, limit.limited || limit.percent >= limitWarnPercent ? palette.warning : palette.success, true), ...(limit.limited ? [plainText(" limited", palette.warning)] : [])]);
-  if (figures.branch !== undefined) parts.push([plainText("⎇ ", palette.muted), plainText(truncateCells(figures.branch, 24), palette.accent)]);
+  for (const limit of figures.limits ?? []) {
+    const ink = limit.limited || limit.percent >= limitWarnPercent ? palette.warning : palette.success;
+    const out = limit.runOut === undefined || limit.runOut === "" ? [] : [plainText(` out ${limit.runOut}`, palette.warning)];
+    parts.push([plainText(`${rateRing(limit.percent)} `, ink), plainText(`${clipPrompt(limit.label)} `, palette.muted), plainText(`${limit.percent}%`, ink, true), ...(limit.limited ? [plainText(" limited", palette.warning)] : []), ...out]);
+  }
+  if (figures.branch !== undefined) parts.push([plainText("⎇ ", palette.muted), plainText(truncateCells(clipPrompt(figures.branch), 24), palette.accent)]);
   if (figures.inLane) parts.push([plainText("in lane", palette.muted)]);
+  if (figures.turn !== undefined && figures.turn !== "") parts.push([plainText(figures.turn, palette.muted)]);
+  if (figures.handoff !== undefined && figures.handoff !== "") parts.push([plainText(figures.handoff, palette.muted)]);
   for (let count = parts.length; count > 0; count -= 1) {
     const left = parts.slice(0, count).flatMap((part, index) => (index === 0 ? [...part] : [plainText(" · ", palette.muted), ...part]));
     const line = ruled("╰─", left, [], "─╯", width, border);
@@ -271,7 +280,19 @@ function compactCard(input: CardInputs, palette: MissionPalette, width: number):
   const stage = view.active ? stepName(view.phase, view).toUpperCase() : "ready";
   const count = view.progress === undefined ? "" : `${view.progress.done}/${view.progress.total}`;
   const tail = (words: string, bold: boolean): Line => [plainText(` ${words}`, view.active ? palette.info : palette.muted, bold)];
+  const figures = input.figures;
+  const statusTail = formatStatusLine({
+    ...(figures.model === undefined ? {} : { model: figures.model }),
+    ...(figures.effort === undefined ? {} : { effort: figures.effort }),
+    ...(figures.contextPercent === null ? {} : { contextPercent: figures.contextPercent }),
+    ...(figures.windowTokens === undefined ? {} : { windowTokens: figures.windowTokens }),
+    ...(figures.branch === undefined ? {} : { branch: figures.branch }),
+    ...(figures.turn === undefined ? {} : { turn: figures.turn }),
+    ...(figures.handoff === undefined ? {} : { handoff: figures.handoff }),
+    ...(figures.limits === undefined ? {} : { limits: figures.limits.map((limit) => ({ label: limit.label, percent: limit.percent })) })
+  });
   const options: Line[] = [
+    ...(statusTail === "" ? [] : [[...badge, ...tail(count === "" ? stage : `${stage} ${count}`, true), plainText(` · ${statusTail}`, palette.muted)]]),
     [...badge, ...tail(count === "" ? stage : `${stage} ${count}`, true)],
     [...badge, ...tail(stage, true)],
     badge,
@@ -298,7 +319,7 @@ export function missionCard(input: CardInputs, palette: MissionPalette, width: n
   const scene = frame.celebrate === undefined ? input.scene : undefined;
   const neon = scene !== undefined && plain && !view.complete && view.warnings.length === 0 && frame.warn === 0;
   const dim = plain && input.busy !== true;
-  const brand = rainbow !== undefined ? rainbowPill(" 🔥 LIT ", rainbow, 90) : synthwavePill(sunsetBrand, 0.22 * sceneBreath(scene?.t));
+  const brand = rainbow !== undefined ? rainbowPill(" 🔥 LIT ", rainbow, 90) : synthwavePill(undefined, 0.22 * sceneBreath(scene?.t));
   const mark = turn !== undefined ? turnMark(palette, turn.glow) : rainbow !== undefined ? rewindMark(rainbow) : lanes !== undefined ? reviewMark(lanes, palette) : stateMark(view, frame, palette, rest);
   const title = titleEdge(view, palette, width, border, brand, rainbow === undefined ? flipped(mark) : mark);
   const top = lanes === undefined ? title : laneRule(title, lanes, palette);

@@ -10,7 +10,7 @@ import { diagnoseModelRoutes } from "../src/model-route-policy.ts";
 import { runCli, withTempDir } from "../test-support/cli-fixture.ts";
 
 // OpenCode 1.18.35 offers these for gpt-6-astra and gpt-6.1-sol, and 1.19.5 the same for gpt-6.2-astra and
-// gpt-6.2-sol; gpt-6-luna and gpt-6-sol add none.
+// gpt-6.2-sol; OpenAI publishes the same list for gpt-6.3-astra; gpt-6-luna and gpt-6-sol add none.
 const astraEfforts = ["low", "medium", "high", "xhigh", "max"];
 const withNone = ["none", ...astraEfforts];
 const leadCategories = ["planning", "review"];
@@ -47,11 +47,11 @@ test("Given the GPT-6 OpenAI catalog, when Sol and Luna are requested, then thei
   assert.throws(() => resolveModelRoute("openai", "gpt-6.2-sol-fast", "xhigh", "--model"), /not offered|gpt-6\.2-sol-fast/u);
 });
 
-test("Given the GPT-6.2 rows, when the menu is read, then GPT-6.2 Astra is the xhigh lead and both rows take low to max with exact ids", () => {
+test("Given the GPT-6.3 and GPT-6.2 rows, when the menu is read, then GPT-6.3 Astra is the xhigh lead and every row takes low to max with exact ids", () => {
   const rows = modelMenuRows("openai");
-  assert.deepEqual([rows[0].model, rows[0].effort, rows[0].hint], ["gpt-6.2-astra", "xhigh", "frontier reasoning (recommended lead)"]);
+  assert.deepEqual([rows[0].model, rows[0].effort, rows[0].hint], ["gpt-6.3-astra", "xhigh", "frontier reasoning (recommended lead)"]);
   assert.deepEqual([rows[1].model, rows[1].effort], ["gpt-6.2-sol", "xhigh"]);
-  for (const model of ["gpt-6.2-astra", "gpt-6.2-sol"]) {
+  for (const model of ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"]) {
     const row = rows.find((candidate) => candidate.model === model);
     assert.deepEqual(row?.efforts, astraEfforts, model);
     for (const effort of astraEfforts) {
@@ -60,19 +60,23 @@ test("Given the GPT-6.2 rows, when the menu is read, then GPT-6.2 Astra is the x
     }
     assert.throws(() => resolveModelRoute("openai", model + "-fast", "xhigh", "--model"), /not offered/u, model);
   }
-  assert.throws(() => resolveModelRoute("openai", "gpt-6.2-astra", "none", "--model"), /gpt-6\.2-astra accepts effort low, medium, high, xhigh, max \(got none\)/u);
-  assert.deepEqual(
-    diagnoseModelRoutes({ lead: { provider: "openai", model: "gpt-6.2-astra", variant: "none" } }).map((diagnostic) => diagnostic.code),
-    ["astra_effort_unsupported"]
-  );
+  assert.throws(() => resolveModelRoute("openai", "gpt-6.3-astra", "none", "--model"), /gpt-6\.3-astra accepts effort low, medium, high, xhigh, max \(got none\)/u);
+  assert.throws(() => resolveModelRoute("openai", "gpt-6.3-astra", "ultra", "--model"), /must be one of|ultra/u);
+  for (const model of ["gpt-6.3-astra", "gpt-6.2-astra"]) {
+    assert.deepEqual(
+      diagnoseModelRoutes({ lead: { provider: "openai", model, variant: "none" } }).map((diagnostic) => diagnostic.code),
+      ["astra_effort_unsupported"],
+      model
+    );
+  }
   assert.deepEqual(
     diagnoseModelRoutes({ lead: { provider: "openai", model: "gpt-6.2-sol", variant: "none" } }).map((diagnostic) => diagnostic.code),
     ["model_effort_unsupported"]
   );
 });
 
-test("Given gpt-6-astra and gpt-6.1-sol from an existing config, when requested or registered, then they stay accepted as the previous generation", () => {
-  for (const model of ["gpt-6-astra", "gpt-6.1-sol"]) {
+test("Given gpt-6.2-astra, gpt-6-astra and gpt-6.1-sol from an existing config, when requested or registered, then they stay accepted as the previous generation", () => {
+  for (const model of ["gpt-6.2-astra", "gpt-6-astra", "gpt-6.1-sol"]) {
     const row = modelMenuRows("openai").find((candidate) => candidate.model === model);
     assert.ok(row, model);
     assert.match(row.hint, /previous generation/u);
@@ -85,8 +89,10 @@ test("Given gpt-6-astra and gpt-6.1-sol from an existing config, when requested 
   );
   const agent = litOpenCodeAgents.find((candidate) => candidate.id === "lit-loop");
   assert.ok(agent);
-  const projected = toOpenCodeAgentConfig(agent, { provider: "openai", model: "gpt-6-astra", variant: "high" });
-  assert.deepEqual([projected.model, projected.variant, projected.reasoningEffort], ["openai/gpt-6-astra", "high", "high"]);
+  for (const model of ["gpt-6.2-astra", "gpt-6-astra"]) {
+    const projected = toOpenCodeAgentConfig(agent, { provider: "openai", model, variant: "high" });
+    assert.deepEqual([projected.model, projected.variant, projected.reasoningEffort], ["openai/" + model, "high", "high"]);
+  }
 });
 
 test("Given an existing gpt-6-astra route, when install runs without a model choice, then the route is kept byte for byte", async () => {
@@ -134,6 +140,7 @@ test("Given gpt-6-sol from an existing config, when it is requested or diagnosed
 test("Given a fresh OpenAI provider, when the config hook registers, then every Astra and Sol id carries native capability metadata", () => {
   const target = {};
   registerLitOpenCodeAgents(target);
+  assert.equal(target.provider.openai.models["gpt-6.3-astra"].name, "GPT-6.3 Astra");
   assert.equal(target.provider.openai.models["gpt-6.2-astra"].name, "GPT-6.2 Astra");
   assert.equal(target.provider.openai.models["gpt-6.2-sol"].name, "GPT-6.2 Sol");
   assert.equal(target.provider.openai.models["gpt-6-astra"].name, "GPT-6 Astra");
@@ -144,7 +151,7 @@ test("Given a fresh OpenAI provider, when the config hook registers, then every 
 test("Given fresh config, when defaults are materialized, then lead and helper defaults stay split", () => {
   const config = defaultGlobalConfigFile();
   for (const id of leadCategories) {
-    assert.deepEqual(config.categories[id], { provider: "openai", model: "gpt-6.2-astra", variant: "xhigh", textVerbosity: "medium" });
+    assert.deepEqual(config.categories[id], { provider: "openai", model: "gpt-6.3-astra", variant: "xhigh", textVerbosity: "medium" });
   }
   for (const id of helperCategories) {
     assert.deepEqual(config.categories[id], { provider: "openai", model: "gpt-6-luna", variant: "max", textVerbosity: "medium" });
@@ -192,7 +199,7 @@ test("Given fresh runtime registration, when agents are registered, then the lea
   const target = {};
   registerLitOpenCodeAgents(target);
   assert.equal(target.default_agent, "lit-loop");
-  assert.equal(target.agent["lit-loop"].model, "openai/gpt-6.2-astra");
+  assert.equal(target.agent["lit-loop"].model, "openai/gpt-6.3-astra");
   assert.equal(target.agent["lit-loop"].variant, "xhigh");
   assert.equal(target.agent["lit-loop"].reasoningEffort, "xhigh");
   for (const id of ["lit-implement", "lit-forge", "lit-librarian", "lit-explorer"]) {

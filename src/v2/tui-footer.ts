@@ -4,6 +4,7 @@
 // So the line is chosen by width: the ignition mark with the whole stage chip, the chip at a smaller size,
 // the chip as `🔥 1/3`, the bare flame, then nothing. The numbers were measured on opencode2 2.2.5.
 import { activationDiscipline } from "../activation-probe.ts";
+import { spinnerCaption } from "../tui/screen-status.ts";
 import type { MissionView } from "../tui/mission-model.ts";
 import type { MotionFrame } from "../tui/mission-motion.ts";
 import { cellWidth, chipLine, depthLine, lineWidth, type ChipTier, type Line, type MissionPalette } from "../tui/mission-text.ts";
@@ -44,14 +45,18 @@ function footerSegments(input: FooterInput): Line {
   const { palette, budget } = input;
   const discipline = activationDiscipline(input.name);
   const mark = (text: string): Line => [{ text, fg: palette.primary, bold: true }];
-  const full = `🔥 LIT IGNITED · ${discipline}`;
   const active = input.view !== undefined && input.view.active;
+  const plain = `🔥 LIT IGNITED · ${discipline}`;
+  const caption = active && input.view !== undefined ? spinnerCaption(input.view) : discipline;
+  const suffix = caption.startsWith(`${discipline} `) ? caption.slice(discipline.length) : "";
+  const counted = `${plain}${suffix}`;
   const chipFor = (room: number, largest: ChipTier): Line => {
     if (!active || input.view === undefined || room < flameWidth) return [];
     const chip = chipLine(input.view, input.frame, palette, room, largest);
     return lineWidth(chip) <= room ? chip : [];
   };
 
+  const full = active && chipFor(budget - cellWidth(counted) - gap, "full").length > 0 ? counted : plain;
   if (!active) {
     if (cellWidth(full) <= budget) return mark(full);
   } else {

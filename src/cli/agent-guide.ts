@@ -26,7 +26,7 @@ type InstallQuestion = { readonly title: string; readonly default: string; reado
 /** The installer's questions in the order it asks them. */
 export const installQuestions: readonly InstallQuestion[] = [
   { title: "Lead provider", default: "OpenAI", flag: "--provider <openai|xai> --model <id>" },
-  { title: "Lead model", default: "gpt-6.2-astra", flag: "--model <provider/id>" },
+  { title: "Lead model", default: "gpt-6.3-astra", flag: "--model <provider/id>" },
   { title: "Lead reasoning effort", default: "xhigh", flag: "--model <provider/id> --effort <e>" },
   { title: "Helper provider", default: "OpenAI", flag: "--model <provider/id> --subagent-model <provider/id>" },
   { title: "Helper model", default: "gpt-6-luna", flag: "--model <provider/id> --subagent-model <provider/id>" },

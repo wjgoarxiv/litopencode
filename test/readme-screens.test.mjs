@@ -177,7 +177,8 @@ test("the README automatic handoff pictures quote what LitOpenCode says and stay
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-readme-handoff-"));
   try {
     const settings = createAutoHandoffSettings({ stateFile: path.join(dir, "auto-handoff.json"), config: { enabled: false, percent: null }, env: {} });
-    const on = await settings.route("lit-handoff auto on 70", "chat");
+    // The picture shows both typed lines since row 24: plain `on 70` (the reminder) and `on 70 compact` (the compacting reply).
+    const on = await settings.route("lit-handoff auto on 70 compact", "chat");
     const status = await settings.route("lit-handoff auto status", "chat");
     const off = await settings.route("lit-handoff auto off", "chat");
     assert.ok(status.startsWith(on) && status.includes("The switch comes from the saved setting and the percent from the saved setting."));
@@ -232,7 +233,7 @@ test("the What you can make gallery shows the product's own output, then three e
   const own = {
     "showcase-install-banner": 400, "showcase-install-steps": 400, "showcase-toast-ignition": 400, "showcase-toast-gates": 400,
     "showcase-goal-question": 800, "showcase-card-lanes": 800, "showcase-card-loop": 800, "showcase-card-turn": 800,
-    "showcase-inbox": 800, "showcase-card-done": 800, "showcase-adhd-en": 400, "showcase-adhd-ko": 400
+    "showcase-inbox": 800, "showcase-end-report": 800, "showcase-card-done": 800, "showcase-adhd-en": 400, "showcase-adhd-ko": 400
   };
   const extension = { "showcase-deck": "lit-pptx", "showcase-ui": "frontend-ui-ux", "showcase-pid": "lit-schematic" };
   // The English page shows the lit adhd card in both languages; the Korean page shows the Korean card only.

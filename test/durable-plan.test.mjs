@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { adhdNextTtlMs, routeGo } from "../src/adhd-next.ts";
+import { routeGo } from "../src/adhd-next.ts";
 import { persistApprovedPlan, resolveLatestDurablePlan } from "../src/durable-plan.ts";
 import { pluginModule } from "../src/index.ts";
 
@@ -276,7 +276,7 @@ test("/start-work save-plan persists an explicitly approved chat plan without gr
   });
 });
 
-test("a saved plan arms go for the saving session only, for 30 minutes", async () => {
+test("a saved plan arms go for the saving session only, for 2 hours", async () => {
   await withTempDir(async (dir) => {
     const hooks = await commandHooks(dir);
     const send = async (text, sessionID) => {
@@ -294,10 +294,14 @@ test("a saved plan arms go for the saving session only, for 30 minutes", async (
       return output.parts[0].text;
     };
 
-    assert.match(await save("writer", "go-plan-1"), /type `go` within 30 minutes/u);
+    assert.match(await save("writer", "go-plan-1"), /type `go` within 2 hours/u);
     assert.doesNotMatch(await send("go", "bystander"), /start-work began/u, "another session's go does nothing");
-    assert.equal(await routeGo({ projectRoot: dir, sessionID: "writer", text: "go", now: Date.now() + adhdNextTtlMs + 60_000 }), undefined, "31 minutes is expired");
-    assert.doesNotMatch(await send("go", "writer"), /start-work began/u, "the expired record was consumed");
+    assert.equal(await routeGo({ projectRoot: dir, sessionID: "writer", text: "go", now: Date.now() + 121 * 60_000 }), undefined, "121 minutes is expired");
+    // `go` also answers the plan's approval question, which has its own 2 hours: age it the same way.
+    const consentFile = path.join(dir, ".litopencode", "goal", "consent.json");
+    const consent = JSON.parse(await fs.readFile(consentFile, "utf8"));
+    await fs.writeFile(consentFile, JSON.stringify({ ...consent, askedAt: new Date(Date.now() - 121 * 60_000).toISOString() }));
+    assert.doesNotMatch(await send("go", "writer"), /start-work began/u, "the expired record and question start nothing");
 
     await save("writer", "go-plan-2");
     assert.match(await send("go", "writer"), /start-work began from \.litopencode\/plans\/go-plan\.md/u);

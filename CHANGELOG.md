@@ -3,7 +3,72 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## Unreleased
+## 1.1.0 - 2026-12-16
+
+LitOpenCode 1.1.0 asks fewer questions, helps more by itself when you type `lit`, and stays quiet when you do not.
+
+- **A plan run asks nothing.** Type `start-work <plan>` and walk away. LitOpenCode first saves a restore point of the project, then runs every local step and refuses only a short list: a push, a publish, a tag, a version bump, a reset, a commit outside the plan's `Run charter`, a secret or settings file, a write outside the project, a download piped into a shell, and any command that asks for administrator rights. Refused steps wait for nobody. One report at the end lists what was done, what was refused and the command that restores the project.
+- **A restore point.** `litopencode start-work restore <work-id>` puts the files of a run back as they were at its start. Add `--exact` to remove the files the run made.
+- **A switch.** `litopencode autonomy ask` brings back the asking run, where a step the guard would stop waits for `lit approve`. `litopencode autonomy zero-touch` sets the no-question run again, and `litopencode autonomy` shows the setting. A run an agent starts on its own still asks.
+- **Skills carry their key steps.** A `lit` prompt gives the model the few steps that decide the result for each skill that fits (debugging, refactor, review, research, structural search, humanizer, crucible), and the model names its choice in one line, such as `Skills: debugging use`.
+- **Helpers when the task needs them.** A `lit` prompt reads as one of five shapes: single, explore, parallel, fan-out or review. A wide read gets one explore helper, separate units get one helper each in their own git worktree, a risky change gets a fresh reviewer with a five-minute limit, and dozens of similar items wait for your yes. `litopencode why "<prompt>"` prints the route and skill plan a prompt gets and writes nothing.
+- **Quiet without `lit`.** A prompt without `lit` starts no workflow, loads no skill steps and calls no helpers. The only addition is a short hint for a plot, a diagram or a Word document, and only when that extension is installed. The one-line skill list is gone.
+- **More commands.** `litopencode config` lists and sets every setting. `evidence`, `prune`, `sessions`, `invite`, `workflow-check`, `workflow-stage`, `update`, `uninstall`, `path` and `run` are new, and `extensions prune-versions` joins the extension commands. `lit check-back` gives a report of a run from saved state. The guide lists each one.
+- **A lighter always-on context.** The rules, agent text and references that every session reads are shorter, and the detail they used to carry now loads only when a task needs it.
+
+### Added
+
+- `litopencode start-work restore <work-id> [--exact] [--root <dir>]` and the restore point behind it. At the start of a run LitOpenCode records the project in a private store, `.litopencode/snapshots.git`, through its own index, so the project's own git is never touched. Left out are `.git`, the state folder, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` and any file over 5 MB. The last five runs are kept. A project over 500 MB or 50,000 files, a missing git or a snapshot that takes more than 20 seconds gives no restore point, and the run then asks as before, with one line saying why.
+- `litopencode autonomy [zero-touch|ask] [--dry-run] [--root <dir>]`, also reachable as `litopencode config autonomy <value>`.
+- `lit clear` empties the list of parked steps without running or refusing anything. Typing only `stop`, `pause` or `멈춰` pauses a run.
+- `lit-handoff auto on <percent>` saves the handoff and reminds you to run `/compact`; add `compact` (`lit-handoff auto on 70 compact`) to compact as well. The default setting and the environment variables still compact on their own.
+- `litopencode config [<key> <value>]` lists and stores every setting in `litopencode.json`: `autonomy`, `receiptGate`, `verifyNudge`, `mark`, `look`, `motion`, `glyphs`, `accent`, `appearance`, `band`, `notify`, `club`, `agentFile`, `autoHandoff`, `autoUpdate` and `outputStyle`. A mistyped key or value stops with exit 64 and writes nothing. `attribution` is listed as `host-no`, since OpenCode adds no commit trailer.
+- `litopencode evidence` (or the whole prompt `lit evidence`) prints the goal's criteria, helper lanes and gates. `litopencode prune` (or `lit prune`) reports which always-loaded memory and rule text could be shorter and changes nothing. `litopencode sessions` lists the live sessions of a project. `litopencode invite @<id>` records your inviter on this machine and turns on the club look. `litopencode workflow-check` and `workflow-stage` feed the status card.
+- `litopencode update` checks npm and updates with a backup and a rollback, and `litopencode uninstall` removes LitOpenCode's entries and restores your files. `--dry-run` shows every write and makes none, and a mistyped `--dry-run=<value>` stops with exit 64 before anything runs.
+- `litopencode path` prints the installed plugin folder, and `litopencode run -- <args>` starts OpenCode after the install. `litopencode extensions prune-versions` lists old cached extension versions and deletes them only with `--yes`.
+- `litopencode doctor` prints an `OFFICIAL_BUILD:` line and warns when the copy names another package or repository. It also warns with `DOUBLE_LOAD_WARNING` when the plugin is registered twice.
+- A global `npm install -g` only prints the one setup line. It sets nothing up by itself, and npm may hide the line unless you pass `--foreground-scripts`.
+- `lit check-back` gives a report-only turn from saved state: rows done, status, parked steps, whether the plan has been idle, and the goal. OpenCode gives a plugin no timer, so nothing runs by itself. While another session owns a live run it can read the run and cannot change it, and `lit lane-finalize <lane>` closes a helper that never returned.
+- Quality checks, off or advisory by default. `receiptGate` (`off`, `shadow` by default, `enforce`) notices a code edit with no passing check after it. `verifyNudge` (off by default) asks once for a check. A `lit` turn that edits an interface file waits for a clean browser probe or a line `Interface limitation: <why>`. An edit that adds whole-line comments hands those lines to the comment checker.
+- The litgoal ledger gains a register of open questions (`litopencode unknown add|resolve|list`), evidence tied to files by hash (`record-evidence --inputs`) that reopens a criterion when a file changes, a capped continuation on OpenCode 1 while criteria stay open (8 turns or 30 minutes), and `litopencode native-worker`, which prints or starts a separate worker session.
+- A finished `lit-plan` reply with task rows is saved as a draft under `.litopencode/plans/drafts/`, and a new session names the newest saved plan. `lit workflow` and `lit ultracode` propose a team split and start nothing before your yes. A request that refuses a deliverable ("not a deck") or points at one already made is not run as a skill. On Windows a bundled rule explains how Git Bash paths differ.
+- The status card shows the model, the context window, the 5-hour and weekly limits when the host sends them, a run-out estimate, the git branch, the weight and cache rate of the last turn, `handoff@70%` while automatic handoff is on, and `quiet for 12m` on a helper that went silent. Parked steps and waiting rows are named. A toast marks each change of workflow, stage, goal or lane. `config notify finish` sends a notice when a long turn ends. `NO_COLOR` and `TERM=dumb` paint no colour, and `LITOPENCODE_HUD_COLOR_DEPTH` forces a depth.
+- Five Korean prose agents (`lit-korean-prose-editor`, `lit-korean-style-analyzer`, `lit-meaning-preservation-auditor`, `lit-native-flow-reviewer`, `lit-polish-orchestrator`) join the read-only specialists, and a `lit-fetch` tool reads a public page with the same checks as `fetch-public`.
+- Each session keeps its own folder under `.litopencode/sessions/`, one idle for 7 days moves whole to `.litopencode/archive/sessions/`, and `.litopencode/` ignores itself in Git.
+- The model picker, `--model` and `/lit-model` offer `gpt-6.3-astra` (frontier reasoning; `low` to `max`, `xhigh` recommended) and the GPT-6.2 models `gpt-6.2-astra` and `gpt-6.2-sol` (coding lead). A fresh install plans and reviews with `gpt-6.3-astra` at `xhigh`, and `momus` and `litwork-reviewer` follow it. Helpers stay on `gpt-6-luna` at `max`. `gpt-6.2-astra`, `gpt-6-astra` and `gpt-6.1-sol` stay in the menu as earlier generations; a saved route that names them keeps working, and every Astra id refuses `none`.
+- `lit-code`, `debugging` and `lsp-setup` install their reference files. Before, an install copied each `SKILL.md` and nothing else, and the links inside led nowhere.
+
+### Changed
+
+- A start-work run refuses a command that prints a credential or the environment (`gh auth token`, `git credential fill`, `git var -l`, `printenv`, a bare `env`) in both modes. Before, the asking run parked it as an [X] step, so `lit approve x` could have run it.
+- The start-work guard reads Bash by meaning. Quoted dollar text, reader globs, flat reader loops, a `cd` joined by `&&`, and a new-path `touch`, `mkdir`, `cp` or `mv` inside the grants run without asking and are logged. `npm --prefix <folder> run <script>` is judged as the same call made from that folder, and `bash`, `sh` or `zsh` with a script file runs like a granted node script. Secrets, host homes and the steps that reach outside the project still stop.
+- A `## Done when` check that is a project test command such as `npm test` or `pytest` now closes the run. A check LitOpenCode does not run is handed to the model once when every row is ticked, and at the next stop the run closes and says the check was not run.
+- `go` answers the plan approval question as `yes` does, from the same record and 2-hour window (kept on disk, so it survives compaction and works from a nested folder), on OpenCode 1 and OpenCode 2; with nothing waiting it names the plan to type. `lit approve` shows the newest eight per tier, runs them in parked order, and drops a step whose named file changed since parking. With no run open, `lit approve` and `lit deny` start nothing and say nothing is parked. `lit cancel` finds the run from a nested folder, takes over a dead holder's lock after a second, empties the inbox, closes the goal armed for the run and says in one line what it closed.
+- A read-only request (explain, review, research, plan) gets no goal question. A `lit` run no longer writes a check script just to have a goal, and when a check command cannot become a goal the refusal names commands that can.
+- A prompt without `lit` gets nothing added when no hint fits, and hints name only installed extensions. A part OpenCode adds to a message no longer activates `lit` or changes the handoff setting; only the words you typed count.
+- Every compaction, `/compact` included, leaves `.litopencode/handoff/precompact-<session>.md` with the start-work plan, its progress and the current row, and asks the summary to keep them. A HANDOFF.md written in the two hours before is named first.
+- A code task gets `lit-docx` only when it names a Word file. `lit` as the object of a Korean "applied or switched on" modifier is product talk and no longer activates `lit-loop`. Without `lit`, an English build verb routes to `frontend-ui-ux` only when the page word follows within three words or the request says design, audit or harden.
+- The reviewer a risky `lit` task asks for gets a limit in its brief: about five minutes, the likeliest failures first, no exhaustive sweeps.
+- Every runtime skill's description opens with its trigger and stays short; the long text moved into the skill body.
+- The status pill takes the Tokyo Night gradient with tone-on-tone letters, cards carry no version and skill chips no bolt, and the installer palette moves to Tokyo Night.
+- The status card and the automatic handoff count context the same way. On OpenCode 2 the handoff left reasoning tokens out, so it fired late or never; on OpenCode 1 the card counted them twice.
+- A repeated `lit <task>` in one session shows its own skill plan and route line. A bare `lit` or `lit continue` keeps the running plan.
+- `lit` no longer makes OpenCode ask for permission to read its own route notes, which live outside your project; `opencode run` stopped there. A permission rule you wrote still wins.
+
+### Fixed
+
+- A start-work run closes when its pinned check passes; before, the plan question accepted a project test command and the run never closed.
+- A typed `start-work <plan>` that starts the run no longer also says `BLOCKED:`.
+- On OpenCode 1 a continued start-work run and the skill-plan reminder stay on the agent and model of the session's last turn, and the driver waits for the resume turn after an automatic handoff's compaction, so the two no longer send a prompt each. On OpenCode 2 a small `lit <task>` no longer writes the project's lit-loop ledger.
+- Pressing Esc on OpenCode 1 no longer gets an immediate nudge to go on.
+- A `yes` to another question the model asked no longer sets the waiting `lit-loop` goal. The `lit-loop` prompt asks for the goal question only when LitOpenCode has not already shown it.
+- A start-work run can no longer commit outside its `Run charter` through `merge`, `cherry-pick`, `revert`, `rebase`, `am`, `pull`, a shell string or a branch switch on the same line.
+- The end-of-turn skill check no longer asks for a skill whose steps were already in the plan.
+- `lit-handoff` no longer tells the model to load the skill it already pasted, and the automatic handoff request no longer passes through the `lit` prompt router as if you had typed it.
+- The autoresearch, autoconference and wikify routes and the `lit-comprehend` verifier point into the installed skill. Before, they pointed at a `skills/` folder your project does not have. The shipped skills no longer tell a model working in your project to run LitOpenCode's own tests and scans.
+- Listing words such as `users, admins, guests` after `lit` no longer asks for one subagent per word.
+- The humanizer and document guards no longer ask the model to rewrite text you wrote and it did not change.
+- Prompt and skill text that named a removed mode, an old route, a word-count target or a rule the guidance below it contradicts was corrected.
 
 ## 1.0.69 - 2026-12-13
 

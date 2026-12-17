@@ -34,7 +34,26 @@ try {
     else remaining.set(key, count - 1);
     return false;
   });
-  const ordered = [...findings.filter((finding) => finding.severity === "block"), ...findings.filter((finding) => finding.severity !== "block")];
+  // An edit inside a paragraph that already held the same finding changes its excerpt, not the finding: a new hit that
+  // shares most words with an old one the edit replaced is that old one, so the author's paragraph is left alone.
+  const wordsOf = (finding) => new Set((finding.occurrences?.join(" ") ?? finding.excerpt).split(/\s+/));
+  const replaced = oldFindings.filter((finding) => {
+    const key = keyOf(finding);
+    const count = remaining.get(key) ?? 0;
+    if (count > 0) remaining.set(key, count - 1);
+    return count > 0;
+  });
+  const added = findings.filter((finding) => {
+    const words = wordsOf(finding);
+    const at = replaced.findIndex((old) => {
+      if (old.rule !== finding.rule || old.severity !== finding.severity) return false;
+      const before = wordsOf(old);
+      return [...words].filter((word) => before.has(word)).length * 2 > Math.max(words.size, before.size);
+    });
+    if (at >= 0) replaced.splice(at, 1);
+    return at < 0;
+  });
+  const ordered = [...added.filter((finding) => finding.severity === "block"), ...added.filter((finding) => finding.severity !== "block")];
   process.stdout.write(`${JSON.stringify({ findings: ordered.slice(0, maxFindings) })}\n`);
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);

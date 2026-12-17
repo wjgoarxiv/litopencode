@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   readerFacingCommunicationContract
 } from "../reader-facing-output.ts";
+import { isLitSession } from "../lit-session.ts";
 import { noteSessionCompacted, selectRules } from "./engine.ts";
 import { readOutputStyleText } from "./output-style.ts";
 
@@ -36,12 +37,14 @@ export async function applyStaticRuleInjection(
   if (typeof input.sessionID !== "string" || input.sessionID.trim() === "") return;
   if (!Array.isArray(output.system)) return;
 
+  // The bundled rule is the humanizer, a lit rule: a session where `lit` has not fired gets the project's and the
+  // user's rules only, and the bundled one joins from the first `lit` prompt on.
   const selection = await selectRules({
     lane: "static",
     sessionId: input.sessionID,
     projectRoot: options.projectRoot,
     homeDir: options.homeDir,
-    bundledRulesDir: options.bundledRulesDir
+    bundledRulesDir: isLitSession(input.sessionID) ? options.bundledRulesDir : undefined
   });
   if (selection.text !== "") output.system.push(selection.text);
   const styleText = await readOutputStyleText(options.outputStyle);

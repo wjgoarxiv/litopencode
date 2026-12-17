@@ -10,7 +10,7 @@ import { lockHolder, lockIsStale } from "./state-lock.ts";
 export const boundedAuthoritySchemaVersion = 3 as const;
 
 export type SemanticAuthorityAction = "read" | "write" | "execute";
-export type BoundedWorkStatus = "active" | "paused" | "cancelled" | "completed";
+export type BoundedWorkStatus = "active" | "paused" | "cancelled" | "completed" | "ended";
 export type AuthorityGrant = { readonly action: SemanticAuthorityAction; readonly root: string };
 export type AuthorityBoundary = AuthorityGrant & { readonly id: string };
 /** A step outside the grants, held while the run keeps working on everything else. */
@@ -81,6 +81,7 @@ export type LifecycleOperation =
   | "resume"
   | "cancel"
   | "complete"
+  | "end"
   | "progress"
   | "continuation-acknowledgement"
   | "park"
@@ -92,6 +93,7 @@ export type LifecycleEventType =
   | "work.resumed"
   | "work.cancelled"
   | "work.completed"
+  | "work.ended"
   | "work.progressed"
   | "work.continuation-acknowledged"
   | "work.boundary-parked"
@@ -232,6 +234,8 @@ export type BoundedAuthorityLifecycle = {
   readonly resume: (request: LifecycleResumeRequest) => Promise<LifecycleMutationResult>;
   readonly cancel: (request: LifecycleTerminalRequest) => Promise<LifecycleMutationResult>;
   readonly complete: (request: LifecycleTerminalRequest) => Promise<LifecycleMutationResult>;
+  /** Closes a zero-touch run that has nothing more it can do; its parked path boundaries go with it. */
+  readonly end: (request: LifecycleTerminalRequest) => Promise<LifecycleMutationResult>;
   readonly recordProgress: (request: ProgressRecordRequest) => Promise<ProgressRecordResult>;
   readonly markContinuationSent: (request: {
     readonly workId: string;
@@ -259,7 +263,7 @@ export class LifecycleSafetyError extends Error {
 }
 
 const semanticActions = new Set<SemanticAuthorityAction>(["read", "write", "execute"]);
-const terminalStatuses = new Set<BoundedWorkStatus>(["cancelled", "completed"]);
+const terminalStatuses = new Set<BoundedWorkStatus>(["cancelled", "completed", "ended"]);
 const forbiddenActions = new Set([
   "commit",
   "push",
@@ -1135,9 +1139,9 @@ export function createBoundedAuthorityLifecycle(
   }
 
   async function terminal(
-    operation: "cancel" | "complete",
-    type: "work.cancelled" | "work.completed",
-    status: "cancelled" | "completed",
+    operation: "cancel" | "complete" | "end",
+    type: "work.cancelled" | "work.completed" | "work.ended",
+    status: "cancelled" | "completed" | "ended",
     request: LifecycleTerminalRequest
   ): Promise<LifecycleMutationResult> {
     return withLock(async () => {
@@ -1353,6 +1357,7 @@ export function createBoundedAuthorityLifecycle(
     resume,
     cancel: (request: LifecycleTerminalRequest) => terminal("cancel", "work.cancelled", "cancelled", request),
     complete: (request: LifecycleTerminalRequest) => terminal("complete", "work.completed", "completed", request),
+    end: (request: LifecycleTerminalRequest) => terminal("end", "work.ended", "ended", request),
     recordProgress,
     markContinuationSent,
     read,

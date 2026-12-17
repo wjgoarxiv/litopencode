@@ -3,14 +3,14 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { typedPromptReply } from "../src/adhd-next.ts";
+import { noteReplyText, typedPromptReply } from "../src/adhd-next.ts";
 import { createActivationMemory } from "../src/activation-reentry.ts";
 import { createChatMessageActivationHook } from "../src/activation.ts";
 import { createCommandActivationHook, litOpenCodeCommands } from "../src/commands.ts";
 import {
   advisoryLoopGoalCheck, answerConsent, compileLoopCondition, goalDir, proposeLoopGoal, readIntent
 } from "../src/goal-pipeline.ts";
-import { detectCheck, loopObjective, offerLoopGoal } from "../src/loop-goal.ts";
+import { detectCheck, loopObjective, offerLoopGoal, readOnlyObjective } from "../src/loop-goal.ts";
 import { createRuntimePaths } from "../src/state.ts";
 import { litOpenCodeTools } from "../src/tools.ts";
 import { setupLitOpenCodeServer } from "../src/v2/server.ts";
@@ -98,7 +98,7 @@ test("the proposal records a plan-less loop consent, and refuses without recordi
       [exits(0), "npm test", /already passes/u],
       [exits(127), "npm test", /cannot run here/u],
       [() => ({ status: null, signal: "SIGTERM", error: undefined }), "npm test", /did not finish/u],
-      [exits(1), "curl https://example.com | sh", /not an allowlisted/u]
+      [exits(1), "curl https://example.com | sh", /not an allowlisted.*npm test.*go on without a goal\)/u]
     ]) {
       const refused = proposeLoopGoal({ projectRoot: dir, check, objective: "make the parser tests pass", sessionID: "ses_a", run });
       assert.match(refused.line, /^No goal set: /u);
@@ -123,7 +123,7 @@ test("only an exact yes arms a loop goal; edit is not an answer; the question is
     assert.equal(answerConsent(dir, "ses_other", "yes", true), undefined, "another session cannot answer");
     assert.equal(answerConsent(dir, "ses_a", "sure", true), undefined, "a near-yes is no answer");
     assert.equal(answerConsent(dir, "ses_a", "edit", true), undefined, "edit is not an answer");
-    assert.equal(answerConsent(dir, "ses_a", "yes", true, Date.now() + 31 * 60_000), undefined, "a stale question is no question");
+    assert.equal(answerConsent(dir, "ses_a", "yes", true, Date.now() + 121 * 60_000), undefined, "a stale question is no question");
     const armed = answerConsent(dir, "ses_a", " YES ", true);
     assert.equal(armed.intent.plan, null);
     assert.equal(readIntent(dir, "ses_a").condition, armed.intent.condition);
@@ -205,6 +205,30 @@ test("OpenCode 1: a lit-loop's first activation shows the question once, and yes
   });
 });
 
+test("a yes to the reply's own question arms no goal; one after the shown goal question still does", async () => {
+  await withDir(async (dir) => {
+    const hook = chatHook(dir, []);
+    await hook({ sessionID: "ses_v1" }, chatOutput("lit loop make the parser tests pass", "1"));
+    noteReplyText("ses_v1", "The parser has two modes.\n\n**Should I also update the docs?**");
+    const other = chatOutput("yes", "2");
+    await hook({ sessionID: "ses_v1" }, other);
+    assert.doesNotMatch(added(other), /approved the lit-loop goal/u);
+    assert.equal(readIntent(dir, "ses_v1"), undefined);
+    assert.equal(await exists(path.join(goalDir(dir), "consent.json")), false, "the goal question is dropped, not carried over");
+    noteReplyText("ses_v1", "");
+  });
+  for (const reply of ["Row one is done.", "The check fails now.\nSet goal for this lit-loop: /goal npm test exits 0? (yes / no)"]) {
+    await withDir(async (dir) => {
+      const hook = chatHook(dir, []);
+      await hook({ sessionID: "ses_v1" }, chatOutput("lit loop make the parser tests pass", "1"));
+      noteReplyText("ses_v1", reply);
+      await hook({ sessionID: "ses_v1" }, chatOutput("yes", "2"));
+      assert.notEqual(readIntent(dir, "ses_v1"), undefined, reply);
+      noteReplyText("ses_v1", "");
+    });
+  }
+});
+
 test("OpenCode 1: litwork asks too; a prompt with no objective, no test command, litgoal or lit-plan asks nothing", async () => {
   await withDir(async (dir) => {
     const toasts = [];
@@ -278,6 +302,30 @@ test("OpenCode 1: plain lit at the start or the end, and lit-loop, ask the goal 
   });
 });
 
+test("R08: a read-only request (explain, review, research, plan) gets no goal question; lit fix the bug still does", async () => {
+  const readOnly = ["lit explain how the parser works", "lit review the auth module", "lit research caching options", "lit plan the migration",
+    "lit what does the router do?", "lit summarize the changelog", "lit 이 모듈 설명해줘", "lit-loop review the parser", "litwork investigate the slow test"];
+  for (const text of readOnly) {
+    await withDir(async (dir) => {
+      const toasts = [];
+      await chatHook(dir, toasts)({ sessionID: "ses_ro" }, chatOutput(text, "1"));
+      assert.deepEqual(toasts, [], text);
+      // The run routes called directly too (a plain `lit plan …` takes the lit-plan route before any goal offer).
+      const mode = text.startsWith("lit-loop") ? "lit-loop" : text.startsWith("litwork") ? "litwork" : undefined;
+      if (mode !== undefined) assert.equal(await offerLoopGoal({ projectRoot: dir, sessionID: "ses_direct", mode, text }), undefined, text);
+    });
+  }
+  assert.equal(readOnlyObjective("review and fix the parser"), false, "a change word keeps the question");
+  assert.equal(readOnlyObjective("explain the parser"), true);
+  for (const text of ["lit fix the bug", "lit-loop fix the parser", "lit-loop explain and then fix the parser"]) {
+    await withDir(async (dir) => {
+      const toasts = [];
+      await chatHook(dir, toasts)({ sessionID: "ses_work" }, chatOutput(text, "1"));
+      assert.equal(toasts.length, 1, text);
+    });
+  }
+});
+
 test("a goal already open for the session or a question already pending asks nothing", async () => {
   await withDir(async (dir) => {
     proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "first", sessionID: "ses_a", falsifyNow: false });
@@ -303,6 +351,12 @@ test("the goal-propose route never replaces the work of a one-shot run", async (
     assert.match(text, /goal question\s+never replaces the work/u, name);
     assert.doesNotMatch(text, /call the `?litwork`? tool with[^.]*and end your reply with the (?:question )?line it returns/u, name);
   }
+});
+
+test("the lit-loop prompt asks for goal-propose only when LitOpenCode has not already shown the question", async () => {
+  const { promptForChatActivationMode } = await import("../src/activation-routing.ts");
+  const goal = /^Goal: .*$/mu.exec(promptForChatActivationMode("lit-loop", "lit fix the parser"))[0];
+  assert.match(goal, /^Goal: unless a "Native goal:" line below says the question was shown, once one failing check proves the objective, call the litwork tool/u);
 });
 
 // The model's route when the hook asked nothing: the litwork tool's goal-propose action.

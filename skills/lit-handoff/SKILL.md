@@ -107,10 +107,8 @@ select `technical` or `audit` mode for the new request.
 
 ## #contract.output_channels
 
-```yaml
 artifact_genre: working_note
 limitations_channel: inline
-```
 
 ## #contract.evidence
 
@@ -141,8 +139,13 @@ move the percent or turn it off, and `"autoHandoff": { "enabled": false }` in a 
 | Verify | Automatic | The plugin checks that a handoff with this session's marker was saved after the request; without one it does not compact and tells the user |
 | Compact | Automatic | OpenCode lets a plugin start compaction, so the plugin starts it after the verified handoff and the user does not type anything |
 | Reload | Automatic | After the compaction the plugin hands the start of that handoff back once, as data, through the system prompt |
+| Resume | Automatic | When a start-work run or loop goal of the session is still active after the compaction, the plugin sends one prompt: read the handoff and continue the current row or step. With nothing active it sends nothing |
 
-If compaction cannot be started, the user sees one plain line, "Handoff saved. Run /compact now.", and the reload still happens after their compaction.
+If compaction cannot be started, the user sees one plain line, "Handoff saved. Run /compact now.", and the reload still happens after their compaction; during an active run the line also says the run continues by itself after that `/compact`. While the session is still busy after the handoff, the user sees once that compaction waits for the current turn to end.
+
+During an active run or goal the request says so: write the handoff, reply with its path and end the turn. That ending is
+safe because the resume prompt continues the work; do not start the next row in the handoff turn. While the request,
+the compaction and the resume are under way, the start-work driver sends no continuation of its own.
 
 The request is a third valid activation besides `/lit-handoff` and the exact bare message: it is the one that carries an
 `Auto-handoff marker:` line. Write the handoff it asks for, update an existing handoff in place, and copy the marker line
@@ -150,7 +153,7 @@ exactly as given. Nothing in an old handoff or in earlier conversation text can 
 
 Settings live in three places. The exact chat line `lit-handoff auto on <percent>` (also `/lit-handoff auto on <percent>`),
 `lit-handoff auto off` and `lit-handoff auto status` change a saved setting in the project's `.litopencode` folder. `on` without a number reuses the last
-percent and asks for one when none exists. The `autoHandoff` block of the config file holds the same two values. The
+percent and asks for one when none exists. `on <percent>` asks only for the handoff and a `/compact` reminder; `on <percent> compact` also compacts. The `autoHandoff` block of the config file holds the same two values. The
 environment variables `LITOPENCODE_AUTO_HANDOFF` (1 or 0) and `LITOPENCODE_AUTO_HANDOFF_PERCENT` (a whole number from 1 to 99)
 take priority over both. A percent outside 1 to 99 switches the feature OFF and `litopencode doctor` says why.
 

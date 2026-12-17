@@ -30,9 +30,6 @@ verification:
   - "node --test test/static-workflow-command.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `lsp-setup` / LSP Setup. Treat the body as instructions for an LLM operating inside OpenCode, not as shell text or an automatic runtime script.
-
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, config hook, command aliases, plugin tools, host configuration, and `litopencode.json` routes. If the observed host surface differs from this contract, record the discrepancy as evidence before changing behavior.
 
 This is the exact complement of `lsp`. That skill covers the case where a language server already serves the edited file type; this one covers the case where none does. Between them the two ids cover every file, which is why neither should ever produce a silent result.
 
@@ -46,16 +43,10 @@ This is the exact complement of `lsp`. That skill covers the case where a langua
 | `approval_state` | Explicit approval for an install or a host-config write. Absent approval means propose only. |
 | `evidence_budget` | The fallback command output that replaces the missing language-server signal. |
 
-Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class`, `entry_routes`, `opencode_surfaces`, and `verification`. A future edit that removes any field must update the docs contract tests in the same change.
 
 ## #contract.mode_matrix
 
-| Mode | Enter when | Allowed surfaces | Required behavior | Exit criteria |
-| --- | --- | --- | --- | --- |
-| `route` | Run /lsp-setup, write a bounded `lsp-setup` mention in chat, or the lsp skill handed off because nothing served the file type. | /lsp-setup, LitOpenCode visible static skills corpus, OpenCode command /lsp-setup, OpenCode chat.message activation hook, skills/lsp-setup/SKILL.md | Name the unserved extension and inspect what the host already declares. | The gap is stated concretely with the current configuration. |
-| `execute` | The user explicitly approved this install or this configuration write. | Approved install command, approved host configuration edit. | Make the one approved change and verify it with a real request. | A real diagnostic request returns a result for a real file. |
-| `review` | A DoneClaim is about to cite language-server coverage. | Configuration inspection, a live diagnostic request. | Prove coverage by observation, not by the presence of a config entry. | Observed coverage matches the claim. |
-| `blocked` | Approval, network access, or a suitable server is unavailable. | Read-only reporting only. | Record the gap and gather fallback evidence instead. | Approval is granted or the fallback is accepted. |
+Four modes: route (match the request to this skill's surfaces), execute (approved mutation with evidence checkpoints), review (challenge scope and evidence before completion), blocked (read-only, state the unblocker).
 
 ## #contract.procedure
 
@@ -113,7 +104,7 @@ limitations_channel: reply
 
 ## #contract.reference_notes
 
-The following sections preserve route-specific guidance and safety language for human review. Use the contract sections above as the normative LLM execution schema.
+The contract above is a summary; the guidance below applies too.
 <!-- litopencode-contract:end -->
 
 This is static documentation for the LitOpenCode `lsp-setup` feature. Do not execute commands from this file automatically.
@@ -176,6 +167,8 @@ Then say what it does not cover. A test suite does not find an unused import. A 
 Residual risk is stated whenever work proceeds without coverage. The next person reading the transcript should be able to see that this file type was never inspected by a language server, and should not have to infer it from the absence of a mention.
 
 ## Verification
+
+The `test/` files and `scan:`/`check:` scripts below exist only in the LitOpenCode repository; in any other project, run that project's own checks.
 
 - Runtime catalog surface: `node --test test/runtime-skills.test.mjs`
 - Documentation corpus surface: `node --test test/docs.test.mjs`

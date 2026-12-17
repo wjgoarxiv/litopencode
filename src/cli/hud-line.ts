@@ -1,6 +1,7 @@
 // The `HUD:` line of doctor: which form of the status card this terminal gets and, when it is not the full one, why
 // and the one thing to change. The card itself carries no explanation, so this line is where a user finds out.
 import { cardMinimum, fullCardMinimum } from "../tui/mission-card.ts";
+import { colorDepth, paintStatus } from "../tui/screen-status.ts";
 import { hudLook, lightAppearance } from "../tui/mission-text.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -19,9 +20,14 @@ export function hudLine({ env, stream }: { readonly env: Env; readonly stream?: 
   if (narrow !== undefined && narrow < cardWindow) return `HUD: one line (window is ${narrow} columns; the card needs ${cardWindow})`;
   // The theme's mode is the TUI's own light-or-dark answer; a shell can only read the terminal's background hint.
   const look = hudLook(env, lightAppearance(env) ? "light" : "dark");
-  if (look.plain !== undefined) return plain(look.plain);
-  if (narrow !== undefined && narrow < fullCardWindow) return plain(`window is ${narrow} columns; the full card needs ${fullCardWindow}`);
-  return `HUD: full card (${look.palette256 ? "256 colours" : "truecolor"})`;
+  const text = look.plain !== undefined
+    ? plain(look.plain)
+    : narrow !== undefined && narrow < fullCardWindow
+      ? plain(`window is ${narrow} columns; the full card needs ${fullCardWindow}`)
+      : `HUD: full card (${look.palette256 ? "256 colours" : "truecolor"})`;
+  const depth = colorDepth(env);
+  if (env.LITOPENCODE_HUD_COLOR_DEPTH === undefined && env.NO_COLOR === undefined && !/^dumb$/iu.test(env.TERM ?? "")) return text;
+  return paintStatus(text, depth);
 }
 
 /** OpenCode 2 claims the card in its `app` slot; nothing in the plugin can see whether a build draws that slot. */

@@ -6,8 +6,12 @@ import { renamedSkillIds } from "../skill-renames.ts";
 // local tree and both exact-tree gates pin the file set. External canonical roots stay unchanged in
 // the package and install as a private canonical/ subtree of their native wrapper. lit-plan joined this list when it gained
 // scripts/scaffold-plan.mjs, because the skill invokes that script by skill-root path and a script
-// that does not install cannot be invoked.
+// that does not install cannot be invoked. lit-code, debugging and lsp-setup joined for the same reason:
+// their SKILL.md bodies link references/ trees that an unmanaged install left behind.
 export type ManagedSkillId =
+  | "lit-code"
+  | "debugging"
+  | "lsp-setup"
   | "lit-brainstorm"
   | "ultra-brainstorm"
   | "lit-team"
@@ -52,6 +56,9 @@ if (managedSkillManifest.schemaVersion !== 1) {
 
 export function managedSkillDefinition(id: LitOpenCodeRuntimeSkillId): ManagedSkillDefinition | undefined {
   if (
+    id !== "lit-code" &&
+    id !== "debugging" &&
+    id !== "lsp-setup" &&
     id !== "lit-brainstorm" &&
     id !== "ultra-brainstorm" &&
     id !== "lit-team" &&
@@ -130,17 +137,17 @@ export function isRecursivelyManagedSkill(id: LitOpenCodeRuntimeSkillId): id is 
 // id without writing its trigger is a compile error, not a silent fallback.
 const skillDiscoveryDescriptions = Object.freeze({
   "workflow-loop":
-    "Trigger when the user wants a multi-step LitOpenCode work loop started, resumed, or kept running — bare `lit`, `/lit`, `/litwork`, \"keep going\", \"continue the loop\" — or when a request needs goal binding, ordered execution, and ledger-backed progress across turns instead of one answer. Also trigger when one request hands over a whole feature, fix, or ticket to carry through to done — build it, add tests, verify against each acceptance condition and on the real user-facing path, clean up temporary artifacts, then report what changed (\"start to finish\", \"end to end\", \"see it through\", \"처음부터 끝까지\", \"끝까지 해줘\"). Do not trigger for a question, an explanation, or a one-line snippet.",
+    "Trigger when the user wants a multi-step LitOpenCode work loop started, resumed or kept running (bare `lit`, `/lit`, `/litwork`, \"keep going\"), or hands over a whole feature, fix or ticket to carry through to done: build, test, verify on the real path, clean up, report (\"end to end\", \"끝까지 해줘\"). Not for a question, an explanation or a one-line snippet.",
   litgoal:
     "Trigger when work needs a finish line that outlives the current turn — litgoal sets and keeps it, lit-loop and start-work run toward it: binding a goal with checkable criteria, reading or appending the `.litopencode/litgoal` ledger, resuming a schema-3 bounded-authority work record, or answering \"what was I working on\" from durable state rather than chat memory.",
   "agent-roster":
-    "Trigger when deciding which OpenCode agent should do the work, and again the moment work is about to be split across several lanes at once — before delegating through the task tool, when a request fans out into planning, implementation, review, research, or verification lanes, or when the user asks which agents exist and what each is permitted to touch. Delegation here is depth-one, so lanes need non-overlapping slices, explicit per-lane state, and a completion claim that aggregates every lane's evidence rather than summarising it.",
+    "Trigger when deciding which OpenCode agent should do the work, and the moment work is about to be split across several lanes: before delegating through the task tool, when a request fans out into plan, build, review, research or verify lanes, or when the user asks which agents exist. Lanes are depth-one, with non-overlapping slices and every lane's evidence aggregated.",
   "lit-plan":
     "Trigger when the user asks for a plan, checklist, approach, or design before implementation, or when a request is large or risky enough that execution must not start until scope, non-goals, ordered action/output/verification items, and a falsifiable DoneClaim are agreed. Do not trigger to perform the work itself.",
   "start-work":
     "Trigger when an approved plan or an explicit go-ahead already exists and implementation should begin or resume — \"start work\", \"execute the plan\", \"pick up where we left off\" — so the loop runs in verifiable slices with delegation lanes, evidence, and an independent verifier before any completion claim.",
   "review-work":
-    "Trigger when something must be judged rather than produced: a patch, diff, PR, branch, or set of open changes to inspect for real defects, risks, or merge readiness (\"review this\", \"is this safe to merge\", \"point out anything risky\", \"리뷰해줘\", \"검토해줘\", \"합쳐도 될지 봐줘\"), where findings need file-and-line evidence, a reproduction path, and severity; a draft plan needing a PASS / ITERATE / NEEDS-CONTEXT achievability verdict; or finished work needing the five-lane scope-diff, tests-evidence, package-payload, security-provenance, and real-surface-docs check before it can be called done. When fixes are also asked for, the review comes first. Do not trigger for a general question about git, merging, or how code review works.",
+    "Trigger when something must be judged rather than produced: a patch, diff, PR or open changes to check for defects, risks or merge readiness (\"review this\", \"is this safe to merge\", \"리뷰해줘\", \"검토해줘\"); a draft plan needing a PASS / ITERATE / NEEDS-CONTEXT verdict; or finished work needing the five-lane check before done. Not for general git questions.",
   litresearch:
     "Trigger when a question needs sourced investigation rather than recall — comparing options, confirming whether a library, API, or behavior actually works as claimed, gathering public evidence across several sources — so verified facts, hypotheses, contradictions, and residual uncertainty stay separated before a verdict.",
   "reference-benchmark-claims":
@@ -158,13 +165,13 @@ const skillDiscoveryDescriptions = Object.freeze({
   "lit-init":
     "Trigger when a repository needs agent-facing guidance created or refreshed: \"set up AGENTS.md\", \"document this repo for agents\", onboarding an unfamiliar codebase, or a restructure that left directory guidance stale and misleading.",
   "lit-brainstorm":
-    "Trigger when the question is still open and the user wants options before a decision — \"what could we call it\", \"any ideas for\", \"how else could we do this\", \"brainstorm\", \"ideation\", `lit idea`, `lit brainstorm` — so many different options are generated, clustered, scored against stated criteria, and narrowed to a short list with trade-offs before one hand-off to deep-interview or lit-plan. Do not trigger to plan a chosen thing, to interview toward one spec, or to implement.",
+    "Trigger when the question is still open and the user wants options before a decision (\"any ideas for\", \"how else could we do this\", \"brainstorm\", `lit idea`, `lit brainstorm`): many options generated, clustered, scored and narrowed to a short list with trade-offs, then one hand-off. Not to plan a chosen thing, interview toward one spec, or implement.",
   "ultra-brainstorm":
     "Trigger when the user asks for `ultra-brainstorm` or `lit ultra-brainstorm` — a wide question where missing a direction is expensive and many cheap idea lanes should be fanned out, reduced and judged into a sorted top list. Ask the launch question with the cost first. Do not trigger for an everyday \"give me options\" (lit-brainstorm), to plan a chosen thing, or to implement.",
   "lit-team":
     "Trigger when the user types `lit team <goal>` or `/lit-team`, or asks for a team of agents, coordinated parallel work or member briefs — so this session splits the goal, picks task-tool subagents, batches, git worktrees or herdr panes, briefs and watches the members, merges, re-verifies and returns one report. Do not trigger for a single one-shot delegation, which needs no team.",
   "lit-hijack":
-    "Trigger when the user wants the technique in someone else's published work — an X post or article, a repo, a gist, a blog post, a PDF, a transcript — ported into their own skill or system: \"hijack this\", \"port this technique\", `lit hijack`, `lit 하이재킹` — so it is captured with provenance, licence-gated, compared with the target, written as a source-free spec, built apart, and proven on the real surface. Do not trigger to find sources, to brainstorm options, or to copy source text.",
+    "Trigger when the user wants the technique in someone else's published work (an X post, repo, gist, blog post, PDF, transcript) ported into their own skill or system (\"hijack this\", \"port this technique\", `lit hijack`, `lit 하이재킹`): captured with provenance, licence-gated, rebuilt source-free and proven on the real surface. Not to find sources, brainstorm or copy text.",
   "lit-adhd":
     "Trigger when the user lost the thread or comes back to earlier work — \"where was I\", \"pick up where we left off\", \"what is still open\", \"recap\", several half-finished sessions — via `lit adhd`, `lit rewind`, `lit adhd recap` or the old `lit recap`: a read-only verdict card with one next step that `go` follows, the KPI board on `detail`, the per-session recap on `recap`.",
   "lit-crucible":
@@ -192,9 +199,9 @@ const skillDiscoveryDescriptions = Object.freeze({
   "deep-interview":
     "Trigger when a request is too broad or underspecified to plan — \"make it better\", \"add auth\", \"build the dashboard\", a one-line feature ask with no acceptance criteria — so the forks that change scope, risk, or acceptance get settled into a decision-complete brief before lit-plan starts.",
   "browser-drive":
-    "Trigger only when the answer lives in a running page and the user explicitly asked to drive one \u2014 the exact `browser-drive` name, or a page task that no document can settle. LitOpenCode bundles no browser and no driver: probe by identity, quote the probe, and stop at BLOCKED_BROWSER_DRIVER_UNAVAILABLE, BLOCKED_BROWSER_DRIVER_IDENTITY_UNVERIFIED, or BLOCKED_BROWSER_DRIVER_CLEANUP_FAILED rather than substituting a fetch. A passing mention of a browser or a URL is not a request, and checking how a surface looks is visual-qa.",
+    "Trigger only when the answer lives in a running page and the user explicitly asked to drive one: the exact `browser-drive` name, or a page task no document can settle. LitOpenCode bundles no browser: probe the driver by identity and stop at a BLOCKED_BROWSER_DRIVER_* verdict rather than substitute a fetch. A mention of a browser or URL is not a request; how a surface looks is visual-qa.",
   "structural-search":
-    "Trigger when the target of a search or a rewrite is a syntax SHAPE rather than a string — \"find every call site that passes a callback\", \"rewrite these imports\", \"locate declarations of this form\", any codemod — so the query survives line breaks, argument spread, and comments that defeat a regex. Also when a text search has already produced a match set nobody trusts. LitOpenCode bundles no engine: probe by identity, and label a textual fallback as textual.",
+    "Trigger when the target of a search or rewrite is a syntax SHAPE rather than a string (\"find every call site that passes a callback\", \"rewrite these imports\", any codemod), so the query survives line breaks and comments that defeat a regex, or when a text search gave a match set nobody trusts. LitOpenCode bundles no engine: probe by identity, label a textual fallback as textual.",
   "lit-humanizer":
     "Trigger when a reader-facing draft needs a focused prose revision — translated-sounding or templated wording, a request to 자연스럽게 / 다듬기 / revise for the reader, or review of documentation, reports, slides, comments, or README text — while preserving meaning, facts, citations, useful qualifiers, and the author's voice.",
   "lit-comprehend":

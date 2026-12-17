@@ -1,8 +1,10 @@
-// The suggestion tier for prompts without `lit`. A small set of gated rules may name skills that fit
-// the request; the model then decides yes or no for each and loads only those that fit. Nothing is
-// loaded by itself. When no rule fires, one compact catalog line names the common skills instead.
+// The suggestion tier for prompts without `lit`. A small set of gated rules may name extras (skills moved
+// to wjgoarxiv-skills) that fit the request, and only those installed here; the model then decides yes or no
+// for each and loads only those that fit. Nothing is loaded by itself, core skills are reached through `lit`,
+// and a prompt no rule fits gets nothing added.
 // A rule ships only after it passes the gate in tools/suggestion-eval.mjs (recall >= 0.85 and near-miss
 // false positives <= 0.10 on the dev half, then once on the sealed held-out half).
+import { movedSkillFamilies } from "./moved-skills.ts";
 
 export type SuggestionRule = {
   readonly skill: string;
@@ -31,10 +33,7 @@ const plainTextOutput = /(?<![a-z])(?:markdown|plain text|\.md|readme|commit mes
 const toolReport = /(?<![a-z])(?:coverage|test|bug|error|crash|lint|build|lighthouse|status|benchmark) reports?(?![a-z])/u;
 const nounAsVerb =/(?<![a-z])(?:excel at|word (?:it|this)|in other words|word choice|slide (?:down|over|into))(?![a-z])/u;
 
-const brainstormCue = /(?<![a-z])(?:brainstorm(?:ing)?|what are my options|what options do i have|give me (?:some )?ideas|ideas for|come up with (?:some )?(?:ideas|names|options)|options for)(?![a-z])|아이디어|브레인스토밍|선택지|방안을? (?:몇 ?가지|여러)/u;
-const brainstormExclusion = /(?<![a-z])(?:command[- ]line options?|cli options?|options? (?:flag|object|parameter)|--\w+)(?![a-z])|옵션 플래그/u;
-
-/** Rules that passed the gate, in the order they are offered. No slide-deck rule ships; lit-pptx stays in the catalog line. */
+/** Rules that passed the gate, in the order they are offered; each names an extra. No slide-deck rule ships. */
 export const suggestionRules: readonly SuggestionRule[] = Object.freeze([
   {
     skill: "lit-scientific-visualization",
@@ -50,20 +49,12 @@ export const suggestionRules: readonly SuggestionRule[] = Object.freeze([
     skill: "lit-docx",
     purpose: "finished Word documents",
     fires: (text: string) => docNoun.test(text) && authorVerb.test(text) && !plainTextOutput.test(text) && !nounAsVerb.test(text) && !toolReport.test(text)
-  },
-  {
-    skill: "lit-brainstorm",
-    purpose: "options for an open question, scored and short-listed",
-    fires: (text: string) => brainstormCue.test(text) && !brainstormExclusion.test(text)
   }
 ]);
 
-export const catalogSkills = Object.freeze([
-  "lit-plan", "start-work", "review-work", "litresearch", "debugging", "refactor", "deep-interview", "lit-brainstorm",
-  "frontend-ui-ux", "visual-qa", "lit-docx", "lit-pptx", "lit-diagram-drawer", "lit-scientific-visualization", "lit-humanizer"
-] as const);
-
-export const catalogLine = `LitOpenCode skills you may load with the skill tool when one clearly fits (otherwise none): ${catalogSkills.join(", ")}.`;
+// Without `lit` the user asked for no skill, so only an extra whose extension copy is installed is offered;
+// its pointer would answer with an install line nobody asked for, and a core skill waits for `lit`.
+const loadable = (skill: string, installed: ReadonlySet<string>): boolean => Object.hasOwn(movedSkillFamilies, skill) && installed.has(skill);
 
 /** Removes text that is not the user's own request: code fences, inline code and host notification blocks. */
 export function suggestionInput(text: string): string {
@@ -88,13 +79,13 @@ export function firedSuggestionRules(text: string): readonly SuggestionRule[] {
 
 /**
  * The note for a prompt that took no lit route, or undefined when none is due (a slash command, an
- * empty prompt). It never decides for the model.
+ * empty prompt, no rule fired, or rules that fired only for extras not installed here). It never decides for the model.
  */
-export function suggestionNote(text: string): string | undefined {
+export function suggestionNote(text: string, installed: ReadonlySet<string> = new Set()): string | undefined {
   const input = suggestionInput(text);
   if (input.trim() === "" || /(?:^|\s)\/[a-z][\w-]*/u.test(input) || namesLitWorkflow.test(input)) return undefined;
-  const fired = firedSuggestionRules(text);
-  if (fired.length === 0) return catalogLine;
+  const fired = firedSuggestionRules(text).filter((rule) => loadable(rule.skill, installed));
+  if (fired.length === 0) return undefined;
   return [
     "These LitOpenCode skills may fit this request. Decide yes or no for each and load only the ones that fit with the skill tool; nothing loads by itself:",
     ...fired.map((rule) => `- ${rule.skill}: ${rule.purpose}`),

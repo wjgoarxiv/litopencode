@@ -28,9 +28,12 @@ async function start(options = {}) {
     fs.mkdirSync(path.join(root, ".git"));
     fs.writeFileSync(path.join(root, ".git", "HEAD"), "ref: refs/heads/feat/qa\n");
   }
+  options.setup?.(root);
+  // The default run here may only read, so a file step such as `touch x.txt` waits as [B] for the user; with a write
+  // grant the same step runs unasked (see "a new-path file step runs unasked" below).
   const receipt = await applyTrustedStartWorkDirective(root, sessionID, {
     action: "init",
-    payload: { schemaVersion: 3, requestId: "init-1", expectedRevision: 0, planPath: "PLAN.md", worktree: null, authorized: true, authority: options.authority ?? [{ action: "write", root: "." }] }
+    payload: { schemaVersion: 3, requestId: "init-1", expectedRevision: 0, planPath: "PLAN.md", worktree: null, authorized: true, authority: options.authority ?? [{ action: "read", root: "." }] }
   });
   const autopilot = createAutopilot(root, options.autopilot ?? {});
   const tick = (number) => {
@@ -290,7 +293,28 @@ test("S-A1-05: an override may only shorten the check cap", async () => {
   }
 });
 
-test("S-A1-07: a check line that is not allowlisted is never run and the run does not close by itself", async () => {
+test("S11: a check line LitOpenCode cannot run is handed to the model once, then the run closes and says the check was not run", async () => {
+  const run = await start({ plan: { check: "node check.mjs; touch ran.txt" } });
+  try {
+    run.tick(1);
+    run.tick(2);
+    const first = await run.end();
+    assert.equal(first.kind, "continue");
+    assert.match(first.text, /not one LitOpenCode runs/u);
+    assert.equal((await run.lifecycle.read()).status, "active");
+    const second = await run.end();
+    assert.equal(second.kind, "done", second.text);
+    assert.match(second.text, /is complete: every row is ticked\. The Done-when check `node check\.mjs; touch ran\.txt` is not one LitOpenCode runs, so it was not run/u);
+    assert.doesNotMatch(second.text, /did not pass|passed/u);
+    assert.equal(fs.existsSync(path.join(run.root, "ran.txt")), false, "LitOpenCode itself ran nothing");
+    assert.equal((await run.lifecycle.read()).status, "completed");
+    assert.equal((await run.end()).kind, "silent");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("S-A1-07: a check line that is not allowlisted is never run, and the first stop hands it to the model instead of closing", async () => {
   const run = await start({ plan: { check: "node check.mjs; touch ran.txt" } });
   try {
     assert.match(run.receipt.text, /is not an allowlisted check/u);
@@ -298,9 +322,81 @@ test("S-A1-07: a check line that is not allowlisted is never run and the run doe
     run.tick(2);
     const decision = await run.end();
     assert.equal(decision.kind, "continue");
-    assert.match(decision.text, /is not an allowlisted check/u);
+    assert.match(decision.text, /not an allowlisted check/u);
     assert.equal(fs.existsSync(path.join(run.root, "ran.txt")), false);
     assert.equal((await run.lifecycle.read()).status, "active");
+  } finally {
+    run.cleanup();
+  }
+});
+
+const packageScripts = (body) => (root) => fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ scripts: body }));
+
+test("a project test command the approval question accepts also closes the run", async () => {
+  const run = await start({ plan: { check: "npm test" }, setup: packageScripts({ test: "node check.mjs" }) });
+  try {
+    assert.doesNotMatch(run.receipt.text, /cannot close by itself/u);
+    run.tick(1);
+    run.tick(2);
+    const decision = await run.end();
+    assert.equal(decision.kind, "done", decision.text);
+    assert.match(decision.text, /npm test.* passed/u);
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("an npm check is pinned to its script, and one that releases or a missing check is named at the start", async () => {
+  const edited = await start({ plan: { check: "npm test" }, setup: packageScripts({ test: "node check.mjs" }) });
+  try {
+    packageScripts({ test: "true" })(edited.root);
+    edited.tick(1);
+    edited.tick(2);
+    const decision = await edited.end();
+    assert.equal(decision.kind, "continue");
+    assert.match(decision.text, /is not the one pinned when the run started/u);
+  } finally {
+    edited.cleanup();
+  }
+  for (const [check, body] of [["npm run ship", { ship: "npm publi" + "sh" }], ["npm run release", { release: "node check.mjs" }], ["pytest ../outside", {}]]) {
+    const refused = await start({ plan: { check }, setup: packageScripts(body) });
+    try {
+      assert.match(refused.receipt.text, /LitOpenCode will not run it/u, check);
+      refused.tick(1);
+      refused.tick(2);
+      assert.equal((await refused.end()).kind, "continue", check);
+      assert.equal((await refused.lifecycle.read()).status, "active", check);
+    } finally {
+      refused.cleanup();
+    }
+  }
+  const missing = await start({ plan: { check: "node later.mjs" } });
+  try {
+    assert.match(missing.receipt.text, /later\.mjs. has no script in the project yet, so it cannot be pinned and this run cannot close by itself/u);
+  } finally {
+    missing.cleanup();
+  }
+});
+
+test("a plain pause word as the whole prompt pauses the driver like lit pause", async () => {
+  for (const word of ["pause", "Stop.", "stop here", "wait", "잠깐", "멈춰", "그만"]) {
+    const run = await start();
+    try {
+      const answer = await run.say(word);
+      assert.equal(answer.handled, true, word);
+      assert.match(answer.reply, /Paused: .*lit resume/u);
+      assert.equal((await run.end()).kind, "silent", word);
+      assert.equal((await run.say("lit resume")).handled, true);
+      assert.equal((await run.end()).kind, "continue");
+    } finally {
+      run.cleanup();
+    }
+  }
+  const run = await start();
+  try {
+    for (const text of ["stop the server after row 2", "wait for CI, then go on", "add a pause button"]) assert.equal((await run.say(text)).handled, false, text);
+    assert.equal((await run.say("stop", false)).handled, false, "only a typed word counts");
+    assert.equal((await run.end()).kind, "continue");
   } finally {
     run.cleanup();
   }
@@ -446,12 +542,31 @@ test("S-A2-01 / S-A2-02 / S-A2-07: parking says continue, a repeat says already 
   }
 });
 
+test("row 25: a new-path file step runs unasked under a write grant and the run ledger records it; an overwrite still parks", async () => {
+  const run = await start({ git: true, authority: [{ action: "write", root: "." }] });
+  try {
+    for (const command of ["touch fresh.txt", "mkdir -p out/report", "git switch -c feat/new", "for f in src/*.mjs; do wc -l \"$f\"; done"]) {
+      assert.equal((await run.park(command)).kind, "pass", command);
+    }
+    const ledger = run.state().events.filter((event) => event.type === "autopilot.ran_unasked").map((event) => event.detail);
+    assert.equal(ledger.length, 3, "the read loop is not a step");
+    assert.match(ledger[0], /^touch fresh\.txt \(in .+\)$/u);
+    assert.match(ledger[2], /^git switch -c feat\/new /u);
+    assert.equal(run.state().parked.length, 0);
+    const overwrite = await run.park("cp src/a.mjs check.mjs");
+    assert.equal(overwrite.kind, "deny");
+    assert.equal(run.state().parked.length, 1, "an overwrite is parked, not run");
+  } finally {
+    run.cleanup();
+  }
+});
+
 test("S-A2-03: at most 32 B steps are kept and the overflow is reported", async () => {
   const run = await start();
   try {
     for (let index = 0; index < 32; index += 1) await run.park(`touch f${index}.txt`);
     const overflow = await run.park("touch f32.txt");
-    assert.match(overflow.message, /parking list is full/u);
+    assert.match(overflow.message, /commands already wait for the user's OK/u);
     assert.equal(run.state().parked.length, 32);
     assert.equal(run.state().overflow, 1);
   } finally {
@@ -485,8 +600,8 @@ test("B6 (b)(c): held steps leave the [X] and [B] caps and have their own ceilin
     assert.equal(run.state().parked.filter((step) => step.hold !== undefined).length, 32);
     const full = await run.park(heldCommand(32));
     assert.equal(full.parked, undefined);
-    assert.match(full.message, /held steps is full \(32\)/u);
-    assert.doesNotMatch(full.message, /parking list is full/u, "its own message");
+    assert.match(full.message, /already noted 32 such commands/u);
+    assert.doesNotMatch(full.message, /was not added/u, "its own message");
   } finally {
     run.cleanup();
   }
@@ -499,14 +614,14 @@ test("B6 (d)(e): the inbox shows runnable steps first, B then X, up to 8 each; a
     for (let index = 0; index < 16; index += 1) await run.park(`node mark.mjs x${index}.txt`);
     for (let index = 0; index < 10; index += 1) await run.park(`touch b${index}.txt`);
     const full = await run.park("node mark.mjs x16.txt");
-    assert.match(full.message, /did not run and was not stored; add a `BLOCKED: <reason>` line under the row and go on/u);
+    assert.match(full.message, /carry on with other rows and add a `BLOCKED: <reason>` line/u);
     await run.park("node mark.mjs x17.txt");
     const inbox = await run.end();
     const tiers = inbox.text.split("\n").map((line) => /^\d+\. \[([BX])\] /u.exec(line)?.[1]).filter((tier) => tier !== undefined);
     assert.deepEqual(tiers, [...Array(8).fill("B"), ...Array(8).fill("X")]);
     assert.match(inbox.text, /^3 held steps never run from here/mu, "held steps fold to one line after the runnable ones");
-    assert.equal(inbox.text.match(/were not stored/gu)?.length, 1, "the inbox says it once");
-    assert.match(inbox.text, /2 refused steps were not stored/u);
+    assert.equal(inbox.text.match(/could not be added/gu)?.length, 1, "the inbox says it once");
+    assert.match(inbox.text, /2 more commands could not be added/u);
   } finally {
     run.cleanup();
   }
@@ -521,10 +636,11 @@ test("B9 (a)(b)(d)(e): the inbox numbers runnable steps per tier, shows only a n
     await run.park("node mark.mjs pushed.txt");
     const inbox = await run.end();
     const lines = inbox.text.split("\n");
-    assert.ok(lines.includes("1. [B] `touch notes.txt`"), inbox.text);
-    assert.ok(lines.includes("2. [B] `mkdir -p out/report` (in src)"), inbox.text);
-    assert.ok(lines.includes("1. [X] `node mark.mjs tagged.txt`"), inbox.text);
-    assert.ok(lines.includes("2. [X] `node mark.mjs pushed.txt`"), inbox.text);
+    // Newest first; an answer runs them in the order they were parked.
+    assert.ok(lines.includes("1. [B] `mkdir -p out/report` (in src)"), inbox.text);
+    assert.ok(lines.includes("2. [B] `touch notes.txt`"), inbox.text);
+    assert.ok(lines.includes("1. [X] `node mark.mjs pushed.txt`"), inbox.text);
+    assert.ok(lines.includes("2. [X] `node mark.mjs tagged.txt`"), inbox.text);
     assert.equal(inbox.text.includes(run.root), false, "the project root is never printed");
     const { snapshot } = run.state();
     assert.equal(inbox.text.includes(snapshot.listId), false, "no list id");
@@ -533,8 +649,8 @@ test("B9 (a)(b)(d)(e): the inbox numbers runnable steps per tier, shows only a n
     const answers = lines.slice(lines.indexOf("Answer with one of:") + 1);
     assert.ok(answers.length >= 4, inbox.text);
     for (const line of answers) assert.match(line, /^ {2}`lit /u, line);
-    assert.match(answers.join("\n"), /`lit approve` {3}runs the 2 \[B\] steps above, in order/u);
-    assert.match(answers.join("\n"), /`lit approve x` {3}runs the 2 \[X\] steps above; type it alone as the whole prompt/u);
+    assert.match(answers.join("\n"), /`lit approve` {3}runs the 2 \[B\] steps above, in the order they were parked/u);
+    assert.match(answers.join("\n"), /`lit approve x` {3}runs the 2 \[X\] steps above, in the order they were parked; type it alone as the whole prompt/u);
     await run.say("lit approve x");
     assert.equal(fs.existsSync(path.join(run.root, "tagged.txt")), true, "the replay check still holds");
   } finally {
@@ -581,13 +697,16 @@ test("B9 (g): after lit approve x the reply opens with ran N of M and names what
     await run.park("node fail.mjs");
     await run.park("node mark.mjs x3.txt");
     await run.end();
+    // A step parked after the list was shown: the answer runs nothing and shows the list as it is now.
     await run.park("node mark.mjs late.txt");
+    const held = await run.say("lit approve x");
+    assert.match(held.reply, /ran nothing: 1 \[X\] step was parked after the list you answered \(`node mark\.mjs late\.txt`\)/u, held.reply);
+    assert.equal(fs.existsSync(path.join(run.root, "x1.txt")), false, "nothing ran");
     const answer = await run.say("lit approve x");
     const first = answer.reply.split("\n")[1];
-    assert.match(first, /^LitOpenCode start-work ran 1 of 3 listed \[X\] steps\./u, first);
+    assert.match(first, /^LitOpenCode start-work ran 1 of 4 listed \[X\] steps\./u, first);
     assert.match(first, /`node fail\.mjs` exited 3/u);
-    assert.match(first, /did not run: `node mark\.mjs x3\.txt`/u);
-    assert.match(first, /1 more \[X\] step was not in the list you answered and did not run: `node mark\.mjs late\.txt`/u);
+    assert.match(first, /2 parked with it did not run: `node mark\.mjs x3\.txt`, `node mark\.mjs late\.txt`/u);
   } finally {
     run.cleanup();
   }
@@ -636,20 +755,18 @@ test("S-A3-01 / S-A3-02 / S-SEC-32: one inbox per state, full commands in long c
   }
 });
 
-test("S-A3-04 / S-A3-07 / S-A3-06: lit approve replays only the shown B steps in their folders; later ones stay", async () => {
+test("S-A3-04 / S-A3-07 / S-A3-06: lit approve replays only the shown B steps in their folders; older unshown ones stay", async () => {
   const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
   try {
-    await run.park("touch in-src.txt", path.join(run.root, "src"));
     for (let index = 0; index < 9; index += 1) await run.park(`touch b${index}.txt`);
+    await run.park("touch in-src.txt", path.join(run.root, "src"));
     await run.end();
-    await run.park("touch late.txt");
     const answer = await run.say("LIT\tapprove");
     assert.equal(answer.handled, true);
     assert.ok(fs.existsSync(path.join(run.root, "src", "in-src.txt")), "a step runs in its stored folder");
     const ran = Array.from({ length: 9 }, (_, index) => fs.existsSync(path.join(run.root, `b${index}.txt`))).filter(Boolean).length;
-    assert.equal(ran, 7, "only the 8 shown steps ran");
-    assert.equal(fs.existsSync(path.join(run.root, "late.txt")), false);
-    assert.deepEqual(run.state().parked.map((step) => step.command).sort(), ["touch b7.txt", "touch b8.txt", "touch late.txt"]);
+    assert.equal(ran, 7, "only the 8 shown steps (the newest) ran");
+    assert.deepEqual(run.state().parked.map((step) => step.command).sort(), ["touch b0.txt", "touch b1.txt"]);
     assert.match(answer.reply, /Still parked:/u);
   } finally {
     run.cleanup();
@@ -694,16 +811,31 @@ test("S-A3-08 / S-A3-09 / S-SEC-34 / S-SEC-31 / S-A3-15: lit approve x is exact,
   }
 });
 
-test("S-SEC-31: a step parked after the inbox is not run by lit approve x", async () => {
+test("9.182: a step that finds nothing (exit 1, no output) does not stop the later steps parked with it", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] }, setup: (root) => fs.writeFileSync(path.join(root, "nomatch.mjs"), "process.exit(1);\n") });
+  try {
+    await run.park("node nomatch.mjs");
+    await run.park("node mark.mjs after-nomatch.txt");
+    await run.end();
+    const answer = await run.say("lit approve x");
+    assert.match(answer.reply, /ran and found nothing \(exit 1, no output\)/u);
+    assert.equal(fs.existsSync(path.join(run.root, "after-nomatch.txt")), true, "the later step ran");
+    assert.equal(run.state().parked.length, 0);
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("S-SEC-31: a step parked after the inbox is not run by lit approve x, and neither is the list it outdated", async () => {
   const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
   try {
     await run.park("node mark.mjs shown.txt");
     await run.end();
     await run.park("node mark.mjs after.txt");
     await run.say("lit approve x");
-    assert.equal(fs.existsSync(path.join(run.root, "shown.txt")), true);
+    assert.equal(fs.existsSync(path.join(run.root, "shown.txt")), false, "the answered list is no longer the queue");
     assert.equal(fs.existsSync(path.join(run.root, "after.txt")), false);
-    assert.ok(run.state().parked.some((step) => step.command === "node mark.mjs after.txt"));
+    assert.deepEqual(run.state().parked.map((step) => step.command), ["node mark.mjs shown.txt", "node mark.mjs after.txt"]);
   } finally {
     run.cleanup();
   }
@@ -1099,6 +1231,97 @@ test("D-B: lit skip-row N drops the parked steps of a row that was already ticke
     assert.equal(run.state().parked.length, 0);
     assert.match(fs.readFileSync(path.join(run.root, "PLAN.md"), "utf8"), new RegExp(`^- \\[x\\] 2\\. ${pushCommand} the branch$`, "mu"), "a ticked row is left as it is");
     assert.match((await run.end()).text, /ticked only after the user's `lit approve x` ran that step/u);
+  } finally {
+    run.cleanup();
+  }
+});
+
+// Parked list hygiene (2026-12-13): a long run kept parked steps from earlier days; an answer ran a stale one, its
+// failure stopped the whole batch, and the full list refused new harmless calls.
+const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+const editState = (run, edit) => {
+  const state = run.state();
+  edit(state);
+  fs.writeFileSync(run.autopilot.stateFile, JSON.stringify(state, null, 2));
+};
+
+test("parked list hygiene: a parked step nobody asked for in 12 hours expires and frees its slot", async () => {
+  const run = await start();
+  try {
+    await run.park("touch old-one.txt");
+    await run.park("touch fresh-one.txt");
+    editState(run, (state) => {
+      const old = state.parked.find((step) => step.command === "touch old-one.txt");
+      old.parkedAt = daysAgo(2);
+    });
+    await run.say("carry on");
+    assert.deepEqual(run.state().parked.map((step) => step.command), ["touch fresh-one.txt"]);
+    assert.equal(run.state().expired, 1, "the count of expired steps is kept");
+    editState(run, (state) => {
+      state.parked[0].parkedAt = daysAgo(2);
+      state.parked[0].lastSeen = new Date().toISOString();
+    });
+    await run.say("carry on");
+    assert.deepEqual(run.state().parked.map((step) => step.command), ["touch fresh-one.txt"], "a step asked for again lately stays");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("parked list hygiene: a step asked for again records when, so it does not expire", async () => {
+  const run = await start();
+  try {
+    await run.park("touch again.txt");
+    await run.park("touch again.txt");
+    assert.equal(typeof run.state().parked[0].lastSeen, "string");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("parked list hygiene: a list shown more than 30 minutes ago is shown again instead of run", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
+  try {
+    await run.park("touch first.txt");
+    await run.park("node mark.mjs x-first.txt");
+    await run.end();
+    editState(run, (state) => { state.snapshot.shownAt = new Date(Date.now() - 45 * 60_000).toISOString(); });
+    const answered = await run.say("lit approve");
+    assert.equal(fs.existsSync(path.join(run.root, "first.txt")), false, "an old list never runs");
+    assert.match(answered.reply, /more than 30 minutes old/u);
+    assert.match(answered.reply, /touch first\.txt/u);
+    await run.say("lit approve");
+    assert.equal(fs.existsSync(path.join(run.root, "first.txt")), true, "the fresh list runs");
+    editState(run, (state) => { state.snapshot.shownAt = new Date(Date.now() - 45 * 60_000).toISOString(); });
+    const answeredX = await run.say("lit approve x");
+    assert.equal(fs.existsSync(path.join(run.root, "x-first.txt")), false, "an old list never runs its [X] steps");
+    assert.match(answeredX.reply, /more than 30 minutes old/u);
+    await run.say("lit approve x");
+    assert.equal(fs.existsSync(path.join(run.root, "x-first.txt")), true);
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("parked list hygiene: a failed step stops only the steps parked with it; the rest still run", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
+  try {
+    fs.writeFileSync(path.join(run.root, "fail.mjs"), "process.exit(5);\n");
+    fs.writeFileSync(path.join(run.root, "fail2.mjs"), "process.exit(6);\n");
+    await run.park("node fail.mjs");
+    await run.park("node mark.mjs a2.txt");
+    await run.say("next task");
+    await run.park("node mark.mjs b1.txt");
+    await run.park("node fail2.mjs");
+    await run.end();
+    const answer = await run.say("lit approve x");
+    assert.equal(fs.existsSync(path.join(run.root, "a2.txt")), false, "the step parked by the same prompt waits");
+    assert.equal(fs.existsSync(path.join(run.root, "b1.txt")), true, "a step from another prompt still runs");
+    const first = answer.reply.split("\n")[1];
+    assert.match(first, /`node fail\.mjs` exited 5/u, first);
+    assert.match(first, /`node fail2\.mjs` exited 6/u, first);
+    assert.match(first, /1 parked with them did not run: `node mark\.mjs a2\.txt`/u, first);
+    assert.deepEqual(run.state().parked.map((step) => step.command), ["node fail.mjs", "node mark.mjs a2.txt", "node fail2.mjs"]);
   } finally {
     run.cleanup();
   }

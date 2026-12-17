@@ -290,7 +290,8 @@ test("colour follows the terminal: none, 16, 256 or truecolor, and the default s
   assert.doesNotMatch(await draw(4), /[34]8;[25];/u);
   assert.match(await draw(8), /[34]8;5;\d+/u);
   assert.doesNotMatch(await draw(8), /[34]8;2;/u);
-  assert.match(await draw(24), /48;2;255;45;149/u);
+  // The Tokyo Night pink (#bb9af7) starts the chosen button's pill.
+  assert.match(await draw(24), /48;2;187;154;247/u);
 });
 
 test("sixteen colours mark the row in reverse video, and a cut answer stays ASCII in an ASCII locale", async () => {

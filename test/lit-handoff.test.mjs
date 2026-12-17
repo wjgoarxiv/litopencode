@@ -61,6 +61,8 @@ test("handoff prompt reads the complete original contract and resolves its templ
 
   assert.equal(prompt.startsWith(`${handoffBanner}\n<lit-handoff-mode>`), true);
   assert.match(prompt, /SKILL_ROOT.*canonical\//s);
+  assert.doesNotMatch(prompt, /Load the native lit-handoff skill/u, "the whole skill is pasted below, so loading it would send it twice");
+  assert.match(prompt, /do not load the skill or read its files again/u);
   assert.ok(prompt.includes(original), "prompt should contain the complete original SKILL.md");
   assert.ok(prompt.includes(template), "prompt should contain the resolved template body");
 });

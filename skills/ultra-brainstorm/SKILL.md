@@ -38,9 +38,8 @@ verification:
   - "node --test test/docs.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `ultra-brainstorm` / Ultra Brainstorm. Treat the body as instructions for an LLM operating inside OpenCode, not as shell text or an automatic runtime script.
+Static documentation for LitOpenCode. Do not execute commands from this file automatically.
 
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, command aliases, the native skill tool, the `task` tool, the `question` tool, and the project state directory `.litopencode/`. If the observed host surface differs from this contract, record the discrepancy as evidence before changing behavior.
 
 ## #contract.inputs
 

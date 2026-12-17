@@ -120,10 +120,14 @@ async function assistantMessage(client: OpenCodeClient, projectRoot: string, ses
   }
 }
 
+/** The agent and model of a session's last turn. OpenCode 1 runs a prompt sent without an agent in its default agent. */
+export type TurnRoute = { readonly agent?: string; readonly model?: { readonly providerID: string; readonly modelID: string } };
+
 export function createBoundedAuthorityEventHook(
   projectRoot: string,
   client: OpenCodeClient | undefined,
-  options: BoundedAuthorityOptions = {}
+  options: BoundedAuthorityOptions = {},
+  routeOf: (sessionID: string) => TurnRoute = () => ({})
 ): EventHook {
   const lifecycle = createBoundedAuthorityLifecycle(projectRoot, options);
   return async ({ event }) => {
@@ -157,6 +161,7 @@ export function createBoundedAuthorityEventHook(
           query: { directory: projectRoot },
         body: {
           messageID: recorded.continuationMessageID,
+          ...routeOf(part.sessionID),
           parts: [{ type: "text", text: recorded.continuation }]
           }
         });

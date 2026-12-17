@@ -3,9 +3,10 @@ import {
   litHandoffPromptInjection,
   scientificVisualizationPromptInjection
 } from "./activation-managed-prompts.ts";
-import { litLoopPromptInjection, litPlanPromptInjection, litTaskPromptInjection } from "./activation-primary-prompts.ts";
+import { litLoopPromptInjection, litPlanPromptInjection } from "./activation-primary-prompts.ts";
 import { interfaceWorkHandoff } from "./interface-handoff.ts";
-import { buildSkillPlan, fittedSkillPlan, parseSkillHatch, skillPlanContext, skillPlanRequired, withoutSkillHatch, type SkillHatch } from "./skill-plan.ts";
+import { buildSkillPlan, fittedSkillPlan, parseSkillHatch, skillPlanContext, skillPlanDecide, skillPlanRequired, withoutSkillHatch, type SkillHatch } from "./skill-plan.ts";
+import { ladderModes, routeLadderLine, routeRung } from "./route-ladder.ts";
 import { movedSkillRouteContext, type MovedSkillId } from "./moved-skills.ts";
 import { sessionMode } from "./lit-loop-request.ts";
 import {
@@ -133,7 +134,8 @@ const structuralVerb = /(?<![a-z])(?:find|locate|search|rewrite|replace|migrate|
 const structuralShape = /(?<![a-z])(?:call ?sites?|callsites?|declarations?|import statements?|imports|(?:function|method) signatures?|syntax shapes?|syntax trees?|ast)(?![a-z])/u;
 
 const uiIntentVerb = /(?<![a-z])(?:design|redesign|restyle|revamp|polish|lay\s?out|mock\s?up|build|create|make|implement|add|wire up)(?![a-z])|디자인|만들|제작|개편|다듬|꾸미|구현|추가/u;
-const uiIntentNoun = /(?<![a-z])(?:ui|ux|user interface|screen|page|layout|dashboard|modal|navbar|sidebar|stylesheet|css|design system|landing page|front[- ]?end|component|button|card|form|checkout|notification center|comparison table)(?![a-z])|화면|페이지|레이아웃|대시보드|컴포넌트|모달|사이드바|내비게이션|네비게이션|스타일시트|디자인 시스템|랜딩 페이지|프런트엔드|프론트엔드|버튼|카드|폼|체크아웃/u;
+const uiEnglishNoun = "(?<![a-z])(?:ui|ux|user interface|screen|page|layout|dashboard|modal|navbar|sidebar|stylesheet|css|design system|landing page|front[- ]?end|component|button|card|form|checkout|notification center|comparison table)(?![a-z])";
+const uiIntentNoun = new RegExp(String.raw`${uiEnglishNoun}|화면|페이지|레이아웃|대시보드|컴포넌트|모달|사이드바|내비게이션|네비게이션|스타일시트|디자인 시스템|랜딩 페이지|프런트엔드|프론트엔드|버튼|카드|폼|체크아웃`, "u");
 // An English build request ("build a landing page for ...") reaches the interface route through the
 // generic verbs. A target that is not an interface (a hosted BI tool, a backend, an endpoint, a CLI,
 // a schema, a container image) named before the interface noun takes it back out; a design verb
@@ -147,6 +149,17 @@ function hasUiBuildIntent(raw: string): boolean {
   const noun = uiIntentNoun.exec(raw);
   const target = uiNonInterfaceTarget.exec(raw);
   return !(noun && target && target.index < noun.index);
+}
+// Without `lit`, an English build verb anywhere plus a page word anywhere is not enough (R6: "create a file called
+// /app/out.html … the page" is an exploit task, not an interface). The page must be what is built: the noun within
+// three words after the verb ("build a landing page"), or design, audit or harden wording. Hangul build verbs keep
+// the plain conjunction, since the object comes before the verb there.
+const uiBuildsPage = new RegExp(String.raw`(?<![a-z])(?:build|create|make|implement|add|wire up)\s+(?:\S+\s+){0,3}?${uiEnglishNoun}`, "u");
+const hangulUiBuildVerb = /만들|제작|구현|추가/u;
+function hasUntokenedUiIntent(raw: string): boolean {
+  const verbs = raw.replace(/(?<![a-z])make\s+sure(?![a-z])/gu, " ");
+  if (uiDesignVerb.test(verbs) || uiAuditCue.test(raw) || uiHardenCue.test(raw)) return true;
+  return (uiBuildsPage.test(verbs) || hangulUiBuildVerb.test(verbs)) && hasUiBuildIntent(raw);
 }
 const uiPolishCue = /\b(?:polish|tighten up|clean up the styling)\b|다듬/u;
 const uiAuditCue = /\b(?:audit|review this page read.only|just check|don't fix)\b|점검|검토만/u;
@@ -170,6 +183,16 @@ const schematicInquiryCue = /(?<![a-z])(?:explain|how (?:do|to|can|does)|what is
 // non-space (notes.md, q3.v2.csv) is part of a file name and does not end the sentence.
 const officeAuthoringVerb = /(?<![a-z])(?:make|create|write|draft|prepare|produce|generate|convert|edit|build)(?![a-z])|(?<![a-z])turn(?=(?:[^.!?\n]|\.(?=\S))*?(?<![a-z])into(?![a-z])(?:[^.!?\n]|\.(?=\S))*?(?<![a-z])(?:slides?|decks?|presentations?|pptx?|reports?|documents?|docx|word)(?![a-z]))|만들|작성|써줘|제작|변환|편집/u;
 const reportNoun = /(?<![a-z])(?:reports?|documents?|docx|word)(?![a-z])|보고서|리포트|기획서|제안서|문서|워드/u;
+// A code task names source files, calls, a test command or a bug number, and there "the report" is program output
+// (R4: "fix the report" of a ledger CLI; "bug #42 … the report is in fixtures/…"). It reaches lit-docx only when the
+// prompt names a Word file. The signal reads the prompt with its code spans kept, since `npm test` is usually one.
+// The file-name branch starts only at a token start and spans at most 200 characters, so a pasted minified line or
+// base64 blob costs linear time, not quadratic.
+const codeTaskSignal = /(?<![\w./-])[\w./-]{1,200}\.(?:m?[jt]sx?|cjs|py|go|rs|java|rb|php|c|cc|cpp|h|hpp|cs|kt|swift|sh|sql)(?![\w])|(?<![\w])[a-z_]\w*\([^()\n]{0,40}\)|(?<![a-z])npm\s+(?:test|run)(?![a-z])|(?<![a-z])pytest(?![a-z])|(?<![a-z])(?:regression|unit)\s+tests?(?![a-z])|(?<![a-z])bug\s*#\d+/u;
+const explicitWordFile = /(?<![a-z])word\s+(?:documents?|files?|docs?)(?![a-z])|워드\s?(?:파일|문서|로)|(?<![a-z])docx(?![a-z])/u;
+function asksWordDocument(raw: string, full: string): boolean {
+  return reportNoun.test(raw) && (explicitWordFile.test(raw) || !codeTaskSignal.test(full.toLowerCase()));
+}
 // A bare "xlsx" is left out: it usually names an input file ("parse results.xlsx"), not the deliverable.
 const spreadsheetNoun = /(?<![a-z])(?:spreadsheets?|workbooks?|excel\s+(?:files?|workbooks?|sheets?))(?![a-z])|엑셀|스프레드시트|예산표|재무\s?모델/u;
 // A slide count beside a deck noun ("덱 10장", "a 10-slide launch deck") asks for the deck without a making verb.
@@ -243,15 +266,28 @@ function userSkillHatch(text: string): SkillHatch | undefined {
   return parseSkillHatch(text, blankedInactiveContent(text));
 }
 
+// X14: a deliverable named only to refuse it, one that already exists, or one the prompt only asks about is set
+// aside before any deliverable noun counts. Korean refusals follow the noun (`PPT 말고`); English ones lead it.
+const refusedAfter = /\S+\s*(?:은|는)?\s*(?:말고|빼고|없이|아니고|나중에|건드리지\s*말고)/gu;
+const refusedBefore = /(?<![a-z])(?:no|without|not an?|instead of|skip the|rather than)\s+(?:an?\s+|the\s+)?[\w-]+/gu;
+const existingKo = /(?:예전에|이미|지난번에|전에|아까)\s*(?:만든|만들었던|작성한|받은)\s*\S+/gu;
+const existingEn = /(?<![a-z])(?:the|my|our|this|that)\s+(?:existing\s+|old\s+)?[\w-]+\s+(?:i|we|you)\s+(?:made|wrote|built|sent|have)(?![a-z])/gu;
+const abilityQuestion = /(?:만들\s*수\s*있(?:어|나요|니|을까)|할\s*수\s*있(?:어|나요|니))\s*\??\s*$|^(?:lit\s+)?(?:can|could) you\b[^.!\n]*\?\s*$/u;
+
+export function setAsideDeliverables(raw: string): string {
+  if (abilityQuestion.test(raw.trim())) return "";
+  return raw.replace(refusedAfter, " ").replace(refusedBefore, " ").replace(existingKo, " ").replace(existingEn, " ");
+}
+
 /** Every content route a lit prompt matches, in the cascade's priority order, without duplicates. */
 export function skillPlanCompanions(text: string): readonly string[] {
-  const raw = rawTriggerText(skillHatchRouteText(text));
+  const raw = setAsideDeliverables(rawTriggerText(skillHatchRouteText(text)));
   const words = routeWords(normalizedTriggerText(skillHatchRouteText(text)));
   const routes: string[] = [];
   if (hasMotionVideoIntent(raw)) routes.push("lit-typographic-motion");
   if (hasSchematicRequest(raw)) routes.push("lit-schematic");
   if (officeAuthoringVerb.test(raw) && !markdownDeliverable.test(raw)) {
-    if (reportNoun.test(raw)) routes.push("lit-docx");
+    if (asksWordDocument(raw, skillHatchRouteText(text))) routes.push("lit-docx");
     if (slidesNoun.test(raw)) routes.push("lit-pptx");
     if (spreadsheetNoun.test(raw)) routes.push("lit-xlsx");
   }
@@ -274,7 +310,7 @@ export function skillPlanForPrompt(mode: ChatActivationMode, text: string, insta
 }
 
 /** The plan block and the skills the turn-end check will ask for (the companions the block shows, installed ones only). */
-export function skillPlanOf(mode: ChatActivationMode, text: string, installed: ReadonlySet<string> = new Set()): { readonly text: string; readonly required: readonly string[] } | undefined {
+export function skillPlanOf(mode: ChatActivationMode, text: string, installed: ReadonlySet<string> = new Set()): { readonly text: string; readonly required: readonly string[]; readonly decide: readonly string[] } | undefined {
   if (unplannedModes.has(mode)) return undefined;
   const inert = rawTriggerText(text);
   if (!hasLitTrigger(inert)) return undefined;
@@ -288,7 +324,17 @@ export function skillPlanOf(mode: ChatActivationMode, text: string, installed: R
   });
   if (plan === undefined) return undefined;
   const fitted = fittedSkillPlan(plan, installed);
-  return { text: skillPlanContext(fitted, installed), required: skillPlanRequired(fitted) };
+  return { text: skillPlanContext(fitted, installed), required: skillPlanRequired(fitted), decide: skillPlanDecide(fitted) };
+}
+
+/**
+ * The one Route line of a typed `lit` work prompt (route-ladder.ts), or undefined. Plain prompts, the lit-plan
+ * agent (planning-only, no task tool) and every non-work route get none.
+ */
+export function routeLineForPrompt(mode: ChatActivationMode, text: string, agent?: string): string | undefined {
+  if (!ladderModes.has(mode) || agent === "lit-plan") return undefined;
+  if (!hasLitTrigger(rawTriggerText(text))) return undefined;
+  return routeLadderLine(routeRung(normalizedTriggerText(skillHatchRouteText(text))));
 }
 
 const litSlashCommands = Object.freeze([
@@ -369,7 +415,7 @@ function withoutInactiveContent(text: string): string {
     .replace(/`[^`]*`/g, " ")
     .replace(/^\s*>.*$/gmu, " ")
     .replace(/"[^"\r\n]*"/gu, " ")
-    .replace(/“[^”\r\n]*”|‘[^’\r\n]*’/gu, " ")
+    .replace(/“[^”\r\n]*”|‘[^’\r\n]*’|「[^」\r\n]*」|『[^』\r\n]*』/gu, " ")
     .replace(/(^|[\s([{])'[^'\r\n]*'(?=$|[\s)\]},.!?;:])/gmu, "$1 ");
 }
 
@@ -381,7 +427,7 @@ function blankedInactiveContent(text: string): string {
     .replace(/`[^`]*`/g, blank)
     .replace(/^\s*>.*$/gmu, blank)
     .replace(/"[^"\r\n]*"/gu, blank)
-    .replace(/“[^”\r\n]*”|‘[^’\r\n]*’/gu, blank)
+    .replace(/“[^”\r\n]*”|‘[^’\r\n]*’|「[^」\r\n]*」|『[^』\r\n]*』/gu, blank)
     .replace(/(^|[\s([{])'[^'\r\n]*'(?=$|[\s)\]},.!?;:])/gmu, (part: string, lead: string) => `${lead}${blank(part.slice(lead.length))}`);
 }
 
@@ -393,7 +439,13 @@ function rawTriggerText(text: string): string {
   return withoutInactiveContent(text).toLowerCase();
 }
 
-function hasLitTrigger(text: string): boolean {
+// The product named in prose is not the activation word: `lit` as the object of a Korean modifier that says it was
+// applied or switched on ("나는 lit 바른게 좋네", "lit 켠 쪽", "lit 적용한 버전"). A quoted "lit" is already inert
+// text. Ordinary requests after `lit` ("lit 수정한거 확인해줘") keep the route: only these verbs are product talk.
+const litProductMention = /(?:^|\s)lit\s+(?:바른|발린|켠|켜진|깐|깔린|입힌|붙인|적용한|적용된|설치한|설치된|넣은)\s?(?:게|거|것|건|쪽|버전|애)(?=$|[\s.,!?ㅋㅎ이가은는을를도])/gu;
+
+function hasLitTrigger(prompt: string): boolean {
+  const text = prompt.replace(litProductMention, " ");
   return containsCompoundBoundedWord(text, "lit") || containsCompoundBoundedWord(text, "litwork") || containsCompoundBoundedWord(text, "litopencode");
 }
 
@@ -425,6 +477,12 @@ const ultraBrainstormRouteAfterLit = /^(?:\s+ultra[\s-]?brainstorm(?:ing)?|-ultr
 
 // `lit team <goal>` (also `lit-team <goal>` as the first word): the session becomes the team's orchestrator.
 const teamRouteAfterLit = /^(?:\s+team|-team)(?![\w/\\-]|\.\w)/u;
+// X18: `lit workflow` / `lit ultracode` ask for the host's multi-agent work; on OpenCode that is lit-team's task-tool subagents, proposed first.
+const workflowRouteAfterLit = /^\s+(?:workflow|ultracode)(?![\w/\\-]|\.\w)/u;
+function startsWorkflowRoute(raw: string): boolean {
+  const token = standaloneLitToken.exec(raw);
+  return token !== null && workflowRouteAfterLit.test(raw.slice(token.index + token[0].length));
+}
 
 function startsTeamRoute(raw: string): boolean {
   if (/^lit-team(?:$|[\s,.:;!?])/u.test(raw.trimStart())) return true;
@@ -509,7 +567,7 @@ export function detectChatActivationMode(input: string, agent?: string): ChatAct
   // An explicit `lit brainstorm ...` invocation wins over every word-anywhere route below, so a later
   // "refactor", "plan" or "dashboard" in the same sentence cannot steal the open question.
   if (startsUltraBrainstormRoute(raw)) return "ultra-brainstorm";
-  if (startsTeamRoute(raw)) return "lit-team";
+  if (startsTeamRoute(raw) || startsWorkflowRoute(raw)) return "lit-team";
   if (startsBrainstormRoute(raw)) return "lit-brainstorm";
   // Same precedence for `lit hijack ...`: porting a published technique outranks the plan, review and
   // research words that its sources and targets usually contain.
@@ -559,7 +617,8 @@ export function detectChatActivationMode(input: string, agent?: string): ChatAct
   if (motion && !hasLitTrigger(raw)) return undefined;
   if (!motion && hasLitTrigger(raw) && uiContainer.test(raw) && insertVideo.test(raw) && motionVideoNoun.test(raw)) return "frontend-ui-ux";
   const schematic = hasLitTrigger(raw) && hasSchematicRequest(raw);
-  if (!motion && !schematic && uiIntentNoun.test(raw) && (hasUiBuildIntent(raw) || uiAuditCue.test(raw) || uiHardenCue.test(raw))) return "frontend-ui-ux";
+  const uiIntent = hasLitTrigger(raw) ? hasUiBuildIntent(raw) || uiAuditCue.test(raw) || uiHardenCue.test(raw) : hasUntokenedUiIntent(raw);
+  if (!motion && !schematic && uiIntentNoun.test(raw) && uiIntent) return "frontend-ui-ux";
   if (!hasLitTrigger(raw)) return undefined;
   if (containsLitRoute(words, "review")) return "review-work";
   if (containsLitRoute(words, "research")) return "lit-research";
@@ -599,6 +658,12 @@ export function promptForChatActivationMode(mode: ChatActivationMode, triggerTex
     targetedPrompt += `\n${adhdViewNote(view, { movedFrom, lang, ...(recapSession === undefined ? {} : { recapSession }) })}`;
   }
   if (mode === "frontend-ui-ux") targetedPrompt += `\nSelected interface mode: ${frontendUiUxModeForPrompt(raw)}.`;
+  if (mode === "lit-team" && startsWorkflowRoute(raw)) targetedPrompt += "\nWorkflow opt-in: propose the split (rows, which subagent runs each, the fallback) and start no subagent until the user says yes. OpenCode's multi-agent surface is the task tool; name a launch only after the task tool returned.";
+  // Without `lit` or the skill's name this route is a guess from wording; the pointer's "build nothing" contract
+  // must not stop a task that only shares the words (R6: an HTML exploit file read as an interface).
+  if (mode === "frontend-ui-ux" && !hasLitTrigger(raw) && !containsCompoundBoundedWord(raw, "frontend-ui-ux")) {
+    targetedPrompt = `This route was matched from the wording alone. If the prompt does not really ask for an interface, ignore this route and its contract and do the task as asked.\n${targetedPrompt}`;
+  }
   if (mode === "review-work") {
     // `review-plan <path>` is the plan review route by name, so it forces plan mode like `lit review plan`.
     const forced = forcedReviewMode(routeWords(normalizedTriggerText(triggerText))) ?? (containsCompoundBoundedWord(raw, "review-plan") ? "plan" : undefined);
@@ -607,7 +672,7 @@ export function promptForChatActivationMode(mode: ChatActivationMode, triggerTex
   if (mode === "lit-loop" && needsInterfaceHandoff(raw)) targetedPrompt += `\nInterface hand-off for this request: ${interfaceWorkHandoff}`;
   // A bare lit route (lit-loop, the base, or lit-task) carries the deliverable notes inside its own mode block.
   const bare = mode === "lit-task" || mode === "lit-loop";
-  const closer = mode === "lit-task" ? "</lit-task-mode>" : "</lit-loop-mode>";
+  const closer = "</lit-loop-mode>";
   const inMode = (note: string): string => targetedPrompt.replace(closer, `${note}${closer}`);
   // The diagram and Office hand-offs are for bounded work; an explicit long loop keeps its own plan.
   const bounded = bare && sessionMode(mode, raw) === "lit-task";
@@ -627,7 +692,7 @@ export function promptForChatActivationMode(mode: ChatActivationMode, triggerTex
 The requested deliverable is a Markdown or plain-text file, not an Office file. Write each named file as ordinary Markdown that a reader opens directly: headings, paragraphs, lists and tables, with no YAML front matter, no \`:::\` directive blocks and no tonality, layout or title-treatment keys. Do not build a DOCX or PPTX and do not load lit-docx or lit-pptx for it; their Markdown is converter source and belongs only beside a file that skill renders.
 `);
   } else if (bounded && !schematic && (officeAuthoringVerb.test(raw) || (slideCount.test(raw) && countedDeckNoun.test(raw)))) {
-    const skills = [reportNoun.test(raw) ? "lit-docx" : undefined, slidesNoun.test(raw) ? "lit-pptx" : undefined, spreadsheetNoun.test(raw) ? "lit-xlsx" : undefined].filter((id): id is MovedSkillId => id !== undefined);
+    const skills = [asksWordDocument(raw, triggerText) ? "lit-docx" : undefined, slidesNoun.test(raw) ? "lit-pptx" : undefined, spreadsheetNoun.test(raw) ? "lit-xlsx" : undefined].filter((id): id is MovedSkillId => id !== undefined);
     if (skills.length > 0) targetedPrompt = inMode(movedSkillRouteContext(skills, "Office deliverable"));
   }
   const alias = (Object.keys(renamedSkillAliases) as RenamedSkillId[]).find(
@@ -654,7 +719,9 @@ export function frontendUiUxModeForPrompt(text: string): "build" | "polish" | "a
   const raw = rawTriggerText(text);
   if (!uiIntentNoun.test(raw)) return "build";
   if (uiAuditCue.test(raw) && uiReadOnlyCue.test(raw)) return "audit";
-  if (uiHardenCue.test(raw) && !/\b(?:brand.new|new)\b|새로/u.test(raw)) return "harden";
+  // X16: a harden the prompt refuses ("don't harden it", "튼튼하게 하지 말고") is not a harden request.
+  const refusedHarden = /(?:don'?t|do not|no need to|not)\s+(?:\w+\s+)?harden|(?:튼튼하게|견고하게)\s*(?:하지|만들지)\s*말고/u.test(raw);
+  if (uiHardenCue.test(raw) && !refusedHarden && !/\b(?:brand.new|new)\b|새로/u.test(raw)) return "harden";
   if (uiBuildCue.test(raw) && !uiReadOnlyCue.test(raw)) return "build";
   if (uiAuditCue.test(raw) && !/\bfix\b|고쳐|수정해/u.test(raw)) return "audit";
   if (uiPolishCue.test(raw)) return "polish";
@@ -670,7 +737,6 @@ function canonicalChatPrompt(mode: ChatActivationMode): string {
   if (isWorkflowFamilyMode(mode)) return workflowFamilyPrompt(mode);
   switch (mode) {
     case "lit-task":
-      return litTaskPromptInjection;
     case "lit-loop":
       return litLoopPromptInjection;
     case "lit-plan":

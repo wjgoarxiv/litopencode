@@ -25,8 +25,9 @@ test("installer wordmark is the Synthwave mark with the native name and version"
 
 test("decorative B colors leave progress colors and JSON or dry-run suppression intact", () => {
   withMarkTerminal(() => {
-    assert.match(renderInstallTuiStage("Register plugin", "running", 0), /\u001b\[38;5;221m⠋/u);
-    assert.match(renderInstallTuiStage("Register plugin", "complete", 0), /\u001b\[38;5;82m✓/u);
+    // Tokyo Night amber (#e0af68) and green (#9ece6a) as 256-colour cube entries.
+    assert.match(renderInstallTuiStage("Register plugin", "running", 0), /\u001b\[38;5;180m⠋/u);
+    assert.match(renderInstallTuiStage("Register plugin", "complete", 0), /\u001b\[38;5;150m✓/u);
     assert.equal(shouldRenderInstallTui(["install"]), true);
     assert.equal(shouldRenderInstallTui(["install", "--json"]), false);
     assert.equal(shouldRenderInstallTui(["install", "--dry-run"]), false);

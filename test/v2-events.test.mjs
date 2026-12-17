@@ -77,6 +77,16 @@ test("crossing the handoff percent asks for a handoff when the turn goes idle", 
   });
 });
 
+test("reasoning tokens count toward the handoff percent on OpenCode 2, which reports them beside output", async () => {
+  await withEvents({ autoHandoff: { enabled: true, percent: 70 } }, async (_dir, fake) => {
+    fake.emit(event("session.step.started", { sessionID: "ses_root", assistantMessageID: "msg_a1", agent: "lit-loop", model: { providerID: "openai", id: "gpt-test" }, started: Date.now() }));
+    fake.emit(event("session.step.ended", { sessionID: "ses_root", assistantMessageID: "msg_a1", finish: "stop", cost: 0, tokens: { input: 600, output: 20, reasoning: 100, cache: { read: 0, write: 0 } } }));
+    fake.emit(event("session.execution.succeeded", { sessionID: "ses_root" }));
+    await until(() => fake.prompts.length > 0).catch(() => undefined);
+    assert.match(fake.prompts.at(-1)?.text ?? "", /about 72% of the context window/u);
+  });
+});
+
 test("an assistant progress fence is read from the finished text without throwing", async () => {
   await withEvents(undefined, async (_dir, fake) => {
     fake.emit(event("session.text.ended", { sessionID: "ses_root", assistantMessageID: "msg_a2", ordinal: 0, text: "```bounded-progress\n{}\n```" }));
@@ -167,6 +177,31 @@ test("real host: a turn that crossed the handoff percent asks for a handoff when
     assert.equal(sent.sessionID, "ses_root");
     assert.match(sent.text, /Auto-handoff marker: ses_root/u);
   });
+});
+
+test("the handoff request OpenCode 2 receives is marked as LitOpenCode's own text", async () => {
+  const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-v2-own-text-")));
+  try {
+    const prompts = [];
+    const own = [];
+    const events = createV2Events({
+      projectRoot: dir,
+      paths: { autoHandoffFile: path.join(dir, "auto-handoff.json") },
+      autoHandoffConfig: { enabled: true, percent: 50 },
+      boundedAuthority: {},
+      getSession: async (id) => ({ id, agent: "lit-loop" }),
+      session: { prompt: async (input) => { prompts.push(input); }, compact: async () => undefined },
+      model: { list: async () => [{ id: "openai/gpt-test", modelID: "gpt-test", providerID: "openai", name: "test", limit: { context: 1000 } }] },
+      onSessionDeleted: () => undefined,
+      onOwnText: (text) => own.push(text)
+    });
+    for (const e of realTurn("ses_root", { input: 500, output: 100, reasoning: 0, cache: { read: 0, write: 0 } })) await events.handle(e);
+    await until(() => prompts.length > 0).catch(() => undefined);
+    assert.equal(prompts.length, 1);
+    assert.ok(own.includes(prompts[0].text), "the whole sent prompt is marked");
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("real host: a turn below the handoff percent sends nothing", async () => {

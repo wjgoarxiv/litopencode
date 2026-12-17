@@ -182,6 +182,10 @@ test("lit-loop and skill-plan need a goal closed in the ledger: a cut turn leave
   assert.match(cutLoop.reason, /no closed goal/u);
   assert.equal(judged("lit-loop", { files: { [ledger]: lines(activated("lit-loop"), { event: "goal_completed", goal: "g" }) }, outcome: { testExit: 0 } }).verdict, "PASS", "the model's own spelling counts too");
   const loaded = [{ tool: "skill", state: { input: { name: "debugging" } } }, { tool: "skill", state: { input: { id: "litopencode:refactor" } } }];
+  const small = { [ledger]: lines(activated("lit-loop")) };
+  assert.equal(judged("lit-loop", { files: small, outcome: { testExit: 0 } }).verdict, "PASS", "a small task opens no goal");
+  assert.equal(judged("skill-plan", { files: small, records: loaded, outcome: { testExit: 0 } }).verdict, "PASS");
+  assert.equal(judged("skill-plan", { files: small, records: loaded, outcome: { testExit: 1 } }).verdict, "FAIL");
   const cutPlan = judged("skill-plan", { files: open, records: loaded });
   assert.equal(cutPlan.verdict, "FAIL");
   assert.match(cutPlan.reason, /the turn was cut/u);

@@ -1,13 +1,13 @@
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitOpenCode's round-cornered card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITOPENCODE, and a /lit-loop prompt waits at the bottom." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/assets/cover-motion-still.webp" /><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/assets/cover-motion.webp" width="100%" alt="LitFamily motion cover: a terminal in a sunset look. LitOpenCode's round-cornered card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITOPENCODE, and a /lit-loop prompt waits at the bottom." /></picture></p>
 
 # LitOpenCode
 
 **LitOpenCode is an add-on for OpenCode. It makes the agent check its own work before it says "done", and leaves a note so the next session starts where this one stopped.**
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/assets/readme/badge-version.svg" alt="1.0.69" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/assets/readme/badge-version.svg" alt="1.1.0" /></a>
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://img.shields.io/npm/dm/@litfamily/litopencode?label=downloads&color=D7F75B" alt="npm downloads per month" /></a>
-<a href="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
+<a href="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/LICENSE"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
 <a href="https://github.com/wjgoarxiv/litopencode"><img src="https://img.shields.io/github/stars/wjgoarxiv/litopencode?style=social" alt="GitHub stars" /></a>
 </p>
 
@@ -17,7 +17,7 @@ You ask OpenCode for a feature. It writes the code and says it is finished, and 
 
 ## Two ways to use it
 
-**The easy way.** Restart OpenCode after you install. It opens on the `lit-loop` agent, and Tab switches agents if another one is showing. Write your request as usual and put `lit` at the start or the end, for example `fix the date parsing bug in src/dates.js lit`. A toast reads `🔥 LIT IGNITED`, then the agent fixes the bug, runs the tests and tells you what it checked. Ending with `lit` works the same as starting with it. When the project has a test command, LitOpenCode asks one goal question and takes the words before `lit` as the goal, so `fix the login redirect lit` offers the goal `fix the login redirect`; answer `yes` to set it. `lit loop`, `lit-loop` and `litwork` work at either end as well, and `/lit-loop <task>` and `/litwork <task>` ask the same question. The `lit-plan` agent treats the same line as a planning request, so stay on `lit-loop` for building. A prompt without `lit` can still get a hint. If you write "plot this csv", the model sees a note offering the scientific plot skill, with "none" as an option, and decides; nothing loads by itself. Four hints passed the accuracy gate: plots, diagrams, Word documents and brainstorming. Other prompts get one short line listing common skills.
+**The easy way.** Restart OpenCode after you install. It opens on the `lit-loop` agent, and Tab switches agents if another one is showing. Write your request as usual and put `lit` at the start or the end, for example `fix the date parsing bug in src/dates.js lit`. A toast reads `🔥 LIT IGNITED`, then the agent fixes the bug, runs the tests and tells you what it checked. Ending with `lit` works the same as starting with it. When the project has a test command, LitOpenCode asks one goal question and takes the words before `lit` as the goal, so `fix the login redirect lit` offers the goal `fix the login redirect`; answer `yes` to set it. `lit loop`, `lit-loop` and `litwork` work at either end as well, and `/lit-loop <task>` and `/litwork <task>` ask the same question. The `lit-plan` agent treats the same line as a planning request, so stay on `lit-loop` for building. Nothing happens without `lit`: a prompt without it starts no workflow, loads no skill steps and calls no helpers. The short always-on rules and the safety guards still apply. The one thing it can get is a hint. If you write "plot this csv", the model sees a note offering the scientific plot skill, with "none" as an option, and decides; nothing loads by itself. Three hints exist: plots, diagrams and Word documents. Each names an extension and shows only when that extension is installed. Other prompts get nothing added.
 
 **The full workflow.** For a bigger job, go one step at a time. Each step hands its result to the next, and you can skip any step you do not need.
 
@@ -55,7 +55,7 @@ The installer's model menu lists every provider OpenCode knows, including one yo
 | You enter | What happens |
 | --- | --- |
 | `lit` or `/lit` | Plan, build, verify and recap a task, with a note at each step. |
-| `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | Plan, check the plan, approve, build and review. The planner cannot edit files. |
+| `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | Plan, check the plan, approve, build and review. The planner cannot edit files. `start-work` runs without asking: it saves a restore point first, refuses only a short list (a push, a publish, a tag, a version bump, a reset, secrets, writes outside the project) and reports at the end. `litopencode start-work restore <work-id>` puts your files back, and `litopencode autonomy ask` makes the run ask again. |
 | `handoff` · `/lit-adhd` | Leave a continuation file for the next session, and come back to a short card: what changed, the one thing to do, what to type. `lit adhd recap` reads back each session. |
 | `/ultra-brainstorm` | Ask a hundred or more cheap idea lanes at once, after one question about the count and the cost. |
 | `lit team <goal>` | This session splits the goal, runs a small team of subagents (or worktrees, or herdr panes) and returns one report. |
@@ -64,6 +64,8 @@ The installer's model menu lists every provider OpenCode knows, including one yo
 | `/lit-humanizer` | Rewrite stiff English or Korean prose and keep the facts. |
 
 In OpenCode, a small LIT card along the bottom of the screen shows the workflow step, the progress and the tool that is running. On a dark theme in a truecolor or 256-colour terminal it has round pills and bars where the terminal can draw them, grows while work runs, and wears a sunset: a sun in a sea that drifts while the agent works and rests when the turn ends.
+
+On a `lit` prompt, LitOpenCode hands the model the key steps of the skills that fit and picks helpers by the shape of the task: one explore helper for a wide read, one helper per unit of work, a fresh reviewer for a risky change, and a question first for dozens of similar items. `litopencode why "<prompt>"` prints the route and skill plan of a prompt. `litopencode config` lists and sets every setting, and the [guide on GitHub](https://github.com/wjgoarxiv/litopencode/blob/main/docs/guide.md#cli-commands-and-settings) lists the other commands. The web and desktop apps have no separate edition here and are untested; change options with `litopencode config` from a terminal.
 
 Each skill is pictured in the [skills gallery on GitHub](https://github.com/wjgoarxiv/litopencode/blob/main/docs/skills.md).
 
@@ -80,9 +82,9 @@ printf '{"id":"%s","source":"%s","variant":"litopencode","installed_at":"%s"}\n'
 
 ## Updates and removal
 
-LitOpenCode checks for updates on interactive start and after a successful install or doctor run. If you'd rather choose when to update, pass `--no-auto-update` or set `LITOPENCODE_NO_AUTO_UPDATE=1`. `npm exec --package @litfamily/litopencode@latest -- litopencode doctor` checks the setup and changes nothing.
+LitOpenCode checks for updates on interactive start and after a successful install or doctor run, and `litopencode update` does it on request, with a backup. If you'd rather choose when to update, pass `--no-auto-update` or set `LITOPENCODE_NO_AUTO_UPDATE=1`. `npm exec --package @litfamily/litopencode@latest -- litopencode doctor` checks the setup and changes nothing.
 
-To remove it, delete the `@litfamily/litopencode` entry from the `plugin` array in OpenCode's `opencode.jsonc` and restart OpenCode. If you installed it globally:
+To remove it, run `litopencode uninstall --dry-run` to preview and `litopencode uninstall` to remove its own entries and keep your settings. If you installed it globally, also run:
 
 ```sh
 npm uninstall -g @litfamily/litopencode
@@ -91,9 +93,9 @@ npm uninstall -g @litfamily/litopencode
 ## More
 
 - [Guide on GitHub](https://github.com/wjgoarxiv/litopencode/blob/main/docs/guide.md): install options, automatic handoff, troubleshooting and removal.
-- [Workflow reference](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/reference.md)
-- [Migration notes](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/migration.md) · [Changelog](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/CHANGELOG.md) · [Privacy and network behavior](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/privacy.md)
-- [LitFamily hub](https://github.com/wjgoarxiv/litfamily) · [MIT license](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/LICENSE) · [Trademark policy](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/TRADEMARK.md) · [ASCII font license](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.0.69/docs/assets/readme/JetBrainsMono-OFL.txt)
+- [Workflow reference](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/reference.md)
+- [Migration notes](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/migration.md) · [Changelog](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/CHANGELOG.md) · [Privacy and network behavior](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/privacy.md)
+- [LitFamily hub](https://github.com/wjgoarxiv/litfamily) · [MIT license](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/LICENSE) · [Trademark policy](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/TRADEMARK.md) · [ASCII font license](https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.0/docs/assets/readme/JetBrainsMono-OFL.txt)
 
 <details>
 <summary>Copy ASCII logo</summary>

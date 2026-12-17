@@ -6,11 +6,9 @@ The current removal candidate has retired the Skill Observer and skill-learning 
 project-local learning records are inert and may be deleted; no other state is affected. Installed
 users need a patch release to stop receiving the old behavior.
 
-## 1.0.69 Release Scope
+## 1.1.0 Release Scope
 
-- Models: `gpt-6.2-astra`/`xhigh` is the fresh lead, planning and review route, `gpt-6.2-sol`/`xhigh` the coding-lead alternative, both offering `low` to `max` (OpenCode 1.19.5). `gpt-6-astra` and `gpt-6.1-sol` stay selectable as the previous generation, and saved routes naming them are kept as written.
-
-## 1.0.67 Release Scope
+- Models: `gpt-6.3-astra`/`xhigh` is the fresh lead, planning and review route (`low` to `max`, 1.05M context, 128K output), `gpt-6.2-sol`/`xhigh` the coding-lead alternative (`low` to `max`, OpenCode 1.19.5). `gpt-6.2-astra`, `gpt-6-astra` and `gpt-6.1-sol` stay selectable as earlier generations, and saved routes naming them are kept as written.
 
 - Step limit: `lit-loop` and `lit-implement` carry no step limit at all (the field is omitted on both OpenCode 1 and OpenCode 2), because you watch these two and can stop them yourself; the background specialists `lit-forge` and `lit-persistence-runner` keep 200, and the other specialists keep their own limits.
 
@@ -129,7 +127,7 @@ users need a patch release to stop receiving the old behavior.
 
 ## 1.0.33 Release Scope
 
-- A saved plan arms `go` for 30 minutes in the same session, and `Scope roots:` lines are required for outside folders and become run grants.
+- A saved plan arms `go` for 2 hours in the same session, and `Scope roots:` lines are required for outside folders and become run grants.
 - Liveness records under `.litopencode/liveness/` drive the mission card's other-session rows (one-session rows, working first, one-minute `done` linger, herdr pane names), and the band shows a restart chip and one toast when a newer install is on disk.
 - The lit-adhd brief opens with three lines, counts finished plans and runs as done, keeps plans to the window and falls back to the `HANDOFF.md` next item; add `TRADEMARK.md` to the package and README pages.
 
@@ -492,7 +490,7 @@ This versioned section records the 0.1.62 scope only; it does not describe curre
 - Confirm both README entry paths, `docs/reference.md`, `docs/reference-Ko-KR.md`, `docs/migration.md`, and `docs/release-checklist.md` describe the current implementation state. Use the authoritative family handoff from the umbrella root for family-level state.
 - Confirm installer, doctor, and README describe `~/.config/opencode/litopencode.json` and per-agent model routing.
 - Capture the installer in a real pseudo-terminal and verify numbered stages, active spinner motion, retained completion lines, aligned borders at 80 columns, the stage-three write boundary, the final restart/Tab receipt, and a readable `NO_COLOR` fallback. Confirm CI/non-TTY/dry-run output remains stable.
-- Confirm a fresh config hook routes lead, planning, and review roles to `openai/gpt-6.2-astra`/`xhigh`, while execution/research helpers and ordinary workers use `openai/gpt-6-luna`/`max`; `gpt-6.2-sol`/`xhigh` is the coding-lead alternative, and `gpt-6-astra`, `gpt-6.1-sol` and `gpt-6-sol` stay accepted as the previous generation. Ordinary install/update preserves existing model routes, and explicit global/project category and per-agent routes preserve unrelated OpenCode settings.
+- Confirm a fresh config hook routes lead, planning, and review roles to `openai/gpt-6.3-astra`/`xhigh`, while execution/research helpers and ordinary workers use `openai/gpt-6-luna`/`max`; `gpt-6.2-sol`/`xhigh` is the coding-lead alternative, and `gpt-6.2-astra`, `gpt-6-astra`, `gpt-6.1-sol` and `gpt-6-sol` stay accepted as earlier generations. Ordinary install/update preserves existing model routes, and explicit global/project category and per-agent routes preserve unrelated OpenCode settings.
 - Confirm existing `momus` and `litwork-reviewer` host entries preserve any explicit route and host fields, while route-less entries receive Astra/xhigh without losing prompts, tools, or permissions. Confirm packed install accepts GPT-6 Luna/xhigh and GPT-5.6 Luna/xhigh, moves a managed route set to `ultra` to `max` with a backup and a one-line notice, preserves custom model IDs, and doctor lists every authored effective route with unsafe diagnostics without rewriting user config. Keep concurrency 20 `advisory` without inventing a numeric worker-limit key.
 - Confirm balanced/YOLO permission modes remain explicit opt-in only, default installs do not relax permissions, `lit-plan` edit/bash deny guards remain enforced, and docs tell users to restart OpenCode after config changes.
 - Confirm README, runtime skills, and feature catalog state the verified native goal verdict (OpenCode 2.2 and later has `/goal`, OpenCode 1 does not, a user-made goal is never touched) and keep durable goal state under `.litopencode/litgoal`.

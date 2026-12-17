@@ -4,6 +4,18 @@ import { runLoopCommand } from "./cli/loop.ts";
 import { doctor } from "./cli/doctor.ts";
 import { runAgentFileCommand } from "./cli/agent-file-command.ts";
 import { runExtensionsCommand } from "./cli/extensions.ts";
+import { runAutonomyCommand } from "./cli/autonomy-command.ts";
+import { runConfigCommand } from "./cli/config-command.ts";
+import { runEvidenceCommand } from "./cli/evidence-command.ts";
+import { runPruneCommand } from "./cli/prune-command.ts";
+import { runSessionsCommand } from "./cli/sessions-command.ts";
+import { runInviteCommand } from "./cli/invite-command.ts";
+import { runWorkflowCheckCommand, runWorkflowStageCommand } from "./cli/workflow-commands.ts";
+import { runUninstallCommand, runUpdateCommand } from "./cli/update-uninstall.ts";
+import { runPathCommand, runHostCommand } from "./cli/path-run.ts";
+import { defaultOpenCodeConfigRoot as defaultPathRunRoot } from "./state.ts";
+import { explainRoute } from "./route-why.ts";
+import { runStartWorkCommand } from "./cli/start-work-restore.ts";
 import { removeIconFont } from "./cli/icon-font.ts";
 import { install } from "./cli/install.ts";
 import { createCardInstallTui, createInstallTui, renderLitOpenCodeWordmark, shouldDrawInstallCards, shouldRenderInstallTui } from "./cli/install-tui.ts";
@@ -57,19 +69,37 @@ function helpText(): string {
     "  litopencode extensions update [<skill...> | --all] [--from <clone>] [--yes]",
     "  litopencode extensions remove <skill...> [--yes]",
     "  litopencode extensions prune-backups [--older-than <days>] [--yes]",
+    "  litopencode extensions prune-versions [--yes] [--dry-run]",
     "  litopencode fetch-public <url> [--json] [--timeout <ms>] [--max-bytes <n>]",
     "  litopencode fetch-public <local-url> --json --allow-private-network  # trusted fixtures only",
     "  OpenCode /start-work init|resume|cancel|complete|status <schema-3 JSON>",
+    "  litopencode start-work restore <work-id> [--exact] [--root <dir>]  # zero-touch runs: put the project back as it was at the start",
+    "  litopencode autonomy [zero-touch|ask] [--dry-run] [--root <dir>]  # show or set how a start-work run treats calls it would stop",
+    "  litopencode why \"<prompt>\"  # which route a prompt takes and why (reads and writes nothing)",
+    "  litopencode config [<key> <value>] [--root <dir>]  # list or set every setting (autonomy, mark, look, motion, glyphs, accent, appearance, band, notify, club, agentFile, autoHandoff, receiptGate, verifyNudge, autoUpdate, outputStyle)",
+    "  litopencode evidence [--project <dir>]  # read-only criteria, lanes and gates",
+    "  litopencode prune [--json] [--root <dir>]  # read-only report on always-loaded text (changes no file)",
+    "  litopencode sessions [--project <dir>] [--json]  # list live sessions of this project, newest first",
+    "  litopencode invite [@<github-id>] [--json]  # record your inviter locally and enable the club look",
+    "  litopencode workflow-check [--json] [--root <dir>]  # read-only readiness check for workflow gates",
+    "  litopencode workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]  # update card stage",
+    "  litopencode update [--dry-run] [--no-auto-update] [--root <dir>]  # check npm and update to the latest version",
+    "  litopencode uninstall [--dry-run] [--root <dir>]  # remove LitOpenCode entries and restore user files",
+    "  litopencode path [--root <dir>]  # print the installed plugin folder (stops with the install line when not installed)",
+    "  litopencode run [--dry-run] [--root <dir>] -- <opencode args>  # start OpenCode after the install; --dry-run prints the command and starts nothing",
     "",
     "Evidence loop (all accept [--project <dir>] [--json]; default project is the current directory):",
     "  litopencode create-goals --session-id <id> --objective <text> [--title <t>] [--criterion <scenario>]... [--force]",
     "  litopencode status",
-    "  litopencode record-evidence --criterion-id <id> --kind <red|green|scenario|cleanup|note> --ref <ref> [--detail <t>] [--status <s>]",
+    "  litopencode record-evidence --criterion-id <id> --kind <red|green|scenario|cleanup|note> --ref <ref> [--detail <t>] [--status <s>] [--inputs <files>]",
     "  litopencode checkpoint --summary <text> [--criterion-id <id>]",
     "  litopencode steer --directive <text> [--kind <redirect|add_criterion|narrow_scope|reprioritize|annotate>]",
     "  litopencode record-review-blockers --detail <text> [--needs-user-decision]",
     "  litopencode record-review-blockers --resolve <id>",
     "  litopencode complete-goals",
+    "  litopencode unknown add --kind <KK|KU|UK|UU> --question <text> [--probe <check>] [--critical] [--ask-user]",
+    "  litopencode unknown resolve --unknown-id <id> --ref <evidence>   |   litopencode unknown list",
+    "  litopencode native-worker --condition <one line> [--mode print|bg] [--name <n>] [--execute]  # dry run unless --execute",
     "",
     "Commands:",
     "  install       Register litopencode with OpenCode using a branded installer UI.",
@@ -77,16 +107,22 @@ function helpText(): string {
     "  agent-file    Add, remove or switch off the short LitFamily block in OpenCode's global AGENTS.md; project writes it into a repo's AGENTS.md.",
     "  tui remove    Remove only LitOpenCode's TUI panel entry from tui.json/tui.jsonc (backed up first).",
     "  icon-font     Remove the icon font files install --round added, as long as they are unchanged.",
+    "  autonomy      zero-touch runs every local call and refuses only the denylist; ask parks calls for lit approve.",
     "  extensions    Install, update, check and remove the ten LitFamily extensions from wjgoarxiv-skills. Writing verbs",
     "                are dry runs until --yes; a replaced folder moves whole into extension-backups, never deleted.",
     "  fetch-public  Fetch a public URL with SSRF guards, verdicts, and trace output.",
     "                --allow-private-network is opt-in for reviewed local fixtures or trusted internal tests.",
+    "  path          Print the installed plugin folder; stops with the install line when not installed.",
+    "  run           Start OpenCode with inherited stdio after the install; --dry-run prints the command only.",
+    "                --dry-run also takes =true, =1 or =yes; any other --dry-run value stops with exit 64 before anything runs.",
     "",
     "Evidence ledger:",
     "  State lives in .litopencode/litgoal/lit-loop: goals.json is the machine state, brief.md is the",
     "  human-readable rendering, and ledger.jsonl stays the append-only audit trail. status is read-only and writes no files.",
     "  Mutating verbs write goals.json and brief.md, then append one ledger.jsonl audit event under the local mutation lock.",
-    "  Criterion status: pending, in_progress, blocked, pass, fail. Evidence kinds: red, green, scenario, cleanup, note.",
+    "  Criterion status: pending, in_progress, blocked, pass, fail, stale. Evidence kinds: red, green, scenario, cleanup, note.",
+    "  --inputs binds a pass to each file's SHA-256; a changed or missing file reopens it as stale before completion.",
+    "  KU, UK and UU unknowns need a probe (or --ask-user); an open critical unknown blocks completion.",
     "  Goal status: active, blocked, review_blocked, needs_user_decision, complete.",
     "  A fresh --session-id opens new state beside the old; --force is required only to overwrite recorded evidence.",
     "  complete-goals refuses unless every criterion passes with green and scenario evidence and no blocker is open.",
@@ -123,7 +159,7 @@ function helpText(): string {
     "  xai rows: reasoning-capable Grok models from the host catalog, grok-4.6 first; XAI_API_KEY is warned about, never required.",
     "  --provider <p> --model <id> [--effort <e>] writes the lead route; --subagent-model <provider/id> [--subagent-effort <e>] the helper route.",
     "  " + modelEffortHelp(),
-    "  Without flags/reset, planning and review (including lit-loop) use GPT-6.2 Astra/xhigh; execution and research helpers use GPT-6 Luna/max.",
+    "  Without flags/reset, planning and review (including lit-loop) use GPT-6.3 Astra/xhigh; execution and research helpers use GPT-6 Luna/max.",
     "  --model-prompt forces the picker on any existing route (managed keys only); --no-model-prompt and --yes keep current model routes.",
     "",
     "Permission behavior:",
@@ -159,11 +195,105 @@ function asksForVersion(argv: readonly string[]): boolean {
   return argv.length === 1 && (argv[0] === "--version" || argv[0] === "-v");
 }
 
-export async function runCli(argv: readonly string[] = process.argv.slice(2), options: RunCliOptions = {}): Promise<CliResult> {
-  if (asksForAgentGuide(argv)) return { exitCode: 0, stdout: agentGuide() };
-  if (asksForVersion(argv)) return { exitCode: 0, stdout: (await readPackageMetadata()).version };
+const acceptedDryRunValues = new Set(["true", "1", "yes"]);
+
+/** Every `--dry-run=<value>` form is settled here, before any verb runs: accepted forms become the bare flag, any other value stops with exit 64. */
+function normalizeDryRun(argv: readonly string[]): { readonly argv: readonly string[] } | { readonly refusal: string } {
+  if (argv[0] === "why") return { argv };
+  const normalized: string[] = [];
+  for (const arg of argv) {
+    if (arg === "--") {
+      normalized.push(arg, ...argv.slice(normalized.length + 1));
+      break;
+    }
+    if (arg.startsWith("--dry-run=")) {
+      const value = arg.slice("--dry-run=".length);
+      if (!acceptedDryRunValues.has(value.toLowerCase())) {
+        return { refusal: `--dry-run=${value} is not supported (use --dry-run, --dry-run=true, --dry-run=1 or --dry-run=yes); nothing was changed.` };
+      }
+      normalized.push("--dry-run");
+      continue;
+    }
+    normalized.push(arg);
+  }
+  return { argv: normalized };
+}
+
+function takeRootOption(args: readonly string[]): { readonly root?: string; readonly rest: readonly string[]; readonly error?: string } {
+  const rest: string[] = [];
+  let root: string | undefined;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg.startsWith("--root=")) {
+      const value = arg.slice("--root=".length);
+      if (value === "") return { rest, error: "--root requires a value" };
+      root = value;
+      continue;
+    }
+    if (arg === "--root") {
+      const value = args[index + 1];
+      if (value === undefined || value === "") return { rest, error: "--root requires a value" };
+      root = value;
+      index += 1;
+      continue;
+    }
+    rest.push(arg);
+  }
+  return { root, rest };
+}
+
+export async function runCli(rawArgv: readonly string[] = process.argv.slice(2), options: RunCliOptions = {}): Promise<CliResult> {
+  if (asksForAgentGuide(rawArgv)) return { exitCode: 0, stdout: agentGuide() };
+  if (asksForVersion(rawArgv)) return { exitCode: 0, stdout: (await readPackageMetadata()).version };
+  const normalized = normalizeDryRun(rawArgv);
+  if ("refusal" in normalized) return { exitCode: 64, stderr: normalized.refusal };
+  let argv = normalized.argv;
+  {
+    let rest = argv;
+    let dryRun = false;
+    while (rest[0] === "--dry-run") {
+      dryRun = true;
+      rest = rest.slice(1);
+    }
+    if (rest[0] === "path") {
+      const { root, rest: leftover, error } = takeRootOption(rest.slice(1));
+      if (error !== undefined) return { exitCode: 64, stderr: error };
+      const unknown = leftover.filter((arg) => arg !== "--dry-run");
+      if (unknown.length > 0) return { exitCode: 64, stderr: `Unknown argument: ${unknown[0]}` };
+      return runPathCommand(root ?? defaultPathRunRoot());
+    }
+    if (rest[0] === "run") {
+      const afterRun = rest.slice(1);
+      const separator = afterRun.indexOf("--");
+      const beforeSeparator = separator < 0 ? afterRun : afterRun.slice(0, separator);
+      const hostArgs = separator < 0 ? [] : afterRun.slice(separator + 1);
+      const runDryRun = dryRun || beforeSeparator.includes("--dry-run");
+      const { root, rest: leftover, error } = takeRootOption(beforeSeparator.filter((arg) => arg !== "--dry-run"));
+      if (error !== undefined) return { exitCode: 64, stderr: error };
+      if (leftover.length > 0) return { exitCode: 64, stderr: `Unknown argument: ${leftover[0]}` };
+      if (separator < 0) return { exitCode: 64, stderr: "usage: litopencode run [--dry-run] [--root <dir>] -- <opencode args>" };
+      return await runHostCommand({ root: root ?? defaultPathRunRoot(), hostArgs, dryRun: runDryRun });
+    }
+    if (dryRun) argv = [...rest, "--dry-run"];
+  }
   // The extensions verbs keep their own flags, so they are parsed apart from the installer's.
   if (argv[0] === "extensions") return await runExtensionsCommand(argv.slice(1));
+  if (argv[0] === "start-work") return runStartWorkCommand(argv.slice(1));
+  if (argv[0] === "autonomy") return await runAutonomyCommand(argv.slice(1));
+  if (argv[0] === "config") return await runConfigCommand(argv.slice(1));
+  if (argv[0] === "evidence") return runEvidenceCommand(argv.slice(1));
+  if (argv[0] === "prune") return runPruneCommand(argv.slice(1));
+  if (argv[0] === "sessions") return runSessionsCommand(argv.slice(1));
+  if (argv[0] === "invite") return runInviteCommand(argv.slice(1));
+  if (argv[0] === "workflow-check") return await runWorkflowCheckCommand(argv.slice(1));
+  if (argv[0] === "workflow-stage") return await runWorkflowStageCommand(argv.slice(1));
+  if (argv[0] === "update") return await runUpdateCommand(argv.slice(1));
+  if (argv[0] === "uninstall") return await runUninstallCommand(argv.slice(1));
+  if (argv[0] === "why") {
+    const prompt = argv.slice(1).join(" ");
+    if (prompt.trim() === "") return { exitCode: 2, stderr: "usage: litopencode why \"<prompt>\"" };
+    return { exitCode: 0, stdout: explainRoute(prompt) };
+  }
   let parsed: ParsedArgs;
   try {
     parsed = parseArgs(argv);

@@ -47,14 +47,24 @@ function litAtEdge(prompt: string): boolean {
 
 const resumeOnly = /^(?:continue|resume)$/iu;
 
+// A request that only reads (explain, review, research, plan, a question) has nothing a test run could prove done,
+// so it gets no goal question. A change word anywhere (`review and fix the parser`) keeps the question.
+const readOnlyAsk = /^(?:please\s+)?(?:explain|describe|review|critique|audit|research|investigate|look\s+into|summari[sz]e|plan|outline|compare|what|why|how|where|which|who)\b|설명|리뷰|검토|조사|리서치|요약|계획/iu;
+const changeAsk = /\b(?:fix|harden|migrate|change|update|upgrade|split|rename|add|remove|delete|replace|rewrite|refactor|convert|implement|build|make|create|write)\b|고쳐|바꿔|수정|추가|삭제|만들|구현/iu;
+
+/** Whether the objective only asks to read or think, with no change in it. */
+export function readOnlyObjective(objective: string): boolean {
+  return readOnlyAsk.test(objective) && !changeAsk.test(objective);
+}
+
 /** The model-context line that says the question was shown, so the model never asks it a second time. */
 export function loopGoalContext(line: string): string {
-  return `Native goal: LitOpenCode has shown the user this goal question: ${line} Do not ask it again. Never type or send /goal yourself: only the user's exact \`yes\` on a later prompt arms it (OpenCode 2 then sets it as its native /goal; OpenCode 1 checks the condition when each turn ends). Until then, keep the durable ledger authoritative.`;
+  return `Native goal: LitOpenCode has shown the user this goal question: ${line} Do not ask it again. Never type or send /goal yourself: only the user's exact \`yes\` on a later prompt arms it (OpenCode 2 then sets it as its native /goal; OpenCode 1 checks the condition when each turn ends). Until then, just do the work.`;
 }
 
 /**
  * Records the loop question for a run route's first activation and returns the line to show, or undefined when
- * nothing should be asked: not a run route, no objective, no test command, a goal or a question already open.
+ * nothing should be asked: not a run route, no objective, a read-only request, no test command, a goal or a question already open.
  * Call it for a first activation; for a repeated lit (`repeat`) it asks only when this session's earlier goal
  * has closed, so a finished goal never blocks the next question and an open one is never asked twice.
  */
@@ -72,7 +82,7 @@ export async function offerLoopGoal(input: {
     const plainLit = route === undefined && input.mode === "lit-task" && litAtEdge(input.text);
     if (route !== "lit-loop" && route !== "litwork" && !plainLit) return undefined;
     const objective = loopObjective(input.text);
-    if (objective === "" || resumeOnly.test(objective)) return undefined;
+    if (objective === "" || resumeOnly.test(objective) || readOnlyObjective(objective)) return undefined;
     const check = detectCheck(input.projectRoot);
     if (check === undefined) return undefined;
     if (readIntent(input.projectRoot, input.sessionID) !== undefined || hasPendingConsent(input.projectRoot)) return undefined;

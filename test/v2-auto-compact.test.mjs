@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { applyTrustedStartWorkDirective } from "../src/bounded-authority-hooks.ts";
 import { setupLitOpenCodeServer } from "../src/v2/server.ts";
 import { createFakeV2Context, settle, until } from "../test-support/opencode-v2-fake.mjs";
 
@@ -155,5 +156,42 @@ test("a compaction that ends before the request cancels the pending crossing: no
     // "no request" is claimed only after a bounded wait much longer than that: a request would end the wait early.
     await assert.rejects(until(() => fake.prompts.length > 0, 1500), /timed out/u, "no handoff request follows the compaction");
     assert.equal(fake.compactions.length, 0);
+  });
+});
+
+// B-STALL on OpenCode 2: with a live start-work run the handoff owns the turn ends until its one resume prompt has
+// started, and the start-work driver takes over again after that.
+test("B-STALL: during a start-work run the handoff, the compaction and one resume run without a keystroke", async () => {
+  await withHost({}, async (dir, fake) => {
+    await fs.writeFile(path.join(dir, "PLAN.md"), "# Plan\n\n## Todos\n- [ ] 1. first row\n- [ ] 2. second row\n");
+    await applyTrustedStartWorkDirective(dir, "ses_root", {
+      action: "init",
+      payload: { schemaVersion: 3, requestId: "init-1", expectedRevision: 0, planPath: "PLAN.md", worktree: null, authorized: true, authority: [{ action: "read", root: "." }] }
+    });
+    await crossAndSaveHandoff(dir, fake);
+    await sleep(300);
+    assert.equal(fake.prompts.length, 1, "the crossing turn end sends the handoff request and no driver continuation");
+    assert.match(fake.prompts[0].text, /continues the start-work run from this handoff/u);
+    emitTurn(fake, 500, "msg_a2");
+    await until(() => fake.prompts.length >= 2);
+    assert.deepEqual(fake.compactions, [{ sessionID: "ses_root" }]);
+    assert.equal(fake.prompts[1].text, "Automatic handoff: the conversation was compacted. Read HANDOFF.md and continue the current row of the start-work run.");
+    fake.emit(event("session.compaction.ended", { sessionID: "ses_root" }));
+    await sleep(300);
+    assert.equal(fake.prompts.length, 2, "the compaction's own end adds no second resume");
+    emitTurn(fake, 100, "msg_a3");
+    await until(() => fake.prompts.length >= 3);
+    assert.match(fake.prompts[2].text, /^<litopencode-autopilot /u, "after the resume turn the start-work driver continues as before");
+  });
+});
+
+test("B-STALL: without a run OpenCode 2 compacts and sends no resume prompt", async () => {
+  await withHost({}, async (dir, fake) => {
+    await crossAndSaveHandoff(dir, fake);
+    emitTurn(fake, 500, "msg_a2");
+    await until(() => fake.compactions.length > 0);
+    fake.emit(event("session.compaction.ended", { sessionID: "ses_root" }));
+    await sleep(300);
+    assert.equal(fake.prompts.length, 1, "only the handoff request");
   });
 });

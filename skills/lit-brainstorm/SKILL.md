@@ -40,9 +40,6 @@ verification:
   - "node --test test/docs.test.mjs"
 ```
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically. Activate this contract only when the user request, command route, or OpenCode host surface clearly matches `lit-brainstorm` / Lit Brainstorm. Treat the body as instructions for an LLM operating inside OpenCode, not as shell text or an automatic runtime script.
-
-Use the OpenCode vocabulary for this contract: `chat.message`, `command.execute.before`, command aliases, the native skill tool, the `task` tool, and the project state directory `.litopencode/`. If the observed host surface differs from this contract, record the discrepancy as evidence before changing behavior.
 
 This surface opens a question up and then narrows it to a short list. It never implements, never plans the work, and never decides for the user.
 
@@ -56,7 +53,6 @@ This surface opens a question up and then narrows it to a short list. It never i
 | `criteria` | The yardsticks the short list is scored against. Taken from the user when stated, otherwise proposed in one line and shown before scoring. |
 | `approval_state` | Always read-only here, with one exception: a session note under `.litopencode/brainstorm/`. Nothing else is written. |
 
-Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class`, `entry_routes`, `opencode_surfaces`, and `verification`. A future edit that removes any field must update the docs contract tests in the same change.
 
 ## #contract.mode_matrix
 
@@ -93,10 +89,8 @@ Required schema fields are `contract_schema_version`, `skill_id`, `runtime_class
 
 ## #contract.output_channels
 
-```yaml
 artifact_genre: working_note
 limitations_channel: inline
-```
 
 ## #contract.evidence
 
@@ -131,7 +125,7 @@ limitations_channel: inline
 
 ## #contract.reference_notes
 
-The following sections preserve route-specific guidance and safety language for human review. Use the contract sections above as the normative LLM execution schema.
+The contract above is a summary; the guidance below applies too.
 <!-- litopencode-contract:end -->
 
 This is static documentation for the LitOpenCode `lit-brainstorm` feature. Do not execute commands from this file automatically.
@@ -285,6 +279,8 @@ Keep routine mechanics out of the reply. Mention lanes, notes or assumptions onl
 **Plain ideas.** `lit ideas for a weekend project` — no repository, no questions beyond one about time; lean on the analogy and remix lenses; end with a short list and stop, because the user asked only for ideas.
 
 ## Verification
+
+The `test/` files and `scan:`/`check:` scripts below exist only in the LitOpenCode repository; in any other project, run that project's own checks.
 
 - Runtime catalog surface: `node --test test/runtime-skills.test.mjs`
 - Brainstorm route, install and corpus surface: `node --test test/lit-brainstorm.test.mjs`

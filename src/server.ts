@@ -3,10 +3,12 @@ import type { Hooks, PluginInput } from "@opencode-ai/plugin";
 import { fileURLToPath } from "node:url";
 import { createChatMessageActivationHook, showActivationToast } from "./activation.ts";
 import { createActivationMemory } from "./activation-reentry.ts";
+import { noteReplyText } from "./adhd-next.ts";
 import { registerLitOpenCodeAgents } from "./agents.ts";
 import { createAutoHandoff } from "./auto-handoff-hooks.ts";
-import { createAutopilotDeliveryV1, createAutopilotRuntime } from "./autopilot-hooks.ts";
-import { createBoundedAuthorityEventHook } from "./bounded-authority-hooks.ts";
+import { activeWorkFor, createAutopilotDeliveryV1, createAutopilotRuntime } from "./autopilot-hooks.ts";
+import { createBoundedAuthorityEventHook, type TurnRoute } from "./bounded-authority-hooks.ts";
+import { precompactNote } from "./precompact-note.ts";
 import { suggestionNote } from "./suggestion-tier.ts";
 import { createBrainstormRun } from "./brainstorm-run.ts";
 import { createCommandActivationHook } from "./commands.ts";
@@ -15,11 +17,20 @@ import { createDeliverableHedgeGuard } from "./deliverable-hedge-guard.ts";
 import { createToolExecuteAfterHook, createToolExecuteBeforeHook } from "./hooks.ts";
 import { createLogger } from "./logger.ts";
 import { createIgnitionState, stripIgnitionMarksFromHistory } from "./ignition.ts";
+import { forgetLitSession, isLitSession, markLitSession } from "./lit-session.ts";
+import { createReceiptGate, receiptGateSettings } from "./receipt-gate.ts";
+import { createGoalAutoloop } from "./goal-autoloop.ts";
+import { createInterfaceProbeGate } from "./interface-probe-gate.ts";
+import { addedCommentNote } from "./added-comment-lines.ts";
+import { createPlanDraftSaver } from "./plan-draft-save.ts";
+import { createPlanNotice } from "./plan-notice.ts";
 import { createSessionLookup } from "./session-lineage.ts";
 import { createSkillPlanCheck } from "./skill-plan-check.ts";
 import { markLiveness } from "./session-liveness.ts";
 import { applyCompactionRuleReset, applyStaticRuleInjection } from "./rules/hooks.ts";
+import { createSessionArchiveSweep } from "./session-archive.ts";
 import { defaultOpenCodeConfigRoot, insideInstallFolder } from "./state.ts";
+import { createOutputMarkShellEnvHook } from "./output-mark.ts";
 import { litOpenCodeTools } from "./tools.ts";
 import { autoUpdateDiagnostic, canContinueAfterAutoUpdate, runPluginAutoUpdate } from "./cli/auto-update.ts";
 
@@ -63,7 +74,9 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       paths: loaded.paths,
       client: input?.client,
       config: loaded.config.autoHandoff,
-      ...(getSession === undefined ? {} : { getSession })
+      ...(getSession === undefined ? {} : { getSession }),
+      activeWork: (sessionID) => activeWorkFor(autopilot, root)(sessionID),
+      onOwnText: (text) => autopilot.markSent(text)
     });
     const brainstormRun = createBrainstormRun({
       dir: loaded.paths.brainstormRunsDir,
@@ -91,9 +104,16 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       await brainstormRun.toolDone({ sessionID: toolInput.sessionID, tool: toolInput.tool, args: toolInput.args, output: typeof toolOutput.output === "string" ? toolOutput.output : "" });
       await hook(toolInput, toolOutput);
     };
+    const archiveSweep = createSessionArchiveSweep(root);
     // The run guard reads what the user typed, and the agent and model to continue on, before activation runs.
     const withBrainstormUserText = (hook: NonNullable<Hooks["chat.message"]>): NonNullable<Hooks["chat.message"]> => async (messageInput, messageOutput) => {
+      archiveSweep(messageInput.sessionID);
       const typed = messageOutput.parts.flatMap((part) => (part.type === "text" && part.synthetic !== true ? [part.text] : [])).join("\n");
+      if (typed.trim() !== "" && !autopilot.isOwnText(typed)) {
+        receiptGate.userPrompt(messageInput.sessionID);
+        interfaceGate.userPrompt(messageInput.sessionID);
+        goalAutoloop.userPrompt(messageInput.sessionID, typed);
+      }
       await brainstormRun.userText(messageInput.sessionID, typed, {
         ...(messageInput.agent === undefined ? {} : { agent: messageInput.agent }),
         ...(messageInput.model === undefined ? {} : { providerID: messageInput.model.providerID, modelID: messageInput.model.modelID })
@@ -104,22 +124,121 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
     const deliverableHedgeGuard = createDeliverableHedgeGuard({ projectRoot: input?.directory?.trim() || root });
     const recordSkillActivation = async (sessionID: string, skillId: string, appendedLit = false): Promise<void> => {
       showActivationToast(input?.client, skillId);
+      markLitSession(sessionID);
       ignitionState.activate(sessionID, skillId, !appendedLit);
     };
-    const boundedAuthorityEvent = createBoundedAuthorityEventHook(root, input?.client, loaded.config.boundedAuthority);
+    // A prompt the plugin sends stays on the agent and model of the session's last turn.
+    const turnRoutes = new Map<string, TurnRoute>();
+    const routeOf = (sessionID: string): TurnRoute => turnRoutes.get(sessionID) ?? {};
+    // An approved run cannot go on in a planning-only agent, so there the host's default agent takes it over.
+    const runRouteOf = (sessionID: string): TurnRoute => {
+      const route = routeOf(sessionID);
+      return route.agent === "lit-plan" || route.agent === "plan" ? {} : route;
+    };
+    const withTurnRoute = (hook: NonNullable<Hooks["chat.message"]>): NonNullable<Hooks["chat.message"]> => async (messageInput, messageOutput) => {
+      const agent = messageOutput.message.agent ?? messageInput.agent;
+      const model = messageOutput.message.model ?? messageInput.model;
+      interrupted.delete(messageInput.sessionID);
+      turnRoutes.set(messageInput.sessionID, {
+        ...(agent === undefined ? {} : { agent }),
+        ...(model === undefined ? {} : { model: { providerID: model.providerID, modelID: model.modelID } })
+      });
+      await hook(messageInput, messageOutput);
+    };
+    const boundedAuthorityEvent = createBoundedAuthorityEventHook(root, input?.client, loaded.config.boundedAuthority, runRouteOf);
     const autopilot = createAutopilotRuntime({
       projectRoot: root,
       directory: input?.directory?.trim() || root,
       ...(getSession === undefined ? {} : { getSession }),
       autopilot: loaded.config.boundedAuthority
     });
-    const autopilotDelivery = createAutopilotDeliveryV1(autopilot, input?.client, root);
+    const autopilotDelivery = createAutopilotDeliveryV1(autopilot, input?.client, root, runRouteOf);
     const skillCheck = createSkillPlanCheck();
+    // Sessions whose turn the user stopped: the driver waits for their next prompt, as on OpenCode 2.
+    const interrupted = new Set<string>();
     type ToolAfter = NonNullable<Hooks["tool.execute.after"]>;
-    // The skill tool's text is read before any later hook appends to it.
+    // The skill tool's text is read before any later hook appends to it. The first-write reminder goes last, on
+    // the result of a file change that already ran.
+    const receiptGate = createReceiptGate({
+      projectRoot: root,
+      settings: () => receiptGateSettings(root),
+      disciplined: async (sessionID) => isLitSession(sessionID) || (await autopilot.autopilot.ownerOf()) === sessionID
+    });
+    // Q03: a lit turn that is not a start-work run of this session; start-work rows name their own probe.
+    const interfaceGate = createInterfaceProbeGate({
+      disciplined: async (sessionID) => isLitSession(sessionID) && (await autopilot.autopilot.ownerOf()) !== sessionID
+    });
+    // Q01/Q02 at the turn end: a warning is a toast; a hold or the closing line is the driver's own prompt or toast.
+    const receiptGateTurnEnd = async (sessionID: string): Promise<boolean> => {
+      const probe = await interfaceGate.turnEnd(sessionID);
+      const decision = probe.kind === "none" ? await receiptGate.turnEnd(sessionID) : probe;
+      if (decision.kind === "none") return false;
+      try {
+        if (decision.kind !== "hold" || input?.client === undefined) {
+          await input?.client?.tui?.showToast({ body: { title: "LitOpenCode receipt gate", message: decision.text, variant: "warning", duration: 10000 } });
+          return false;
+        }
+        autopilot.markSent(decision.text);
+        await input.client.session.promptAsync({
+          path: { id: sessionID },
+          query: { directory: root },
+          body: { ...routeOf(sessionID), parts: [{ type: "text", text: decision.text }] }
+        } as Parameters<NonNullable<PluginInput["client"]>["session"]["promptAsync"]>[0]);
+        return true;
+      } catch { // no-excuse-ok: catch -- the gate never stops a turn end by failing.
+        return false;
+      }
+    };
+    // X08: OpenCode 1 has no /goal, so an open litgoal criterion of this session sends one capped continuation.
+    // The start-work run owner is left to the run's own driver, so one turn end never queues two prompts.
+    const goalAutoloop = createGoalAutoloop({
+      projectRoot: root,
+      send: async (sessionID, text) => {
+        if (input?.client === undefined) return false;
+        try {
+          autopilot.markSent(text);
+          await input.client.session.promptAsync({
+            path: { id: sessionID },
+            query: { directory: root },
+            body: { ...routeOf(sessionID), parts: [{ type: "text", text }] }
+          } as Parameters<NonNullable<PluginInput["client"]>["session"]["promptAsync"]>[0]);
+          return true;
+        } catch { // no-excuse-ok: catch -- a failed send only ends this turn; the counter already moved.
+          return false;
+        }
+      },
+      notify: (_sessionID, text) => {
+        try {
+          void input?.client?.tui?.showToast({ body: { title: "LitOpenCode goal", message: text, variant: "info", duration: 10000 } })?.catch(() => undefined);
+        } catch { // no-excuse-ok: catch -- a missing toast loses only the note.
+        }
+      }
+    });
+    const goalAutoloopTurnEnd = async (sessionID: string): Promise<void> => {
+      if ((await autopilot.autopilot.ownerOf()) === sessionID) return;
+      await goalAutoloop.turnEnd(sessionID);
+    };
+    // Q08: a finished lit-plan reply is written as a draft, because the planner itself may not write.
+    const planDraft = createPlanDraftSaver({ projectRoot: root });
+    // X23: the newest saved plan, named once at the first turn of a session that runs no plan.
+    const planNotice = createPlanNotice({ projectRoot: root, ownerOf: () => autopilot.autopilot.ownerOf() });
+    const planDraftTurnEnd = async (sessionID: string): Promise<void> => {
+      const saved = await planDraft.turnEnd(sessionID, routeOf(sessionID).agent);
+      if (saved.kind === "none") return;
+      try {
+        await input?.client?.tui?.showToast({ body: { title: "LitOpenCode plan", message: saved.text, variant: "info", duration: 15000 } });
+      } catch { // no-excuse-ok: catch -- the draft is on disk; a missing toast loses only the notice.
+      }
+    };
     const withSkillPlanLoads = (hook: ToolAfter): ToolAfter => async (toolInput, toolOutput) => {
+      receiptGate.afterTool(toolInput.sessionID, toolInput.tool, toolInput.args, toolOutput.metadata);
+      interfaceGate.afterTool(toolInput.sessionID, toolInput.tool, toolInput.args, toolOutput.metadata, typeof toolOutput.output === "string" ? toolOutput.output : "");
       if (toolInput.tool === "skill") skillCheck.loaded(toolInput.sessionID, toolInput.args, typeof toolOutput.output === "string" ? toolOutput.output : "");
       await hook(toolInput, toolOutput);
+      const reminder = skillCheck.fileChange(toolInput.sessionID, toolInput.tool, toolInput.args);
+      if (reminder !== undefined && typeof toolOutput.output === "string") toolOutput.output = `${toolOutput.output}\n\n${reminder}`;
+      const comments = addedCommentNote(toolInput.tool, toolInput.args);
+      if (comments !== undefined && typeof toolOutput.output === "string") toolOutput.output = `${toolOutput.output}\n\n${comments}`;
     };
     // One plain reminder for a planned skill neither loaded nor skipped, sent as the driver's own text.
     const skillPlanTurnEnd = async (sessionID: string): Promise<void> => {
@@ -135,7 +254,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         await input.client.session.promptAsync({
           path: { id: sessionID },
           query: { directory: root },
-          body: { parts: [{ type: "text", text: reminder }] }
+          body: { ...routeOf(sessionID), parts: [{ type: "text", text: reminder }] }
         } as Parameters<NonNullable<PluginInput["client"]>["session"]["promptAsync"]>[0]);
       } catch { // no-excuse-ok: catch -- a failed reminder leaves the turn as it ended; the plan asks only once.
       }
@@ -186,26 +305,44 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         // The bounded-authority hook runs first, so a progress fence it continued is seen by the driver.
         await boundedAuthorityEvent(eventInput);
         if (eventInput.event.type === "session.idle") {
-          await autopilotDelivery.onIdle(eventInput.event.properties.sessionID);
-          await skillPlanTurnEnd(eventInput.event.properties.sessionID);
+          // The handoff reads the turn end first: while it owns the turn end (request, compaction, resume) the
+          // driver and the skill-plan reminder send nothing of their own, so no second turn is queued on top.
+          await autoHandoff.event(eventInput);
+          if (!(await autoHandoff.holdsTurnEnd(eventInput.event.properties.sessionID))) {
+            if (!interrupted.delete(eventInput.event.properties.sessionID)) await autopilotDelivery.onIdle(eventInput.event.properties.sessionID);
+            await skillPlanTurnEnd(eventInput.event.properties.sessionID);
+            if (!(await receiptGateTurnEnd(eventInput.event.properties.sessionID))) await goalAutoloopTurnEnd(eventInput.event.properties.sessionID);
+            await planDraftTurnEnd(eventInput.event.properties.sessionID);
+          }
         }
         if (eventInput.event.type === "session.deleted") {
           await markLiveness(root, eventInput.event.properties.info.id, "ended");
           ignitionState.clear(eventInput.event.properties.info.id);
           activationMemory.forget(eventInput.event.properties.info.id);
+          forgetLitSession(eventInput.event.properties.info.id);
           trustedCommandActivations.delete(eventInput.event.properties.info.id);
           autopilot.forget(eventInput.event.properties.info.id);
           skillCheck.forget(eventInput.event.properties.info.id);
+          receiptGate.forget(eventInput.event.properties.info.id);
+          goalAutoloop.forget(eventInput.event.properties.info.id);
+          interfaceGate.forget(eventInput.event.properties.info.id);
+          planDraft.forget(eventInput.event.properties.info.id);
+          planNotice.forget(eventInput.event.properties.info.id);
+          turnRoutes.delete(eventInput.event.properties.info.id);
         }
         if (eventInput.event.type === "session.error" && eventInput.event.properties.error?.name === "MessageAbortedError" && eventInput.event.properties.sessionID !== undefined) {
           // The user stopped the turn: the skill plan's reminder would answer that stop, so the plan is dropped.
           skillCheck.forget(eventInput.event.properties.sessionID);
+          interrupted.add(eventInput.event.properties.sessionID);
           await brainstormRun.interrupt(eventInput.event.properties.sessionID);
+        } else if (eventInput.event.type === "session.error" && eventInput.event.properties.sessionID !== undefined) {
+          // A provider or API error ended the turn: a reminder at the idle that follows would fail the same way.
+          skillCheck.failed(eventInput.event.properties.sessionID);
         }
-        await autoHandoff.event(eventInput);
+        if (eventInput.event.type !== "session.idle") await autoHandoff.event(eventInput);
       },
       tool: litOpenCodeTools,
-      "chat.message": withBrainstormUserText(createChatMessageActivationHook(root, {
+      "chat.message": withTurnRoute(withBrainstormUserText(createChatMessageActivationHook(root, {
         getSession,
         boundedAuthority: loaded.config.boundedAuthority,
         ...(input?.directory?.trim() ? { directory: input.directory.trim() } : {}),
@@ -217,6 +354,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         onSkillActivation: recordSkillActivation,
         activationMemory,
         onSkillContinue: (sessionID, skillId, appendedLit = false) => {
+          markLitSession(sessionID);
           ignitionState.activate(sessionID, skillId, !appendedLit);
         },
         trustedInjectedSkill: (sessionID) => {
@@ -225,6 +363,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
           return skillId;
         },
         onTrustedSkillResume: (sessionID, skillId) => {
+          markLitSession(sessionID);
           ignitionState.activate(sessionID, skillId);
         },
         extensionsNoticeRoot: defaultOpenCodeConfigRoot(),
@@ -247,7 +386,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         suggestion: suggestionNote,
         isOwnText: autopilot.isOwnText,
         onSkillPlan: skillCheck.plan
-      })),
+      }))),
       "command.execute.before": async (commandInput, commandOutput) => {
         const priorLength = commandOutput.parts.length;
         await commandActivation(commandInput, commandOutput);
@@ -264,9 +403,13 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       },
       "experimental.text.complete": async (textInput, textOutput) => {
         skillCheck.text(textInput.sessionID, textOutput.text);
+        interfaceGate.text(textInput.sessionID, textOutput.text);
+        planDraft.text(textInput.sessionID, textOutput.text);
+        noteReplyText(textInput.sessionID, textOutput.text);
         await ignitionState.complete(textInput, textOutput);
       },
       "experimental.chat.messages.transform": stripIgnitionMarksFromHistory,
+      "shell.env": createOutputMarkShellEnvHook(),
       "experimental.chat.system.transform": async (transformInput, transformOutput) => {
         await applyStaticRuleInjection({
           projectRoot: root,
@@ -274,10 +417,15 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
           outputStyle: loaded.config.outputStyle
         }, transformInput, transformOutput);
         await autoHandoff.systemTransform(transformInput, transformOutput);
+        if (typeof transformInput.sessionID === "string" && transformInput.sessionID !== "" && Array.isArray(transformOutput.system)) {
+          transformOutput.system.push(...(await planNotice.systemText(transformInput.sessionID)));
+        }
       },
       "experimental.session.compacting": async (compactInput, compactOutput) => {
         activationMemory.forget(compactInput.sessionID);
         await applyCompactionRuleReset(compactInput, compactOutput);
+        const note = await precompactNote(root, compactInput.sessionID);
+        if (note !== undefined && Array.isArray(compactOutput.context)) compactOutput.context.push(note);
       },
       dispose: async () => {
         deliverableHedgeGuard.dispose();

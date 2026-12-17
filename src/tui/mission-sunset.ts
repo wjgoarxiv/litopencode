@@ -20,13 +20,13 @@ export const sunWidth = 18;
 /** Below this many cells the card has no room for a sun. */
 const sunMinimum = 72;
 const faint = "#30363d";
-const slit = "#1a1030";
+const slit = "#1a1b26";
 const violet = "#b48cff";
 
 type SkyColors = { readonly sun: readonly (readonly [string, string])[]; readonly sea: readonly string[] };
 const sunset: SkyColors = {
-  sun: [["#ffd24a", "#fff0a0"], ["#ff8f3c", "#ffc15a"], ["#ff2d8a", "#ff6b8f"]],
-  sea: ["#ffdc73", "#ff9a4a", "#ff4f8b", "#b457d6", "#5a46a8"]
+  sun: [["#7dcfff", "#c0eeff"], ["#7aa2f7", "#b4c8ff"], ["#bb9af7", "#f7768e"]],
+  sea: ["#f7768e", "#bb9af7", "#7aa2f7", "#7dcfff", "#3d59a1"]
 };
 /** The sky while the session waits on the user: the amber of YOUR TURN. */
 const amber: SkyColors = {
@@ -34,8 +34,6 @@ const amber: SkyColors = {
   sea: ["#ffd98a", "#ffaf3c", "#e08a1e", "#9a6420", "#5a4020"]
 };
 
-/** The LIT pill's and the border's stops while the scene shows. */
-export const sunsetBrand = ["#ffa033", "#ff6a55", "#ff3388"] as const;
 export const stageFrom = violet;
 const neonStops = ["#ff2d95", violet] as const;
 
@@ -58,14 +56,14 @@ function step(from: string, to: string, k: number): string {
 }
 
 // A sun cell: its glyph and the glyph's ink, over a second ink or over the sky. An ink is a band of the sun
-// (0 gold, 1 orange, 2 hot pink, fractions between them) or a dark slit.
+// (0 sky blue, 1 blue, 2 violet, fractions between them) or a dark slit.
 type Ink = number | "slit";
 type SunCell = { readonly glyph: string; readonly ink: Ink; readonly over?: Ink };
 const lowerBlocks = "▁▂▃▄▅▆▇";
 
-// The full cells of each sun row, top first. With three rows the sun is gold, orange and pink with a slit over the
-// lower two; a sun with fewer rows has no row for every colour, so the gold of its top turns orange (and, with one row,
-// pink) toward its edges.
+// The full cells of each sun row, top first. With three rows the sun is sky blue, blue and violet with a slit over the
+// lower two; a sun with fewer rows has no row for every colour, so the sky blue of its top turns blue (and, with one row,
+// violet) toward its edges.
 const sunRows: Readonly<Record<number, readonly SunCell[]>> = {
   3: [{ glyph: "█", ink: 0 }, { glyph: "▇", ink: 1, over: "slit" }, { glyph: "▆", ink: 2, over: "slit" }],
   2: [{ glyph: "█", ink: 0 }, { glyph: "▆", ink: 2, over: "slit" }],
@@ -202,12 +200,12 @@ export function paintSky(rows: readonly Line[], inner: number, options: SkyOptio
       const row = last - 2 + sky;
       if (row < 0) continue;
       const light = 0.5 + 0.5 * Math.sin(glow * 1.7 + dx * 2.1);
-      put(row, at + dx, { text: light > 0.85 ? "*" : light > 0.45 ? "+" : ".", fg: step(faint, shade(dx % 2 === 0 ? "#ff9ad5" : "#a99bff"), 0.35 + 0.65 * light) });
+      put(row, at + dx, { text: light > 0.85 ? "*" : light > 0.45 ? "+" : ".", fg: step(faint, shade(dx % 2 === 0 ? "#7dcfff" : "#bb9af7"), 0.35 + 0.65 * light) });
     }
     const dash = t === undefined ? shootingStarEvery : t % shootingStarEvery;
     if (dash < shootingStarLasts && last > 0) {
       const head = Math.round(at + sunWidth + 22 - (dash / shootingStarLasts) * 34);
-      ["*", "-", "-", "."].forEach((glyph, i) => put(0, head + i, { text: glyph, fg: step("#fff4e0", "#b457d6", i / 3), ...(i === 0 ? { bold: true } : {}) }));
+      ["*", "-", "-", "."].forEach((glyph, i) => put(0, head + i, { text: glyph, fg: step("#c0caf5", "#7aa2f7", i / 3), ...(i === 0 ? { bold: true } : {}) }));
     }
   }
   // The sea belongs under a sun's sky: a card narrower than the sun's room would keep only a stray fragment of it.
@@ -256,7 +254,7 @@ export function neonAt(x: number, water: boolean, { width, accent, t, dim, sun }
     const dx = Math.abs(cell - (sunColumn(width - 4) + 1.5 + sunWidth / 2));
     const near = Math.max(0, 1 - dx / 26);
     const ring = 0.5 + 0.5 * Math.sin(dx * 0.55 - glowClock(t ?? 0) * 2.6);
-    hue = step(hue, near > 0.6 ? "#ffd24a" : "#ff8f3c", Math.min(1, near * (0.45 + 0.85 * ring)));
+    hue = step(hue, near > 0.6 ? "#7dcfff" : "#7aa2f7", Math.min(1, near * (0.45 + 0.85 * ring)));
   }
   return dim ? step(hue, faint, 0.45) : hue;
 }
