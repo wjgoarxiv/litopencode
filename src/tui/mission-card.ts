@@ -5,7 +5,7 @@
 import { borderColor, elapsedText, fitLine, idleHint, idleText, laneRule, limitWarnPercent, resting, ruled, skillRow, statusCard, type CardFigures, type CardInputs } from "./mission-band.ts";
 import { laneColor, reviewLanes, reviewMark, turnColor, turnMark, type LaneReports } from "./mission-looks.ts";
 import { contextWarnPercent, currentStepIndex, missionStatus, stepName, type MissionView, type StepState } from "./mission-model.ts";
-import { clipPrompt, formatStatusLine, formatWindowLabel } from "./screen-status.ts";
+import { clipPrompt, contextLevel, formatStatusLine, formatWindowLabel } from "./screen-status.ts";
 import { mixHex, motionTiming, type MotionFrame } from "./mission-motion.ts";
 import { rainbowColor, rainbowPill, rewindMark, type Rainbow } from "./mission-rainbow.ts";
 import { neonAt, neonRow, paintSky, sceneBreath, stageFrom, sunColumn } from "./mission-sunset.ts";
@@ -244,14 +244,14 @@ function titleEdge(view: MissionView, palette: MissionPalette, width: number, bo
 
 function bottomEdge(figures: CardFigures, palette: MissionPalette, width: number, border: string, rainbow: Rainbow | undefined): Line {
   const parts: Line[] = [];
-  const percentInk = (percent: number, limit: number): string => (percent >= limit ? palette.warning : palette.accent);
   if (figures.restartTo !== undefined) parts.push([plainText(`restart to ${truncateCells(figures.restartTo, 16)}`, palette.warning, true)]);
   if (figures.model !== undefined && figures.model !== "") parts.push([plainText(figures.effort ? `${clipPrompt(figures.model)} [${clipPrompt(figures.effort)}]` : clipPrompt(figures.model), palette.muted)]);
   if (figures.contextPercent !== null) {
     const percent = Math.round(figures.contextPercent);
-    const ink = rainbow === undefined ? percentInk(percent, contextWarnPercent) : rainbowColor(rainbow.hue + 120);
+    const level = contextLevel(percent, figures.handoff, contextWarnPercent);
+    const ink = rainbow !== undefined ? rainbowColor(rainbow.hue + 120) : level === "calm" ? palette.accent : palette[level];
     const window = figures.windowTokens === undefined ? "" : ` ${formatWindowLabel(figures.windowTokens)}`;
-    parts.push([plainText("ctx ", palette.muted), plainText(`${percent}%${window}`, ink, true), plainText(" ", palette.muted), ...gauge(percent / 100, 6, (x) => (percent >= contextWarnPercent ? palette.warning : mixHex(stageFrom, ink, x)), palette)]);
+    parts.push([plainText("ctx ", palette.muted), plainText(`${percent}%${window}`, ink, true), plainText(" ", palette.muted), ...gauge(percent / 100, 6, (x) => (level === "calm" ? mixHex(stageFrom, ink, x) : palette[level]), palette)]);
   }
   for (const limit of figures.limits ?? []) {
     const ink = limit.limited || limit.percent >= limitWarnPercent ? palette.warning : palette.success;
@@ -281,18 +281,20 @@ function compactCard(input: CardInputs, palette: MissionPalette, width: number):
   const count = view.progress === undefined ? "" : `${view.progress.done}/${view.progress.total}`;
   const tail = (words: string, bold: boolean): Line => [plainText(` ${words}`, view.active ? palette.info : palette.muted, bold)];
   const figures = input.figures;
-  const statusTail = formatStatusLine({
+  const statusTail = (handoff: boolean): string => formatStatusLine({
     ...(figures.model === undefined ? {} : { model: figures.model }),
     ...(figures.effort === undefined ? {} : { effort: figures.effort }),
     ...(figures.contextPercent === null ? {} : { contextPercent: figures.contextPercent }),
     ...(figures.windowTokens === undefined ? {} : { windowTokens: figures.windowTokens }),
     ...(figures.branch === undefined ? {} : { branch: figures.branch }),
     ...(figures.turn === undefined ? {} : { turn: figures.turn }),
-    ...(figures.handoff === undefined ? {} : { handoff: figures.handoff }),
+    ...(figures.handoff === undefined || !handoff ? {} : { handoff: figures.handoff }),
     ...(figures.limits === undefined ? {} : { limits: figures.limits.map((limit) => ({ label: limit.label, percent: limit.percent })) })
   });
+  // The handoff mark goes before the figures do, so ctx stays as long as it would with the handoff off.
+  const tails = [...new Set([statusTail(true), statusTail(false)])].filter((text) => text !== "");
   const options: Line[] = [
-    ...(statusTail === "" ? [] : [[...badge, ...tail(count === "" ? stage : `${stage} ${count}`, true), plainText(` · ${statusTail}`, palette.muted)]]),
+    ...tails.map((text): Line => [...badge, ...tail(count === "" ? stage : `${stage} ${count}`, true), plainText(` · ${text}`, palette.muted)]),
     [...badge, ...tail(count === "" ? stage : `${stage} ${count}`, true)],
     [...badge, ...tail(stage, true)],
     badge,

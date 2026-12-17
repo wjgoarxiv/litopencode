@@ -3,6 +3,11 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## 1.1.1 - 2026-12-17
+
+- **The ctx readout follows your handoff percent.** With `lit-handoff auto on <N>`, the status card's ctx percent and gauge turn yellow from N-10 and red from N. With auto-handoff off, nothing changes.
+- **A narrow card keeps ctx.** On a 30-column card with auto-handoff on, ctx and the handoff badge both disappeared. Now the badge gives way first and ctx stays.
+
 ## 1.1.0 - 2026-12-16
 
 LitOpenCode 1.1.0 asks fewer questions, helps more by itself when you type `lit`, and stays quiet when you do not.

@@ -5,7 +5,7 @@
 // the band always move together.
 import { ease, mixHex, motionTiming, seg, type MotionFrame } from "./mission-motion.ts";
 import { contextWarnPercent, currentStepIndex, missionStatus, stepName, type MissionView } from "./mission-model.ts";
-import { clipPrompt, formatWindowLabel } from "./screen-status.ts";
+import { clipPrompt, contextLevel, formatWindowLabel } from "./screen-status.ts";
 import { laneColor, reviewLanes, reviewMark, turnColor, turnMark, type LaneReports } from "./mission-looks.ts";
 import { isRainbowSkill, rainbowColor, rainbowPill, rainbowText, rewindMark, type Rainbow } from "./mission-rainbow.ts";
 import type { ChipShimmer, SkillChip } from "./mission-skills.ts";
@@ -188,7 +188,8 @@ function figureParts(view: MissionView, figures: CardFigures, palette: MissionPa
   if (figures.contextPercent !== null) {
     const percent = Math.round(figures.contextPercent);
     const window = figures.windowTokens === undefined ? "" : ` ${formatWindowLabel(figures.windowTokens)}`;
-    parts.push({ text: `ctx ${percent}%${window}`, fg: percent >= contextWarnPercent ? palette.warning : palette.muted });
+    const level = contextLevel(percent, figures.handoff, contextWarnPercent);
+    parts.push({ text: `ctx ${percent}%${window}`, fg: level === "calm" ? palette.muted : palette[level] });
   }
   for (const limit of figures.limits ?? []) {
     const out = limit.runOut === undefined || limit.runOut === "" ? "" : ` out ${limit.runOut}`;

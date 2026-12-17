@@ -6,7 +6,7 @@ The current removal candidate has retired the Skill Observer and skill-learning 
 project-local learning records are inert and may be deleted; no other state is affected. Installed
 users need a patch release to stop receiving the old behavior.
 
-## 1.1.0 Release Scope
+## 1.1.1 Release Scope
 
 - Models: `gpt-6.3-astra`/`xhigh` is the fresh lead, planning and review route (`low` to `max`, 1.05M context, 128K output), `gpt-6.2-sol`/`xhigh` the coding-lead alternative (`low` to `max`, OpenCode 1.19.5). `gpt-6.2-astra`, `gpt-6-astra` and `gpt-6.1-sol` stay selectable as earlier generations, and saved routes naming them are kept as written.
 

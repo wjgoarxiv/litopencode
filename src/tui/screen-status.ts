@@ -321,6 +321,23 @@ export function handoffStatusMark(input: { readonly enabled?: boolean; readonly 
   return `handoff@${input.percent}%`;
 }
 
+/** The percent of a `handoff@N%` mark; undefined when the handoff is off or its mark warns. */
+export function handoffPercentOf(mark: string | undefined): number | undefined {
+  const match = /^handoff@(\d{1,2})%$/u.exec(mark ?? "");
+  const percent = match === null ? undefined : Number(match[1]);
+  return isValidAutoHandoffPercent(percent) ? percent : undefined;
+}
+
+/**
+ * How hot the ctx figure is. With the handoff on: warning from ten points under its percent, error from the percent.
+ * Off, the card's own `warnAt` stands alone.
+ */
+export function contextLevel(percent: number, handoffMark: string | undefined, warnAt: number): "calm" | "warning" | "error" {
+  const handoff = handoffPercentOf(handoffMark);
+  if (handoff === undefined) return percent >= warnAt ? "warning" : "calm";
+  return percent >= handoff ? "error" : percent >= handoff - 10 ? "warning" : "calm";
+}
+
 /** The mark for one auto-handoff file. A missing file is omitted; a file that does not add up warns. */
 export function readHandoffMark(file: string): string | undefined {
   let stat: fs.Stats;
