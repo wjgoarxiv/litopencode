@@ -3,6 +3,10 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## 1.1.2 - 2026-12-17
+
+- **A missing interface skill gets one install line.** When lit-loop builds a web interface and `frontend-ui-ux` is not installed, the reply now gives `litopencode extensions install frontend-ui-ux --yes`, the same line the skill's pointer gives, instead of a copy line that needed a clone of wjgoarxiv-skills.
+
 ## 1.1.1 - 2026-12-17
 
 - **The ctx readout follows your handoff percent.** With `lit-handoff auto on <N>`, the status card's ctx percent and gauge turn yellow from N-10 and red from N. With auto-handoff off, nothing changes.

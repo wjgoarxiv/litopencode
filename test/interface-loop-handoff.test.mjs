@@ -35,3 +35,12 @@ test("the installed interface pointer gives its install line, and the hand-off s
   const ui = promptForChatActivationMode("lit-loop", "Create a web app with a user-facing dashboard lit");
   assert.match(ui, /report the interface slice as unverified/);
 });
+
+test("a missing interface skill gets the one extensions line, never a copy line that needs a clone", async () => {
+  const { interfaceWorkHandoff, interfaceWorkHandoffShort } = await import("../src/interface-handoff.ts");
+  assert.ok(interfaceWorkHandoff.includes("litopencode extensions install frontend-ui-ux --yes"));
+  assert.ok(interfaceWorkHandoffShort.includes("litopencode extensions install frontend-ui-ux --yes"));
+  for (const text of [interfaceWorkHandoff, interfaceWorkHandoffShort]) {
+    assert.doesNotMatch(text, /wjgoarxiv-skills clone|cp -R/u, "the reply must not ask the user for a clone");
+  }
+});
