@@ -149,6 +149,8 @@ export type ChatMessageActivationOptions = {
   readonly isOwnText?: (text: string) => boolean;
   /** The skills a lit activation's plan requires (empty when it has none), for the turn-end check. */
   readonly onSkillPlan?: (sessionID: string, required: readonly string[], decide?: readonly string[]) => void;
+  /** A typed `go` or `yes` started a run, so the session is working, not planning. */
+  readonly onTypedStart?: (sessionID: string) => void;
 };
 
 // Activation belongs to root user sessions only: a delegated child prompt that
@@ -332,6 +334,8 @@ export function createChatMessageActivationHook(
         });
         // A run this answer started owns the request now; the earlier skill plan would remind about a finished task.
         if (typed.started === true) options.onSkillPlan?.(input.sessionID, []);
+        if (typed.started === true) options.onTypedStart?.(input.sessionID);
+        if (typed.started === true && agent === "lit-plan") output.message.agent = "lit-implement";
         if (typed.continued) await options.onSkillContinue?.(input.sessionID, typed.mode, false);
         return;
       }
@@ -357,6 +361,7 @@ export function createChatMessageActivationHook(
 
     const triggerText = nonEmptyTextParts.find((part) => detectChatActivationMode(part.text, agent) === mode)?.text;
     let activationText = promptForChatActivationMode(mode, triggerText);
+    let startText: string | undefined;
     const skillPlan = triggerText === undefined
       ? undefined
       : skillPlanOf(mode, triggerText, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot));
@@ -364,9 +369,10 @@ export function createChatMessageActivationHook(
     const routeLine = triggerText === undefined ? undefined : routeLineForPrompt(mode, triggerText, agent);
     if (routeLine !== undefined) activationText = `${activationText}\n${routeLine}`;
     if (mode === "lit-adhd") activationText = `${activationText}\n${adhdSessionNote(input.sessionID)}`;
-    if (mode === "start-work" && agent !== "lit-plan" && nonEmptyTextParts.length === 1) {
+    if (mode === "start-work" && nonEmptyTextParts.length === 1) {
       const directive = parseStartWorkLifecycleDirective(nonEmptyTextParts[0].text, { chat: true });
       const planArgument = directive === undefined ? typedStartArgument(nonEmptyTextParts[0].text) : undefined;
+      // The user's typed start leaves the planning-only agent the way /start-work does; a refused one stays in it.
       if (planArgument !== undefined) {
         const started = await startTypedWork({
           projectRoot,
@@ -374,10 +380,14 @@ export function createChatMessageActivationHook(
           ...(planArgument === "" ? {} : { plan: planArgument }),
           ...(options.boundedAuthority === undefined ? {} : { options: options.boundedAuthority })
         });
-        // A started run is not blocked on the agent switch, so it gets the execution text without the chat BLOCKED line.
-        if (started.quiet !== true) activationText = `${started.text}\n${started.started ? startWorkPromptInjection : activationText}`;
+        const runs = started.started || started.resumed === true;
+        if (runs && agent === "lit-plan") output.message.agent = "lit-implement";
+        // Only the planning agent is blocked on the agent switch; any other one gets the execution text.
+        if (runs || agent !== "lit-plan") activationText = startWorkPromptInjection;
+        if (started.quiet !== true) startText = started.text;
+        if (startText !== undefined) activationText = `${startText}\n${activationText}`;
       }
-      if (directive?.action === "resume") {
+      if (directive?.action === "resume" && agent !== "lit-plan") {
         try {
           const receipt = await applyTrustedStartWorkDirective(
             projectRoot,
@@ -408,7 +418,7 @@ export function createChatMessageActivationHook(
     if (reentry.kind !== "continue" || reentry.bare !== true) options.onSkillPlan?.(input.sessionID, skillPlan?.required ?? [], skillPlan?.decide ?? []);
     if (reentry.kind === "continue") {
       const plan = reentry.bare === true || skillPlan === undefined ? [] : ["This skill plan replaces any earlier skill plan in this session.", skillPlan.text];
-      activationText = [reentry.text, ...plan, ...(reentry.bare === true || routeLine === undefined ? [] : [routeLine])].join("\n");
+      activationText = [...(startText === undefined ? [] : [startText]), reentry.text, ...plan, ...(reentry.bare === true || routeLine === undefined ? [] : [routeLine])].join("\n");
     }
     else if (reentry.kind === "resume") activationText = `${reentry.line}\n${activationText}`;
     else if (reentry.kind === "confirm") activationText = `${activationText}\n${reentry.line}`;

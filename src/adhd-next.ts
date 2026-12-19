@@ -7,7 +7,7 @@ import { createActivationMemory, decideReentry, recordActivation, type Activatio
 import type { ChatActivationMode } from "./activation-routing.ts";
 import { startWorkPromptInjection } from "./activation-workflow-prompts.ts";
 import { createBoundedAuthorityLifecycle, type BoundedAuthorityOptions } from "./bounded-authority.ts";
-import { answerBoundary, boundaryVerdict, cancelTypedWorkResult, noRunAnswerLine, planToName, startTypedWork, typedApproveX, typedCancel, typedClear } from "./start-work-typed.ts";
+import { answerBoundary, boundaryVerdict, cancelTypedWorkResult, noRunAnswerLine, planToName, startTypedWork, waitingDraft, typedApproveX, typedCancel, typedClear } from "./start-work-typed.ts";
 import { createRuntimePaths } from "./state.ts";
 
 // The brief from lit-adhd ends with one recommended next step and the word `go`. The collector writes that
@@ -136,7 +136,12 @@ export async function routeGo(input: {
 }): Promise<GoRoute | undefined> {
   if (!detectGoWord(input.text)) return undefined;
   const now = input.now ?? Date.now();
-  const record = await consumeNext(input.projectRoot, input.sessionID, now);
+  const stored = await consumeNext(input.projectRoot, input.sessionID, now);
+  // The plan lit-plan drafted in this session is its next step too, for the same 2 hours; the newer step wins.
+  const draft = waitingDraft(input.projectRoot, input.sessionID);
+  const record: NextRecord | undefined = draft !== undefined && now - draft.at <= adhdNextTtlMs && draft.at > (stored?.at ?? 0)
+    ? { schema: adhdNextSchema, kind: "plan", target: draft.plan, at: draft.at, sessionID: input.sessionID }
+    : stored;
   if (record === undefined) return undefined;
   if (record.kind === "continue") {
     const decision = await decideReentry({
@@ -186,8 +191,8 @@ export async function routeGo(input: {
 }
 
 /** `go` with nothing waiting for it: the model shows one line naming the plan to type, and starts nothing. */
-async function goHint(projectRoot: string): Promise<string> {
-  const plan = await planToName(projectRoot).catch(() => undefined);
+async function goHint(projectRoot: string, sessionID: string): Promise<string> {
+  const plan = await planToName(projectRoot, sessionID).catch(() => undefined);
   const line = plan === undefined
     ? "LitOpenCode go: no plan is waiting for approval in this session; write one with `lit plan <task>`, then answer its question with `go` or `yes`."
     : `LitOpenCode go: no plan is waiting for approval in this session; type \`start-work ${plan}\` to start it.`;
@@ -246,7 +251,9 @@ export async function typedPromptReply(
 ): Promise<TypedPromptReply | undefined> {
   // The plan-approval answer. `yes` starts the plan's start-work run through the same typed start path as
   // `go` and `start-work <plan>` (same grants), then arms the goal; a refused start arms nothing.
-  const live = liveConsent(projectRoot, sessionID);
+  // A plan drafted after that question replaced the plan it asked about.
+  const question = liveConsent(projectRoot, sessionID);
+  const live = question !== undefined && question.kind !== "loop" && (waitingDraft(projectRoot, sessionID)?.at ?? 0) > Date.parse(question.askedAt) ? undefined : question;
   if (live?.kind === "loop") {
     // The lit-loop goal question: `yes` arms its goal and starts nothing; `no` and any other prompt drop it.
     const consent = askedSomethingElse(sessionID) ? undefined : answerConsent(projectRoot, sessionID, text, goalHost === "advisory");
@@ -280,6 +287,7 @@ export async function typedPromptReply(
           projectRoot,
           sessionID,
           plan: asked.plan,
+          answersQuestion: true,
           ...(boundedAuthority === undefined ? {} : { options: boundedAuthority }),
           ...(asked.grantDigest === undefined ? {} : { consentDigest: asked.grantDigest })
         })
@@ -333,6 +341,6 @@ export async function typedPromptReply(
     ...(boundedAuthority === undefined ? {} : { boundedAuthority })
   });
   if (go?.started === true) await rememberStartedRun(projectRoot, sessionID, memory);
-  if (go === undefined && detectGoWord(text)) return { text: await goHint(projectRoot), mode: "start-work", kind: "elsewhere", continued: false };
+  if (go === undefined && detectGoWord(text)) return { text: await goHint(projectRoot, sessionID), mode: "start-work", kind: "elsewhere", continued: false };
   return go === undefined ? undefined : { text: go.text, mode: go.mode, kind: go.kind, continued: go.kind !== "plan" && go.kind !== "elsewhere", ...(go.started === true ? { started: true } : {}) };
 }

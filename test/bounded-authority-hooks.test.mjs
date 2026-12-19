@@ -60,6 +60,15 @@ async function initializedLifecycle(dir) {
   return { lifecycle, state: initialized.state };
 }
 
+test("lifecycles opened at the same moment in a new project share its folders without an error", async () => {
+  for (let round = 0; round < 20; round += 1) {
+    await withProject(async (dir) => {
+      const reads = Array.from({ length: 6 }, () => createBoundedAuthorityLifecycle(dir).read());
+      for (const read of await Promise.allSettled(reads)) assert.match(String(read.reason), /No lifecycle state exists/u);
+    });
+  }
+});
+
 test("a fence naming an uncovered boundary is parked and its continuation lists the queue and the answer words, not lit cancel", async () => {
   await withProject(async (dir) => {
     const { lifecycle, state } = await initializedLifecycle(dir);

@@ -10,8 +10,9 @@ import { typedPromptReply } from "../adhd-next.ts";
 import { questionForModel, questionForScreen } from "../goal-guide.ts";
 import { proposeGoal } from "../goal-pipeline.ts";
 import { loopGoalContext, offerLoopGoal } from "../loop-goal.ts";
-import { savedPlanStop } from "../commands.ts";
-import { formatSavedPlanNotice, parsePlanSaveArgument, persistApprovedPlan, PlanScopeError } from "../durable-plan.ts";
+import { findLitOpenCodeCommand, litOpenCodeCommands, savedPlanStop } from "../commands.ts";
+import { describePlanSaveError, formatSavedPlanNotice, persistApprovedPlan, readPlanSaveArgument } from "../durable-plan.ts";
+import { retireSavedDraft } from "../plan-draft-save.ts";
 import { createActivationMemory, decideReentry, recordActivation, shownReentry } from "../activation-reentry.ts";
 import { detectChatActivationMode, promptForChatActivationMode, routeLineForPrompt, skillPlanOf, type ChatActivationMode } from "../activation-routing.ts";
 import { installedExtensionSkills } from "../skill-plan.ts";
@@ -21,7 +22,7 @@ import { applyTrustedStartWorkDirective, parseStartWorkLifecycleDirective } from
 import type { BoundedAuthorityOptions } from "../bounded-authority.ts";
 import type { LitOpenCodeConfig } from "../config.ts";
 import { queryKnowledge } from "../knowledge.ts";
-import { startTypedWork, takeCancelNotice, typedStartArgument } from "../start-work-typed.ts";
+import { startTypedWork, takeCancelNotice, typedStartArgument, type TypedStartResult } from "../start-work-typed.ts";
 import { takePendingExtensionsNotice } from "../extensions-notice.ts";
 import { createRuntimePaths } from "../state.ts";
 import { precompactNote } from "../precompact-note.ts";
@@ -67,6 +68,8 @@ export type V2SessionHookOptions = {
   readonly getSession: SessionAgentLookup;
   /** Puts a session that has no model of its own on its agent's route. */
   readonly routeModel?: (sessionID: string) => Promise<void>;
+  /** Moves a session out of the planning-only agent when the user's typed word started a run there. */
+  readonly switchAgent?: (sessionID: string, agent: string) => Promise<unknown>;
   readonly requestOptions: ReadonlyMap<string, AgentRequestOptions>;
   readonly autoHandoffRoute?: (text: string, mode: AutoHandoffRouteMode) => Promise<string | undefined>;
   /** Extra system text for this request, such as the saved handoff after a compaction. */
@@ -225,10 +228,9 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
    */
   async function savePlan(sessionID: string, work: string): Promise<string | undefined> {
     if (!/^save-plan(?:\s|$)/u.test(work.trim())) return undefined;
-    const request = parsePlanSaveArgument(work.trim());
-    if (request === undefined) return "BLOCKED: malformed or unapproved save-plan argument. Provide the approved plan as one bounded JSON argument.";
     try {
-      const saved = await persistApprovedPlan(options.projectRoot, request);
+      const saved = await persistApprovedPlan(options.projectRoot, readPlanSaveArgument(work));
+      retireSavedDraft(options.projectRoot, sessionID, saved.text);
       const asked = proposeGoal({ projectRoot: options.projectRoot, plan: saved.relativePath, planText: saved.text, sessionID });
       appendNotice(createRuntimePaths(options.projectRoot).noticesFile, { title: "LitOpenCode", message: questionForScreen(asked.kind === "plan-offer" ? asked : { ...asked, line: asked.line.split("\n")[0] ?? asked.line }), variant: "info", duration: 15000 });
       return [
@@ -237,10 +239,32 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
         questionForModel(asked)
       ].join("\n");
     } catch (error) {
-      return error instanceof PlanScopeError
-        ? `BLOCKED: the approved plan was not saved. ${error.message}`
-        : "BLOCKED: the approved plan was not saved because the request is stale, repeated with different content, or conflicts with existing state.";
+      return describePlanSaveError(error);
     }
+  }
+
+  /** A typed start leaves the planning-only agent the way `/start-work` does. */
+  async function leavePlanner(sessionID: string, agent: string | undefined): Promise<void> {
+    if (agent !== "lit-plan") return;
+    try {
+      await options.switchAgent?.(sessionID, "lit-implement");
+    } catch { // no-excuse-ok: catch -- the run is open; /start-work resumes it in lit-implement.
+    }
+  }
+
+  /** `/start-work [plan]` from a command, its alias file or a one-shot run; undefined when `work` names no plan form. */
+  async function commandStart(sessionID: string, work: string): Promise<TypedStartResult | undefined> {
+    const plan = typedStartArgument(`start-work ${work}`.trim());
+    if (plan === undefined) return undefined;
+    const started = await startTypedWork({
+      projectRoot: options.projectRoot,
+      sessionID,
+      ...(plan === "" ? {} : { plan }),
+      options: options.config.boundedAuthority as BoundedAuthorityOptions
+    });
+    if (started.quiet !== true) stateFor(sessionID).user.push(started.text);
+    if (started.started) options.onSkillPlan?.(sessionID, []);
+    return started;
   }
 
   async function prompt(event: PromptEvent): Promise<void> {
@@ -258,6 +282,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       if (mark.command === "start-work") {
         const saved = await savePlan(event.sessionID, mark.work);
         if (saved !== undefined) state.user.push(saved);
+        else await commandStart(event.sessionID, mark.work);
       }
       const asked = await offerCommandLoopGoal(event.sessionID, mark.command, mark.work);
       if (asked !== undefined) state.turn.push(asked);
@@ -313,6 +338,8 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       state.turn.push(typed.text);
       // A run this answer started owns the request now; the earlier skill plan would remind about a finished task.
       if (typed.started === true) options.onSkillPlan?.(event.sessionID, []);
+      if (typed.started === true) options.onActivation?.(event.sessionID, "start-work");
+      if (typed.started === true) await leavePlanner(event.sessionID, session.agent);
       if (typed.goalCondition !== undefined) void options.nativeGoal?.arm(event.sessionID, typed.goalRoute);
       if (typed.kind === "cancel") void options.nativeGoal?.cancel(event.sessionID);
       if (typed.cancelledOwner !== undefined) void options.nativeGoal?.cancel(typed.cancelledOwner);
@@ -336,6 +363,11 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       return;
     }
 
+    // A command expanded from its alias file (or typed as text by `opencode2 run`) carries no mark and no chat word.
+    const expanded = litOpenCodeCommands.find((command) => input.trimStart().startsWith(command.activationText.trim())) ??
+      (input.trimStart().startsWith("/") ? findLitOpenCodeCommand(input.trim().split(/\s/u, 1)[0]) : undefined);
+    if (expanded !== undefined) options.onActivation?.(event.sessionID, expanded.id);
+
     const alias = aliasGoalRoute(input);
     // `opencode2 run "/start-work save-plan <JSON>"` arrives as typed text, with no command dispatch.
     const typedSave = /^\/start-work\s+(save-plan\s[\s\S]*)$/u.exec(input.trim())?.[1];
@@ -351,6 +383,22 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       startNativeGoal(event.sessionID, alias.route, alias.work);
       const asked = await offerCommandLoopGoal(event.sessionID, alias.route, alias.work);
       if (asked !== undefined) state.turn.push(asked);
+    }
+    // `/start-work [plan]` expanded from its alias file, or typed as text by `opencode2 run`.
+    const typedSlash = /^\/start-work(?:\s+([^\r\n]*))?$/u.exec(input.trim());
+    if (alias?.route === "start-work" || typedSlash !== null) {
+      const started = await commandStart(event.sessionID, alias?.work.trim() ?? typedSlash?.[1] ?? "");
+      if (started !== undefined) {
+        if (started.started || started.resumed === true) await leavePlanner(event.sessionID, session.agent);
+        // The alias body carries the instructions itself; typed text does not.
+        if (alias === undefined) {
+          startNativeGoal(event.sessionID, "start-work", input);
+          state.activation = startWorkPromptInjection;
+        }
+        event.metadata = { ...(event.metadata ?? {}), litopencode: { mode: "start-work", trigger: "lit", source: "alias" } };
+        activated(event.sessionID, "start-work");
+        return;
+      }
     }
 
     const mode = detectChatActivationMode(input, session.agent);
@@ -372,7 +420,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     const skillPlan = skillPlanOf(mode, input, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot));
     const routeLine = routeLineForPrompt(mode, input, session.agent);
     if (mode === "lit-adhd") activation = `${activation}\n${adhdSessionNote(event.sessionID)}`;
-    if (mode === "start-work" && session.agent !== "lit-plan") {
+    if (mode === "start-work") {
       const directive = parseStartWorkLifecycleDirective(input, { chat: true });
       const planArgument = directive === undefined ? typedStartArgument(input) : undefined;
       if (planArgument !== undefined) {
@@ -383,10 +431,12 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
           options: options.config.boundedAuthority as BoundedAuthorityOptions
         });
         if (started.quiet !== true) state.user.push(started.text);
-        // A started run is not blocked on the agent switch, so it gets the execution text without the chat BLOCKED line.
-        if (started.started) activation = startWorkPromptInjection;
+        const runs = started.started || started.resumed === true;
+        if (runs) await leavePlanner(event.sessionID, session.agent);
+        // Only the planning agent is blocked on the agent switch; any other one gets the execution text.
+        if (runs || session.agent !== "lit-plan") activation = startWorkPromptInjection;
       }
-      if (directive?.action === "resume") {
+      if (directive?.action === "resume" && session.agent !== "lit-plan") {
         try {
           const receipt = await applyTrustedStartWorkDirective(options.projectRoot, event.sessionID, directive, options.config.boundedAuthority as BoundedAuthorityOptions);
           state.user.push(receipt.text);

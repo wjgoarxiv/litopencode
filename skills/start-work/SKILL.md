@@ -98,9 +98,9 @@ Use this skill when a contributor needs the host-visible map for starting or res
 
 ## Purpose
 
-- Load the approved plan from chat or from LitOpenCode durable ledger state; it must be explicitly approved before execution.
+- Load the plan the start text names, or the one in chat; the user's typed `/start-work` approves it, so never ask for JSON or a save first.
 - Treat `start-work` as execution-only: do not redesign, rescope, or replace the approved plan unless captured evidence proves a blocker, contradiction, or stale state.
-- If no approved plan is visible, stop with `BLOCKED:` and ask for the approved plan or explicit user confirmation.
+- If no plan is visible in chat or on disk, stop with `BLOCKED:` and ask for the plan.
 - Break the next implementation slice into observable success criteria.
 - Execute the slice through the real project surface with maximum safe subagent delegation when the OpenCode host exposes subagents.
 - Treat the installed LUNA policy as a 372K context ceiling with a 334.8K compaction threshold: OpenCode receives `limit.context`/`limit.input` of 372000 and a 37200-token reserve. Do not replace these host-native limits with guessed alternatives.
@@ -397,9 +397,9 @@ This surface is reached three ways, and they are not equivalent:
 1. **`/start-work`** — the command hook injects this body and OpenCode routes to `lit-implement`.
    This is the only route that changes the active agent. Treat it as the sanctioned entry point.
 2. **Chat activation** — a message beginning with `start-work` or `lit start work`. A typed plan, or the only open one, starts
-   the run in the current agent. When nothing was started, or the active agent is `lit-plan`, this route
-   injects a `BLOCKED:` line asking the user to run `/start-work`, because the chat hook cannot switch
-   the active agent. If you find yourself executing from a chat activation while the active agent
+   the run in the current agent, or in `lit-implement` when that agent is `lit-plan`; with several open, a bare
+   `start-work` picks the way `/start-work` does. When nothing was started and the active agent is `lit-plan`, this route injects a `BLOCKED:`
+   line asking the user to run `/start-work`. If you find yourself executing from a chat activation while the active agent
    is still `lit-plan`, stop: the predicate was met but the routing was not.
 3. **Native skill selection** — the host surfaced this skill by its description. No banner, no agent
    switch, no ledger event. If a named plan file exists or one plan file has open rows, work

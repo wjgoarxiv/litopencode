@@ -47,7 +47,7 @@ export const goalStatus = Object.freeze({
   advisoryMet: (id: string) => `Goal met [lit:${id}]: every row is ticked and the check exits 0.`,
   advisoryLoopMet: (id: string) => `Goal met [lit:${id}]: the check exits 0 and the ledger marks the work done.`,
   cleared: (id: string, why: string) => `LitOpenCode goal cleared (${why}) [lit:${id}]`,
-  edit: "Edit the plan's `## Done when` check, save the plan again with /start-work save-plan, and answer the new question.",
+  edit: "Edit the plan's `## Done when` check, show the plan again or save it with /start-work save-plan, and answer the new question.",
   declined: "Nothing started and no goal set: you said no."
 });
 
@@ -384,6 +384,13 @@ export function hasPendingConsent(projectRoot: string, now = Date.now()): boolea
 /** Any prompt that is not the loop question's yes or no settles it: the question is dropped, never carried over. */
 export function dropLoopConsent(projectRoot: string, sessionID: string): void {
   if (liveConsent(projectRoot, sessionID)?.kind === "loop") fs.rmSync(path.join(goalDir(projectRoot), "consent.json"), { force: true });
+}
+
+/** Drops this session's open plan question: its plan started another way, or (with `plan`) the talk moved on from that plan. */
+export function dropPlanConsent(projectRoot: string, sessionID: string, plan?: string): void {
+  const open = liveConsent(projectRoot, sessionID);
+  if (open === undefined || open.plan === null || (plan !== undefined && open.plan !== plan)) return;
+  fs.rmSync(path.join(goalDir(projectRoot), "consent.json"), { force: true });
 }
 
 function buildGoal(input: { readonly projectRoot: string; readonly plan: string; readonly planText: string; readonly timeoutMs?: number; readonly run?: CheckRunner }):

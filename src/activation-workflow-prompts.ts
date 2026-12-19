@@ -6,13 +6,13 @@ LitOpenCode start-work is active. Treat this as the host-adapted execution-only 
 
 This surface should run under lit-implement. If the current active agent is still lit-plan, do not continue implementation in lit-plan; emit BLOCKED: and ask the user to run /start-work so OpenCode can route to lit-implement.
 
-Execute the approved plan in concrete, verifiable slices. The approved plan may be in chat or recorded in the LitOpenCode durable ledger, but it must be explicitly approved. Do not redesign, rescope, or replace the approved plan unless captured evidence proves a blocker, contradiction, or stale state; if that happens, stop and report the smallest unblocker.
+Execute the approved plan in concrete, verifiable slices. The plan may be in chat or on disk, but it must be explicitly approved; the user's typed /start-work is that approval. Do not redesign, rescope, or replace the approved plan unless captured evidence proves a blocker, contradiction, or stale state; if that happens, stop and report the smallest unblocker.
 
-If an approved plan exists only in chat, preserve it only through the explicit /start-work save-plan <JSON> argument. The JSON must include the approved plan text. Saving is discovery-only and does not grant execution authority. Do not scrape arbitrary chat text; if the approved text is unavailable, emit BLOCKED: and ask for it.
+If the approved plan is only in chat, write it to .litopencode/plans/<slug>.md first, so its rows can be ticked, then start its first open row. Never ask the user for JSON or a save; /start-work save-plan is optional. If open plans are listed above instead, ask which one.
 
 Minimum-first still applies during execution: reject avoidable custom code when existing code, the standard library, a native platform/framework feature, an installed dependency, or one clear line satisfies the goal.
 
-If no plan is named above and none is visible, emit a single line beginning with BLOCKED: that asks for the approved plan or explicit user confirmation to proceed, then stop. A plan named above after "Plan to work:" is already approved by the user's typed command; start its first open row and never ask for approval again.
+If no plan is named above and none is visible, emit a single line beginning with BLOCKED: that asks for the plan, then stop. A plan named above after "Plan to work:" is already approved by the user's typed command; start its first open row and never ask for approval again.
 
 Use maximum safe subagent delegation for independent implementation, test, QA, and review lanes. Each worker DoneClaim must name changed files, exact tests, real-surface evidence, risks, and cleanup receipt; an independent verifier must confirm it before the slice becomes FullyDone.
 

@@ -184,12 +184,12 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
     return [...lanes.values()].filter((lane) => lane.owner === owner);
   }
 
-  async function turnEnd(sessionID: string, options: { readonly continuationMayHaveRun?: boolean } = {}): Promise<TurnEndDecision> {
+  async function turnEnd(sessionID: string, options: { readonly continuationMayHaveRun?: boolean; readonly answeredMessageID?: string } = {}): Promise<TurnEndDecision> {
     let decision: TurnEndDecision;
     const lastReply = replies.get(sessionID);
     replies.delete(sessionID);
     try {
-      decision = await autopilot.turnEnd({ sessionID, lanes: lanesOf(sessionID), ...(lastReply === undefined ? {} : { lastReply }), ...(options.continuationMayHaveRun === true ? { continuationMayHaveRun: true } : {}) });
+      decision = await autopilot.turnEnd({ sessionID, lanes: lanesOf(sessionID), ...(lastReply === undefined ? {} : { lastReply }), ...(options.continuationMayHaveRun === true ? { continuationMayHaveRun: true } : {}), ...(options.answeredMessageID === undefined ? {} : { answeredMessageID: options.answeredMessageID }) });
     } catch {
       // The guards already fail closed on an unreadable run; a turn end only goes quiet.
       return { kind: "silent", reason: "the run state cannot be read" };
@@ -330,8 +330,20 @@ export function createAutopilotDeliveryV1(runtime: AutopilotRuntime, client: Ope
     }
   }
 
+  /** The prompt the last reply answered. A fence's continuation queued during a turn is answered inside it, with one idle for both. */
+  async function answeredMessageID(sessionID: string): Promise<string | undefined> {
+    try {
+      const messages = (await client?.session.messages({ path: { id: sessionID }, query: { directory: projectRoot, limit: 10 } }))?.data ?? [];
+      const last = messages.map((message) => message.info).filter((info) => info.role === "assistant").at(-1);
+      return last?.role === "assistant" ? last.parentID : undefined;
+    } catch { // no-excuse-ok: catch -- without the messages the fence keeps its turn, as before.
+      return undefined;
+    }
+  }
+
   async function onIdle(sessionID: string): Promise<TurnEndDecision> {
-    const decision = await runtime.turnEnd(sessionID);
+    const answered = await answeredMessageID(sessionID);
+    const decision = await runtime.turnEnd(sessionID, answered === undefined ? {} : { answeredMessageID: answered });
     if (decision.kind === "continue") await prompt(sessionID, decision.text, false);
     const message = decisionMessage(decision);
     if (message !== undefined) {

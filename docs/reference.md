@@ -344,7 +344,13 @@ a folder-wide search, a script or a variable other than `$HOME` can still reach 
 otherwise restricted. When the host itself asks before a read outside the project, that prompt is
 OpenCode's own; in `safe` mode reads of its skill folders may still show it.
 
-When `/start-work save-plan <JSON>` saves an approved plan, the saved-plan notice arms a one-word start:
+A plan `lit-plan` shows is saved as a draft under `.litopencode/plans/drafts/`. A bare `/start-work` approves
+and starts the newest of this session's draft, the newest saved plan and the last run's plan; with none of
+them it starts the only open plan, or lists the open ones. A started draft moves to `.litopencode/plans/`,
+and the reply names the file. `go`, or `yes` right after the plan, starts it too. Saving a plan is optional.
+
+`/start-work save-plan <JSON>` can save the same plan again: the revision counts up by itself, and a file you
+ticked or edited is kept as `<name>.md.old-1`. When it saves an approved plan, the saved-plan notice arms a one-word start:
 typing `go` in that same session within 2 hours starts the typed start-work run on that plan. A `go`
 from another session, or later, is an ordinary word. A plan whose checklist names an absolute path
 outside the project must carry a `Scope roots: <folder> (<actions>)` line (actions from `read`, `write`,

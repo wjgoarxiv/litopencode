@@ -3,6 +3,15 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## 1.1.6 - 2026-12-19
+
+- **`/start-work` starts the plan you were just shown.** A plan is kept as a draft also when you type `lit plan <task>` in chat and the agent stays `lit-loop`. A bare `/start-work`, `start-work`, `go` or `yes` then starts it, with no JSON to save first. After some rows are ticked, the same line goes on with the same plan. Several open plans are listed instead of guessed.
+- **Every command message reaches its own conversation on OpenCode 1.** Command text used the same internal id each time, so from the second use on a machine it replaced the text of an older conversation and the model never saw the plan or the reason a save was refused. This affected every LitOpenCode command.
+- **`/start-work save-plan` accepts an edited plan.** Without a revision number it takes the next one. A plan file that was ticked or edited is kept beside the new one as `<name>.md.old-1`. The draft it came from is kept the same way, so a finished plan is not run again. JSON in a code fence, in quotes or with real line breaks is read, and a refusal says why and what to do next. The plan still needs `"approved": true`.
+- **A finished run closes on OpenCode 1, and one left open no longer blocks the next plan.** A run could stay open after its last row when the model reported progress in the same turn. `/start-work` then held back the next plan, in other sessions for up to 2 hours. Such a run now closes by itself, and a finished run left by an older version gives way to the next plan.
+- **Two sessions opened at the same moment no longer fail with `EEXIST`.**
+- **`/start-work` starts a run on OpenCode 2.** The command printed its text and began nothing.
+
 ## 1.1.5 - 2026-12-19
 
 - **`lit adhd recap` is a journey map.** Without a session id the recap draws five sections: a header with a one-line summary; the road, which is the last week's finished plans as stations on one route in date order with k/n bars, then what runs now, the next plan and a star; what runs now; what waits on you (unpushed local commits, parked steps, HANDOFF asks, a cancelled run to start again, a session that asks); the distance to the north star, with bars passed read from the plan's own north-star table and the roadmap total, only from recorded facts; and one next step in a heavy frame. A footer lists what could not be read. `--lang ko` or `en`, 100 columns that fall back to a vertical route, colour only on a terminal (truecolor or 256, never with `NO_COLOR`), `--glyphs ascii` for terminals without UTF-8, and `--format md` for the chat reply, which the model prints exactly. `lit adhd recap <session>` and `lit adhd detail` stay as they were. A plan whose first lines say `Status: dropped` is not open work, a `Summary-ko:` line names a plan in the Korean map, and ⏳ ✅ ⭐ now count two columns.

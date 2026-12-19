@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { activationBanner, activationProbeInstruction } from "./activation-probe.ts";
 import { adhdViewForPrompt } from "./activation-routing.ts";
 import { renamedSkillId, skillRenameNote } from "./skill-renames.ts";
@@ -51,13 +52,14 @@ import { startTypedWork, typedStartArgument } from "./start-work-typed.ts";
 import { writeNext } from "./adhd-next.ts";
 import { autoHandoffSettingText, type AutoHandoffRouteMode } from "./auto-handoff.ts";
 import {
+  describePlanSaveError,
   formatResolvedPlanNotice,
   formatSavedPlanNotice,
-  parsePlanSaveArgument,
   persistApprovedPlan,
-  PlanScopeError,
+  readPlanSaveArgument,
   resolveLatestDurablePlan
 } from "./durable-plan.ts";
+import { retireSavedDraft } from "./plan-draft-save.ts";
 import { isWorkflowFamilyMode, workflowFamilyCommandDefinitions } from "./workflow-families.ts";
 import { recordNativeGoalUnavailable } from "./native-goal-ledger.ts";
 import { loopGoalContext, offerLoopGoal } from "./loop-goal.ts";
@@ -644,14 +646,24 @@ async function applyWikifyKnowledgeCommand(
     receipt = { action: mode, status: "blocked", blocked: true, reason: "STORE_ERROR" };
   }
   output.parts.push({
-    id: `prt_litopencode_${command.id.replace(/-/gu, "_")}_knowledge`,
+    ...storedIds(command, output, "knowledge"),
     sessionID: input.sessionID,
-    messageID: `msg_litopencode_${command.id.replace(/-/gu, "_")}_knowledge`,
     type: "text",
     text,
     synthetic: true,
     metadata: { litopencodeKnowledge: receipt }
   });
+}
+
+/**
+ * Ids for one part a command adds. OpenCode 1 keeps the parts of every session in one table keyed by part id, so a
+ * repeated id would take the part away from the new message. It reads them back in id order: the part's place comes
+ * before its name.
+ */
+function storedIds(command: LitOpenCodeCommand, output: { readonly parts: readonly unknown[] }, name: string): { readonly id: string; readonly messageID: string } {
+  const place = String(output.parts.length).padStart(2, "0");
+  const unique = `${command.id.replace(/-/gu, "_")}_${place}_${name}_${randomUUID().replace(/-/gu, "")}`;
+  return { id: `prt_litopencode_${unique}`, messageID: `msg_litopencode_${unique}` };
 }
 
 export function createCommandActivationHook(
@@ -668,6 +680,7 @@ export function createCommandActivationHook(
       await commandAliasOwnership(options.commandAliasRoot, input.command.trim().replace(/^\//, "").toLowerCase()) === "preserved"
     ) return;
 
+    let startedPlan: string | undefined;
     await applyWikifyKnowledgeCommand(projectRoot, input, output, command, options.knowledgeCaptureEnabled);
 
     if (command.id === "lit-handoff" && options.autoHandoffRoute !== undefined) {
@@ -679,9 +692,8 @@ export function createCommandActivationHook(
           if (part?.type === "text" && part.text.startsWith(command.banner)) output.parts.splice(index, 1);
         }
         output.parts.push({
-          id: "prt_litopencode_lit_handoff_auto_setting",
+          ...storedIds(command, output, "auto_setting"),
           sessionID: input.sessionID,
-          messageID: "msg_litopencode_lit_handoff_auto_setting",
           type: "text",
           text: autoHandoffSettingText(reply),
           synthetic: true,
@@ -694,38 +706,18 @@ export function createCommandActivationHook(
     let typedStartNote: string | undefined;
     if (command.id === "start-work") {
       if (/^save-plan(?:\s|$)/u.test(input.arguments.trim())) {
-        const request = parsePlanSaveArgument(input.arguments);
-        if (request === undefined) {
-          output.parts.push({
-            id: "prt_litopencode_start_work_plan_save_blocked",
-            sessionID: input.sessionID,
-            messageID: "msg_litopencode_start_work_plan_save_blocked",
-            type: "text",
-            text: "BLOCKED: malformed or unapproved save-plan argument. Provide the approved plan as one bounded JSON argument.",
-            synthetic: true,
-            metadata: {
-              litopencode: {
-                command: command.id,
-                operation: "save-plan",
-                authorityGranted: false,
-                blocked: true
-              }
-            }
-          });
-          return;
-        }
         try {
-          const saved = await persistApprovedPlan(projectRoot, request);
+          const saved = await persistApprovedPlan(projectRoot, readPlanSaveArgument(input.arguments));
           const replayed = saved.replayed === true;
+          retireSavedDraft(projectRoot, input.sessionID, saved.text);
           // The saved plan becomes this session's next step, so a bare `go` starts it through the typed path.
           const goArmed = await writeNext(projectRoot, { kind: "plan", target: saved.relativePath, at: Date.now(), sessionID: input.sessionID })
             .then(() => true, () => false);
           const asked = proposeGoal({ projectRoot, plan: saved.relativePath, planText: saved.text, sessionID: input.sessionID });
           options.onPlanQuestion?.(questionForScreen(asked));
           output.parts.push({
-            id: "prt_litopencode_start_work_plan_saved",
+            ...storedIds(command, output, "plan_saved"),
             sessionID: input.sessionID,
-            messageID: "msg_litopencode_start_work_plan_saved",
             type: "text",
             text: `${formatSavedPlanNotice(saved, replayed, goArmed)}\n${savedPlanStop}\n${questionForModel(asked)}`,
             synthetic: true,
@@ -740,13 +732,10 @@ export function createCommandActivationHook(
           });
         } catch (error) {
           output.parts.push({
-            id: "prt_litopencode_start_work_plan_save_blocked",
+            ...storedIds(command, output, "plan_save_blocked"),
             sessionID: input.sessionID,
-            messageID: "msg_litopencode_start_work_plan_save_blocked",
             type: "text",
-            text: error instanceof PlanScopeError
-              ? `BLOCKED: the approved plan was not saved. ${error.message}`
-              : "BLOCKED: the approved plan was not saved because the request is stale, repeated with different content, or conflicts with existing state.",
+            text: describePlanSaveError(error),
             synthetic: true,
             metadata: {
               litopencode: {
@@ -764,9 +753,8 @@ export function createCommandActivationHook(
       const lifecycleIntent = /^(?:resume(?:$|\s)|(?:init|cancel|complete|status)(?:$|\s+\{))/u.test(input.arguments.trim());
       if (directive === undefined && lifecycleIntent) {
         output.parts.push({
-          id: "prt_litopencode_start_work_lifecycle_blocked",
+          ...storedIds(command, output, "lifecycle_blocked"),
           sessionID: input.sessionID,
-          messageID: "msg_litopencode_start_work_lifecycle_blocked",
           type: "text",
           text: "BLOCKED: malformed schema-3 start-work lifecycle directive. Use an exact supported action and bounded JSON object.",
           synthetic: true,
@@ -790,6 +778,7 @@ export function createCommandActivationHook(
             ...(options.boundedAuthority === undefined ? {} : { options: options.boundedAuthority })
           });
           if (started.quiet !== true) typedStartNote = started.text;
+          startedPlan = started.plan;
         }
       }
       if (directive !== undefined) {
@@ -805,9 +794,8 @@ export function createCommandActivationHook(
           lifecycleText = `BLOCKED: bounded-authority lifecycle ${directive.action} rejected. Check the exact work id, session, CAS revision, canonical plan/worktree, and matching boundary grant.`;
         }
         output.parts.push({
-          id: `prt_litopencode_start_work_lifecycle_${directive.action}`,
+          ...storedIds(command, output, `lifecycle_${directive.action}`),
           sessionID: input.sessionID,
-          messageID: `msg_litopencode_start_work_lifecycle_${directive.action}`,
           type: "text",
           text: lifecycleText,
           synthetic: true,
@@ -837,7 +825,8 @@ export function createCommandActivationHook(
     if (command.id === "review-plan") activationText += reviewModeForcedNote("plan");
     if (command.id === "start-work") {
       const durablePlan = await resolveLatestDurablePlan(projectRoot);
-      if (durablePlan !== undefined) {
+      // The run's own plan is named above; the text of another saved plan would compete with it.
+      if (durablePlan !== undefined && (startedPlan === undefined || startedPlan === durablePlan.relativePath)) {
         activationText = `${command.activationText}\n\n${formatResolvedPlanNotice(durablePlan)}`;
       }
     }
@@ -850,9 +839,8 @@ export function createCommandActivationHook(
     if (typedStartNote !== undefined) activationText = `${typedStartNote}\n${activationText}`;
 
     output.parts.push({
-      id: `prt_litopencode_${command.id.replace(/-/g, "_")}_activation`,
+      ...storedIds(command, output, "activation"),
       sessionID: input.sessionID,
-      messageID: `msg_litopencode_${command.id.replace(/-/g, "_")}_activation`,
       type: "text",
       text: activationText,
       synthetic: true,
@@ -874,9 +862,8 @@ export function createCommandActivationHook(
       if (offered !== undefined) {
         options.onLoopGoalQuestion?.(offered.screen);
         output.parts.push({
-          id: `prt_litopencode_${command.id.replace(/-/g, "_")}_loop_goal`,
+          ...storedIds(command, output, "loop_goal"),
           sessionID: input.sessionID,
-          messageID: `msg_litopencode_${command.id.replace(/-/g, "_")}_loop_goal`,
           type: "text",
           text: loopGoalContext(offered.line),
           synthetic: true

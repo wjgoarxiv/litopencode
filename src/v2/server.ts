@@ -98,7 +98,7 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     }
   };
   // Q08: a finished lit-plan reply is written as a draft, because the planner itself may not write.
-  const planDraft = createPlanDraftSaver({ projectRoot: root });
+  const planDraft = createPlanDraftSaver({ projectRoot: root, directory: context.location.directory.trim() || root });
   // X23: the newest saved plan, named once at the first turn of a session that runs no plan.
   const planNotice = createPlanNotice({ projectRoot: root, ownerOf: () => autopilot.autopilot.ownerOf() });
   const planDraftTurnEnd = async (sessionID: string): Promise<void> => {
@@ -117,6 +117,7 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
   };
   const toolHooks = createV2ToolHooks({
     onToolResult: (sessionID, tool, args, metadata, output) => {
+      planDraft.afterTool(sessionID, tool, args);
       receiptGate.afterTool(sessionID, tool, args, metadata);
       interfaceGate.afterTool(sessionID, tool, args, metadata, output);
     },
@@ -188,6 +189,7 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     config: loaded.config,
     getSession,
     routeModel: createSessionModelRoute(agentPlan, context.session, context.model),
+    switchAgent: (sessionID, agent) => context.session.switchAgent({ sessionID, agent }),
     requestOptions: agentPlan.requestOptions,
     autoHandoffRoute: events.route,
     // OpenCode 2 has no `shell.env` hook, so the stored `mark` reaches the engines through the model (read each turn).
@@ -204,12 +206,14 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     },
     suggestion: suggestionNote,
     isOwnText: autopilot.isOwnText,
-    onSkillPlan: skillCheck.plan
+    onSkillPlan: skillCheck.plan,
+    onActivation: planDraft.activated
   });
   const archiveSweep = createSessionArchiveSweep(root);
   await context.session.hook("prompt", async (event) => {
     archiveSweep(event.sessionID);
     if (!autopilot.isOwnText(event.prompt.text)) {
+      planDraft.prompt(event.sessionID);
       receiptGate.userPrompt(event.sessionID);
       interfaceGate.userPrompt(event.sessionID);
     }

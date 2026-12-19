@@ -362,7 +362,7 @@ test("every process group a turn started is stopped, grandchildren included, aft
     await new Promise((resolve) => leader.once("close", resolve));
     assert.doesNotThrow(() => process.kill(-leader.pid, 0), "the grandchild keeps the group alive");
     await qa.reapGroups(run, 600);
-    assert.throws(() => process.kill(-leader.pid, 0), /ESRCH/u);
+    assert.throws(() => process.kill(-leader.pid, 0), /ESRCH|EPERM/u); // macOS says EPERM while the killed process waits to be reaped
     assert.deepEqual(run.killed, [{ kind: "process-group", pgid: leader.pid }]);
     assert.equal(run.groups.size, 0);
   } finally {

@@ -543,8 +543,14 @@ async function ensureSafeDirectory(directory: string): Promise<void> {
     const stat = await fs.lstat(directory);
     if (stat.isSymbolicLink() || !stat.isDirectory()) throw new LifecycleSafetyError(`Unsafe lifecycle directory: ${directory}`);
   } catch (error) {
-    if (hasErrorCode(error, "ENOENT")) await fs.mkdir(directory, { mode: 0o700 });
-    else throw error;
+    if (!hasErrorCode(error, "ENOENT")) throw error;
+    try {
+      await fs.mkdir(directory, { mode: 0o700 });
+    } catch (mkdirError) {
+      // Another lifecycle of this project made it first; it still has to pass the checks above.
+      if (!hasErrorCode(mkdirError, "EEXIST")) throw mkdirError;
+      await ensureSafeDirectory(directory);
+    }
   }
 }
 

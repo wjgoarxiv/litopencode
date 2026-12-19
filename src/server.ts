@@ -110,6 +110,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       archiveSweep(messageInput.sessionID);
       const typed = messageOutput.parts.flatMap((part) => (part.type === "text" && part.synthetic !== true ? [part.text] : [])).join("\n");
       if (typed.trim() !== "" && !autopilot.isOwnText(typed)) {
+        planDraft.prompt(messageInput.sessionID);
         receiptGate.userPrompt(messageInput.sessionID);
         interfaceGate.userPrompt(messageInput.sessionID);
         goalAutoloop.userPrompt(messageInput.sessionID, typed);
@@ -143,7 +144,13 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         ...(agent === undefined ? {} : { agent }),
         ...(model === undefined ? {} : { model: { providerID: model.providerID, modelID: model.modelID } })
       });
+      const before = messageOutput.message.agent;
       await hook(messageInput, messageOutput);
+      // A typed start moved this turn out of the planning agent: it is no planning turn any more.
+      if (messageOutput.message.agent !== before) {
+        const { agent: _planning, ...route } = routeOf(messageInput.sessionID);
+        turnRoutes.set(messageInput.sessionID, route);
+      }
     };
     const boundedAuthorityEvent = createBoundedAuthorityEventHook(root, input?.client, loaded.config.boundedAuthority, runRouteOf);
     const autopilot = createAutopilotRuntime({
@@ -219,9 +226,14 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       await goalAutoloop.turnEnd(sessionID);
     };
     // Q08: a finished lit-plan reply is written as a draft, because the planner itself may not write.
-    const planDraft = createPlanDraftSaver({ projectRoot: root });
+    const planDraft = createPlanDraftSaver({ projectRoot: root, directory: input?.directory?.trim() || root });
     // X23: the newest saved plan, named once at the first turn of a session that runs no plan.
     const planNotice = createPlanNotice({ projectRoot: root, ownerOf: () => autopilot.autopilot.ownerOf() });
+    /** An activation the user typed or ran as a command; a tool the model calls goes to recordSkillActivation alone. */
+    const recordUserActivation = async (sessionID: string, skillId: string, appendedLit = false): Promise<void> => {
+      planDraft.activated(sessionID, skillId);
+      await recordSkillActivation(sessionID, skillId, appendedLit);
+    };
     const planDraftTurnEnd = async (sessionID: string): Promise<void> => {
       const saved = await planDraft.turnEnd(sessionID, routeOf(sessionID).agent);
       if (saved.kind === "none") return;
@@ -231,6 +243,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       }
     };
     const withSkillPlanLoads = (hook: ToolAfter): ToolAfter => async (toolInput, toolOutput) => {
+      planDraft.afterTool(toolInput.sessionID, toolInput.tool, toolInput.args);
       receiptGate.afterTool(toolInput.sessionID, toolInput.tool, toolInput.args, toolOutput.metadata);
       interfaceGate.afterTool(toolInput.sessionID, toolInput.tool, toolInput.args, toolOutput.metadata, typeof toolOutput.output === "string" ? toolOutput.output : "");
       if (toolInput.tool === "skill") skillCheck.loaded(toolInput.sessionID, toolInput.args, typeof toolOutput.output === "string" ? toolOutput.output : "");
@@ -267,7 +280,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       boundedAuthority: loaded.config.boundedAuthority,
       knowledgeCaptureEnabled: loaded.config.knowledge.capture,
       autoHandoffRoute: autoHandoff.route,
-      onSkillActivation: recordSkillActivation,
+      onSkillActivation: recordUserActivation,
       onPlanQuestion: (line) => {
         try {
           void input?.client?.tui?.showToast({ body: { title: "LitOpenCode plan", message: line, variant: "info", duration: 30000 } })?.catch(() => undefined);
@@ -351,9 +364,11 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         onRootUserTurn: (sessionID) => {
           ignitionState.resetDiscipline(sessionID);
         },
-        onSkillActivation: recordSkillActivation,
+        onSkillActivation: recordUserActivation,
+        onTypedStart: (sessionID) => planDraft.activated(sessionID, "start-work"),
         activationMemory,
         onSkillContinue: (sessionID, skillId, appendedLit = false) => {
+          planDraft.activated(sessionID, skillId);
           markLitSession(sessionID);
           ignitionState.activate(sessionID, skillId, !appendedLit);
         },
@@ -363,6 +378,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
           return skillId;
         },
         onTrustedSkillResume: (sessionID, skillId) => {
+          planDraft.activated(sessionID, skillId);
           markLitSession(sessionID);
           ignitionState.activate(sessionID, skillId);
         },

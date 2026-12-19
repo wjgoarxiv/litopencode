@@ -194,6 +194,26 @@ test("9.141: OpenCode 2 asks for the inbox after a fence (its continuation runs 
   }
 });
 
+test("OpenCode 1: a continuation the host already answered inside the turn no longer holds the turn end back", async () => {
+  const finished = await start();
+  const open = await start();
+  try {
+    finished.tick(1);
+    finished.tick(2);
+    for (const [run, kind] of [[finished, "done"], [open, "continue"]]) {
+      await fenceContinued(run);
+      const parentID = (await run.lifecycle.read()).progress.last.continuationMessageID;
+      const client = { session: { promptAsync: async () => ({ data: {} }), messages: async () => ({ data: [{ info: { id: "m1", role: "user" } }, { info: { id: "m2", role: "assistant", parentID } }] }) } };
+      const runtime = createAutopilotRuntime({ projectRoot: run.root, directory: run.root });
+      assert.equal((await createAutopilotDeliveryV1(runtime, client, run.root).onIdle(sessionID)).kind, kind);
+    }
+    assert.equal((await finished.lifecycle.read()).status, "completed");
+  } finally {
+    finished.cleanup();
+    open.cleanup();
+  }
+});
+
 async function waitForFile(file, ms = 10_000) {
   const until = Date.now() + ms;
   while (!fs.existsSync(file)) {

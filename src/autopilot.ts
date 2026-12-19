@@ -851,8 +851,10 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
    * `continuationMayHaveRun` is for a host that runs a fence's continuation inside the same execution (OpenCode 2.2.5: the
    * turn end after a fence may be the only one), so no later turn end is coming to draw the inbox: a fenced turn end then
    * still closes or wraps up, and only a decision to continue is left to the fence.
+   * `answeredMessageID` is the prompt the session's last reply answered (OpenCode 1). When it is the fence's own
+   * continuation, that turn is over as well and this turn end is the driver's like any other.
    */
-  async function turnEnd(input: { readonly sessionID: string; readonly lanes?: readonly Lane[]; readonly now?: number; readonly continuationMayHaveRun?: boolean; readonly lastReply?: string }): Promise<TurnEndDecision> {
+  async function turnEnd(input: { readonly sessionID: string; readonly lanes?: readonly Lane[]; readonly now?: number; readonly continuationMayHaveRun?: boolean; readonly answeredMessageID?: string; readonly lastReply?: string }): Promise<TurnEndDecision> {
     return serialized(async () => {
       const live = await current(input.sessionID);
       if (live === undefined) return { kind: "silent", reason: "no active run for this session" };
@@ -860,15 +862,14 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       let state = live.state;
       if (state.paused) return { kind: "silent", reason: "the run is paused with lit pause" };
       const fence = run.progress.last;
-      const fenceQueued = fence !== null && fence.continuationSent && fence.progressId !== (state.fenceSeen ?? null);
+      const fresh = fence !== null && fence.continuationSent && fence.progressId !== (state.fenceSeen ?? null);
+      if (fresh) state = { ...state, fenceSeen: fence.progressId };
+      // The model's progress fence already queued the next turn; a second continuation would double it.
+      const fenceQueued = fresh && fence.continuationMessageID !== input.answeredMessageID;
       const fenceSilence: TurnEndDecision = { kind: "silent", reason: "the progress fence already continued this turn" };
-      if (fenceQueued) {
-        // The model's progress fence already queued the next turn; a second continuation would double it.
-        state = { ...state, fenceSeen: fence.progressId };
-        if (input.continuationMayHaveRun !== true) {
-          await saveState(state);
-          return fenceSilence;
-        }
+      if (fenceQueued && input.continuationMayHaveRun !== true) {
+        await saveState(state);
+        return fenceSilence;
       }
       const afterFence = state;
       const plan = await readPlan(run);

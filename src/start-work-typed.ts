@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
@@ -10,9 +11,11 @@ import {
 } from "./bounded-authority.ts";
 import { clearParkedForCancel, createAutopilot } from "./autopilot.ts";
 import { resolveLatestDurablePlan } from "./durable-plan.ts";
-import { updateIntent } from "./goal-pipeline.ts";
+import { dropPlanConsent, updateIntent } from "./goal-pipeline.ts";
+import { currentPlanPath, draftDirectory, promoteDraft, readSessionDraft, replacedDrafts } from "./plan-draft-save.ts";
 import { parseScopeRoots } from "./plan-scope-roots.ts";
 import { agoText, lastRunActivity, otherSessionLine, staleRunMs } from "./run-activity.ts";
+import { createRuntimePaths } from "./state.ts";
 
 // Typed start-work: the user's own typed `start-work [plan]`, `/start-work [plan]`, `lit approve`,
 // `lit deny` and `lit cancel` drive the schema-3 bounded-authority lifecycle without a pasted JSON
@@ -27,11 +30,16 @@ export type TypedStartResult = {
   readonly text: string;
   /** True when no plan resolved: the ordinary start-work activation says what it always said, with no extra sentence. */
   readonly quiet?: boolean;
+  /** True when this session's own run was already open: the same plan goes on. */
+  readonly resumed?: boolean;
+  /** The plan file that started or goes on. */
+  readonly plan?: string;
 };
 
 const planFile = /^[\w./@ -]{1,240}\.md$/u;
 const openRow = /^- \[ \] \d+\./mu;
-const planDirectories = ["plans", path.join(".litopencode", "plans")];
+const openAnyRow = /^- \[ \] F?\d+\./mu;
+const planDirectories = ["plans", path.join(".litopencode", "plans"), draftDirectory];
 
 /** Plan argument of a typed start-work prompt: undefined when the prompt is not one, "" for a bare one. */
 export function typedStartArgument(text: string): string | undefined {
@@ -45,7 +53,9 @@ export function typedStartArgument(text: string): string | undefined {
 /** The sentence that opens a typed start-work: the user's typed command is the approval, so the first open row starts now. */
 export const typedStartApproval = "Typing `/start-work <plan>` is the user's approval of that plan. Start its first open row now; do not ask for approval.";
 
+/** The plans with an open row, drafts included; a draft that a later one of its session replaced is not one. */
 async function openPlans(projectRoot: string): Promise<string[]> {
+  const replaced = replacedDrafts(projectRoot);
   const open: string[] = [];
   for (const directory of planDirectories) {
     let names: string[];
@@ -58,27 +68,93 @@ async function openPlans(projectRoot: string): Promise<string[]> {
       const file = path.join(projectRoot, directory, name);
       const stat = await fs.lstat(file).catch(() => undefined);
       if (stat === undefined || !stat.isFile() || stat.size > 256 * 1024) continue;
-      if (openRow.test(await fs.readFile(file, "utf8"))) open.push(path.join(directory, name));
+      if (!replaced.has(path.join(directory, name)) && openRow.test(await fs.readFile(file, "utf8"))) open.push(path.join(directory, name));
     }
   }
   return open;
 }
 
-async function resolvePlan(projectRoot: string, explicit: string | undefined): Promise<string | undefined> {
-  if (explicit !== undefined && explicit !== "") return explicit;
-  const durable = await resolveLatestDurablePlan(projectRoot).catch(() => undefined);
-  if (durable !== undefined) return durable.relativePath;
-  const open = await openPlans(projectRoot);
-  return open.length === 1 ? open[0] : undefined;
+type DatedPlan = { readonly plan: string; readonly at: number };
+
+async function hasOpenRow(projectRoot: string, plan: string): Promise<boolean> {
+  const file = path.resolve(projectRoot, plan);
+  const stat = await fs.lstat(file).catch(() => undefined);
+  return stat?.isFile() === true && stat.size <= 256 * 1024 && openAnyRow.test(await fs.readFile(file, "utf8"));
 }
 
-/** The plan a `go` with nothing waiting names: the latest saved plan, else the most recently changed plan with an open row. */
-export async function planToName(projectRoot: string): Promise<string | undefined> {
-  const durable = await resolveLatestDurablePlan(projectRoot).catch(() => undefined);
-  if (durable !== undefined) return durable.relativePath;
+async function newestSavedPlan(projectRoot: string): Promise<DatedPlan | undefined> {
+  const saved = await resolveLatestDurablePlan(projectRoot).catch(() => undefined);
+  if (saved === undefined) return undefined;
+  const header = (await fs.readFile(saved.absolutePath, "utf8").catch(() => "")).split("\n", 1)[0];
+  return { plan: saved.relativePath, at: Date.parse(/"savedAt":"([^"]+)"/u.exec(header)?.[1] ?? "") || 0 };
+}
+
+/** The run's plan relative to the project; the run records real paths, the project root can be a link. */
+async function runPlanPath(projectRoot: string, state: BoundedAuthorityState): Promise<string> {
+  return path.relative(await fs.realpath(projectRoot), state.plan.path);
+}
+
+/** True for an open run with nothing left: every row of its plan is ticked and no step waits for an answer. */
+async function leftOpenAfterLastRow(projectRoot: string, state: BoundedAuthorityState): Promise<boolean> {
+  if (state.status !== "active" || state.parkedBoundaries.length > 0) return false;
+  try {
+    const plan = await fs.readFile(state.plan.path, "utf8");
+    const parking = JSON.parse(await fs.readFile(path.join(createRuntimePaths(projectRoot).litLoopDir, "autopilot.json"), "utf8")) as { workId?: unknown; parked?: unknown };
+    return /^- \[[xX]\] /mu.test(plan) && !/^\s*- \[ \] /mu.test(plan) && parking.workId === state.workId && Array.isArray(parking.parked) && parking.parked.length === 0;
+  } catch { // no-excuse-ok: catch -- a run whose files cannot be read is not known to be finished.
+    return false;
+  }
+}
+
+/** The plan of the last run, dated by its start. A ticked row ends a saved plan's digest, so the run record finds it. */
+async function lastRunPlan(projectRoot: string): Promise<DatedPlan | undefined> {
+  const state = await createBoundedAuthorityLifecycle(projectRoot).read().catch(() => undefined);
+  return state === undefined ? undefined : { plan: await runPlanPath(projectRoot, state), at: Date.parse(state.createdAt) || 0 };
+}
+
+/** The newest of this session's draft, the newest saved plan and the last run's plan while they have open rows. */
+export async function latestKnownPlan(projectRoot: string, sessionID: string): Promise<DatedPlan | undefined> {
+  const draft = readSessionDraft(projectRoot, sessionID);
+  const run = await lastRunPlan(projectRoot);
+  const known = [
+    ...(draft === undefined ? [] : [{ plan: currentPlanPath(projectRoot, draft.plan), at: draft.at }]),
+    ...(run === undefined ? [] : [run])
+  ];
+  const open: DatedPlan[] = [];
+  for (const entry of known) if (await hasOpenRow(projectRoot, entry.plan)) open.push(entry);
+  const saved = await newestSavedPlan(projectRoot);
+  return [...open, ...(saved === undefined ? [] : [saved])].sort((left, right) => right.at - left.at)[0];
+}
+
+async function changedAt(projectRoot: string, plan: string): Promise<number> {
+  return (await fs.stat(path.join(projectRoot, plan)).catch(() => undefined))?.mtimeMs ?? 0;
+}
+
+/** This session's draft that no run has started yet. */
+export function waitingDraft(projectRoot: string, sessionID: string): DatedPlan | undefined {
+  const draft = readSessionDraft(projectRoot, sessionID);
+  return draft !== undefined && draft.started !== true && existsSync(path.join(projectRoot, draft.plan)) ? draft : undefined;
+}
+
+/** The plan to start, plus a newer draft of another session that was left alone. */
+async function resolvePlan(projectRoot: string, sessionID: string, explicit: string | undefined): Promise<{ readonly plan?: string; readonly passed?: string; readonly open: readonly string[] }> {
+  if (explicit !== undefined && explicit !== "") return { plan: currentPlanPath(projectRoot, explicit), open: [] };
   const open = await openPlans(projectRoot);
-  const changed = await Promise.all(open.map(async (plan) => (await fs.stat(path.join(projectRoot, plan)).catch(() => undefined))?.mtimeMs ?? 0));
-  return open.map((plan, index) => ({ plan, at: changed[index] })).sort((a, b) => b.at - a.at)[0]?.plan;
+  const known = await latestKnownPlan(projectRoot, sessionID);
+  if (known === undefined) return { ...(open.length === 1 ? { plan: open[0] } : {}), open };
+  for (const plan of open) {
+    if (plan !== known.plan && path.dirname(plan) === draftDirectory && (await changedAt(projectRoot, plan)) > known.at) return { plan: known.plan, passed: plan, open };
+  }
+  return { plan: known.plan, open };
+}
+
+/** The plan a `go` with nothing waiting names: the one a bare start-work picks, else the most recently changed plan with an open row. */
+export async function planToName(projectRoot: string, sessionID: string): Promise<string | undefined> {
+  const known = await latestKnownPlan(projectRoot, sessionID);
+  if (known !== undefined) return known.plan;
+  const open = await openPlans(projectRoot);
+  const dated = await Promise.all(open.map(async (plan) => ({ plan, at: await changedAt(projectRoot, plan) })));
+  return dated.sort((a, b) => b.at - a.at)[0]?.plan;
 }
 
 /** The plan's own `Scope roots:` lines, granted at start so the run never pauses for a folder the plan named. */
@@ -112,8 +188,8 @@ function receipt(state: BoundedAuthorityState): string {
 }
 
 /**
- * Starts a bounded run for the typed prompt: resolves the plan (named, else the latest durable plan, else the
- * only open plan), then calls lifecycle init on the user's behalf. Any refusal returns started:false with a
+ * Starts a bounded run for the typed prompt: resolves the plan (named, else the newest of this session's draft, the
+ * saved plan and the last run's plan, else the only open plan), moves a draft to `.litopencode/plans/`, then calls lifecycle init on the user's behalf. Any refusal returns started:false with a
  * sentence; the caller then runs the ordinary start-work activation so the old behaviour stays the fallback.
  */
 export async function startTypedWork(input: {
@@ -123,17 +199,37 @@ export async function startTypedWork(input: {
   readonly options?: BoundedAuthorityOptions;
   /** The plan's grant-line digest when the approval question was asked; absent for a start without one. */
   readonly consentDigest?: string;
+  /** True when this start is the answer to the open plan question, which the caller then settles. */
+  readonly answersQuestion?: boolean;
 }): Promise<TypedStartResult> {
   const lifecycle = createBoundedAuthorityLifecycle(input.projectRoot, input.options);
   try {
-    const plan = await resolvePlan(input.projectRoot, input.plan);
-    if (plan === undefined) {
-      const text = "LitOpenCode: no approved plan was found to start. Name one, for example start-work plans/my-plan.md, or approve a plan with lit-plan first.";
-      const open = await openPlans(input.projectRoot);
-      if (open.length < 2) return { started: false, quiet: true, text };
-      return { started: false, text: `${text} These plans have open rows: ${open.join(", ")}. Ask the user which one, or tell them to type /start-work <plan>.` };
-    }
     let state = await currentState(lifecycle);
+    const named = input.plan === undefined || input.plan === "" ? undefined : path.normalize(currentPlanPath(input.projectRoot, input.plan));
+    const running = state?.status === "active" && state.sessionID === input.sessionID ? await runPlanPath(input.projectRoot, state) : undefined;
+    // A run whose rows are all ticked but that never closed gives way to the next plan.
+    const finished = state !== undefined && (await leftOpenAfterLastRow(input.projectRoot, state));
+    const next = finished ? (await resolvePlan(input.projectRoot, input.sessionID, input.plan)).plan : undefined;
+    if (finished && state !== undefined && next !== undefined && next !== (await runPlanPath(input.projectRoot, state))) {
+      state = (await lifecycle.end({ schemaVersion: 3, requestId: `finished-${randomUUID()}`, workId: state.workId, sessionID: state.sessionID, expectedRevision: state.revision, trustedUser: true })).state;
+    } else if (state !== undefined && running !== undefined && (named === undefined || named === running)) {
+      const draft = waitingDraft(input.projectRoot, input.sessionID);
+      if (named === undefined && draft !== undefined && draft.plan !== running && draft.at > Date.parse(state.createdAt)) {
+        return { started: false, text: `LitOpenCode: a start-work run is already active in this workspace on ${running}, so the newer draft ${draft.plan} was not started. Tell the user: type lit cancel to end that run, then /start-work to start the draft.` };
+      }
+      return {
+        started: false,
+        resumed: true,
+        plan: running,
+        text: `Plan to work: ${running}\n${receipt(state)}\nLitOpenCode: the start-work run on ${running} is already active and goes on. Continue with its first open row; do not ask for approval.`
+      };
+    }
+    const resolved = await resolvePlan(input.projectRoot, input.sessionID, input.plan);
+    if (resolved.plan === undefined) {
+      const text = "LitOpenCode: no approved plan was found to start. Name one, for example start-work plans/my-plan.md, or approve a plan with lit-plan first.";
+      if (resolved.open.length < 2) return { started: false, quiet: true, text };
+      return { started: false, text: `${text} These plans have open rows: ${resolved.open.join(", ")}. Ask the user which one, or tell them to type /start-work <plan>.` };
+    }
     let tookOver = "";
     if (state !== undefined && state.status !== "cancelled" && state.status !== "completed" && state.status !== "ended") {
       if (state.sessionID === input.sessionID) {
@@ -148,6 +244,7 @@ export async function startTypedWork(input: {
       state = (await lifecycle.end({ schemaVersion: 3, requestId: `takeover-${randomUUID()}`, workId: state.workId, sessionID: state.sessionID, expectedRevision: state.revision, trustedUser: true })).state;
       tookOver = `Took over the start-work run of another session, idle for ${agoText(idle)}; its run was ended and this session owns the new one.\n`;
     }
+    const plan = promoteDraft(input.projectRoot, input.sessionID, resolved.plan);
     const started = await lifecycle.init({
       schemaVersion: 3,
       requestId: `typed-start-${randomUUID()}`,
@@ -164,15 +261,18 @@ export async function startTypedWork(input: {
         ...(await planScopeGrants(input.projectRoot, plan))
       ]
     });
+    if (input.answersQuestion !== true) dropPlanConsent(input.projectRoot, input.sessionID);
     // The user typed this start, so an unset `autonomy` setting means zero-touch (given a snapshot).
     const driver = createAutopilot(input.projectRoot, input.options);
     const autopilot = await driver.attach(input.sessionID, input.consentDigest, { userInvoked: true });
     const refusal = (await driver.isZeroTouch(input.sessionID))
       ? "A commit outside a run charter, a push, tag, publish, release or version step is refused and listed in the end report: make the shell call if a row needs it, then go on with the next row."
       : "A commit outside a run charter, a push, tag, publish, release or version step is the user's to approve: make the shell call and the guard parks it, then go on with the next row.";
+    const passed = resolved.passed === undefined ? "" : ` A newer draft of another session, ${resolved.passed}, was left alone; /start-work ${resolved.passed} starts it.`;
     return {
       started: true,
-      text: `${tookOver}${typedStartApproval}\nPlan to work: ${plan}\n${receipt(started.state)}\nLitOpenCode: start-work began from ${plan}. It may read, write and run commands under this workspace. ${refusal}${autopilot === undefined ? "" : `\n${autopilot}`}`
+      plan,
+      text: `${tookOver}${typedStartApproval}\nPlan to work: ${plan}\n${receipt(started.state)}\nLitOpenCode: start-work began from ${plan}. It may read, write and run commands under this workspace. ${refusal}${passed}${autopilot === undefined ? "" : `\n${autopilot}`}`
     };
   } catch (error) {
     if (error instanceof LifecycleConflictError || error instanceof LifecycleSafetyError) {

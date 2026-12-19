@@ -374,7 +374,7 @@ The `lit-plan` agent still only plans: it writes this section and never launches
 
 End planning with a clear boundary. Example: “If you approve this plan, run `/start-work`; implementation should stay within this product checkout, change docs/tests only, run targeted tests, then run `npm test`, and stop before any version bump, commit, tag, push, publish, or release.” This sentence prevents accidental mutation from planning mode and gives the next agent a precise starting point.
 
-When `/start-work save-plan` has saved the approved plan, the saved-plan notice arms a one-word start: the user can type `go` within 2 hours in that same session, and LitOpenCode starts the typed start-work run on that plan. A `go` from another session, or after 2 hours, is an ordinary word. Mention `go` in one line next to `/start-work`; do not replace the approval boundary with it.
+LitOpenCode saves the plan you show as a draft when your turn ends. End with one line: type `/start-work` to approve and start it. A bare `/start-work` starts this session's newest plan, and `go`, or `yes` right after the plan, in the same session within 2 hours does the same. Never ask the user to save the plan or to paste JSON; `/start-work save-plan` is optional, for a plan with a goal question.
 
 ## Scope Roots For Outside Folders
 
