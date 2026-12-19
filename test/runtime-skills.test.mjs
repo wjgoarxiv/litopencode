@@ -152,7 +152,8 @@ test("UI/UX pointer activations stay bounded and carry the install line", () => 
     ["visual-qa", visualQaPromptInjection]
   ]) {
     assert.ok(Buffer.byteLength(prompt, "utf8") <= 5120, `${skillId} activation exceeds 5120 UTF-8 bytes`);
-    assert.ok(prompt.includes(`variants/litopencode/${skillId}" ~/.config/opencode/skills/${skillId}`), `${skillId} carries its install line`);
+    assert.ok(prompt.includes(`litopencode extensions install ${skillId} --yes`), `${skillId} carries its install command`);
+    assert.match(prompt, /one y\/N install question/u);
   }
 });
 

@@ -43,6 +43,8 @@ import { describeNativeSkillMutation, ensureNativeSkills, inspectNativeSkills } 
 import { extensionsNoticeLines, previousVersionLeftovers, shownNoticesName, writePendingExtensionsNotice } from "../extensions-notice.ts";
 import { noticeHash, noticeShown, recordNotice } from "../shown-record.ts";
 import { inspectExtensions } from "./extensions.ts";
+import type { ExtensionsIo } from "./extensions-consent.ts";
+import { offerExtensionsPack, plainOfferIo, willOfferExtensions, type OfferIo } from "./extensions-offer.ts";
 import { agentPointer } from "./agent-guide.ts";
 import { globalAgentFilePath, storeLitSetting } from "./agent-file.ts";
 import { addIconFont, iconFontLine, planIconFont, type IconFontResult } from "./icon-font.ts";
@@ -425,7 +427,8 @@ export async function install(
   outputStylePrompt: PermissionPromptMode = "auto",
   host: HostChoice = "auto",
   agentFileChoice: { readonly assumeYes: boolean; readonly skip: boolean } = { assumeYes: false, skip: false },
-  ends: { readonly round: boolean; readonly glyphs?: GlyphChoice } = { round: false }
+  ends: { readonly round: boolean; readonly glyphs?: GlyphChoice } = { round: false },
+  extensions?: ExtensionsIo
 ): Promise<CliResult> {
   const metadata = await readPackageMetadata();
   // Asked before anything is drawn, asked or written: an install that cannot register its plugin leaves no trace.
@@ -449,7 +452,8 @@ export async function install(
   cards?.expect((shouldPromptForModel(modelPrompt, modelSelection, dryRun, classification, currentModel) ? modelChoiceCards : 0) + [
     shouldPromptForPermissions(permissionPrompt, permissionMode, dryRun),
     asksOutputStyle(outputStylePrompt, dryRun),
-    (await planAgentFile(agentFileInput)).action === "ask" && shouldAskAgentFile(process.env)
+    (await planAgentFile(agentFileInput)).action === "ask" && shouldAskAgentFile(process.env),
+    cards !== undefined && !agentFileChoice.assumeYes && await willOfferExtensions(root)
   ].filter(Boolean).length);
   const selectedModel = await promptModelSelection(
     modelSelection,
@@ -662,16 +666,25 @@ export async function install(
     return ends.round ? addIconFont() : undefined;
   });
   await activeProgress?.complete();
+  // The block is the last step: it asks a question, and a refusal here never undoes a finished install.
+  const agentFileStatus = await installAgentFile(agentFileInput, process.env, cards === undefined ? undefined : () => askAgentFileCard(cards, globalAgentFilePath(root)));
+  // The pack is offered with one y/N after the AGENTS.md question; a refusal of either never undoes a finished install.
+  const offerIo: OfferIo | undefined = cards !== undefined
+    ? { interactive: true, ask: (question) => cards.confirm({ title: "LitFamily extensions", note: `${question.title} ${question.note}`, initial: false, yes: "install", no: "later" }) }
+    : extensions === undefined ? undefined : plainOfferIo(extensions);
+  const offer = await offerExtensionsPack({ root, env: process.env, assumeYes: agentFileChoice.assumeYes, dryRun: false, io: offerIo });
+  const offerLines = offer.state === "none" ? [] : offer.lines;
   // An existing user is pointed at `extensions check` once when it finds something; nothing changes on its own.
   const needsCheck = await inspectExtensions(root).then((report) => report.needsAction.length > 0, () => false);
   const leftovers = await previousVersionLeftovers(metadata.version);
-  const notice = extensionsNoticeLines(leftovers, needsCheck).join("\n");
-  // The same notice text is printed and relayed once per config root; a changed text (a new leftover, a folder
-  // that needs a look) is a new notice. An unreadable record shows it again.
+  const notice = extensionsNoticeLines(leftovers, needsCheck, 78, offerLines).join("\n");
+  // A person's own answer is always shown. Anything else is printed and relayed once per config root; a changed
+  // text (a new leftover, a folder that needs a look) is a new notice. An unreadable record shows it again.
+  const answeredNow = offer.state === "installed" || offer.state === "declined" || offer.state === "failed";
   const shownFile = path.join(root, shownNoticesName);
   const noticeKey = noticeHash(notice);
-  const noticeSeen = noticeShown(shownFile, noticeKey);
-  if (!noticeSeen) {
+  const noticeSeen = notice === "" || (!answeredNow && noticeShown(shownFile, noticeKey));
+  if (!noticeSeen && !answeredNow) {
     await writePendingExtensionsNotice(root, notice);
     recordNotice(shownFile, noticeKey);
   }
@@ -681,8 +694,6 @@ export async function install(
         `Kept ${skillBackup.files.length} ${skillBackup.files.length === 1 ? "file" : "files"} you added or changed in skill folders LitOpenCode replaced. ` +
         "They are in:"
       ) + `\n  ${skillBackup.directory}\n`;
-  // The block is the last step: it asks a question, and a refusal here never undoes a finished install.
-  const agentFileStatus = await installAgentFile(agentFileInput, process.env, cards === undefined ? undefined : () => askAgentFileCard(cards, globalAgentFilePath(root)));
   const fontLine = iconFont === undefined ? undefined : iconFontLine(iconFont);
   const endsLine = roundEndsLine({
     surface: true,
@@ -698,8 +709,8 @@ export async function install(
       ? undefined
       : `kept ${skillBackup.files.length} ${skillBackup.files.length === 1 ? "file" : "files"} you added or changed in skill folders LitOpenCode replaced, in ${homePath(skillBackup.directory)}`;
     cards.panel(`LitOpenCode ${metadata.version} is installed`, summarySections(report, resolved.target, agentFileStatus, kept));
-    const [heading, ...lines] = extensionsNoticeLines(leftovers, needsCheck, cards.textWidth);
-    if (!noticeSeen) cards.notice(heading, lines);
+    const [heading, ...lines] = extensionsNoticeLines(leftovers, needsCheck, cards.textWidth, offerLines);
+    if (!noticeSeen && heading !== undefined) cards.notice(heading, lines);
     if (fontLine !== undefined) cards.notice(fontLine, []);
     cards.notice(endsLine, []);
     return { exitCode: 0 };

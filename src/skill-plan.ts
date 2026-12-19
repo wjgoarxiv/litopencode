@@ -236,7 +236,7 @@ export function skillPlanLine(plan: SkillPlan): string {
     if (!entry.installed) {
       if (named) return `${entry.id}${lead} (not installed)`;
       named = true;
-      return `${entry.id}${lead} (not installed: litopencode extensions install ${missing.join(" ")} --yes)`;
+      return `${entry.id}${lead} (not installed: ask y/N, then litopencode extensions install ${missing.join(" ")} --yes)`;
     }
     return `${entry.id}${lead}`;
   };
@@ -296,7 +296,8 @@ function skillPlanBlock(plan: SkillPlan, installed: ReadonlySet<string>): string
   lines.push("Every skill after the primary is required for this request: load each one with OpenCode's native skill tool when its part of the work starts, or skip one that truly does not fit on one line `Skills: <id> skip: <reason>`." + (plan.forced ? "" : " Add at most one skill from the catalog below when the work clearly needs it."));
   for (const { id, why } of plan.dropped) lines.push(`Left out: ${id} (${why}).`);
   if (plan.budget !== undefined && plan.budget.cut.length > 0) lines.push(`Left out to keep this block within ${plan.budget.bytes} bytes: ${plan.budget.cut.join(", ")}.`);
-  lines.push("State the final plan on the line right after the LIT IGNITED probe line, in the same `Skill plan: 1 … → 2 …` form. The primary is already active. A skill marked not installed is not loaded: give its install line once and carry on without it. Where OpenCode reports the end of a turn, LitOpenCode sends one reminder naming any planned skill that was neither loaded nor skipped.");
+  const missing = plan.entries.filter((entry) => entry.moved && !entry.installed).length > 0;
+  lines.push(`State the final plan on the line right after the LIT IGNITED probe line, in the same \`Skill plan: 1 … → 2 …\` form. The primary is already active.${missing ? " A skill marked not installed is not loaded: ask the user one y/N for all of them (default No, their language). On an explicit yes run the install command shown yourself and read each SKILL.md it prints; on no or unclear carry on without it and ask no more this session." : ""} Where OpenCode reports the end of a turn, LitOpenCode sends one reminder naming any planned skill that was neither loaded nor skipped.`);
   const catalog = plan.forced || plan.budget !== undefined ? [] : catalogLines(plan, installed);
   if (catalog.length > 0) lines.push(`Catalog (installed here): ${catalog.join("; ")}.`);
   return `<litopencode-skill-plan>\n${lines.join("\n")}\n</litopencode-skill-plan>`;

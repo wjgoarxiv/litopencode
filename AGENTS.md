@@ -22,6 +22,22 @@ TypeScript ESM, tests via `node --test`. Git root is this directory. The public 
 | TUI mission panel | `src/tui.ts` (`./tui` export, slots and toasts), `src/tui/` (pure model, layout, motion), `src/cli/tui-config.ts` (tui.json edits) |
 | Skills corpus | `skills/<id>/SKILL.md` |
 
+## Extensions install from one y/N answer
+
+Family rule (see the umbrella `../AGENTS.md`), made concrete here. Never hand the user an install command to type.
+
+- **Agent session.** The ten same-name stubs (`skills/<id>/SKILL.md`, section `#contract.consent`), the skill-plan line and
+  block (`src/skill-plan.ts`), `movedSkillRouteContext` (`src/moved-skills.ts`), the interface hand-off, the next-session
+  relay (`takePendingExtensionsNotice`) and the global AGENTS.md block all say the same: ask one y/N (default No); on an
+  explicit yes run `litopencode extensions install <id> --yes`; then read the installed `SKILL.md`; on no or unclear install
+  nothing and do not ask again this session. `lit-plan` has no shell and stays planning-only: its stub path gives the user the line.
+- **Terminal.** `extensions install|update|remove` ask `Install now? [y/N]` after the plan (`src/cli/extensions-consent.ts`,
+  `withConsent` in `src/cli/extensions.ts`). `--yes`, `--dry-run`, `--json`, CI and a non-TTY never wait.
+  `LITOPENCODE_EXTENSIONS_PROMPT=1` is the test hook that treats a pipe as a terminal.
+- **End of install and an interactive update.** `src/cli/extensions-offer.ts` offers the pack once (a card in the install cards,
+  a plain prompt otherwise). A No is stored as `extensionsOffer: "declined"` in `litopencode.json`; the product's own `--yes`
+  is not consent; a user's own same-name folder is left alone.
+
 ## Verification
 
 ```bash

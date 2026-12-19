@@ -393,7 +393,7 @@ export const deepInterviewPromptInjection = skillBackedPromptInjection(
 
 export const frontendUiUxPromptInjection = skillBackedPromptInjection(
   "frontend-ui-ux-mode",
-  "frontend-ui-ux moved to wjgoarxiv-skills. Load it with OpenCode's native skill tool: when the installed collection copy loads, follow it within the user's build, review or plan intent. When the pointer below loads, say where the skill went, give its install line, and build nothing.",
+  "frontend-ui-ux moved to wjgoarxiv-skills. Load it with OpenCode's native skill tool: when the installed collection copy loads, follow it within the user's build, review or plan intent. When the pointer below loads, say where the skill went and ask its one y/N install question; on a yes install it and follow it, otherwise build nothing.",
   "frontend-ui-ux"
 );
 
@@ -412,7 +412,7 @@ export const browserDrivePromptInjection = skillBackedPromptInjection(
 );
 
 const visualQaActivationGuidance = `
-visual-qa moved to wjgoarxiv-skills. Load it with OpenCode's native skill tool: when the installed collection copy loads, follow it and decide rendered behavior from captured artifacts. When the pointer below loads, say where the skill went, give its install line, and give no PASS or FAIL.
+visual-qa moved to wjgoarxiv-skills. Load it with OpenCode's native skill tool: when the installed collection copy loads, follow it and decide rendered behavior from captured artifacts. When the pointer below loads, say where the skill went and ask its one y/N install question; on a yes install it and follow it, otherwise give no PASS or FAIL.
 `;
 
 export const visualQaPromptInjection = skillBackedPromptInjection(

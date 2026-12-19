@@ -34,44 +34,60 @@ const moved = [
   { id: "readme-studio", family: "video-covers", made: /READMEs?/u }
 ];
 const stubOf = (id) => readFileSync(path.join(root, "skills", id, "SKILL.md"), "utf8");
-const installLine = (id) => `cp -R "${placeholder}/variants/litopencode/${id}" ~/.config/opencode/skills/${id}`;
 const privatePath = [/~\/Desktop/u, /27_LITFAMILY/u, /\.worktrees\/(?!<)/u, /\/Users\/[a-z]/u, /39_wjgoarxiv/u];
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
   entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
 
 for (const { id, family, made } of moved) {
-  test(`${id} is a same-name pointer that names wjgoarxiv-skills, its family folder and the OpenCode install line`, () => {
+  test(`${id} is a same-name pointer that names wjgoarxiv-skills, its family folder and the one install command`, () => {
     const stub = stubOf(id);
     assert.match(stub, new RegExp(`^---\\nname: ${id}\\n`, "u"));
     assert.match(stub, made);
     assert.match(stub, /wjgoarxiv-skills/u);
     assert.ok(stub.includes(`plugins/${family}/skills/${id}/`), "names the family folder in the collection");
-    assert.ok(stub.includes(`\`\`\`sh\n${movedSkillInstallSequence(id).join("\n")}\n\`\`\``), "carries the four lines in order: check, move aside, copy, receipt");
+    // The four manual lines moved to docs/skills.md (checked below): the stub keeps its 5000-byte cap and a link.
+    assert.doesNotMatch(stub, /\bcp -R|\bmkdir -p/u, "the stub no longer carries the manual shell lines");
+    assert.ok(stub.includes("https://github.com/wjgoarxiv/litopencode/blob/main/docs/skills.md#moved-to-wjgoarxiv-skills"), "the stub links the manual fallback");
     assert.doesNotMatch(stub, /\brm -r/u, "never deletes the folder the user may have added files to");
-    assert.match(stub, /To update, run the four lines again/u);
-    assert.match(stub, /To remove the copy, run the second line/u);
+    assert.ok(stub.includes(`litopencode extensions update ${id} --yes`));
+    assert.ok(stub.includes(`litopencode extensions remove ${id} --yes`));
     assert.ok(stub.includes("https://github.com/wjgoarxiv/wjgoarxiv-skills"), "names the public collection");
     assert.match(stub, /litopencode install/u, "says the installer leaves the copied folder alone");
     assert.match(stub, /## #contract\.activation/u);
     for (const pattern of privatePath) assert.doesNotMatch(stub, pattern);
   });
 
-  test(`${id} reply leads with the one extensions install line and gives the four manual lines only on request`, () => {
+  test(`${id} asks one y/N and installs itself on a yes; the four manual lines are the user's fallback`, () => {
     const stub = stubOf(id);
     const oneLine = `\`litopencode extensions install ${id} --yes\``;
     const direct = stub.split("\n").find((line) => line.startsWith("| Direct request |"));
-    assert.ok(direct.includes(oneLine), "the direct-request row names the one-line install");
-    assert.ok(direct.includes("https://github.com/wjgoarxiv/wjgoarxiv-skills"), "and the shelf URL");
-    assert.doesNotMatch(direct, /give the four install lines/u);
+    assert.match(direct, /one y\/N install question/u, "the direct-request row asks");
+    assert.match(direct, /No or unclear: install nothing/u);
+    const consent = stub.split("## #contract.consent")[1].split("## #contract.procedure")[0];
+    assert.ok(consent.includes("https://github.com/wjgoarxiv/wjgoarxiv-skills"), "the question names the shelf URL");
+    assert.match(consent, /one question, default No, in the user's language/iu);
+    assert.ok(consent.includes(`Yes: run ${oneLine} yourself`), "an explicit yes runs the install, not the user");
+    assert.match(consent, /permission prompt still applies/u);
+    assert.match(consent, /Ask before any `--allow-shadow`/u);
+    assert.match(consent, /A failed run shows its real error, never "installed"/u);
+    assert.match(consent, /read the `SKILL\.md` path it prints/u);
+    assert.match(consent, /Several missing: ask once for all/u);
+    assert.match(consent, /nothing is deleted/u);
+    assert.match(consent, /No or unclear: install nothing, ask no more this session, make nothing in its place/u);
     const outputs = stub.split("## #contract.outputs")[1].split("## #contract.output_channels")[0];
     assert.ok(outputs.includes(oneLine));
-    assert.match(outputs, /four manual lines only when the user asks/u);
+    assert.match(outputs, /manual-lines link only on request/u);
+    const stops = stub.split("## #contract.hard_stops")[1].split("## #contract.anti_patterns")[0];
+    assert.doesNotMatch(stops, /Never run these lines or commands/u, "the old never-run rule is gone");
+    assert.match(stops, /explicit yes/u);
+    assert.match(stops, /run the manual lines/iu);
+    assert.doesNotMatch(stub, /commands below are for the user/u);
   });
 
   test(`${id} pointer is SKILL.md alone, small, and installs as SKILL.md only`, () => {
     const files = walk(path.join(root, "skills", id)).map((file) => path.relative(path.join(root, "skills", id), file));
     assert.deepEqual(files, ["SKILL.md"]);
-    assert.ok(Buffer.byteLength(stubOf(id)) < 5000, `${Buffer.byteLength(stubOf(id))} bytes`);
+    assert.ok(Buffer.byteLength(stubOf(id)) <= 5000, `${Buffer.byteLength(stubOf(id))} bytes`);
     assert.equal(managedSkillDefinition(id), undefined, "no longer a managed nested tree");
     assert.deepEqual(expectedManagedSkillFiles(id), ["SKILL.md"]);
   });
@@ -235,9 +251,11 @@ for (const [prompt, mode, id] of routes) {
     const text = promptForChatActivationMode(mode, prompt);
     assert.match(text, new RegExp(`\\b${id}\\b`, "u"));
     assert.match(text, /wjgoarxiv-skills/u, "names where the skill went");
-    assert.ok(text.includes(installLine(id)), "the injected context carries the install line");
+    assert.ok(text.includes(`litopencode extensions install ${id}`) && /extensions install[^\n]*--yes/u.test(text), "the injected context carries the one install command");
+    assert.match(text, /y\/N/u, "and asks before running it");
+    assert.doesNotMatch(text, /Never run these lines/u);
     for (const pattern of leftovers) assert.doesNotMatch(text, pattern, `${prompt}: ${pattern}`);
-    // A bare lit now carries the lit-loop activation (about 7.3 KB) around the pointer; other routes stay within 5.5 KB (the one-line install reply added about 280 bytes to the longest id).
+    // A bare lit carries the lit-loop activation (about 7.3 KB) around the pointer; other routes stay within 5.5 KB.
     assert.ok(Buffer.byteLength(text) <= (mode === "lit-loop" ? 8192 : 5632), `${Buffer.byteLength(text)} bytes`);
   });
 }
@@ -245,14 +263,14 @@ for (const [prompt, mode, id] of routes) {
 test("a deck and a report in one lit request route to both pointers", () => {
   const prompt = "lit 보고서랑 발표자료 둘 다 만들어줘";
   const text = promptForChatActivationMode(detectChatActivationMode(prompt), prompt);
-  assert.ok(text.includes(installLine("lit-docx")));
-  assert.ok(text.includes(installLine("lit-pptx")));
+  assert.ok(text.includes("litopencode extensions install lit-docx lit-pptx --yes"), "one question and one command for both");
+  assert.match(text, /once for all of lit-docx and lit-pptx/u);
 });
 
 test("/lit-scientific-visualization keeps its slash command and now hands over the pointer", () => {
   const command = findLitOpenCodeCommand("/lit-scientific-visualization");
   assert.ok(command);
-  assert.ok(command.activationText.includes(installLine("lit-scientific-visualization")));
+  assert.ok(command.activationText.includes("litopencode extensions install lit-scientific-visualization --yes"));
   assert.match(command.activationText, /plugins\/figures\/vendor\/scientific-visualization\//u);
   assert.doesNotMatch(command.activationText, /# Exact original contract/u);
   assert.match(command.description, /moved/iu);

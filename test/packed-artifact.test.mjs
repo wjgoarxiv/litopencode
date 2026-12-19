@@ -108,7 +108,7 @@ test("packed canonical skill corpora resolve from native install and survive nor
     for (const id of ["lit-pptx", "lit-docx", "lit-xlsx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization", "frontend-ui-ux", "visual-qa", "lit-typographic-motion", "readme-studio"]) {
       assert.deepEqual(await fs.readdir(path.join(root, "skills", id)), ["SKILL.md"], `${id} installs as its pointer alone`);
       const pointer = await fs.readFile(path.join(root, "skills", id, "SKILL.md"), "utf8");
-      assert.ok(pointer.includes(`variants/litopencode/${id}" ~/.config/opencode/skills/${id}`), `${id} installed pointer carries its install line`);
+      assert.ok(pointer.includes(`litopencode extensions install ${id} --yes`), `${id} installed pointer carries its install command`);
     }
     const managed = JSON.parse(await fs.readFile(path.join(packageDir, "skills", "managed-skill-manifest.json"), "utf8"));
     for (const id of ["lit-handoff"]) {

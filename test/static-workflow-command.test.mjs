@@ -504,7 +504,7 @@ test("generated-file marker detection preserves custom files that mention marker
   assert.equal(detectChatActivationMode("build a bilingual landing page UI"), "frontend-ui-ux");
   const context = promptForChatActivationMode("frontend-ui-ux");
   assert.match(context, /moved to wjgoarxiv-skills/u);
-  assert.ok(context.includes('variants/litopencode/frontend-ui-ux" ~/.config/opencode/skills/frontend-ui-ux'));
+  assert.ok(context.includes("litopencode extensions install frontend-ui-ux --yes"));
   assert.match(context, /build nothing/u);
   assert.doesNotMatch(context, /implement only after approval|does not render|Freeze intent/);
   assert.equal(detectChatActivationMode("explain the UI event log"), undefined);

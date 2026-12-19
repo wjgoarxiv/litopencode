@@ -3,6 +3,13 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## 1.1.4 - 2026-12-19
+
+- **Extensions install from one yes or no.** A moved-skill pointer, the skill-plan "not installed" hint, the interface hand-off and the next-session notice now tell the agent to ask the user one y/N (default No, in the user's language). On a yes the agent runs `litopencode extensions install <id> --yes` itself and carries on with the installed skill; on no or unclear it installs nothing and does not ask again that session. Several missing extensions are asked about once.
+- **`extensions install`, `update` and `remove` ask in a terminal.** Without `--yes` they print the plan, then ask `Install now? [y/N]` (`Update now?`, `Remove now?`); Enter is No. `--yes`, `--dry-run`, CI and piped runs never wait.
+- **The end of `litopencode install` and of an interactive `update` offers the extension pack once.** One y/N replaces the command list. Enter is No and a No is remembered (`extensionsOffer` in `litopencode.json`); the product's own `--yes` is not consent. Without a terminal it prints one line. A failed install shows the real error and is never reported as installed.
+- The ten pointer stubs keep the four manual lines in `docs/skills.md` as a fallback and link to them.
+
 ## 1.1.3 - 2026-12-18
 
 - **`git add <folder>` on the charter branch is checked file by file.** start-work lists what git would stage and refuses the whole add when the folder holds a credential file, instead of parking every folder add.

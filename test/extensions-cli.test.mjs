@@ -274,16 +274,18 @@ test("a family selects its skills, an unknown id is refused, and a symlinked des
   });
 });
 
-test("help and the install notice name the extensions verbs; the four lines stay as the manual route", () => {
+test("help and the install notice name the extensions verbs; the manual lines stay in the stubs and docs", () => {
   sandbox(({ cli }) => {
     const help = cli(["--help"]).stdout;
     for (const verb of ["list", "check", "install", "update", "remove", "prune-backups"]) {
       assert.ok(help.includes(`litopencode extensions ${verb}`), verb);
     }
+    const usage = cli(["extensions", "--help"]).stdout;
+    assert.match(usage.replace(/\s+/gu, " "), /install, update and remove show the plan and then ask \[y\/N\] \(Enter is No\)/u);
   });
   const notice = extensionsNoticeLines().join("\n");
-  assert.match(notice, /litopencode extensions install <skill>/u);
-  assert.match(notice, /\.litfamily-extension\.json/u);
+  assert.match(notice, /litopencode extensions install --all/u);
+  assert.doesNotMatch(notice, /\.litfamily-extension\.json/u, "the receipt line is no longer the first thing a user sees");
   const flagged = extensionsNoticeLines([], true).join("\n");
   assert.match(flagged, /litopencode extensions check/u);
   assert.doesNotMatch(notice, /extensions check/u, "the check line appears only when check found something");

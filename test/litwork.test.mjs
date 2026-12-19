@@ -762,7 +762,7 @@ test("routes bare static workflow skill names through chat activation", async ()
       if (mode === "start-work") assert.match(output.parts[1].text, /run \/start-work/i);
       if (mode === "visual-qa") {
         assert.match(output.parts[1].text, /moved to wjgoarxiv-skills/u);
-        assert.ok(output.parts[1].text.includes('variants/litopencode/visual-qa" ~/.config/opencode/skills/visual-qa'));
+        assert.ok(output.parts[1].text.includes("litopencode extensions install visual-qa --yes"));
       }
     }
   });

@@ -143,7 +143,7 @@ test("one blank row between blocks, never two, and folded values at column 24", 
   const text = term.text();
   assert.match(text, /\n ✓ Permissions {10}Safe\n ! A saved route is replaced\.\n ✓ LitFamily block {6}add\n ✓ Install steps {8}5 of 5 checked\n\n ╭─/u);
   assert.match(text, /│ +│\n │ Installed +│\n │ ✓ Plugin {13}x +│\n │ +│\n │ Settings +│\n │ · Permissions {8}Safe +│\n │ +│\n │ Next +│\n │ · Start {14}Restart OpenCode +│\n ╰/u);
-  assert.match(text, /╯\n\n LitFamily extensions\n {3}LitOpenCode's core[\s\S]*\n {5}litopencode extensions list\n/u);
+  assert.match(text, /╯\n\n LitFamily extensions: optional skills for decks, documents[^\n]*\n {3}[^\n]*Add them: litopencode extensions install --all\n/u);
 });
 
 test("a failed step leaves the work card and adds a red card with stage, reason and next step", async () => {

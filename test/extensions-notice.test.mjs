@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -13,55 +11,12 @@ import { createFakeV2Context } from "../test-support/opencode-v2-fake.mjs";
 
 // The nine file-making skills are LitFamily extensions now. The installer says so as it runs, and the first
 // session after it relays the same notice once. Machine-readable output never carries it.
-// The pointers' four lines (check, move aside, copy, receipt), split with shell continuations so each fits an
-// 80-column terminal. None of them deletes anything.
-const installBlock = [
-  "  ls -d ~/.config/opencode/skills/<skill> ~/.agents/skills/<skill> \\",
-  "    ~/.claude/skills/<skill> 2>/dev/null",
-  "  d=~/.config/opencode/extension-backups/$(date +%Y%m%d-%H%M%S); \\",
-  "    [ ! -e ~/.config/opencode/skills/<skill> ] || \\",
-  '    { mkdir -p "$d" && mv ~/.config/opencode/skills/<skill> "$d/"; }',
-  "  mkdir -p ~/.config/opencode/skills && \\",
-  '  cp -R "<path to your wjgoarxiv-skills clone>/variants/litopencode/<skill>" \\',
-  "    ~/.config/opencode/skills/<skill>",
-  "  printf \\",
-  "    '{\"id\":\"%s\",\"source\":\"%s\",\"variant\":\"litopencode\",\"installed_at\":\"%s\"}\\n' \\",
-  "    <skill> \\",
-  '    "<path to your wjgoarxiv-skills clone>/variants/litopencode/<skill>" \\',
-  '    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \\',
-  "    > ~/.config/opencode/skills/<skill>/.litfamily-extension.json"
-];
-const installLines = [installBlock.join("\n")];
-
-test("the notice's lines delete nothing, fit 80 columns, and do what the pointer's one-line form does", () => {
+test("the notice is one line that names the pack and the one command, not the four manual lines", () => {
   const lines = extensionsNoticeLines();
-  assert.ok(lines.join("\n").includes(installBlock.join("\n")));
-  assert.doesNotMatch(lines.join("\n"), /\brm\b/u);
-  for (const line of installBlock) assert.ok(line.length <= 80, `${line.length}: ${line}`);
-  const shells = ["bash", "zsh"].filter((shell) => spawnSync(shell, ["-c", "true"]).status === 0);
-  for (const shell of shells) {
-    const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "litopencode-notice-lines-")));
-    try {
-      const home = path.join(dir, "home");
-      const target = path.join(home, ".config", "opencode", "skills", "lit-docx");
-      mkdirSync(target, { recursive: true });
-      writeFileSync(path.join(target, "notes.md"), "mine\n");
-      const clone = path.join(dir, "clone");
-      mkdirSync(path.join(clone, "variants", "litopencode", "lit-docx"), { recursive: true });
-      writeFileSync(path.join(clone, "variants", "litopencode", "lit-docx", "SKILL.md"), "copy\n");
-      const script = installBlock.join("\n").replaceAll("<skill>", "lit-docx").replaceAll("<path to your wjgoarxiv-skills clone>", clone);
-      const result = spawnSync(shell, ["-c", script], { env: { PATH: process.env.PATH, HOME: home }, encoding: "utf8" });
-      assert.equal(result.stdout.trim(), target, `${shell}: the check line lists the occupied folder`);
-      const backups = path.join(home, ".config", "opencode", "extension-backups");
-      const [stamp] = readdirSync(backups);
-      assert.equal(readFileSync(path.join(backups, stamp, "lit-docx", "notes.md"), "utf8"), "mine\n", shell);
-      assert.deepEqual(readdirSync(target).sort(), [".litfamily-extension.json", "SKILL.md"], shell);
-      const receipt = JSON.parse(readFileSync(path.join(target, ".litfamily-extension.json"), "utf8"));
-      assert.deepEqual([receipt.id, receipt.variant], ["lit-docx", "litopencode"], shell);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  }
+  const text = lines.join("\n");
+  assert.equal(text.replace(/\s+/gu, " "), "LitFamily extensions: optional skills for decks, documents, sheets, figures, design and video covers. Add them: litopencode extensions install --all");
+  assert.doesNotMatch(text, /\brm\b|cp -R|mkdir -p|printf/u);
+  for (const line of lines) assert.ok(line.length <= 80, `${line.length}: ${line}`);
 });
 
 async function withHome(fn) {
@@ -91,16 +46,13 @@ test("install tells the user about the LitFamily extensions and leaves the notic
     const result = runCli(["install", "--root", root], { env });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /LitFamily extensions/u);
-    assert.match(result.stdout, /core is complete and works on its own/u);
-    assert.match(result.stdout, /https:\/\/github\.com\/wjgoarxiv\/wjgoarxiv-skills/u);
-    assert.match(result.stdout, /full LitFamily experience/u);
-    for (const line of installLines) assert.ok(result.stdout.includes(line), line);
-    assert.match(result.stdout, /lit-pptx, lit-docx/u);
+    assert.match(result.stdout.replace(/\s+/gu, " "), /optional skills for decks, documents, sheets, figures, design and video covers\. Add them: litopencode extensions install --all/u);
+    assert.doesNotMatch(result.stdout, /cp -R|mkdir -p ~|git clone/u, "no command list is printed first");
     assert.doesNotMatch(result.stdout, /left these behind/u, "a fresh install has nothing to clean up");
     assert.doesNotMatch(result.stdout, /\u001b\[/u, "a non-TTY run stays plain");
     const pending = await fs.readFile(path.join(root, pendingExtensionsNoticeName), "utf8");
     assert.match(pending, /LitFamily extensions/u);
-    for (const line of installLines) assert.ok(pending.includes(line), line);
+    assert.match(pending.replace(/\s+/gu, " "), /litopencode extensions install --all/u);
   });
 });
 

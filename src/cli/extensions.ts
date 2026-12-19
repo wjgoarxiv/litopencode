@@ -10,6 +10,7 @@ import { hasLitOpenCodeGeneratedFileMarker } from "../user-facing-markdown.ts";
 import { readPackageMetadata } from "./json.ts";
 import { detectShadowedSkills, nativeSkillContent, nativeSkillsRoot } from "./native-skill-integrity.ts";
 import { assertContained, inventoryTree, lstatIfPresent } from "./native-skill-tree.ts";
+import { type ExtensionsIo } from "./extensions-consent.ts";
 import type { CliResult } from "./types.ts";
 
 // `litopencode extensions` does the pointer's four lines in code (check, move aside, copy, receipt) for the ten
@@ -60,6 +61,7 @@ type ExtensionsArgs = {
   readonly ids: readonly MovedSkillId[];
   readonly root: string;
   readonly yes: boolean;
+  readonly dryRun: boolean;
   readonly json: boolean;
   readonly from?: string;
   readonly allowShadow: boolean;
@@ -94,7 +96,8 @@ export function extensionsUsage(): string {
     "  litopencode extensions prune-versions [--yes] [--dry-run]",
     "",
     "Every verb takes --root <OpenCode config folder> (default: $XDG_CONFIG_HOME/opencode or ~/.config/opencode).",
-    "Every verb that writes is a dry run until you add --yes. Without --from, the shelf is fetched with git into",
+    "Every verb that writes is a dry run until you add --yes. In a terminal, install, update and remove show the plan and",
+    "then ask [y/N] (Enter is No); --yes, --dry-run, CI and runs without a terminal never wait. Without --from, the shelf is fetched with git into",
     "the LitOpenCode cache. A replaced folder moves whole into extension-backups beside skills/; nothing is deleted",
     "except by prune-backups --yes.",
     `Skills: ${ids.join(", ")}. Families: ${families.join(", ")}.`
@@ -146,7 +149,7 @@ function parseExtensionsArgs(argv: readonly string[], env: NodeJS.ProcessEnv): E
   if ((verb === "install" || verb === "remove") && selected.length === 0) {
     throw new UsageError(`extensions ${verb} needs at least one skill${verb === "install" ? ", --family <name> or --all" : ""}`);
   }
-  return { verb: verb as ExtensionVerb, ids: [...new Set(selected)], root, yes: yes && !dryRun, json, allowShadow, ...(from === undefined ? {} : { from }), ...(olderThanDays === undefined ? {} : { olderThanDays }) };
+  return { verb: verb as ExtensionVerb, ids: [...new Set(selected)], root, yes: yes && !dryRun, dryRun, json, allowShadow, ...(from === undefined ? {} : { from }), ...(olderThanDays === undefined ? {} : { olderThanDays }) };
 }
 
 // ---------------------------------------------------------------- reading state
@@ -483,9 +486,12 @@ async function placeExtension(skillsRoot: string, entry: ExtensionEntry, source:
 
 // ---------------------------------------------------------------- verbs
 
-function header(verb: string, yes: boolean): string {
-  return `LitOpenCode extensions · ${verb}${yes ? "" : " (dry run: nothing changes until you add --yes)"}`;
+function header(verb: string, yes: boolean, asking = false): string {
+  return `LitOpenCode extensions · ${verb}${yes || asking ? "" : " (dry run: nothing changes until you add --yes)"}`;
 }
+
+/** What a verb found: whether it has anything to write, so the terminal knows there is something to ask about. */
+type Consent = { readonly asking: boolean; actionable: boolean };
 
 function renderList(report: ExtensionsReport): string {
   const lines = [`LitOpenCode extensions in ${path.join(report.root, "skills")}`, ""];
@@ -513,7 +519,7 @@ function renderCheck(report: ExtensionsReport): string {
   return lines.join("\n");
 }
 
-async function runInstallOrUpdate(args: ExtensionsArgs, env: NodeJS.ProcessEnv, workDir: string): Promise<CliResult> {
+async function runInstallOrUpdate(args: ExtensionsArgs, env: NodeJS.ProcessEnv, workDir: string, consent: Consent = { asking: false, actionable: false }): Promise<CliResult> {
   const update = args.verb === "update";
   const report = await inspectExtensions(args.root, workDir);
   const skillsRoot = await nativeSkillsRoot(args.root);
@@ -556,9 +562,10 @@ async function runInstallOrUpdate(args: ExtensionsArgs, env: NodeJS.ProcessEnv, 
   if (errors.length > 0) return { exitCode: 1, stderr: [...errors, "Nothing was installed."].join("\n") };
 
   const backup = backupFolderFor(args.root);
-  const lines = [header(args.verb, args.yes), `Source: ${source.variants}`, ...(source.pending === undefined ? [] : [source.pending]), ...warnings, ""];
+  const lines = [header(args.verb, args.yes, consent.asking), `Source: ${source.variants}`, ...(source.pending === undefined ? [] : [source.pending]), ...warnings, ""];
   if (plans.length === 0) lines.push(update ? "No extension is installed with a receipt, so there is nothing to update." : "Nothing selected.");
   let changed = 0;
+  const placed: string[] = [];
   for (const plan of plans) {
     const { entry } = plan;
     if (plan.action === "current") {
@@ -586,14 +593,17 @@ async function runInstallOrUpdate(args: ExtensionsArgs, env: NodeJS.ProcessEnv, 
     }
     const movedTo = await placeExtension(skillsRoot, entry, plan.from, plan.hash, backup);
     changed += 1;
+    placed.push(path.join(entry.path, "SKILL.md"));
     lines.push(`${entry.id}: ${plan.action === "update" ? "updated" : "installed"} from ${plan.from}${movedTo === undefined ? "" : `; the folder that was there is in ${movedTo}`}`);
   }
-  if (changed > 0) lines.push("", "Start a new OpenCode session to load the change. litopencode install leaves these folders alone.");
-  if (!args.yes && plans.some((plan) => plan.action !== "current" || (plan.entry.receipt !== undefined && plan.entry.receipt.source !== plan.from))) lines.push("", `Run again with --yes to do it.`);
+  if (changed > 0) lines.push("", "Start a new OpenCode session to load the change. litopencode install leaves these folders alone.", `To use it in this session, read: ${placed.join(", ")}`);
+  const actionable = plans.some((plan) => plan.action !== "current" || (plan.entry.receipt !== undefined && plan.entry.receipt.source !== plan.from));
+  consent.actionable = !args.yes && actionable;
+  if (!args.yes && actionable && !consent.asking) lines.push("", `Run again with --yes to do it.`);
   return { exitCode: 0, stdout: lines.join("\n") };
 }
 
-async function runRemove(args: ExtensionsArgs, workDir: string): Promise<CliResult> {
+async function runRemove(args: ExtensionsArgs, workDir: string, consent: Consent = { asking: false, actionable: false }): Promise<CliResult> {
   const report = await inspectExtensions(args.root, workDir);
   const chosen = args.ids.map((id) => report.extensions.find((entry) => entry.id === id)).filter((entry): entry is ExtensionEntry => entry !== undefined);
   const refused = chosen.filter((entry) => entry.state === "user-managed" || entry.state === "unsafe");
@@ -607,7 +617,7 @@ async function runRemove(args: ExtensionsArgs, workDir: string): Promise<CliResu
     };
   }
   const backup = backupFolderFor(args.root);
-  const lines = [header("remove", args.yes), ""];
+  const lines = [header("remove", args.yes, consent.asking), ""];
   let removed = 0;
   for (const entry of chosen) {
     if (entry.state !== "installed") {
@@ -624,7 +634,8 @@ async function runRemove(args: ExtensionsArgs, workDir: string): Promise<CliResu
     lines.push(`${entry.id}: moved to ${movedTo}`);
   }
   if (removed > 0) lines.push("", "Run litopencode install to bring the pointers back, then start a new OpenCode session.");
-  if (!args.yes && chosen.some((entry) => entry.state === "installed")) lines.push("", "Run again with --yes to do it.");
+  consent.actionable = !args.yes && chosen.some((entry) => entry.state === "installed");
+  if (consent.actionable && !consent.asking) lines.push("", "Run again with --yes to do it.");
   return { exitCode: 0, stdout: lines.join("\n") };
 }
 
@@ -725,7 +736,24 @@ async function runPruneVersions(args: ExtensionsArgs): Promise<CliResult> {
   return { exitCode: 0, stdout: lines.join("\n") };
 }
 
-export async function runExtensionsCommand(argv: readonly string[], env: NodeJS.ProcessEnv = process.env, workDir: string = process.cwd()): Promise<CliResult> {
+/**
+ * In a terminal, a verb that would write shows its plan and asks one y/N instead of ending on "run again with --yes".
+ * Only an explicit yes runs the plan again with --yes; Enter, end of input and any other answer leave everything as it
+ * was. --yes, --dry-run, --json, CI and any run without a terminal (`io` absent or not interactive) never wait.
+ */
+async function withConsent(args: ExtensionsArgs, io: ExtensionsIo | undefined, run: (args: ExtensionsArgs, consent: Consent) => Promise<CliResult>): Promise<CliResult> {
+  if (io?.interactive !== true || args.yes || args.dryRun) return run(args, { asking: false, actionable: false });
+  const consent: Consent = { asking: true, actionable: false };
+  const plan = await run(args, consent);
+  if (plan.exitCode !== 0 || !consent.actionable) return plan;
+  const word = args.verb === "update" ? "Update" : args.verb === "remove" ? "Remove" : "Install";
+  if (!(await io.ask(plan.stdout ?? "", `${word} now? [y/N] `))) {
+    return { exitCode: 0, stdout: `Nothing was ${args.verb === "remove" ? "removed" : args.verb === "update" ? "updated" : "installed"}. To do it later without this question, run the command again with --yes.` };
+  }
+  return run({ ...args, yes: true }, { asking: false, actionable: false });
+}
+
+export async function runExtensionsCommand(argv: readonly string[], env: NodeJS.ProcessEnv = process.env, workDir: string = process.cwd(), io?: ExtensionsIo): Promise<CliResult> {
   if (argv.length === 0 || argv[0] === "--help" || argv[0] === "-h" || argv[0] === "help") return { exitCode: 0, stdout: extensionsUsage() };
   let args: ExtensionsArgs;
   try {
@@ -741,8 +769,8 @@ export async function runExtensionsCommand(argv: readonly string[], env: NodeJS.
       if (args.json) return { exitCode, stdout: JSON.stringify(report, null, 2) };
       return { exitCode, stdout: args.verb === "list" ? renderList(report) : renderCheck(report) };
     }
-    if (args.verb === "install" || args.verb === "update") return await runInstallOrUpdate(args, env, workDir);
-    if (args.verb === "remove") return await runRemove(args, workDir);
+    if (args.verb === "install" || args.verb === "update") return await withConsent(args, io, (next, consent) => runInstallOrUpdate(next, env, workDir, consent));
+    if (args.verb === "remove") return await withConsent(args, io, (next, consent) => runRemove(next, workDir, consent));
     if (args.verb === "prune-versions") return await runPruneVersions(args);
     return await runPrune(args);
   } catch (error) {

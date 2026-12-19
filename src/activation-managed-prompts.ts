@@ -28,14 +28,14 @@ ${readManagedSkillAsset("lit-handoff", "../../vendor/handoff/templates/HANDOFF.m
 </lit-handoff-mode>`;
 
 // lit-scientific-visualization moved to wjgoarxiv-skills with its vendored source; the exact routes stay and
-// hand the model the same-name pointer, whose body carries the install line.
+// hand the model the same-name pointer, whose body carries the install question.
 export const scientificVisualizationPromptInjection = `${scientificVisualizationBanner}
 <lit-scientific-visualization-mode>
 ${activationProbeInstruction("lit-scientific-visualization")}
 
 lit-scientific-visualization is no longer part of LitOpenCode. Load it with OpenCode's native skill tool: when the
 user has installed the wjgoarxiv-skills copy, that is the skill that loads, so follow it. When the pointer below is
-what loads, answer from it: say where the skill went, give its install line, and plot nothing.
+what loads, answer from it: say where the skill went, ask its one y/N install question, and plot nothing in its place.
 
 # Installed pointer
 

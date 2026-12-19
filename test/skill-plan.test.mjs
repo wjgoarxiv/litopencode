@@ -17,7 +17,7 @@ test("a lit prompt that matches several content routes gets a capped, ordered sk
   assert.deepEqual([...skillPlanCompanions(text)], ["frontend-ui-ux", "lit-scientific-visualization"]);
   const block = plan(text);
   assert.ok(block);
-  assert.match(block, /^<litopencode-skill-plan>\nSkill plan: 1 frontend-ui-ux \(primary\) \(not installed: litopencode extensions install frontend-ui-ux lit-scientific-visualization --yes\) → 2 lit-scientific-visualization \(not installed\)\n/u);
+  assert.match(block, /^<litopencode-skill-plan>\nSkill plan: 1 frontend-ui-ux \(primary\) \(not installed: ask y\/N, then litopencode extensions install frontend-ui-ux lit-scientific-visualization --yes\) → 2 lit-scientific-visualization \(not installed\)\n/u);
   assert.match(block, /native skill tool/u);
 });
 
@@ -59,7 +59,7 @@ test("an installed extension is named plainly and joins the catalog; a missing o
     const block = plan("lit build a dashboard page that plots the experiment results as a chart", installed);
     assert.match(block, /→ 2 lit-scientific-visualization\n/u, "an installed figures skill is a normal companion");
     assert.doesNotMatch(block, /user types/u, "no skill is reserved for the user to type");
-    assert.match(block, /1 frontend-ui-ux \(primary\) \(not installed: litopencode extensions install frontend-ui-ux --yes\)/u);
+    assert.match(block, /1 frontend-ui-ux \(primary\) \(not installed: ask y\/N, then litopencode extensions install frontend-ui-ux --yes\)/u);
     assert.doesNotMatch(block, /Catalog[^\n]*lit-pptx/u, "an uninstalled extension never appears in the catalog");
   } finally {
     await fs.rm(root, { recursive: true, force: true });

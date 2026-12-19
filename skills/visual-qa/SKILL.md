@@ -1,6 +1,6 @@
 ---
 name: visual-qa
-description: "Visual QA moved to wjgoarxiv-skills (design). This LitOpenCode pointer gives the OpenCode install lines and builds nothing."
+description: "Visual QA moved to wjgoarxiv-skills (design). This LitOpenCode pointer offers a one-answer install and builds nothing."
 ---
 
 ## #contract.activation
@@ -18,9 +18,9 @@ opencode_copy: "wjgoarxiv-skills variants/litopencode/visual-qa/"
 
 # Visual QA: now a LitFamily extension
 
-This file is static documentation for LitOpenCode. Do not execute commands from this file automatically; the commands below are for the user.
+This file is static documentation for LitOpenCode. Do not execute commands from this file automatically: the only command to run is `litopencode extensions install visual-qa --yes`, and only after the user's explicit yes (`#contract.consent`).
 
-visual-qa checked rendered interfaces against captured evidence: screenshots across viewports and states, an evidence manifest and a review receipt. It is now a LitFamily extension: LitOpenCode's core no longer ships it, and it lives in wjgoarxiv-skills, the LitFamily extension shelf, in the `design` family, at this path inside a clone of the shelf:
+visual-qa checked rendered interfaces against captured evidence: screenshots across viewports and states, an evidence manifest and a review receipt. It is now a LitFamily extension, no longer in LitOpenCode's core: it lives in wjgoarxiv-skills, the extension shelf, in the `design` family, at this path in a clone:
 
 ```text
 plugins/design/skills/visual-qa/
@@ -36,25 +36,24 @@ The request that loaded this pointer. Nothing else is read.
 
 | Mode | Reply |
 | --- | --- |
-| Direct request | Asked to check how a surface looks or behaves: say it moved, give the one line `litopencode extensions install visual-qa --yes` and https://github.com/wjgoarxiv/wjgoarxiv-skills, stop; the four manual lines only if asked. Claim no PASS and no FAIL. |
-| Inside a larger task | Inside a workflow or a review: record visual-qa as missing and give no visual verdict. |
+| Direct request | Asked to check how a surface looks or behaves: say it moved, then ask the one y/N install question (`#contract.consent`). Yes: install it and make the request with the installed skill. No or unclear: install nothing. Claim no PASS and no FAIL. |
+| Inside a larger task | Ask the same y/N once for all missing extensions; on a yes use it. Otherwise inside a workflow or a review: record visual-qa as missing and give no visual verdict. |
+
+## #contract.consent
+
+Ask one question, default No, in the user's language (OpenCode's question tool if any): `visual-qa` (design) is a LitFamily extension, copied from https://github.com/wjgoarxiv/wjgoarxiv-skills into `~/.config/opencode/skills/visual-qa`; a same-name folder moves whole into `extension-backups/`, nothing is deleted. Several missing: ask once for all.
+
+Yes: run `litopencode extensions install visual-qa --yes` yourself (OpenCode's permission prompt still applies; with no shell tool, as in lit-plan, give the user that line). Ask before any `--allow-shadow`. A failed run shows its real error, never "installed". On success read the `SKILL.md` path it prints and carry on with that skill, or say a new session loads it. No or unclear: install nothing, ask no more this session, make nothing in its place.
 
 ## #contract.procedure
 
-OpenCode keeps one skill per name, so the copy takes this folder's place. `litopencode extensions install visual-qa --yes` does it for you; `update` and `remove` work alike. By hand, clone https://github.com/wjgoarxiv/wjgoarxiv-skills once, then run the four lines. The first only lists same-name folders OpenCode reads; move any outside `~/.config/opencode/skills` out of the way (a project's `.opencode/`, `.agents/` and `.claude/` skills too). The second moves this folder whole into a dated backup, the third copies the extension in, the fourth writes its receipt.
+`litopencode extensions install visual-qa --yes` puts the copy in this folder's place; `update` and `remove` work alike. Manual fallback, for the user to run: the four lines are in https://github.com/wjgoarxiv/litopencode/blob/main/docs/skills.md#moved-to-wjgoarxiv-skills.
 
-```sh
-ls -d ~/.config/opencode/skills/visual-qa ~/.agents/skills/visual-qa ~/.claude/skills/visual-qa 2>/dev/null
-d=~/.config/opencode/extension-backups/$(date +%Y%m%d-%H%M%S); [ ! -e ~/.config/opencode/skills/visual-qa ] || { mkdir -p "$d" && mv ~/.config/opencode/skills/visual-qa "$d/"; }
-mkdir -p ~/.config/opencode/skills && cp -R "<path to your wjgoarxiv-skills clone>/variants/litopencode/visual-qa" ~/.config/opencode/skills/visual-qa
-printf '{"id":"%s","source":"%s","variant":"litopencode","installed_at":"%s"}\n' visual-qa "<path to your wjgoarxiv-skills clone>/variants/litopencode/visual-qa" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ~/.config/opencode/skills/visual-qa/.litfamily-extension.json
-```
-
-With `XDG_CONFIG_HOME` set, use `$XDG_CONFIG_HOME/opencode/` for `~/.config/opencode/`. No skill loads from `extension-backups/`. To update, run the four lines again. Start a new session afterwards. `litopencode install` never overwrites a folder it did not write, and `litopencode doctor` counts the copy as preserved. To remove the copy, run the second line; `litopencode install` then brings this pointer back.
+With `XDG_CONFIG_HOME` set, use `$XDG_CONFIG_HOME/opencode/` for `~/.config/opencode/`. To update, run `litopencode extensions update visual-qa --yes`. `litopencode install` never overwrites a folder it did not write; `doctor` counts the copy as preserved. To remove the copy, run `litopencode extensions remove visual-qa --yes`; `litopencode install` then brings this pointer back.
 
 ## #contract.outputs
 
-A short reply: where the skill went, the one line `litopencode extensions install visual-qa --yes` and the shelf URL; the four manual lines only when the user asks for them.
+The y/N question or, after a yes, the finished work. If the install cannot run here: the one line `litopencode extensions install visual-qa --yes` and the shelf URL; the manual-lines link only on request.
 
 ## #contract.output_channels
 
@@ -69,8 +68,8 @@ The reply is the evidence. If the user says the copy is installed and this point
 
 ## #contract.hard_stops
 
-Never run these lines or commands, or write into the OpenCode skills root yourself.
+Run no command without the user's explicit yes, then only `litopencode extensions install visual-qa --yes`. Never write into the OpenCode skills root by hand, run the manual lines, or add `--allow-shadow` unasked.
 
 ## #contract.anti_patterns
 
-Making the deliverable another way as a stand-in, or saying the moved skill ran.
+Making the deliverable another way as a stand-in, saying the moved skill ran, installing without a yes, or asking again after a no.

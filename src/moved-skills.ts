@@ -50,8 +50,7 @@ export function movedSkillInstallSequence(id: string): string[] {
 
 export function movedSkillRouteContext(ids: readonly MovedSkillId[], deliverable: string): string {
   const names = ids.join(" and ");
-  const lines = ids.map((id) => `${id}: ${movedSkillMoveAsideLine(id)}, then ${movedSkillInstallLine(id)}`).join("; ");
   return `
-After the workspace check, use OpenCode's native skill tool to load ${names} before making the requested ${deliverable}. ${ids.length > 1 ? "These skills are now LitFamily extensions" : "This skill is now a LitFamily extension"}, kept in wjgoarxiv-skills. If the installed collection copy loads, follow it. If the LitOpenCode pointer loads, reply with what it says, where the skill went and how to install it (\`litopencode extensions install ${ids.join(" ")}\`, then again with --yes; by hand, ${lines}; the pointer adds a check line before and a receipt line after), then stop and make nothing in its place.
+After the workspace check, use OpenCode's native skill tool to load ${names} before making the requested ${deliverable}. ${ids.length > 1 ? "These skills are now LitFamily extensions" : "This skill is now a LitFamily extension"}, kept in wjgoarxiv-skills. If the installed collection copy loads, follow it. If the LitOpenCode pointer loads, say in one line where the skill went, then follow its consent section: ask the user one y/N question (default No, in their language, once for all of ${names}), and on an explicit yes run \`litopencode extensions install ${ids.join(" ")} --yes\` yourself, read the installed SKILL.md it prints and make the ${deliverable} with it. On no or an unclear answer install nothing, ask no more this session, and make nothing in its place.
 `;
 }

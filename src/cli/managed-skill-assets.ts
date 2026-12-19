@@ -209,25 +209,25 @@ const skillDiscoveryDescriptions = Object.freeze({
   "lit-handoff":
     "Trigger only for explicit `/lit-handoff`, an exact bare `handoff` message, or native selection by the exact `lit-handoff` id.",
   "lit-scientific-visualization":
-    "Moved to wjgoarxiv-skills (figures). Select when the user asks for a plot, chart or publication figure of measured data, or on the exact id; this pointer gives the OpenCode install line and plots nothing.",
+    "Moved to wjgoarxiv-skills (figures). Select when the user asks for a plot, chart or publication figure of measured data, or on the exact id; this pointer offers a one-answer install and plots nothing.",
   "lit-diagram-drawer":
-    "Moved to wjgoarxiv-skills (figures). Select when the user asks for an architecture map, workflow, schema, timeline or conceptual chart; this pointer says where the diagram skill went, gives its OpenCode install line, and draws nothing.",
+    "Moved to wjgoarxiv-skills (figures). Select when the user asks for an architecture map, workflow, schema, timeline or conceptual chart; this pointer says where the diagram skill went, offers a one-answer install, and draws nothing.",
   "lit-schematic":
-    "Moved to wjgoarxiv-skills (figures). Select when the user asks to draw a P&ID, PFD, apparatus figure or isometric cutaway of real equipment; this pointer gives the OpenCode install line and draws nothing.",
+    "Moved to wjgoarxiv-skills (figures). Select when the user asks to draw a P&ID, PFD, apparatus figure or isometric cutaway of real equipment; this pointer offers a one-answer install and draws nothing.",
   "lit-pptx":
-    "Moved to wjgoarxiv-skills (decks). Select for a PowerPoint deck or slides, including a bounded lit slide request; this pointer gives the OpenCode install line and builds no deck.",
+    "Moved to wjgoarxiv-skills (decks). Select for a PowerPoint deck or slides, including a bounded lit slide request; this pointer offers a one-answer install and builds no deck.",
   "lit-typographic-motion":
-    "Moved to wjgoarxiv-skills (video-covers). Select for a new film, kinetic type piece or README cover loop; this pointer gives the OpenCode install line and renders nothing.",
+    "Moved to wjgoarxiv-skills (video-covers). Select for a new film, kinetic type piece or README cover loop; this pointer offers a one-answer install and renders nothing.",
   "lit-docx":
-    "Moved to wjgoarxiv-skills (documents). Select for a Word report, proposal or document, including a bounded lit report request; this pointer gives the OpenCode install line and writes no document.",
+    "Moved to wjgoarxiv-skills (documents). Select for a Word report, proposal or document, including a bounded lit report request; this pointer offers a one-answer install and writes no document.",
   "lit-xlsx":
-    "Moved to wjgoarxiv-skills (sheets). Select for an Excel workbook or spreadsheet, including a bounded lit spreadsheet request; this pointer gives the OpenCode install line and builds no workbook.",
+    "Moved to wjgoarxiv-skills (sheets). Select for an Excel workbook or spreadsheet, including a bounded lit spreadsheet request; this pointer offers a one-answer install and builds no workbook.",
   "readme-studio":
-    "Moved to wjgoarxiv-skills (video-covers). Select by native skill name for README Studio covers and outlined title type; this pointer gives the OpenCode install line.",
+    "Moved to wjgoarxiv-skills (video-covers). Select by native skill name for README Studio covers and outlined title type; this pointer offers a one-answer install.",
   "frontend-ui-ux":
-    "Moved to wjgoarxiv-skills (design). Trigger when interface work is described (design, build or restyle a page, screen, layout or component) or on the exact `frontend-ui-ux` id; this pointer gives the OpenCode install line and builds nothing.",
+    "Moved to wjgoarxiv-skills (design). Trigger when interface work is described (design, build or restyle a page, screen, layout or component) or on the exact `frontend-ui-ux` id; this pointer offers a one-answer install and builds nothing.",
   "visual-qa":
-    "Moved to wjgoarxiv-skills (design). Trigger on an explicit `visual-qa` request or a check of how a rendered surface looks; this pointer gives the OpenCode install line and gives no visual verdict.",
+    "Moved to wjgoarxiv-skills (design). Trigger on an explicit `visual-qa` request or a check of how a rendered surface looks; this pointer offers a one-answer install and gives no visual verdict.",
   autoresearch:
     "Trigger when a measurable objective needs repeated hypothesis, experiment, evaluation, and keep/revert decisions, or when its debug, fix, learn, plan, predict, reason, scenario, security, or readiness modes fit the request.",
   autoconference:

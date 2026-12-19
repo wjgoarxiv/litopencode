@@ -28,19 +28,22 @@ test("loop activation adds a concrete hand-off for interface work only", () => {
   }
 });
 
-test("the installed interface pointer gives its install line, and the hand-off says to report the slice unverified", () => {
+test("the installed interface pointer asks one y/N and installs itself, and the hand-off says to report the slice unverified", () => {
   const skill = readFileSync(new URL("../skills/frontend-ui-ux/SKILL.md", import.meta.url), "utf8");
   assert.match(skill, /wjgoarxiv-skills/);
-  assert.ok(skill.includes('cp -R "<path to your wjgoarxiv-skills clone>/variants/litopencode/frontend-ui-ux" ~/.config/opencode/skills/frontend-ui-ux'));
+  assert.ok(skill.includes("litopencode extensions install frontend-ui-ux --yes"));
+  assert.match(skill, /one y\/N install question/u);
   const ui = promptForChatActivationMode("lit-loop", "Create a web app with a user-facing dashboard lit");
   assert.match(ui, /report the interface slice as unverified/);
 });
 
-test("a missing interface skill gets the one extensions line, never a copy line that needs a clone", async () => {
+test("a missing interface skill gets one y/N question that runs the one extensions line itself, never a copy line that needs a clone", async () => {
   const { interfaceWorkHandoff, interfaceWorkHandoffShort } = await import("../src/interface-handoff.ts");
   assert.ok(interfaceWorkHandoff.includes("litopencode extensions install frontend-ui-ux --yes"));
   assert.ok(interfaceWorkHandoffShort.includes("litopencode extensions install frontend-ui-ux --yes"));
   for (const text of [interfaceWorkHandoff, interfaceWorkHandoffShort]) {
     assert.doesNotMatch(text, /wjgoarxiv-skills clone|cp -R/u, "the reply must not ask the user for a clone");
+    assert.match(text, /y\/N/u, "one question");
+    assert.match(text, /yourself/u, "on a yes the agent runs it, the user types nothing");
   }
 });

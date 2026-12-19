@@ -1295,10 +1295,10 @@ export const litOpenCodeFeatures = Object.freeze([
   {
     id: "lit-scientific-visualization",
     title: "Scientific Visualization",
-    summary: "Pointer for the skill that moved to wjgoarxiv-skills (figures family): its routes still reach it, and it gives the OpenCode install line.",
+    summary: "Pointer for the skill that moved to wjgoarxiv-skills (figures family): its routes still reach it, and it offers a one-answer install.",
     bindings: [
-      { kind: "config", id: "skills/lit-scientific-visualization/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/figures/skills/lit-scientific-visualization/ in wjgoarxiv-skills and gives the OpenCode install lines." },
-      { kind: "command", id: "lit-scientific-visualization", surface: "OpenCode command /lit-scientific-visualization", description: "Injects the exact model probe line and the pointer with its install line." },
+      { kind: "config", id: "skills/lit-scientific-visualization/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/figures/skills/lit-scientific-visualization/ in wjgoarxiv-skills and offers a one-answer install." },
+      { kind: "command", id: "lit-scientific-visualization", surface: "OpenCode command /lit-scientific-visualization", description: "Injects the exact model probe line and the pointer with its install question." },
       { kind: "hook", id: "chat.message", surface: "OpenCode exact bare lit-scientific-visualization route", description: "Activates only when an entire non-code chat message is the exact skill id." },
       { kind: "hook", id: "experimental.text.complete", surface: "OpenCode user-facing completion hook", description: "Renders the standard mark on the first session completion and micro marks later, keeping the model-emitted probe separate." },
       { kind: "cli", id: "litopencode install", surface: "LitOpenCode native skill installer", description: "Installs the pointer as SKILL.md alone and leaves a user-copied lit-scientific-visualization folder in place." }
@@ -1308,9 +1308,9 @@ export const litOpenCodeFeatures = Object.freeze([
   {
     id: "lit-diagram-drawer",
     title: "Diagram Drawer",
-    summary: "Pointer for the skill that moved to wjgoarxiv-skills (figures family): its routes still reach it, and it gives the OpenCode install line.",
+    summary: "Pointer for the skill that moved to wjgoarxiv-skills (figures family): its routes still reach it, and it offers a one-answer install.",
     bindings: [
-      { kind: "config", id: "skills/lit-diagram-drawer/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/figures/skills/lit-diagram-drawer/ in wjgoarxiv-skills and gives the OpenCode install lines." },
+      { kind: "config", id: "skills/lit-diagram-drawer/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/figures/skills/lit-diagram-drawer/ in wjgoarxiv-skills and offers a one-answer install." },
       { kind: "hook", id: "lit-task diagram intent", surface: "OpenCode chat.message activation", description: "Directs bounded lit diagram requests to load the pointer before any drawing." },
       { kind: "cli", id: "litopencode install", surface: "LitOpenCode native skill installer", description: "Installs the pointer as SKILL.md alone and leaves a user-copied lit-diagram-drawer folder in place." }
     ],
@@ -1319,9 +1319,9 @@ export const litOpenCodeFeatures = Object.freeze([
   {
     id: "lit-schematic",
     title: "Lit Schematic",
-    summary: "Pointer for the skill that moved to wjgoarxiv-skills (figures family): its routes still reach it, and it gives the OpenCode install line.",
+    summary: "Pointer for the skill that moved to wjgoarxiv-skills (figures family): its routes still reach it, and it offers a one-answer install.",
     bindings: [
-      { kind: "config", id: "skills/lit-schematic/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/figures/skills/lit-schematic/ in wjgoarxiv-skills and gives the OpenCode install lines." },
+      { kind: "config", id: "skills/lit-schematic/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/figures/skills/lit-schematic/ in wjgoarxiv-skills and offers a one-answer install." },
       { kind: "hook", id: "lit-task schematic drawing intent", surface: "OpenCode chat.message activation", description: "Directs bounded lit P&ID, PFD, apparatus and cutaway drawing requests to load the pointer, ahead of the diagram, film and Office hand-offs; questions, reviews, charts and reports stay inert." },
       { kind: "cli", id: "litopencode install", surface: "LitOpenCode native skill installer", description: "Installs the pointer as SKILL.md alone and leaves a user-copied lit-schematic folder in place." }
     ],
@@ -1330,9 +1330,9 @@ export const litOpenCodeFeatures = Object.freeze([
   {
     id: "lit-typographic-motion",
     title: "Film director",
-    summary: "Pointer for the skill that moved to wjgoarxiv-skills (video-covers family): its routes still reach it, and it gives the OpenCode install line.",
+    summary: "Pointer for the skill that moved to wjgoarxiv-skills (video-covers family): its routes still reach it, and it offers a one-answer install.",
     bindings: [
-      { kind: "config", id: "skills/lit-typographic-motion/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/video-covers/skills/lit-typographic-motion/ in wjgoarxiv-skills and gives the OpenCode install lines." },
+      { kind: "config", id: "skills/lit-typographic-motion/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/video-covers/skills/lit-typographic-motion/ in wjgoarxiv-skills and offers a one-answer install." },
       { kind: "hook", id: "lit-task motion-video intent", surface: "OpenCode chat.message activation", description: "Routes bounded film requests to the pointer before slide and interface guidance." },
       { kind: "cli", id: "litopencode install", surface: "LitOpenCode native skill installer", description: "Installs the pointer as SKILL.md alone and leaves a user-copied lit-typographic-motion folder in place." }
     ],
@@ -1341,9 +1341,9 @@ export const litOpenCodeFeatures = Object.freeze([
   {
     id: "lit-pptx",
     title: "Lit PowerPoint",
-    summary: "Pointer for the skill that moved to wjgoarxiv-skills (decks family): its routes still reach it, and it gives the OpenCode install line.",
+    summary: "Pointer for the skill that moved to wjgoarxiv-skills (decks family): its routes still reach it, and it offers a one-answer install.",
     bindings: [
-      { kind: "config", id: "skills/lit-pptx/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/decks/skills/lit-pptx/ in wjgoarxiv-skills and gives the OpenCode install lines." },
+      { kind: "config", id: "skills/lit-pptx/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/decks/skills/lit-pptx/ in wjgoarxiv-skills and offers a one-answer install." },
       { kind: "hook", id: "lit-task slide intent", surface: "OpenCode chat.message activation", description: "Directs bounded lit slide requests to the pointer." },
       { kind: "cli", id: "litopencode install", surface: "LitOpenCode native skill installer", description: "Installs the pointer as SKILL.md alone and leaves a user-copied lit-pptx folder in place." }
     ],
@@ -1352,9 +1352,9 @@ export const litOpenCodeFeatures = Object.freeze([
   {
     id: "lit-docx",
     title: "Lit Word Documents",
-    summary: "Pointer for the skill that moved to wjgoarxiv-skills (documents family): its routes still reach it, and it gives the OpenCode install line.",
+    summary: "Pointer for the skill that moved to wjgoarxiv-skills (documents family): its routes still reach it, and it offers a one-answer install.",
     bindings: [
-      { kind: "config", id: "skills/lit-docx/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/documents/skills/lit-docx/ in wjgoarxiv-skills and gives the OpenCode install lines." },
+      { kind: "config", id: "skills/lit-docx/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/documents/skills/lit-docx/ in wjgoarxiv-skills and offers a one-answer install." },
       { kind: "hook", id: "lit-task report intent", surface: "OpenCode chat.message activation", description: "Directs bounded lit report requests to the pointer." },
       { kind: "cli", id: "litopencode install", surface: "LitOpenCode native skill installer", description: "Installs the pointer as SKILL.md alone and leaves a user-copied lit-docx folder in place." }
     ],
@@ -1363,9 +1363,9 @@ export const litOpenCodeFeatures = Object.freeze([
   {
     id: "lit-xlsx",
     title: "Lit Excel Workbooks",
-    summary: "Pointer for the skill that moved to wjgoarxiv-skills (sheets family): its routes still reach it, and it gives the OpenCode install line.",
+    summary: "Pointer for the skill that moved to wjgoarxiv-skills (sheets family): its routes still reach it, and it offers a one-answer install.",
     bindings: [
-      { kind: "config", id: "skills/lit-xlsx/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/sheets/skills/lit-xlsx/ in wjgoarxiv-skills and gives the OpenCode install lines." },
+      { kind: "config", id: "skills/lit-xlsx/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/sheets/skills/lit-xlsx/ in wjgoarxiv-skills and offers a one-answer install." },
       { kind: "hook", id: "lit-task spreadsheet intent", surface: "OpenCode chat.message activation", description: "Directs bounded lit spreadsheet requests to the pointer." },
       { kind: "cli", id: "litopencode install", surface: "LitOpenCode native skill installer", description: "Installs the pointer as SKILL.md alone and leaves a user-copied lit-xlsx folder in place." }
     ],
@@ -1375,9 +1375,9 @@ export const litOpenCodeFeatures = Object.freeze([
   {
     id: "readme-studio",
     title: "README Studio",
-    summary: "Pointer for the skill that moved to wjgoarxiv-skills (video-covers family): its routes still reach it, and it gives the OpenCode install line.",
+    summary: "Pointer for the skill that moved to wjgoarxiv-skills (video-covers family): its routes still reach it, and it offers a one-answer install.",
     bindings: [
-      { kind: "config", id: "skills/readme-studio/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/video-covers/skills/readme-studio/ in wjgoarxiv-skills and gives the OpenCode install lines." },
+      { kind: "config", id: "skills/readme-studio/SKILL.md", surface: "OpenCode native skill picker", description: "Same-name pointer: says the skill moved, names plugins/video-covers/skills/readme-studio/ in wjgoarxiv-skills and offers a one-answer install." },
       { kind: "cli", id: "litopencode install", surface: "LitOpenCode native skill installer", description: "Installs the pointer as SKILL.md alone and leaves a user-copied readme-studio folder in place." }
     ],
     verification: ["node --test test/moved-skill-stubs.test.mjs"]

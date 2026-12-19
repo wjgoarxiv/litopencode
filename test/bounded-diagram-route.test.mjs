@@ -38,7 +38,8 @@ test("bounded diagram creation still hands off to the diagram skill, now a point
     assert.equal(detectChatActivationMode(text), "lit-loop");
     const injection = await activate(text, "build");
     assert.match(injection?.text ?? "", /native skill tool to load lit-diagram-drawer before making/u, text);
-    assert.ok(injection.text.includes('cp -R "<path to your wjgoarxiv-skills clone>/variants/litopencode/lit-diagram-drawer" ~/.config/opencode/skills/lit-diagram-drawer'));
+    assert.ok(injection.text.includes("litopencode extensions install lit-diagram-drawer --yes"), "the yes runs the one install command");
+    assert.match(injection.text, /ask the user one y\/N question/u);
     assert.equal(injection.metadata.litopencode.mode, "lit-loop");
     // The lit-loop activation (8 KB budget) plus the skill plan block (3000-byte budget).
     assert.ok(Buffer.byteLength(injection.text) <= 8192 + 3000, `${Buffer.byteLength(injection.text)} bytes`);

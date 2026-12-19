@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { compareStableVersions } from "./cli/update-notifier.ts";
-import { movedSkillFamilies, wjgoarxivSkillsClonePlaceholder } from "./moved-skills.ts";
+import { movedSkillFamilies } from "./moved-skills.ts";
 
 // The file-making skills became LitFamily extensions, kept in wjgoarxiv-skills. The installer prints this notice
 // as it runs and leaves the same text in the OpenCode config root; the first root session after that takes the
@@ -30,40 +30,21 @@ function wrap(text: string, width: number): string[] {
   return lines;
 }
 
-export function extensionsNoticeLines(leftovers: readonly string[] = [], needsCheck = false, width = 78): string[] {
+const familyNames = [...new Set(Object.values(movedSkillFamilies))].map((family) => family.replace("-", " "));
+/** What the pack adds, in the words the one-line notice and the question share. */
+export const packWhat = `${familyNames.slice(0, -1).join(", ")} and ${familyNames.at(-1) ?? ""}`;
+export const extensionsLaterCommand = "litopencode extensions install --all";
+/** The one line a run without a person at a terminal prints; the first session relays it as a y/N question. */
+export const extensionsOneLine = `LitFamily extensions: optional skills for ${packWhat}. Add them: ${extensionsLaterCommand}`;
+
+/**
+ * The install notice. `offer` is what the end of install said about the pack: the one line by default (nobody was
+ * asked), the answer of a person who was asked, or nothing when there is nothing to offer. Cache leftovers and a
+ * folder that needs a look follow it.
+ */
+export function extensionsNoticeLines(leftovers: readonly string[] = [], needsCheck = false, width = 78, offer: readonly string[] = [extensionsOneLine]): string[] {
   const prose = (text: string): string[] => wrap(text, width);
-  return [
-    "LitFamily extensions",
-    ...prose(
-      "LitOpenCode's core is complete and works on its own. Ten skills that make files (decks, documents, " +
-        `sheets, figures, design and video covers) are now LitFamily extensions, kept on the extension shelf at ${extensionsShelfUrl}. ` +
-        "Install the ones you use alongside LitOpenCode to get the full LitFamily experience. " +
-        "LitOpenCode installs them for you: the first command below shows what is there, the second prints what it " +
-        "would do, and adding --yes does it. Update and remove work the same way."
-    ),
-    "  litopencode extensions list",
-    "  litopencode extensions install <skill>",
-    ...prose(
-      "To do it by hand, clone the shelf once, then for each skill you want run these four lines. The first lists same-name " +
-        "copies OpenCode would also read; the second moves the pointer folder whole into a dated backup that " +
-        "OpenCode never reads (nothing is deleted); the third copies the extension in; the fourth writes its receipt. " +
-        "To update, run them again."
-    ),
-    "  ls -d ~/.config/opencode/skills/<skill> ~/.agents/skills/<skill> \\",
-    "    ~/.claude/skills/<skill> 2>/dev/null",
-    "  d=~/.config/opencode/extension-backups/$(date +%Y%m%d-%H%M%S); \\",
-    "    [ ! -e ~/.config/opencode/skills/<skill> ] || \\",
-    '    { mkdir -p "$d" && mv ~/.config/opencode/skills/<skill> "$d/"; }',
-    "  mkdir -p ~/.config/opencode/skills && \\",
-    `  cp -R "${wjgoarxivSkillsClonePlaceholder}/variants/litopencode/<skill>" \\`,
-    "    ~/.config/opencode/skills/<skill>",
-    "  printf \\",
-    "    '{\"id\":\"%s\",\"source\":\"%s\",\"variant\":\"litopencode\",\"installed_at\":\"%s\"}\\n' \\",
-    "    <skill> \\",
-    `    "${wjgoarxivSkillsClonePlaceholder}/variants/litopencode/<skill>" \\`,
-    '    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \\',
-    "    > ~/.config/opencode/skills/<skill>/.litfamily-extension.json",
-    ...prose(`The ten:${Object.keys(movedSkillFamilies).join(", ")}.`),
+  const rest = [
     ...(needsCheck
       ? prose("Some extension folders need a look (a same-name copy, or a folder with no receipt). Nothing was changed. See: litopencode extensions check")
       : []),
@@ -74,6 +55,8 @@ export function extensionsNoticeLines(leftovers: readonly string[] = [], needsCh
           ...leftovers.map((leftover) => `  ${leftover}`)
         ])
   ];
+  if (offer.length === 0 && rest.length === 0) return [];
+  return [...(offer.length === 0 ? ["LitFamily extensions"] : offer.flatMap(prose)), ...rest];
 }
 
 async function isDirectory(candidate: string): Promise<boolean> {
@@ -151,7 +134,12 @@ export async function takePendingExtensionsNotice(root: string): Promise<string 
     return [
       "LitOpenCode was just installed or updated, and this is the first session since. Show the user the notice below",
       "once, before your answer to this message, in the language of their message. Keep the URL, commands and paths",
-      "exactly as written, run none of them, then answer the message as usual.",
+      "exactly as written. Where it offers the extensions, end with one short y/N question (default No): what they add, that",
+      "they are copied from the shelf URL into the OpenCode skills folder, and that the user's own same-name folders stay.",
+      "Run no command from the notice until the user answers an explicit yes; then run",
+      "`litopencode extensions install --all --yes` yourself (or only the extensions the user names). OpenCode's own",
+      "permission prompt still applies, and add no --allow-shadow without asking. On no, or an unclear answer, install",
+      "nothing and do not ask again this session. Then answer the message as usual.",
       "",
       text
     ].join("\n");

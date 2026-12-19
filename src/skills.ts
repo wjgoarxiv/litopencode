@@ -492,78 +492,78 @@ export const litOpenCodeRuntimeSkills = Object.freeze([
   {
     id: "lit-scientific-visualization",
     title: "Scientific Visualization",
-    summary: "Pointer: lit-scientific-visualization moved to wjgoarxiv-skills (figures family); the same-name stub says where it went and gives the OpenCode install line.",
+    summary: "Pointer: lit-scientific-visualization moved to wjgoarxiv-skills (figures family); the same-name stub says where it went and offers a one-answer install.",
     featureIds: ["lit-scientific-visualization", "doctor-install"],
     discovery: "Run /lit-scientific-visualization, type exact bare lit-scientific-visualization, or select it in OpenCode's native skill picker; each reaches the pointer in skills/lit-scientific-visualization/SKILL.md.",
     safety: [
-      "Give the install line and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
-      "The install line is for the user to run; never run it, write into the OpenCode skills root, or claim the moved skill ran."
+      "Offer the one y/N install and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
+      "Run `litopencode extensions install` only after an explicit yes; never write into the OpenCode skills root by hand or claim the moved skill ran."
     ]
   },
   {
     id: "lit-diagram-drawer",
     title: "Diagram Drawer",
-    summary: "Pointer: lit-diagram-drawer moved to wjgoarxiv-skills (figures family); the same-name stub says where it went and gives the OpenCode install line.",
+    summary: "Pointer: lit-diagram-drawer moved to wjgoarxiv-skills (figures family); the same-name stub says where it went and offers a one-answer install.",
     featureIds: ["lit-diagram-drawer"],
-    discovery: "Select lit-diagram-drawer in OpenCode's native skill picker; bounded lit diagram requests direct the model to load it, and the pointer answers with the install line.",
+    discovery: "Select lit-diagram-drawer in OpenCode's native skill picker; bounded lit diagram requests direct the model to load it, and the pointer offers the one-answer install.",
     safety: [
-      "Give the install line and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
-      "The install line is for the user to run; never run it, write into the OpenCode skills root, or claim the moved skill ran."
+      "Offer the one y/N install and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
+      "Run `litopencode extensions install` only after an explicit yes; never write into the OpenCode skills root by hand or claim the moved skill ran."
     ]
   },
   {
     id: "lit-schematic",
     title: "Lit Schematic",
-    summary: "Pointer: lit-schematic moved to wjgoarxiv-skills (figures family); the same-name stub says where it went and gives the OpenCode install line.",
+    summary: "Pointer: lit-schematic moved to wjgoarxiv-skills (figures family); the same-name stub says where it went and offers a one-answer install.",
     featureIds: ["lit-schematic"],
-    discovery: "Select lit-schematic in OpenCode's native skill picker; bounded lit P&ID, PFD, apparatus and cutaway requests direct the model to load it, and the pointer answers with the install line.",
+    discovery: "Select lit-schematic in OpenCode's native skill picker; bounded lit P&ID, PFD, apparatus and cutaway requests direct the model to load it, and the pointer offers the one-answer install.",
     safety: [
-      "Give the install line and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
-      "The install line is for the user to run; never run it, write into the OpenCode skills root, or claim the moved skill ran."
+      "Offer the one y/N install and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
+      "Run `litopencode extensions install` only after an explicit yes; never write into the OpenCode skills root by hand or claim the moved skill ran."
     ]
   },
   {
     id: "lit-typographic-motion",
     title: "Film director",
-    summary: "Pointer: lit-typographic-motion moved to wjgoarxiv-skills (video-covers family); the same-name stub says where it went and gives the OpenCode install line.",
+    summary: "Pointer: lit-typographic-motion moved to wjgoarxiv-skills (video-covers family); the same-name stub says where it went and offers a one-answer install.",
     featureIds: ["lit-typographic-motion"],
-    discovery: "Select lit-typographic-motion in OpenCode's native skill picker; bounded lit film requests direct the model to load it before slide or interface skills, and the pointer answers with the install line.",
+    discovery: "Select lit-typographic-motion in OpenCode's native skill picker; bounded lit film requests direct the model to load it before slide or interface skills, and the pointer offers the one-answer install.",
     safety: [
-      "Give the install line and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
-      "The install line is for the user to run; never run it, write into the OpenCode skills root, or claim the moved skill ran."
+      "Offer the one y/N install and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
+      "Run `litopencode extensions install` only after an explicit yes; never write into the OpenCode skills root by hand or claim the moved skill ran."
     ]
   },
   {
     id: "lit-pptx",
     title: "Lit PowerPoint",
-    summary: "Pointer: lit-pptx moved to wjgoarxiv-skills (decks family); the same-name stub says where it went and gives the OpenCode install line.",
+    summary: "Pointer: lit-pptx moved to wjgoarxiv-skills (decks family); the same-name stub says where it went and offers a one-answer install.",
     featureIds: ["lit-pptx"],
-    discovery: "Select the lit-pptx native skill; bounded lit slide requests direct OpenCode to load it, and the pointer answers with the install line.",
+    discovery: "Select the lit-pptx native skill; bounded lit slide requests direct OpenCode to load it, and the pointer offers the one-answer install.",
     safety: [
-      "Give the install line and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
-      "The install line is for the user to run; never run it, write into the OpenCode skills root, or claim the moved skill ran."
+      "Offer the one y/N install and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
+      "Run `litopencode extensions install` only after an explicit yes; never write into the OpenCode skills root by hand or claim the moved skill ran."
     ]
   },
   {
     id: "lit-docx",
     title: "Lit Word Documents",
-    summary: "Pointer: lit-docx moved to wjgoarxiv-skills (documents family); the same-name stub says where it went and gives the OpenCode install line.",
+    summary: "Pointer: lit-docx moved to wjgoarxiv-skills (documents family); the same-name stub says where it went and offers a one-answer install.",
     featureIds: ["lit-docx"],
-    discovery: "Select the lit-docx native skill; bounded lit report requests direct OpenCode to load it, and the pointer answers with the install line.",
+    discovery: "Select the lit-docx native skill; bounded lit report requests direct OpenCode to load it, and the pointer offers the one-answer install.",
     safety: [
-      "Give the install line and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
-      "The install line is for the user to run; never run it, write into the OpenCode skills root, or claim the moved skill ran."
+      "Offer the one y/N install and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
+      "Run `litopencode extensions install` only after an explicit yes; never write into the OpenCode skills root by hand or claim the moved skill ran."
     ]
   },
   {
     id: "lit-xlsx",
     title: "Lit Excel Workbooks",
-    summary: "Pointer: lit-xlsx moved to wjgoarxiv-skills (sheets family); the same-name stub says where it went and gives the OpenCode install line.",
+    summary: "Pointer: lit-xlsx moved to wjgoarxiv-skills (sheets family); the same-name stub says where it went and offers a one-answer install.",
     featureIds: ["lit-xlsx"],
-    discovery: "Select the lit-xlsx native skill; bounded lit spreadsheet requests direct OpenCode to load it, and the pointer answers with the install line.",
+    discovery: "Select the lit-xlsx native skill; bounded lit spreadsheet requests direct OpenCode to load it, and the pointer offers the one-answer install.",
     safety: [
-      "Give the install line and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
-      "The install line is for the user to run; never run it, write into the OpenCode skills root, or claim the moved skill ran."
+      "Offer the one y/N install and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
+      "Run `litopencode extensions install` only after an explicit yes; never write into the OpenCode skills root by hand or claim the moved skill ran."
     ]
   },
   {
@@ -603,12 +603,12 @@ export const litOpenCodeRuntimeSkills = Object.freeze([
   {
     id: "readme-studio",
     title: "README Studio",
-    summary: "Pointer: readme-studio moved to wjgoarxiv-skills (video-covers family); the same-name stub says where it went and gives the OpenCode install line.",
+    summary: "Pointer: readme-studio moved to wjgoarxiv-skills (video-covers family); the same-name stub says where it went and offers a one-answer install.",
     featureIds: ["readme-studio", "doctor-install"],
     discovery: "Select readme-studio with OpenCode's native skill tool; it reaches the pointer. No slash or automatic chat route is claimed.",
     safety: [
-      "Give the install line and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
-      "The install line is for the user to run; never run it, write into the OpenCode skills root, or claim the moved skill ran."
+      "Offer the one y/N install and build nothing from the pointer; never produce a hand-made stand-in for the moved skill's output.",
+      "Run `litopencode extensions install` only after an explicit yes; never write into the OpenCode skills root by hand or claim the moved skill ran."
     ]
   },
   visualQaRuntimeSkill

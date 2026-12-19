@@ -5,7 +5,7 @@
 **LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이번 세션이 멈춘 곳에서 바로 시작하도록 기록을 남깁니다.**
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.3" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.4" /></a>
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://img.shields.io/npm/dm/@litfamily/litopencode?label=downloads&color=D7F75B" alt="월간 npm 다운로드 수" /></a>
 <a href="./LICENSE"><img src="./docs/assets/readme/badge-license.svg" alt="MIT 라이선스" /></a>
 <a href="https://github.com/wjgoarxiv/litopencode"><img src="https://img.shields.io/github/stars/wjgoarxiv/litopencode?style=social" alt="GitHub 스타" /></a>
@@ -173,11 +173,11 @@ LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나�
 
 계획, 구현, 검토, 조사, 인수인계를 비롯해 이 문서의 나머지 기능은 LitOpenCode만으로 동작합니다. 파일을 만드는 스킬(발표자료, 워드 문서, 개념도, 장치 도면, 학술지 그림, 화면과 화면 점검, 영상과 README 커버)은 확장 모음 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. 쓰는 것만 설치하면 되고, 그만큼 LitOpenCode는 가벼워집니다.
 
-설치하기 전에는 스킬마다 같은 이름의 작은 안내 폴더가 남아 있습니다. `lit`으로 발표자료를 부탁하면 안내 폴더가 스킬이 옮겨 간 곳과 OpenCode에 복사해 넣는 명령을 알려 줍니다([목록](./docs/skills-Ko-KR.md#wjgoarxiv-skills로-옮긴-스킬)). 설치 프로그램도 실행할 때 확장 스킬을 안내하고, 설치나 업데이트 뒤 첫 세션에서 한 번 더 알려 줍니다.
+설치하기 전에는 스킬마다 같은 이름의 작은 안내 폴더가 남아 있습니다. `lit`으로 발표자료를 부탁하면 안내 폴더가 스킬이 옮겨 간 곳을 알리고 예/아니오를 한 번 묻습니다. 예라고 하면 스킬을 직접 설치한 뒤 부탁한 일을 이어 갑니다([목록](./docs/skills-Ko-KR.md#wjgoarxiv-skills로-옮긴-스킬)). `litopencode install`의 끝과 터미널에서 실행한 `litopencode update`의 끝에서도 같은 방식으로 한 번 묻습니다(Enter는 아니오이고, 아니오는 기억합니다). 터미널이 없는 실행은 한 줄만 출력하고, 그다음 첫 세션에서 한 번 묻습니다.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/core-extensions.ko.dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/core-extensions.ko.light.png" /><img src="./docs/assets/readme/core-extensions.ko.light.png" width="900" alt="왼쪽은 litopencode install이 설치하는 LitOpenCode 핵심 스킬 41개로, 계획하고 만들기, 검토하고 고치기, 기억하고 이어 가기, 조사하고 쓰기, 코드 도구로 묶여 있고 전체 목록은 docs/skills.md에 있습니다. 가운데는 발표자료, 문서, 표, 그림, 디자인, 영상·커버를 맡던 스킬의 같은 이름 안내 폴더 열 개입니다. 오른쪽은 wjgoarxiv-skills 확장 모음으로, 묶음마다 variants/litopencode 복사본이 안내 폴더 자리를 대신합니다. 아래에는 --yes 전까지는 출력만 하는 litopencode extensions 명령(list, check, install, update, remove, prune-backups)과, install이 스킬 하나에 하는 네 가지 일, 곧 같은 이름 사본 확인, 예전 폴더를 extension-backups로 통째로 옮기기, OpenCode용 복사본 넣기, 설치 기록 남기기가 있습니다." /></picture></p>
 
-설치는 LitOpenCode에 맡겨도 됩니다. 무언가 바꾸는 명령은 할 일을 출력만 하고, `--yes`를 붙여야 실제로 바꿉니다. 모음은 git으로 자기 캐시에 받아 오거나 `--from <clone>`으로 준 폴더를 쓰며, 전역 설치가 아니라면 앞에 `npm exec --package @litfamily/litopencode@latest --`를 붙입니다.
+설치는 LitOpenCode에 맡겨도 됩니다. 무언가 바꾸는 명령은 할 일을 출력한 다음, 터미널에서는 `Install now? [y/N]`을 묻습니다(`update`와 `remove`는 `Update now?`, `Remove now?`이며 Enter는 아니오입니다). `--yes`를 붙이면 묻지 않고 실행하고, `--dry-run`, CI, 파이프로 받은 실행은 묻지 않습니다. 모음은 git으로 자기 캐시에 받아 오거나 `--from <clone>`으로 준 폴더를 쓰며, 전역 설치가 아니라면 앞에 `npm exec --package @litfamily/litopencode@latest --`를 붙입니다.
 
 | 명령 | 하는 일 |
 | --- | --- |

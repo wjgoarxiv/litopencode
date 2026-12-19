@@ -50,12 +50,12 @@ test("the real installer asks every question as a card and stores what the plain
     const receipt = tty(place, [
       card("Lead provider", "\r"), card("Lead model", "\r"), card("Lead reasoning effort", `${down}\r`),
       card("Helper provider", "2\r"), card("Helper model", "coder-17"), ["6 of 180|10 of 180", `${down}\r`],
-      card("Model route", "\r"), card("Permissions", "j\r"), card("Output style", "3\r"), card("LitFamily block", "y")
+      card("Model route", "\r"), card("Permissions", "j\r"), card("Output style", "3\r"), card("LitFamily block", "y"), card("LitFamily extensions", "n")
     ]);
     const text = strip(receipt.output);
     assert.equal(receipt.exit, 0, text);
-    assert.equal(receipt.stepsSent, 10, text);
-    assert.match(text, /LIT 1\/10[\s\S]*LIT 4\/10[\s\S]*LIT 5\/9[\s\S]*LIT 9\/9/u);
+    assert.equal(receipt.stepsSent, 11, text);
+    assert.match(text, /LIT 1\/11[\s\S]*LIT 4\/11[\s\S]*LIT 5\/10[\s\S]*LIT 10\/10/u);
     assert.match(text, /OPENAI_API_KEY is not set and OpenCode has no stored openai/u);
     assert.match(text, /LitOpenCode \S+ is installed[\s\S]*Restart OpenCode, press Tab, choose lit-loop/u);
     assert.match(await fs.readFile(path.join(place.root, "AGENTS.md"), "utf8"), /lit/u);
@@ -68,8 +68,9 @@ test("the real installer asks every question as a card and stores what the plain
       cwd: home, env, input: "0\n0\n4\n2\n71\n\n", encoding: "utf8"
     });
     assert.equal(plain.status, 0, plain.stderr);
-    const { outputStyle, ...rest } = drawn;
+    const { outputStyle, extensionsOffer, ...rest } = drawn;
     assert.equal(outputStyle, "eli5");
+    assert.equal(extensionsOffer, "declined", "the card's No is remembered; the plain run asked nothing");
     const { outputStyle: untouched, ...stored } = await settings(root);
     assert.equal(untouched ?? "off", "off");
     assert.deepEqual(rest, stored, "the same routes and permissions as the plain prompts");
@@ -100,7 +101,7 @@ test("a typed model is checked in its card; a No at the block is stored; a saved
   await withRoot(async (place) => {
     const typed = tty(place, [
       card("Lead provider", "4\r"), card("Lead model", "my-gateway/nope\r"), ["does not list my-gateway/nope", "\u0015local-lab/qwen-mini\r"],
-      card("Helper provider", "\r"), card("Helper model", "\r"), card("Model route", "\r"), card("Permissions", "\r"), card("Output style", "\r"), card("LitFamily block", "n")
+      card("Helper provider", "\r"), card("Helper model", "\r"), card("Model route", "\r"), card("Permissions", "\r"), card("Output style", "\r"), card("LitFamily block", "n"), card("LitFamily extensions", "n")
     ], { cols: 80, rows: 24 });
     assert.equal(typed.exit, 0, strip(typed.output));
     assert.match(strip(typed.output).replace(/\s+│\n\s*│\s+/gu, " "), /does not list my-gateway\/nope\.[^❯]*[^.]\. 2 tries left\./u);

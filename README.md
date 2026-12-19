@@ -5,7 +5,7 @@
 **LitOpenCode is an add-on for OpenCode. It makes the agent check its own work before it says "done", and leaves a note so the next session starts where this one stopped.**
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.3" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.4" /></a>
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://img.shields.io/npm/dm/@litfamily/litopencode?label=downloads&color=D7F75B" alt="npm downloads per month" /></a>
 <a href="./LICENSE"><img src="./docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
 <a href="https://github.com/wjgoarxiv/litopencode"><img src="https://img.shields.io/github/stars/wjgoarxiv/litopencode?style=social" alt="GitHub stars" /></a>
@@ -174,11 +174,11 @@ Decks, Word documents, drawings and interface pages come from the extension pack
 
 Planning, building, review, research, handoffs and the rest of this page work with LitOpenCode alone. The skills that make files (decks, Word documents, diagrams, equipment drawings, journal figures, interfaces and their checks, films and README covers) live on the extension shelf, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills). Install the ones you use, and LitOpenCode stays smaller.
 
-Until you do, each keeps a small pointer folder under its own name. Ask for a deck with `lit` and the pointer says where the skill went and gives the command that copies it into OpenCode ([the list](./docs/skills.md#moved-to-wjgoarxiv-skills)). The installer mentions the extensions when it runs, and the first session after an install or update mentions them once more.
+Until you do, each keeps a small pointer folder under its own name. Ask for a deck with `lit` and the pointer says where the skill went and asks one yes or no; on yes it installs the skill itself and carries on with your request ([the list](./docs/skills.md#moved-to-wjgoarxiv-skills)). The end of `litopencode install` and of an interactive `litopencode update` offers the whole pack the same way (Enter is No, and a No is remembered). A run without a terminal prints one line, and the first session after it asks once.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./docs/assets/readme/core-extensions.en.dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/assets/readme/core-extensions.en.light.png" /><img src="./docs/assets/readme/core-extensions.en.light.png" width="900" alt="Left: the LitOpenCode core of 41 skills installed by litopencode install, grouped as plan and build, check and fix, remember and resume, research and write, and code tools, with docs/skills.md holding the full list. Middle: ten same-name pointer folders for decks, documents, sheets, figures, design and video covers. Right: the wjgoarxiv-skills shelf, where each family has a variants/litopencode copy that takes the pointer's place. Below: the litopencode extensions commands, list, check, install, update, remove and prune-backups, each a dry run until --yes, and the four things install does for one skill: check for same-name copies, move the old folder whole into extension-backups, copy in the OpenCode edition, and write the receipt." /></picture></p>
 
-LitOpenCode can install them for you. Each command that changes something prints what it would do and changes nothing until `--yes`. It fetches the shelf with git into its own cache or uses your clone with `--from <clone>`, and outside a global install needs `npm exec --package @litfamily/litopencode@latest --` in front.
+LitOpenCode can install them for you. Each command that changes something prints what it would do. In a terminal it then asks `Install now? [y/N]` (`Update now?` and `Remove now?` for the others; Enter is No). `--yes` does it without asking, and `--dry-run`, CI and piped runs never ask. It fetches the shelf with git into its own cache or uses your clone with `--from <clone>`, and outside a global install needs `npm exec --package @litfamily/litopencode@latest --` in front.
 
 | Command | What it does |
 | --- | --- |

@@ -4,6 +4,7 @@ import { runLoopCommand } from "./cli/loop.ts";
 import { doctor } from "./cli/doctor.ts";
 import { runAgentFileCommand } from "./cli/agent-file-command.ts";
 import { runExtensionsCommand } from "./cli/extensions.ts";
+import { terminalExtensionsIo, type ExtensionsIo } from "./cli/extensions-consent.ts";
 import { runAutonomyCommand } from "./cli/autonomy-command.ts";
 import { runConfigCommand } from "./cli/config-command.ts";
 import { runEvidenceCommand } from "./cli/evidence-command.ts";
@@ -33,6 +34,8 @@ import { pathToFileURL } from "node:url";
 
 type RunCliOptions = {
   readonly installProgress?: InstallProgress;
+  /** Set by `main` for a person at a terminal. Absent, every extensions question is skipped. */
+  readonly extensionsIo?: ExtensionsIo;
 };
 
 function helpText(): string {
@@ -277,7 +280,7 @@ export async function runCli(rawArgv: readonly string[] = process.argv.slice(2),
     if (dryRun) argv = [...rest, "--dry-run"];
   }
   // The extensions verbs keep their own flags, so they are parsed apart from the installer's.
-  if (argv[0] === "extensions") return await runExtensionsCommand(argv.slice(1));
+  if (argv[0] === "extensions") return await runExtensionsCommand(argv.slice(1), process.env, process.cwd(), options.extensionsIo);
   if (argv[0] === "start-work") return runStartWorkCommand(argv.slice(1));
   if (argv[0] === "autonomy") return await runAutonomyCommand(argv.slice(1));
   if (argv[0] === "config") return await runConfigCommand(argv.slice(1));
@@ -287,7 +290,7 @@ export async function runCli(rawArgv: readonly string[] = process.argv.slice(2),
   if (argv[0] === "invite") return runInviteCommand(argv.slice(1));
   if (argv[0] === "workflow-check") return await runWorkflowCheckCommand(argv.slice(1));
   if (argv[0] === "workflow-stage") return await runWorkflowStageCommand(argv.slice(1));
-  if (argv[0] === "update") return await runUpdateCommand(argv.slice(1));
+  if (argv[0] === "update") return await runUpdateCommand(argv.slice(1), options.extensionsIo === undefined ? {} : { extensionsIo: options.extensionsIo });
   if (argv[0] === "uninstall") return await runUninstallCommand(argv.slice(1));
   if (argv[0] === "why") {
     const prompt = argv.slice(1).join(" ");
@@ -337,7 +340,8 @@ export async function runCli(rawArgv: readonly string[] = process.argv.slice(2),
         parsed.outputStylePrompt,
         parsed.host,
         { assumeYes: parsed.assumeYes, skip: parsed.agentFile === "skip" },
-        { round: parsed.round, ...(parsed.glyphs === undefined ? {} : { glyphs: parsed.glyphs }) }
+        { round: parsed.round, ...(parsed.glyphs === undefined ? {} : { glyphs: parsed.glyphs }) },
+        options.extensionsIo
       );
     }
     return { exitCode: 2, stderr: `Unknown command: ${parsed.command}` };
@@ -393,7 +397,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     return;
   }
   const installProgress = shouldDrawInstallCards(argv) ? createCardInstallTui(process, cardGlyphs(argv)) : shouldRenderInstallTui(argv) ? createInstallTui() : undefined;
-  const result = await runCli(argv, { installProgress });
+  const result = await runCli(argv, { installProgress, extensionsIo: terminalExtensionsIo() });
   if (shouldPrintCommandWordmark(argv)) {
     const metadata = await readPackageMetadata();
     const colorEnabled = process.stdout.isTTY === true && process.env.CI === undefined && process.env.NO_COLOR === undefined;
