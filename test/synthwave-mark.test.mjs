@@ -6,8 +6,9 @@ import { contrastRatio, cubeIndex, sampleStops, synthwaveChrome, synthwaveFallba
 import { renderLitOpenCodeWordmark } from "../src/cli/install-tui.ts";
 import { buildMissionView } from "../src/tui/mission-model.ts";
 import { restingFrameFor } from "../src/tui/mission-motion.ts";
-import { chipLine, lineWidth, missionPanel, paletteFromTheme, panelInnerWidth, rateRing, synthwaveBadgeAllowed, synthwavePill, synthwavePillWidth } from "../src/tui/mission-text.ts";
+import { cellWidth, chipLine, lineWidth, missionPanel, paletteFromTheme, panelInnerWidth, rateRing, synthwaveBadgeAllowed, synthwavePill, synthwavePillWidth } from "../src/tui/mission-text.ts";
 import { statusCard } from "../src/tui/mission-band.ts";
+import { missionCard } from "../src/tui/mission-card.ts";
 import { withMarkTerminal } from "../test-support/lit-mark-fixture.mjs";
 
 // The Synthwave mark on the install, doctor and help screens, and its badge pill in the TUI panel and band.
@@ -160,7 +161,7 @@ test("every letter of every brand pill reads at 4.5:1 or better, lifted, swept o
     }
   }});
 
-test("the prompt-row pill carries v<version> where it is known; the cards never do", () => {
+test("the prompt-row pill carries v<version> where it is known; a card given none shows none", () => {
   const frame = restingFrameFor(view, now);
   const text = (line) => line.map((segment) => segment.text).join("");
   assert.match(text(chipLine(view, frame, badged, 200, "full", "9.8.7")), /^ 🔥 LIT v9\.8\.7 /u);
@@ -168,6 +169,24 @@ test("the prompt-row pill carries v<version> where it is known; the cards never 
   for (const width of [60, 98, 160]) {
     const card = statusCard({ view, frame, chips: [], figures: { contextPercent: 20, inLane: false, limits: [{ label: "5h", percent: 42, limited: false }, { label: "1w", percent: 0, limited: false }] } }, badged, width);
     assert.doesNotMatch(card.map(text).join("\n"), /v\d+\.\d+|⚡|↯/u, `${width}`);
+  }
+});
+
+test("the card carries the version inside its LIT pill, and drops it before it cuts the discipline", () => {
+  const frame = restingFrameFor(view, now);
+  const text = (line) => line.map((segment) => segment.text).join("");
+  const top = (draw, width, version) => draw({ view, frame, chips: [], figures: { contextPercent: 20, inLane: false, version } }, badged, width)[0].map((segment) => segment.text).join("");
+  for (const draw of [statusCard, missionCard]) {
+    for (const width of [60, 98, 160]) {
+      assert.ok(top(draw, width, "9.8.7").includes(` 🔥 LIT v9.8.7  · ${view.discipline} `), `${width}`);
+      const pill = draw({ view, frame, chips: [], figures: { contextPercent: 20, inLane: false, version: "9.8.7" } }, badged, width)[0].filter((segment) => segment.bg !== undefined);
+      assert.equal(text(pill), " 🔥 LIT v9.8.7 ", "the version stands on the pill's own ground");
+    }
+    for (let width = 40; width <= 160; width += 1) {
+      const line = top(draw, width, "9.8.7");
+      assert.equal(cellWidth(line), width);
+      assert.equal(line.includes(view.discipline), top(draw, width).includes(view.discipline), `the version never costs the name at ${width}`);
+    }
   }
 });
 

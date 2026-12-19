@@ -13,10 +13,10 @@ import { removeIconFont } from "./icon-font.ts";
 import { renderOpenCodeConfig, writeTextAtomically } from "./install-config.ts";
 import { isRecord, readPackageMetadata, readTextIfPresent } from "./json.ts";
 import { parseJsonc } from "./jsonc.ts";
-import { isLitOpenCodeEntry } from "./plugin-mutation.ts";
+import { isLitOpenCodeEntry, pluginEntryId } from "./plugin-mutation.ts";
 import { removeTuiEntries, tuiBackupSuffix } from "./tui-config.ts";
 import type { CliResult } from "./types.ts";
-import { compareStableVersions, requestRegistryLatestVersion } from "./update-notifier.ts";
+import { compareStableVersions, parseStableVersion, requestRegistryLatestVersion } from "./update-notifier.ts";
 
 export type UpdateCommandDeps = {
   readonly currentVersion?: string;
@@ -26,9 +26,39 @@ export type UpdateCommandDeps = {
   readonly extensionsIo?: ExtensionsIo;
 };
 
+type ConfigPin = { readonly file: string; readonly version: string };
+
+/**
+ * The exact `@litfamily/litopencode@x.y.z` pins in the config root's opencode.json and opencode.jsonc. An unpinned,
+ * tagged or local-path entry is not a pin and is left alone; a config that cannot be read is reported, not skipped.
+ */
+async function readConfigPins(root: string): Promise<{ readonly pins: readonly ConfigPin[]; readonly unreadable: readonly string[] }> {
+  const pins: ConfigPin[] = [];
+  const unreadable: string[] = [];
+  for (const name of ["opencode.json", "opencode.jsonc"]) {
+    const file = path.join(path.resolve(root), name);
+    try {
+      const text = await readTextIfPresent(file);
+      if (text === null) continue;
+      const parsed = parseJsonc(text);
+      if (!isRecord(parsed) || !Array.isArray(parsed.plugin)) continue;
+      for (const entry of parsed.plugin) {
+        const id = pluginEntryId(entry);
+        if (!id.startsWith(`${autoUpdatePackageName}@`)) continue;
+        const version = id.slice(autoUpdatePackageName.length + 1);
+        if (parseStableVersion(version) !== undefined) pins.push({ file: name, version });
+      }
+    } catch {
+      unreadable.push(name);
+    }
+  }
+  return { pins, unreadable };
+}
+
 export async function runUpdateCommand(argv: readonly string[], deps: UpdateCommandDeps = {}): Promise<CliResult> {
   let root = defaultOpenCodeConfigRoot();
   let dryRun = false;
+  let yes = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--root") {
@@ -38,6 +68,8 @@ export async function runUpdateCommand(argv: readonly string[], deps: UpdateComm
       i += 1;
     } else if (arg === "--dry-run") {
       dryRun = true;
+    } else if (arg === "--yes") {
+      yes = true;
     } else if (arg === "--no-auto-update") {
       // Explicit `update` still checks and runs when invoked by hand; flag accepted for symmetry.
     } else {
@@ -56,26 +88,42 @@ export async function runUpdateCommand(argv: readonly string[], deps: UpdateComm
     return { exitCode: 1, stderr: `Could not reach npm registry for ${autoUpdatePackageName}: ${reason}. Nothing was changed.` };
   }
 
-  if ((compareStableVersions(latestVersion, currentVersion) ?? 0) <= 0) {
+  // The CLI can be current while opencode.json still pins an older release; the pin is what OpenCode loads.
+  const config = await readConfigPins(root);
+  let from = currentVersion;
+  let stale: ConfigPin | undefined;
+  for (const pin of config.pins) {
+    if ((compareStableVersions(pin.version, from) ?? 0) < 0) {
+      from = pin.version;
+      stale = pin;
+    }
+  }
+
+  if ((compareStableVersions(latestVersion, from) ?? 0) <= 0) {
+    if (config.unreadable.length > 0) {
+      return { exitCode: 1, stderr: `Could not read ${config.unreadable.join(", ")} in ${path.resolve(root)}, so a stale ${autoUpdatePackageName} pin cannot be ruled out. Fix the file and run update again.` };
+    }
     return { exitCode: 0, stdout: `UP_TO_DATE: ${autoUpdatePackageName}@${currentVersion} is already up to date (registry: ${latestVersion}).` };
   }
+  const pinNote = stale === undefined ? "" : `${stale.file} pinned ${stale.version} while this CLI is ${currentVersion}`;
 
   if (dryRun) {
     return {
       exitCode: 0,
-      stdout: `UPDATE_PLAN: ${autoUpdatePackageName} ${currentVersion} -> ${latestVersion} (dry run; nothing changed)`
+      stdout: `UPDATE_PLAN: ${autoUpdatePackageName} ${from} -> ${latestVersion} (${pinNote === "" ? "" : `${pinNote}; `}dry run; nothing changed)`
     };
   }
 
   const result = await (deps.runUpdate ?? runAutoUpdate)({
     reason: "management",
     configRoot: root,
-    currentVersion,
+    currentVersion: from,
     fetchLatestVersion: async () => latestVersion
   });
   if (result.status === "updated") {
-    const updated = `UPDATED: ${autoUpdatePackageName} ${currentVersion} -> ${latestVersion}. Restart OpenCode to load it.`;
-    const offer = await offerExtensionsPack({ root, env: process.env, assumeYes: false, dryRun: false, ...(deps.extensionsIo === undefined ? {} : { io: plainOfferIo(deps.extensionsIo) }) });
+    const updated = `UPDATED: ${autoUpdatePackageName} ${from} -> ${latestVersion}${pinNote === "" ? "" : ` (${pinNote})`}. Restart OpenCode to load it.`;
+    // The product's own --yes is not consent to the pack and never waits for an answer, so it asks nobody.
+    const offer = await offerExtensionsPack({ root, env: process.env, assumeYes: false, dryRun: false, ...(deps.extensionsIo === undefined || yes ? {} : { io: plainOfferIo(deps.extensionsIo) }) });
     return { exitCode: 0, stdout: [updated, ...(offer.state === "none" ? [] : offer.lines)].join("\n") };
   }
   return {

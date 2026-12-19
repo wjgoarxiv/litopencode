@@ -2,6 +2,8 @@
 
 [빠른 시작](../README-Ko-KR.md) · [English](reference.md)
 
+**이 문서의 차례:** [설치](#설치) · [처음 사용하기](#처음-사용하기) · [주요 명령](#주요-명령) · [스킬 학습 상태](#스킬-학습-상태) · [런타임 스킬](#런타임-스킬) · [Release Readiness](#release-readiness) · [검증](#검증) · [제거](#제거) · [OpenCode 2](#opencode-2) · [TUI 미션 패널](#tui-미션-패널) · [자동 인수인계](#자동-인수인계) · [Start-work 자동 진행](#start-work-자동-진행) · [안전과 업데이트](#안전과-업데이트) · [패키지 경로](#패키지-경로) · [스킬 이름 변경](#스킬-이름-변경) · [문서](#문서) · [설치된 원본 스킬 파일](#설치된-원본-스킬-파일) · [심볼릭 링크된 native 스킬 루트와 다른 위치의 같은 이름 스킬](#심볼릭-링크된-native-스킬-루트와-다른-위치의-같은-이름-스킬) · [옮긴 콘텐츠 스킬](#옮긴-콘텐츠-스킬)
+
 *워크플로를 한눈에 보면 이렇습니다. 계획은 항목마다 통과/실패가 분명한 검증이 있어야 승인되고, 구현 slice는 실제 surface에서 확인한 evidence와 정리 기록까지 남겨야 닫힙니다. 테스트 통과만으로는 완료가 아닙니다.*
 
 ```mermaid
@@ -94,7 +96,7 @@ flowchart LR
     end
     E1 --> RT; E2 --> RT; E3 --> GUARD; E4 --> GUARD; E5 --> RT
     RT --> LEDGER; GUARD --> LEDGER
-    LO --> S["42 skills"]
+    LO --> S["핵심 스킬 41개<br/>안내 스킬 10개"]
 ```
 
 권한과 모델은 명시적으로 선택합니다.
@@ -254,7 +256,7 @@ litopencode install
 | `litopencode sessions [--project <dir>] [--json]` | 프로젝트의 활성 세션을 최신 순으로, 실행 소유와 활성 목표와 함께 보여 줍니다. |
 | `litopencode invite [@<github-id>] [--json]` | 초대자를 이 컴퓨터의 `~/.litopencode/invite.json`에만 기록하고(네트워크 없음) 클럽 스타일을 켭니다. |
 | `litopencode workflow-check [--json]`, `workflow-stage <family> <stage> ...` | 게이트 준비 상태(결과는 `.litopencode/gates.json`에 기록)와 상태 카드에 보이는 단계(`.litopencode/workflow-stack/<session>.json`). 모르는 family는 2번 코드로 끝나고 가능한 이름을 알려 줍니다. |
-| `litopencode update [--dry-run] [--no-auto-update]`, `uninstall [--dry-run]` | npm에서 백업과 롤백을 두고 업데이트합니다. LitOpenCode 항목을 지우고 사용자 파일을 복원합니다. `true`, `1`, `yes`가 아닌 `--dry-run=<값>`은 아무것도 실행하기 전에 64번 코드로 끝납니다. |
+| `litopencode update [--dry-run] [--yes] [--no-auto-update] [--root <dir>]`, `uninstall [--dry-run]` | npm에서 백업과 롤백을 두고 업데이트하고, `opencode.json`이나 `opencode.jsonc`에 고정된 예전 `@litfamily/litopencode@x.y.z`를 새 버전으로 옮깁니다(`--yes`는 답을 기다리지 않으며, 확장 모음 설치에 동의한 것은 아닙니다). LitOpenCode 항목을 지우고 사용자 파일을 복원합니다. `true`, `1`, `yes`가 아닌 `--dry-run=<값>`은 아무것도 실행하기 전에 64번 코드로 끝납니다. |
 | `litopencode path`, `litopencode run [--dry-run] -- <args>` | 설치된 플러그인 폴더를 출력합니다(설치되지 않았으면 설치 명령과 함께 1번 코드). 설치 확인 뒤 OpenCode를 시작합니다. |
 | `litopencode extensions prune-versions [--yes] [--dry-run]` | 오래된 확장 캐시 버전을 나열하고 `--yes`가 있을 때만 지웁니다. |
 | `litopencode unknown add\|resolve\|list`, `record-evidence --inputs`, `native-worker --condition "<line>"` | litgoal의 열린 질문 목록, 파일 해시에 묶은 증거, 그리고 `--execute`가 없으면 출력만 하는 별도 작업자 세션입니다. |
@@ -557,7 +559,7 @@ Code Mode 밖, 모델의 도구 목록에 바로 있으므로 `lit-plan`도 계�
   따옴표를 벗겨 읽습니다. 서버는 이것과 TUI에서 통째로 따옴표 안에 입력한 프롬프트를 구별하지 못해서 그런 입력도
   활성화됩니다. OpenCode 1에서는 활성화되지 않았습니다.
 - *점화 표시.* OpenCode 2에는 끝난 답변을 고치는 훅이 없어서 표시가 TUI로 옮겨 갑니다. 세션의 마지막 프롬프트가
-  lit 프롬프트이면 프롬프트 아래 줄(`prompt.footer.status`)에 `🔥 LIT IGNITED · <discipline>`이 나옵니다. 자리가 있으면 이번에 불러온 버전도 함께 나오고(`🔥 LIT v<version> IGNITED · <discipline>`), 줄이 짧아지면 버전이 가장 먼저 빠집니다. 카드에는 버전이 없습니다.
+  lit 프롬프트이면 프롬프트 아래 줄(`prompt.footer.status`)에 `🔥 LIT IGNITED · <discipline>`이 나옵니다. 자리가 있으면 이번에 불러온 버전도 함께 나오고(`🔥 LIT v<version> IGNITED · <discipline>`), 줄이 짧아지면 버전이 가장 먼저 빠집니다. 상태 카드는 LIT 배지 안에 버전을 보여 줍니다(`🔥 LIT v<version>`).
   OpenCode 1에서는 표시가 예전 자리에 그대로 있습니다.
 - *토스트.* OpenCode 2에서는 서버가 토스트를 띄울 수 없습니다. 서버가 사용자 메시지 메타데이터에 남긴 lit 표시를
   TUI가 보고 점화 토스트를 직접 띄우고, OpenCode 1과 같은 관문 토스트(계획 저장, 목표 설정, 기준 통과, 막힘, 완료)에
@@ -773,7 +775,7 @@ ease-out-back으로 160ms씩, 60ms 간격으로 들어오고, 막대는 300ms에
 
 LIT 부분은 어떤 테마에서든 LIT 색을 씁니다. `🔥 LIT` 알약은 Tokyo Night 색 `#7dcfff`, `#7aa2f7`, `#bb9af7`, `#f7768e`를
 따라 넘어가고, 글자마다 자기 칸의 색조를 4.5:1 이상 대비가 날 때까지 진하게 씁니다. 입력 줄의 알약에는 호스트가
-불러온 버전이 있으면 `v<버전>`이 붙고, 카드에는 버전을 쓰지 않습니다. 단계 색은 불꽃색, 분홍, LIT accent(`#5fd7ff`) 순서로 이어집니다. 지금 단계와 지금 요청의
+불러온 버전이 있으면 `v<버전>`이 붙고, 상태 카드의 배지에도 제목이 다 들어가면 버전이 나옵니다. 단계 색은 불꽃색, 분홍, LIT accent(`#5fd7ff`) 순서로 이어집니다. 지금 단계와 지금 요청의
 스킬 칩은 accent 알약이고, 막대는 불꽃색에서 accent로 가며, 상태 색은 LIT 호박색(`#ffaf3c`),
 초록색(`#6bdb8f`), 빨간색(`#ff5f5f`)입니다. 다른 알약 글자는 어두운 색(`#0b0f14`)입니다. 글자, 흐린 글자, 패널과
 요소 바탕, 테두리, 투명한 바탕은 지금 OpenCode 테마에서 가져옵니다. 밝은 테마에서는 알약 바탕을
@@ -1010,6 +1012,17 @@ Install은 `<root>/skills`가 심볼릭 링크여도(예: `~/.config/opencode/sk
 
 `check`(읽기 전용, `--json`)는 손볼 것이 있으면 1로 끝나고, 찾은 것마다 고치는 줄을 하나씩 출력합니다. 같은 이름 사본, 설치 기록이 없는 폴더, source 경로가 사라진 기록, 안전하지 않은 대상, 다른 LitOpenCode 버전의 안내 폴더가 그 대상입니다. `extension-backups/` 아래 백업 개수와 전체 크기, 아직 전달되지 않은 확장 안내는 참고로만 보여 주고 실패로 치지 않습니다.
 
-`install <id...>|--family <이름>|--all`, `update [<id...>|--all]`, `remove <id...>`는 `--yes` 전까지 할 일만 출력합니다. install은 같은 이름 사본이 있으면 멈추고, `--allow-shadow`를 주면 경고만 하고 진행합니다. 그 사본에는 아무것도 쓰지 않습니다. `variants/litopencode/<id>/`를 `skills/` 아래 임시 폴더에 복사하고, 설치 기록(`id`, `source`, `variant`, `installed_at`, 그리고 설치 기록과 Python 바이트코드를 뺀 트리의 해시 `sha256`)을 쓰고, 원본 해시와 대조합니다. 그다음 기존 폴더를 통째로 `extension-backups/<YYYYmmdd-HHMMSS>[-n]/<id>`로 옮기고 임시 폴더를 제자리로 바꿉니다. 바꾸다 실패하면 옛 폴더를 되돌려 놓습니다. 원본에 심볼릭 링크나 특수 파일이 있거나, 대상이나 백업 폴더가 심볼릭 링크이거나, `variants/litopencode/<id>/SKILL.md`가 없으면 아무것도 쓰기 전에 멈춥니다. update는 내용 해시만 비교합니다. 원본 해시가 기록과 다를 때만 다시 설치하고, 같으면 `current`라고 출력합니다. 해시는 같은데 원본 경로만 바뀌었으면(`--from <사본>`과 캐시 사본을 오갈 때 등) 백업이나 복사 없이 설치 기록의 `source` 값만 고쳐 씁니다. remove는 설치 기록이 있는 폴더만 백업으로 옮기고, 직접 넣은 폴더는 경로를 알려 주며 거절합니다. 그 뒤 `litopencode install`이 안내 폴더를 되돌려 놓습니다. `prune-backups [--older-than <일수>]`는 날짜 폴더와 크기를 보여 주고, `--yes`가 있을 때만 `extension-backups/` 바로 아래 폴더를 지웁니다.
+`install <id...>|--family <이름>|--all`, `update [<id...>|--all]`, `remove <id...>`는 `--yes` 전까지 할 일만 출력합니다. 터미널(stdin과 stdout이 TTY이고 `CI`가 없을 때)에서는 할 일을 보여 준 뒤 `Install now? [y/N]`(`Update now?`, `Remove now?`)을 묻고, `y`나 `yes`일 때만 실행합니다. `--yes`, `--dry-run`, CI, 파이프는 묻지 않습니다. install은 같은 이름 사본이 있으면 멈추고, `--allow-shadow`를 주면 경고만 하고 진행합니다. 그 사본에는 아무것도 쓰지 않습니다. `variants/litopencode/<id>/`를 `skills/` 아래 임시 폴더에 복사하고, 설치 기록(`id`, `source`, `variant`, `installed_at`, 그리고 설치 기록과 Python 바이트코드를 뺀 트리의 해시 `sha256`)을 쓰고, 원본 해시와 대조합니다. 그다음 기존 폴더를 통째로 `extension-backups/<YYYYmmdd-HHMMSS>[-n]/<id>`로 옮기고 임시 폴더를 제자리로 바꿉니다. 바꾸다 실패하면 옛 폴더를 되돌려 놓습니다. 원본에 심볼릭 링크나 특수 파일이 있거나, 대상이나 백업 폴더가 심볼릭 링크이거나, `variants/litopencode/<id>/SKILL.md`가 없으면 아무것도 쓰기 전에 멈춥니다. update는 내용 해시만 비교합니다. 원본 해시가 기록과 다를 때만 다시 설치하고, 같으면 `current`라고 출력합니다. 해시는 같은데 원본 경로만 바뀌었으면(`--from <사본>`과 캐시 사본을 오갈 때 등) 백업이나 복사 없이 설치 기록의 `source` 값만 고쳐 씁니다. remove는 설치 기록이 있는 폴더만 백업으로 옮기고, 직접 넣은 폴더는 경로를 알려 주며 거절합니다. 그 뒤 `litopencode install`이 안내 폴더를 되돌려 놓습니다. `prune-backups [--older-than <일수>]`는 날짜 폴더와 크기를 보여 주고, `--yes`가 있을 때만 `extension-backups/` 바로 아래 폴더를 지웁니다.
 
 `--from <clone>`이 없으면 모음은 `$XDG_CACHE_HOME/litopencode/extensions-src`(기본 `~/.cache/litopencode/extensions-src`)에 `variants/litopencode`만 받는 얕은 sparse git 클론으로 둡니다. 임시 폴더에 받은 뒤 다 받으면 이름을 바꾸고, `update --yes`는 먼저 다시 받아 옵니다. git이 없거나 오프라인이면 `--from` 안내와 함께 멈추고 아무것도 설치하지 않습니다. doctor는 `extensions` 항목을 더하고, 그 `line`은 `EXTENSIONS: <n> installed, <n> pointers, <n> need a look` 꼴입니다. 확인할 것이 있으면 설치 안내에 `litopencode extensions check`를 가리키는 줄이 하나 붙습니다. 저절로 바뀌는 것은 없습니다.
+
+### 확장 스킬 손으로 설치하기
+
+모음을 한 번 내려받고 스킬마다 아래 네 줄을 실행합니다. 첫 줄은 같은 이름의 폴더를 보여 주기만 하고, 나머지 세 줄이 옮겨 두기, 복사, 설치 기록을 맡습니다. 업데이트할 때는 네 줄을 다시 실행하고, 빼고 싶을 때는 둘째 줄만 실행하세요. `XDG_CONFIG_HOME`을 설정했다면 `~/.config/opencode/` 대신 `$XDG_CONFIG_HOME/opencode/`를 씁니다.
+
+```sh
+ls -d ~/.config/opencode/skills/<skill> ~/.agents/skills/<skill> ~/.claude/skills/<skill> 2>/dev/null
+d=~/.config/opencode/extension-backups/$(date +%Y%m%d-%H%M%S); [ ! -e ~/.config/opencode/skills/<skill> ] || { mkdir -p "$d" && mv ~/.config/opencode/skills/<skill> "$d/"; }
+mkdir -p ~/.config/opencode/skills && cp -R "<path to your wjgoarxiv-skills clone>/variants/litopencode/<skill>" ~/.config/opencode/skills/<skill>
+printf '{"id":"%s","source":"%s","variant":"litopencode","installed_at":"%s"}\n' <skill> "<path to your wjgoarxiv-skills clone>/variants/litopencode/<skill>" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ~/.config/opencode/skills/<skill>/.litfamily-extension.json
+```

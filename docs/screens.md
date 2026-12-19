@@ -38,6 +38,51 @@ Here is what LitOpenCode prints. Five pictures follow, and each is labelled as a
 
 *Captured from the real `opencode debug agent lit-plan` in the same isolated shell, with LitOpenCode installed into an empty config folder. `jq` keeps the denied permissions.*
 
+## What you can make
+
+Most of what LitOpenCode makes, it makes inside OpenCode while you work: a card under the prompt that tracks the run, toasts at the moments that matter, questions that tell you what each answer does, and one report at the end for the steps it refused to take on its own. Every picture down to the last row is that output, taken from the package on one Mac in a throwaway home and project, with a made-up csv-kit task as the subject (the `lit adhd` cards follow a made-up payments-api project, and the recap a made-up csv-tools one).
+
+It starts with the installer. It draws the mark and the five steps it will take, ticks each one off, and ends by telling you what to do next: restart OpenCode, press Tab, choose lit-loop.
+
+<table>
+<tr><td width="50%" valign="top"><img src="./assets/readme/showcase-install-banner.webp" width="400" alt="The installer in a terminal: the LIT mark over a sunset and a pink grid, the version, and a boxed plan of five steps with writes beginning at step three." /><br /><b>The installer opens with the mark</b><br /><sub>The sunset LIT mark, the version, and the five steps it will take.</sub></td><td width="50%" valign="top"><img src="./assets/readme/showcase-install-steps.webp" width="400" alt="The five installer steps, each ticked, and a green INSTALL READY box that ends with Restart OpenCode, press Tab, choose lit-loop." /><br /><b>Five steps, five ticks</b><br /><sub>Each step names what it did; the ready box says what comes next.</sub></td></tr>
+</table>
+
+Start a request with `lit` and a toast announces the discipline it started. As the work moves, more toasts mark the gates: a goal set, a criterion passed, the work complete, lanes started.
+
+<img src="./assets/readme/showcase-toast-ignition.webp" width="400" alt="An OpenCode toast headed LIT IGNITED with the LIT mark and the line LIT IGNITED, lit-loop." />
+<img src="./assets/readme/showcase-toast-gates.webp" width="400" alt="Five toasts: Goal set with three criteria, C1 passed at one of three, Complete at three of three, Lane with two lanes started, and the nudge toward earlier work." />
+
+Before a plan runs, it asks one question and says what each answer does. The goal's check is written out, so you know what "done" will mean.
+
+<img src="./assets/readme/showcase-goal-question.webp" width="800" alt="The plan approval question: Approve plan and start work? (yes / yes goal / no), the goal's check, and one line for each answer saying what it does." />
+
+While it works, the LIT card sits under the prompt. It shows the stage track, the task it is on and the next one, the lanes running in parallel, how full the context window and the plan-usage windows (5h, 1w) are, and a sunset behind the words. It turns amber when the run is waiting for you.
+
+<img src="./assets/readme/showcase-card-lanes.webp" width="800" alt="The LIT card mid-run: stage track at work, task one of three with the next task named, three lanes in parallel, the context window and the plan-usage windows, and a sunset." />
+<img src="./assets/readme/showcase-card-loop.webp" width="800" alt="The LIT card for lit-loop at criterion one of three, with the next criterion named." />
+<img src="./assets/readme/showcase-card-turn.webp" width="800" alt="The LIT card in amber, headed YOUR TURN, saying it is waiting for your answer." />
+
+Walk away and the run finishes without asking. When you type `start-work <plan>`, LitOpenCode first saves a restore point of your files, then runs every local step and refuses only a short list: a push, a publish, a tag, a version bump, a reset, a commit outside the plan's `Run charter`, a secret or settings file, a write outside the project, a download piped into a shell, and any command that asks for administrator rights. The plan's own check ends the run, and one report says what was done, what was refused and how to restore: `litopencode start-work restore <work-id>` puts your files back as they were, and `--exact` also removes the files the run made. If no restore point can be saved (no git, or a project over 500 MB), the run asks instead. To make it ask every time, run `litopencode autonomy ask`; `litopencode autonomy zero-touch` switches back and `litopencode autonomy` shows the setting. In the asking run, which is also the one an agent starts on its own, steps that reach outside the project wait in one inbox at the end, each shown in full, with the answers that settle them; the next picture shows that inbox.
+
+<img src="./assets/readme/showcase-inbox.webp" width="800" alt="The end-of-run inbox of the asking run, newest first: four parked steps (git push, npm publish, git tag, npm version patch), and the answers lit approve x, lit deny, lit clear, lit skip-row and lit pause." /> <img src="./assets/readme/showcase-end-report.webp" width="800" alt="The end report of a no-question run: three of four rows done, the publish row blocked, four steps skipped and not run (npm version patch, git tag, npm publish, git push), and the restore command litopencode start-work restore 2026-10-13-quoted-commas. Nothing waits for an answer." />
+<img src="./assets/readme/showcase-card-done.webp" width="800" alt="The LIT card at COMPLETE, three of three criteria, with the sunset dimmed." />
+
+Coming back from a break, `lit adhd` answers in about six lines: what changed, the one thing to do now, and what to type. It answers in Korean by default; add `--en` (or say "in English") for the English card.
+
+<img src="./assets/readme/showcase-adhd-en.webp" width="400" alt="The English lit adhd card, from `lit adhd --en`: since 09:10 one finished and one waiting on you; do now answer the question in the Refund webhook retries session; nothing to type, you answer in that session." />
+<img src="./assets/readme/showcase-adhd-ko.webp" width="400" alt="The same card in Korean, which plain `lit adhd` gives: what changed, the one thing to do now, and what to type." />
+
+`lit adhd recap` draws the whole project, for when you have been away longer. The picture is the drawing a terminal gets; in the chat the same five parts arrive as Markdown.
+
+<img src="./assets/readme/showcase-recap-en.webp" width="800" alt="lit adhd recap for a made-up csv-tools project: a one-line summary, a road with three finished plans and the next one before the north star, nothing running, one question waiting for you, two gauges (2 of 3 bars with a pass, 4 of 7 roadmap rows) and one next step, start-work plans/release-1-0.md." />
+
+Decks, Word documents, drawings and interface pages come from the extension pack, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills); the three pictures below were made with it, on example data for a made-up hydrate lab. To add the pack, see [Extensions](../README.md#extensions).
+
+<table>
+<tr><td width="33%" valign="top"><img src="./assets/readme/showcase-deck.webp" width="260" alt="Contact sheet of a nine-slide computational-brutalism deck on a hydrate rig: a dark cover, a KPI row, a native line chart of pressure drop for three runs, a results table, a two-column comparison, four numbered steps, a dark statement slide, an approval box and an appendix." /><br /><b>lit-pptx</b> · nine slides, computational brutalism</td><td width="33%" valign="top"><img src="./assets/readme/showcase-ui.webp" width="260" alt="A run monitor page for a hydrate rig: a side menu, four figure cards for reactor pressure, liquid temperature, gas uptake and induction time, a line chart of pressure drop with an induction marker at 30 minutes, an alarms list with coloured status dots and a control loop panel." /><br /><b>frontend-ui-ux</b> · a run monitor page</td><td width="33%" valign="top"><img src="./assets/readme/showcase-pid.webp" width="260" alt="An A3 P&amp;ID of a CO2 hydrate formation rig: a gas cylinder through a regulator, filter, mass flow controller and valves into a jacketed stirred reactor, a water tank and feed pump, a glycol chiller loop with a temperature controller, a back-pressure vent and relief valve to the hood stack, ISA instrument bubbles, a legend and a title block." /><br /><b>lit-schematic</b> · a P&amp;ID on one A3 sheet</td></tr>
+</table>
+
 ## Watch it in motion
 
 Twenty-two seconds, one word. The film opens on `lit` set huge, shrinks it into a prompt, and follows what LitOpenCode does with it: a toast announces the workflow, the planner shows edit, bash and task locked, each step lands in a record, and a fresh session reads that record and carries on. The windows in the film are drawings of what the README describes, and nothing in it was captured from a live session. The type is [Pretendard](./assets/readme/promo-source/Pretendard-OFL.txt), used under its open font license.

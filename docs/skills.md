@@ -2,7 +2,7 @@
 
 [README](../README.md) · [한국어](./skills-Ko-KR.md) · [Guide](./guide.md) · [Workflow reference](./reference.md)
 
-Everything LitOpenCode installs, with a picture of what each skill makes. This material used to sit on the README; the README now keeps only the six workflows most people start with.
+Everything LitOpenCode installs, with a picture of what each skill makes. The README lists only the few that most people start with.
 
 ## Commands
 
@@ -11,12 +11,12 @@ Add `lit` to a prompt, or type a slash command. These are the ones you'll use mo
 | Type | What happens |
 | --- | --- |
 | `lit` at the end of a prompt, `/lit`, or `/litwork` | Start a task with a clear scope, build it, and record what was checked. |
-| `lit-plan` or `/lit-plan` | Prepare a plan before implementation. |
+| `lit-plan` or `/lit-plan` (or Tab, then `lit-plan`) | Makes a plan before any code and waits for explicit user confirmation. The planner cannot edit files, run shell or delegate. |
 | `/start-work <approved-plan>` | Execute an approved plan. A run you start asks nothing: it saves a restore point first, refuses only a short list and reports at the end ([guide](./guide.md#leaving-a-run-to-finish-by-itself)). |
 | `/review-work` | Review a plan after `lit-plan`, or the finished work after `lit-loop` or `/start-work`. It picks from what exists; `/review-work plan` or `/review-work work` forces one. |
 | `lit brainstorm …`, `lit ideation …`, `lit idea …` or `/lit-brainstorm` | Open an unsettled question into options, narrow them to a short list, and hand the pick to `deep-interview` or `lit-plan`. It never builds. |
 | `lit hijack …`, `lit hijacking …` or `/lit-hijack` | Port the mechanism in someone else's published work (posts, articles, repos, PDFs, transcripts) into your own skill or system. It captures sources with provenance, gates the licence, writes a source-free spec, builds apart from the sources and proves the result on the real surface. |
-| `lit adhd …`, `lit rewind …` or `/lit-adhd` | Pick up where you left off. A six-line card: what changed since you last looked, the one thing to do now and the exact text to type, why, what else waits, and which sessions it read. `go` follows the step; `lit adhd detail` shows the KPI board and `lit adhd recap` each session's recap. |
+| `lit adhd …`, `lit rewind …` or `/lit-adhd` | Pick up where you left off. A six-line card: what changed since you last looked, the one thing to do now and the exact text to type, why, what else waits, and which sessions it read. `go` follows the step; `lit adhd detail` shows the KPI board and `lit adhd recap` draws the whole project: finished plans, what is running, what waits for you, the distance to the goal and one next step. |
 | `ultra-brainstorm …` or `/ultra-brainstorm` | Brainstorm with a hundred or more cheap idea lanes. It asks how many first, with a cost line, then shows a judged top list and lets you pick. It never builds. |
 | `lit team …` or `/lit-team` | Hand the session a goal and it runs a small team for you: it splits the work, briefs each member, checks on them, merges and re-checks, and gives you one report. Members never commit or push. |
 | `/litgoal` | Set and keep the finish line. `lit-loop` and `/start-work` run toward it. |
@@ -24,6 +24,9 @@ Add `lit` to a prompt, or type a slash command. These are the ones you'll use mo
 | `/lit-recap` | Moved into lit-adhd; it opens the recap view. |
 | `/litresearch` or `/lit-research` | Research with a source for each claim. Helpers work in parallel when OpenCode allows it, and one after another when it doesn't. |
 | `/lit-code`, `/debugging`, `/refactor` | Get coding, debugging, or refactoring guidance. |
+| `/lit-humanizer` | Rewrites stiff English or Korean prose, keeping the facts, the writer's voice and the qualifiers that matter. |
+| `/review-plan` | Reviews a saved plan, including who runs each row. |
+| `/rules` | Loads the repository rules, once per session and again for files you edit. |
 | `/lit-korean` | Improve Korean prose without changing its meaning. |
 | `/lit-scientific-visualization` | Say where the figure skill went and give its OpenCode install line. |
 
@@ -157,7 +160,7 @@ Each row shows what a skill produces, how to open it, and what you get.
 <tr>
 <td><img src="./assets/skills/lit-recap.webp" width="240" alt="A read-only summary: done, in progress, blocked, where the evidence is, what comes next." /></td>
 <td><code>lit-adhd recap</code><br /><sub><code>/lit-recap</code></sub></td>
-<td>A read-only summary of each session: done, in progress, blocked, what comes next. It used to be lit-recap and is now a view of lit-adhd.</td>
+<td>A read-only map of the project: finished plans, what is running, what waits for you, the distance to the goal, and one next step. With a session id it reads back that session. It used to be lit-recap and is now a view of lit-adhd.</td>
 </tr>
 <tr>
 <td><img src="./assets/skills/lit-comprehend.webp" width="240" alt="An explainer page for agent-written work: intuition first, then the walkthrough, then a short quiz." /></td>
@@ -260,6 +263,16 @@ flowchart TD
 
 Follow one prompt through. The activation hook sees `lit` and raises the LIT IGNITED mark, then hands the turn to an agent: `lit-loop` for a task you want done now, `lit-plan` when the job needs a plan first, `lit-implement` once a plan is approved. The planner can read but cannot edit files or run a shell. The agent works through the plugin's tools, writes its criteria and evidence into `.litopencode/litgoal/`, and sends the change to `/review-work`, which checks it in five lanes. Every turn also carries your repository rules and the reader contract, which the system-prompt hook adds before the model starts.
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/lit-route.en.dark.png" /><source media="(prefers-color-scheme: light)" srcset="./assets/readme/lit-route.en.light.png" /><img src="./assets/readme/lit-route.en.light.png" width="900" alt="A prompt with lit or /lit reaches the activation hook, which shows the LIT IGNITED toast and passes the workflow to an agent (lit-loop, lit-plan or lit-implement; lit-plan cannot edit files or run shell). The agent calls the tools lit, litwork, start-work, review-work and wikify, with skills loaded from ~/.config/opencode/skills. It writes to your project's record in .litopencode/litgoal/ and .litopencode/plans/, which /lit-recap and the next session read back. /review-work returns a pass, fail or blocked verdict from five lanes: scope, tests, package, security and surface. A lower band shows the same route on two hosts: OpenCode 1 through chat.message, command.execute.before, experimental.chat.system.transform and tool.execute.before/after; OpenCode 2 through the session hooks prompt, context and compaction, the tool hooks execute.before/after and the permission hook evaluate." /></picture></p>
+
+OpenCode 1 and OpenCode 2 can share a machine, and they load plugins in different ways. `litopencode install` reads the npm package behind `opencode` and `opencode2` to tell which you have, starting neither, and takes the path that suits each. The [guide](./guide.md#install) says what install changes on each.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/two-hosts.en.dark.png" /><source media="(prefers-color-scheme: light)" srcset="./assets/readme/two-hosts.en.light.png" /><img src="./assets/readme/two-hosts.en.light.png" width="900" alt="litopencode install finds each host by reading the npm package behind opencode and opencode2, starting neither, then asks which OpenCode is present (both, when both are there). OpenCode 1: register the plugin with opencode plugin --global, then add the TUI entry in tui.json. OpenCode 2: the host fetches the package, so install never runs opencode plugin there and clears duplicate entries from the plugins key and cli.json, keeping a backup. Both paths meet in one config folder, ~/.config/opencode, holding opencode.jsonc with one plugin entry, command/<id>.md, skills/<id>/, litopencode.json model routes and a marked AGENTS.md block it asks about first; permissions and policies are never written. A lower band compares what looks different: on OpenCode 1 the LIT IGNITED mark appears in the answer, toasts come from the server plugin and the ledger carries the work; on OpenCode 2 the mark is a line under the prompt, toasts come from the TUI plugin, and from 2.2 lit loop and /start-work set /goal."></picture></p>
+
+If you think in process flow sheets, here is the loop drawn as one. Requests enter on the left, and the plan drum feeds the build reactor through `/start-work`, whose output passes the review column. A controller reads the lane verdicts and sets the diverter: passing changes leave, a failed lane returns to the build, and evidence collects in the ledger `lit adhd recap` reads later.
+
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="./assets/readme/lit-plant.en.dark.png" /><source media="(prefers-reduced-motion: reduce)" srcset="./assets/readme/lit-plant.en.png" /><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/lit-plant-loop.en.dark.webp" /><source media="(prefers-color-scheme: light)" srcset="./assets/readme/lit-plant-loop.en.webp" /><img src="./assets/readme/lit-plant-loop.en.webp" width="900" alt="A process flow sheet of LitOpenCode. A lit prompt enters the activation hook. Stream 2 goes up to the plan drum (lit-plan, edit, shell and subagent denied), whose approved plan, stream 3, feeds the build reactor (lit-loop); a bare lit task goes straight in as stream 4. The reactor feeds the review column (/review-work, five lanes: scope, tests, package, security, surface). Controller AIC-101 reads the lane verdicts and sets a three-way diverter: stream 7 leaves as Done, stream 8 returns the failed lane to the build. Evidence streams 9 and 10 run to the ledger tank in your project's .litopencode/ folder, and stream 11 carries the record to /lit-recap. A stream table and a key for request, work in progress, passed, rework, evidence and lane verdicts sit below." /></picture></p>
+
 ## Moved to wjgoarxiv-skills
 
 The skills that made files and pictures moved to wjgoarxiv-skills, a separate collection grouped into families, so you install only the ones you use and LitOpenCode stays light. Each old name stays behind as a short pointer. OpenCode's skill picker, a `lit` request for a deck, report, diagram, P&ID or film, interface requests in chat and `/lit-scientific-visualization` all still land on it, and it tells you where the skill went and how to put it back.
@@ -278,6 +291,19 @@ The skills that made files and pictures moved to wjgoarxiv-skills, a separate co
 | `readme-studio` | `video-covers` |
 
 LitOpenCode can install a copy for you. `litopencode extensions install lit-docx` checks for a same-name skill in the other folders OpenCode reads and stops if it finds one, then prints what it would do. In a terminal it asks `Install now? [y/N]` (Enter is No); a yes, or `--yes`, moves the pointer aside, copies the shelf's OpenCode edition in and writes the receipt. It fetches the shelf with git into its own cache, or uses `--from <clone>`. `update` and `remove` ask the same way, `prune-backups` writes only with `--yes`, and `--dry-run`, CI and piped runs never ask. When a pointer loads in a session, the agent asks one yes or no and runs this command itself on a yes. The steps below are the same work done by hand, and stay as the fallback.
+
+| Command | What it does |
+| --- | --- |
+| `litopencode extensions list` | Shows each of the ten: installed, still a pointer, or your own folder |
+| `litopencode extensions install lit-docx` | Prints its plan, asks in a terminal, then installs. Stops first when OpenCode's other skill folders hold a same-name skill, and names it |
+| `litopencode extensions check` | Reports copies that need a look; writes nothing |
+| `litopencode extensions update` | Reinstalls the ones whose source changed, and asks the same way |
+| `litopencode extensions prune-backups` | Lists the backup folders, and deletes them only with `--yes` |
+| `litopencode extensions remove lit-docx` | Moves the folder into the backups, only when it carries the receipt |
+
+Without a global install, put `npm exec --package @litfamily/litopencode@latest --` in front. The end of `litopencode install` and of an interactive `litopencode update` offers the whole pack with one y/N: Enter is No, and a No is remembered. A run without a terminal prints one line, and the first session after it asks once. Start a new session after installing a skill. `litopencode doctor` prints an `EXTENSIONS` line that sums up `litopencode extensions check`. Updating from 1.0.43 or earlier? The [guide](./guide.md#updating-from-1043-or-earlier) says what the update backs up.
+
+### Install one by hand
 
 OpenCode keeps one skill per name and loads two same-name folders in no fixed order, so the copy replaces the pointer folder instead of sitting beside it. Clone the collection once from https://github.com/wjgoarxiv/wjgoarxiv-skills, then, for one skill, run four lines. The first only lists the same-name folders OpenCode reads (`~/.agents/skills` and `~/.claude/skills` too, and a project's `.opencode/`, `.agents/` and `.claude/` skills); move any copy outside `~/.config/opencode/skills` out of the way. The second moves the pointer folder whole into a dated folder under `~/.config/opencode/extension-backups/`, which neither OpenCode 1 nor OpenCode 2 reads skills from, so nothing is deleted. The third copies the extension in. The fourth writes `.litfamily-extension.json` inside it, a receipt naming the id, source, variant and install time that OpenCode ignores.
 

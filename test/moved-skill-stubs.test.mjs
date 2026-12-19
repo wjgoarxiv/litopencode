@@ -223,8 +223,8 @@ test("the receipt line writes valid JSON naming the id, source, variant and time
   assert.ok(line.includes(' readme-studio "<path to your wjgoarxiv-skills clone>/variants/litopencode/readme-studio" '));
 });
 
-test("every README and the skills page give the same four lines and no delete", () => {
-  for (const [file, id] of [["README.md", "<skill>"], ["README-Ko-KR.md", "<skill>"], ["README-npm.md", "<skill>"], ["README-npm-Ko-KR.md", "<skill>"], ["docs/skills.md", "lit-docx"], ["docs/skills-Ko-KR.md", "lit-docx"]]) {
+test("the npm pages, the reference and the skills page give the same four lines and no delete", () => {
+  for (const [file, id] of [["docs/reference.md", "<skill>"], ["docs/reference-Ko-KR.md", "<skill>"], ["README-npm.md", "<skill>"], ["README-npm-Ko-KR.md", "<skill>"], ["docs/skills.md", "lit-docx"], ["docs/skills-Ko-KR.md", "lit-docx"]]) {
     const text = readFileSync(path.join(root, file), "utf8");
     assert.ok(text.includes(`\`\`\`sh\n${movedSkillInstallSequence(id).join("\n")}\n\`\`\``), file);
     assert.doesNotMatch(text, /rm -r ~\/\.config\/opencode\/skills/u, file);

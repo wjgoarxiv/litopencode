@@ -384,7 +384,7 @@ function pillInk(char: string, bg: string): string {
 
 /**
  * The `🔥 LIT v<version>` pill on the prompt row: the Tokyo Night stops across its cells, each letter tone-on-tone.
- * The version shows only where the host loaded one; the cards never carry it.
+ * The version shows only where the host loaded one.
  */
 function brandPill(palette: MissionPalette, sweep: number, version?: string): Segment[] {
   const chars = [..." 🔥 LIT ", ...(version === undefined || version === "" ? [] : [...`v${version} `])];
@@ -395,6 +395,11 @@ function brandPill(palette: MissionPalette, sweep: number, version?: string): Se
   });
 }
 
+/** The words of a card's badge: ` 🔥 LIT v<version> `, or ` 🔥 LIT ` when the version is not known or has no room. */
+export function pillWords(version?: string): string {
+  return version === undefined || version === "" ? " 🔥 LIT " : ` 🔥 LIT v${version} `;
+}
+
 /** Cells of the Synthwave badge pill ` 🔥 LIT `. */
 export const synthwavePillWidth = 8;
 
@@ -403,8 +408,8 @@ export const synthwavePillWidth = 8;
  * scene's breath), each letter tone-on-tone at 4.5:1 or better. Callers draw it only when `palette.synthwave` is
  * set and keep their old look otherwise.
  */
-export function synthwavePill(stops: readonly string[] = tokyoPillStops, lift = 0): Segment[] {
-  const chars = [" ", "🔥", " ", "L", "I", "T", " "];
+export function synthwavePill(stops: readonly string[] = tokyoPillStops, lift = 0, version?: string): Segment[] {
+  const chars = [...pillWords(version)];
   return chars.map((char, index) => {
     const bg = mixHex(gradientAt(stops, index / (chars.length - 1)), "#ffffff", lift);
     return { text: char, fg: pillInk(char, bg), bg, bold: true };

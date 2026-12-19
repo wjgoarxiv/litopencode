@@ -23,6 +23,7 @@ import {
   linkColor,
   liveSegments,
   missionPanel,
+  pillWords,
   progressBar,
   rateRing,
   roundPills,
@@ -162,13 +163,14 @@ function phaseLabel(view: MissionView, frame: MotionFrame, palette: MissionPalet
   return { text: `● ${stepName(view.phase, view).toUpperCase()}`, fg: palette.info, bold: true };
 }
 
-function topLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, width: number, border: string, rest: boolean, mark?: Line, pill?: Line): Line {
+function topLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, width: number, border: string, rest: boolean, mark?: Line, pill?: Line, versionPill?: Line): Line {
   const brand: Segment[] = pill !== undefined ? [...pill] : [{ text: "🔥 ", fg: palette.text }, { text: "LIT", fg: shine(palette.secondary, palette, 0.5, shimmerAt(frame), 0.6), bold: true }];
   const name = view.active ? view.discipline : "ready";
   const right: Line = mark ?? [phaseLabel(view, frame, palette, rest)];
   const withName = (room: number): Segment[] => [...brand, { text: " · ", fg: palette.muted }, { text: truncateCells(name, room), fg: view.active ? palette.text : palette.muted }];
   const nameRoom = width - cellWidth("╭─") - lineWidth(withName(0)) - 2 - (lineWidth(right) + 2) - cellWidth("─╮") - 1;
   const attempts: [Line, Line][] = [];
+  if (versionPill !== undefined && nameRoom - lineWidth(versionPill) + lineWidth(brand) >= cellWidth(name)) attempts.push([[...versionPill, ...withName(nameRoom).slice(brand.length)], right]);
   if (nameRoom >= Math.min(4, cellWidth(name))) attempts.push([withName(nameRoom), right]);
   attempts.push([brand, right], [brand, []]);
   for (const [left, label] of attempts) {
@@ -329,6 +331,8 @@ export type CardFigures = {
   readonly branch?: string;
   readonly inLane: boolean;
   readonly restartTo?: string;
+  /** The version this start loaded, inside the LIT badge while the whole discipline still fits beside it. */
+  readonly version?: string;
   readonly limits?: readonly CardLimit[];
   readonly model?: string;
   readonly effort?: string;
@@ -414,8 +418,12 @@ export function statusCard(input: CardInputs, palette: MissionPalette, width: nu
   const inner = Math.max(0, width - 4);
   const mark = turn !== undefined ? turnMark(palette, turn.glow) : rainbow !== undefined ? rewindMark(rainbow) : lanes !== undefined ? reviewMark(lanes, palette) : undefined;
   const badge = palette.synthwave === true;
-  const pill = !badge ? undefined : rainbow !== undefined ? rainbowPill(" 🔥 LIT ", rainbow, 90) : scene === undefined ? synthwavePill() : synthwavePill(undefined, 0.22 * sceneBreath(scene.t));
-  const ruledTop = topLine(view, frame, palette, width, border, rest, mark, pill);
+  const { version } = input.figures;
+  const pillOf = (named?: string): Line => rainbow !== undefined ? rainbowPill(pillWords(named), rainbow, 90) : synthwavePill(undefined, scene === undefined ? 0 : 0.22 * sceneBreath(scene.t), named);
+  const pill = badge ? pillOf() : undefined;
+  const versionPill: Line | undefined = version === undefined || version === "" ? undefined : badge ? pillOf(version)
+    : [{ text: "🔥 ", fg: palette.text }, { text: "LIT", fg: shine(palette.secondary, palette, 0.5, shimmerAt(frame), 0.6), bold: true }, { text: ` v${version}`, fg: palette.secondary, bold: true }];
+  const ruledTop = topLine(view, frame, palette, width, border, rest, mark, pill, versionPill);
   const top = lanes === undefined ? ruledTop : laneRule(ruledTop, lanes, palette);
   const threadRows = input.threads === undefined ? [] : threadLines(input.threads, trackPalette, inner, {
     now: frame.now ?? 0,

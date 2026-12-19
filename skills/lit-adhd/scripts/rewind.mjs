@@ -276,6 +276,7 @@ function goalOf(raw) {
   const criteria = goal.criteria.filter(isRecord);
   return {
     title: str(goal.title) || str(goal.objective),
+    status: str(goal.status),
     done: criteria.filter((entry) => passing.has(str(entry.status))).length,
     total: criteria.length,
     open: criteria.filter((entry) => !passing.has(str(entry.status))).map((entry) => str(entry.scenario)).filter(Boolean),
@@ -730,7 +731,7 @@ export function readHerdrLanes(dirs, env = process.env) {
     .filter((entry) => ownPane === "" || str(entry.pane_id) !== ownPane)
     .filter((entry) => inside(entry.cwd) || inside(entry.foreground_cwd))
     .slice(0, 40)
-    .map((entry) => ({ pane: clean(str(entry.pane_id), 32), status: entry.agent_status, session: isRecord(entry.agent_session) ? str(entry.agent_session.value) : "", title: clean(str(entry.terminal_title_stripped), 60) }));
+    .map((entry) => ({ pane: clean(str(entry.pane_id), 32), name: clean(str(entry.agent), 30), status: entry.agent_status, session: isRecord(entry.agent_session) ? str(entry.agent_session.value) : "", title: clean(str(entry.terminal_title_stripped), 60) }));
   return { state: "read", agents };
 }
 
@@ -897,7 +898,7 @@ function pushesOf(root, locals, handoffText) {
   return out;
 }
 
-export function journeyOf({ report, locals, root, now, sessionID }) {
+export function journeyOf({ report, locals, root, now, sessionID, herdr = [] }) {
   const here = locals.find(({ dir }) => dir === root);
   const prefix = (dir) => (dir === root ? "" : `${basename(dir)}/`);
   const handoffFile = join(root, "HANDOFF.md");
@@ -941,7 +942,8 @@ export function journeyOf({ report, locals, root, now, sessionID }) {
     star = candidates.find((entry) => entry.path === pointer);
     if (star === undefined) {
       const read = readPlanFile(root, join(root, "plans"), basename(pointer));
-      if (read?.star) star = { path: read.plan.path, title: read.plan.title, changedMs: read.plan.changedMs, ...read.star };
+      // A plan whose Status line says it was dropped sets no star; a finished one still may.
+      if (read?.star && (read.dropped === null || read.plan.complete)) star = { path: read.plan.path, title: read.plan.title, changedMs: read.plan.changedMs, ...read.star };
     }
   }
   star ??= [...candidates].sort((a, b) => b.changedMs - a.changedMs)[0];
@@ -952,7 +954,7 @@ export function journeyOf({ report, locals, root, now, sessionID }) {
   };
 
   // The roadmap gauge counts this folder's open plans and its goal only: a sum over unrelated branches measures nothing.
-  const open = [...(here?.local.plans ?? []).filter((plan) => !plan.complete), ...(here?.local.goal && here.local.goal.total > 0 && here.local.goal.done < here.local.goal.total ? [here.local.goal] : [])];
+  const open = [...(here?.local.plans ?? []).filter((plan) => !plan.complete), ...(here?.local.goal && here.local.goal.total > 0 && here.local.goal.done < here.local.goal.total && !["complete", "completed"].includes(here.local.goal.status) ? [here.local.goal] : [])];
   const roadmap = open.length === 0 ? { done: null, total: null } : { done: open.reduce((sum, item) => sum + item.done, 0), total: open.reduce((sum, item) => sum + item.total, 0) };
 
   const cards = report.groups.flatMap((group) => group.sessions);
@@ -976,7 +978,8 @@ export function journeyOf({ report, locals, root, now, sessionID }) {
     runs,
     cancelled,
     self: selfCard === undefined ? null : { title: selfCard.goal, skill: frame === undefined ? null : clean(str(frame.skill), 30) || null, stage },
-    sessions: cards.filter((card) => card.status === "working" && card.id !== sessionID).map((card) => card.goal),
+    // Beside the working sessions, the herdr agents the wait step counts (laneCount), so the map names every lane it waits for.
+    sessions: [...cards.filter((card) => card.status === "working" && card.id !== sessionID).map((card) => card.goal), ...laneCount({ groups: report.groups, sessionID, herdr }).agents.map((agent) => [agent.name, agent.title].filter(Boolean).join(" · ") || `pane ${agent.pane}`)],
     waitingSessions: cards.filter((card) => card.status === "waits-on-you" && card.id !== sessionID).map((card) => ({ title: card.goal, question: null })),
     roadmap,
     handoff,
@@ -1060,7 +1063,7 @@ export async function collect(options = {}) {
     if (writeNext(root, record)) report.nextRecord = { kind: "elsewhere", target: record.target };
   }
   report.board = buildBoard({ report, locals, root, sessionID: options.session, herdr: herdr.agents, now });
-  if (options.journey) report.journey = journeyOf({ report, locals, root, now, sessionID: options.session });
+  if (options.journey) report.journey = journeyOf({ report, locals, root, now, sessionID: options.session, herdr: herdr.agents });
   return report;
 }
 
@@ -1362,7 +1365,7 @@ function nowLines(step, lang) {
     case "session": {
       const open = say("open that session", "그 세션 열기");
       if (step.reason === "blocked") return { action: say(`Open ${q(step.goal)}`, `${q(step.goal)} 세션 열어 보기`), why: say("its last step failed and nothing has run since", "마지막 단계가 실패한 뒤 멈춰 있어요"), type: open };
-      if (step.reason === "paused") return { action: say(`Return to ${q(step.goal)}`, `${q(step.goal)}로 돌아가기`), why: say("its work is paused where it stopped", "멈춘 자리에서 쉬고 있어요"), type: say(`open that session, then ${c("lit continue")}`, `그 세션을 열고 ${c("lit continue")}`) };
+      if (step.reason === "paused") return { action: say(`Return to ${q(step.goal)}`, `${q(step.goal)} 세션으로 돌아가기`), why: say("its work is paused where it stopped", "멈춘 자리에서 쉬고 있어요"), type: say(`open that session, then ${c("lit continue")}`, `그 세션을 열고 ${c("lit continue")}`) };
       if (step.reason === "run-elsewhere") return { action: say(`Follow start-work on ${q(step.plan)}`, `${q(step.plan)} start-work 지켜보기`), why: say("it is running in another session", "다른 세션에서 돌고 있어요"), type: open };
       if (step.reason === "unfinished") return { action: say(`Pick up ${q(step.goal)}`, `${q(step.goal)} 이어 하기`), why: say(`next: ${md(cutCells(step.next, 50))}`, `다음: ${md(cutCells(step.next, 50))}`), type: open };
       if (step.reason === "finished") return { action: say(`Check the result of ${q(step.goal)}`, `${q(step.goal)} 결과 확인하기`), why: say("it finished; only the result needs a look", "끝났으니 결과만 보면 돼요"), type: open };

@@ -84,7 +84,7 @@
         },
         {
           "path": "references/journey-map.md",
-          "sha256": "8ba804119d0a70f8c1903acc17f557ee0b886b4caf14edfdb3661e9e128326ab"
+          "sha256": "00d21fc0528dcd12bca29aeb20eebe8a89720eddebcc90fcc873dcfafe327a44"
         },
         {
           "path": "references/status-taxonomy.md",
@@ -96,7 +96,7 @@
         },
         {
           "path": "scripts/rewind.mjs",
-          "sha256": "adfd5ac2d460b3ea13d918f94c02c22f06acc7e2393053b0eb0470d29ebaad4e"
+          "sha256": "dc0f9dc69285bd3c113f2ad18732f3214cea4947f8200dd9e19a2115cb72d436"
         },
         {
           "path": "scripts/verdict.mjs",

@@ -497,6 +497,7 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
                     ...(snapshot.card.turn === undefined ? {} : { turn: snapshot.card.turn }),
                     ...(snapshot.card.handoff === undefined ? {} : { handoff: snapshot.card.handoff }),
                     inLane: snapshot.inLane,
+                    ...(loaded?.version === undefined ? {} : { version: loaded.version }),
                     ...(restartTo() === undefined ? {} : { restartTo: restartTo() })
                   },
                   ...(snapshot.last === undefined ? {} : { last: snapshot.last }),

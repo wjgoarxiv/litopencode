@@ -224,11 +224,11 @@ function assertLandingLength(content, file) {
   const promptLines = prompt[1].trimEnd().split("\n").length;
   assert.ok(promptLines <= 30, `${file}: the install prompt stays short (${promptLines} lines)`);
   const lines = content.replace(prompt[0], "").split("\n").length;
-  // 328 since the auto-invoke release: the short "Skills and subagents, on their own" section (maintainer-approved, +4).
-  assert.ok(lines <= 328, `${file} stays a short landing page (${lines} lines)`);
+  // The short landing page: details live in docs/, so the cap sits at the page's own length.
+  assert.ok(lines <= 181, `${file} stays a short landing page (${lines} lines)`);
 }
 
-test("README places one cover, then the title, one-sentence pitch, quick start and a first task", async () => {
+test("README places one cover, then the title, one-sentence pitch, install command and a first task", async () => {
   for (const file of readmes) {
     const content = await text(file);
     const intro = content.indexOf({
@@ -237,17 +237,17 @@ test("README places one cover, then the title, one-sentence pitch, quick start a
       "README-npm.md": "**LitOpenCode is an add-on for OpenCode. It makes the agent check its own work before it says \"done\", and leaves a note so the next session starts where this one stopped.**",
       "README-npm-Ko-KR.md": "**LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 \"다 됐어요\"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이번 세션이 멈춘 곳에서 바로 시작하도록 기록을 남깁니다.**"
     }[file]);
-    const quickStart = content.indexOf(isEnglish(file) ? "## Quick start" : "## 빠르게 시작하기");
-    const install = content.indexOf("npm exec --package @litfamily/litopencode@latest -- litopencode install\n", quickStart);
+    const setup = content.indexOf(githubReadmes.includes(file) ? (isEnglish(file) ? "## Install\n" : "## 설치\n") : (isEnglish(file) ? "## Quick start" : "## 빠르게 시작하기"));
+    const install = content.indexOf("npm exec --package @litfamily/litopencode@latest -- litopencode install\n", setup);
     const firstTask = content.indexOf(String.fromCharCode(96).repeat(3) + "text\nlit ");
     const cover = content.indexOf(COVER);
     const title = content.indexOf("# LitOpenCode\n");
     assert.ok(cover >= 0 && cover < title, file + ": the motion cover leads, then the title");
-    assert.ok(intro > title && quickStart > intro && install > quickStart && firstTask > install, file + ": pitch, quick start, install command and first task follow in order");
+    assert.ok(intro > title && setup > intro && install > setup && firstTask > install, file + ": pitch, install section, install command and first task follow in order");
     assert.equal(content.slice(title, intro).trim(), "# LitOpenCode", file + ": the pitch sentence sits right under the title");
     if (githubReadmes.includes(file)) {
       const demo = content.indexOf("<!-- demo-gif -->");
-      assert.ok(demo > intro && demo < quickStart, file + ": the demo slot sits between the pitch and the quick start");
+      assert.ok(demo > intro && demo < setup, file + ": the demo slot sits between the pitch and the install section");
       assertLandingLength(content, file);
       assert.throws(() => assertLandingLength(`${content}\n\n`, file), /short landing page/u);
       assert.throws(() => assertLandingLength(content.replace(/(litopencode doctor\n)/u, `$1${"   x\n".repeat(30)}`), file), /install prompt/u);

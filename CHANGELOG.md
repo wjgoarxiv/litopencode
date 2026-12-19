@@ -3,6 +3,13 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## 1.1.7 - 2026-12-19
+
+- **The HUD card shows the version inside its LIT badge** (`🔥 LIT v<version>`), on OpenCode 1 and 2. It was only on the prompt row or the line under the prompt, where it is the first thing to go on a normal window width.
+- **`lit adhd recap` stays right after a plan closes.** A closed plan that `HANDOFF.md` still points to no longer supplies the north star, finished goals leave the roadmap, and the "Running now" part names the agents it found.
+- **`litopencode update` moves an older pin.** When `opencode.json` or `opencode.jsonc` names an older `@litfamily/litopencode@x.y.z`, the update moves it to the new release with a backup. `--yes` never waits for an answer and is not consent to the extension pack.
+- **A shorter README.** Install, one first request, what you can type and what you see. The LIT card, goals on OpenCode 2, the handoff messages and the full workflow moved to the guide, the gallery to the screens page, and the diagrams and extension commands to the skills page.
+
 ## 1.1.6 - 2026-12-19
 
 - **`/start-work` starts the plan you were just shown.** A plan is kept as a draft also when you type `lit plan <task>` in chat and the agent stays `lit-loop`. A bare `/start-work`, `start-work`, `go` or `yes` then starts it, with no JSON to save first. After some rows are ticked, the same line goes on with the same plan. Several open plans are listed instead of guessed.

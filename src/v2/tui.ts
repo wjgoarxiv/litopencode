@@ -545,6 +545,7 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
         ...(current.card.handoff === undefined ? {} : { handoff: current.card.handoff }),
         inLane,
         ...(current.go && limits.windows().length > 0 ? { limits: limits.windows() } : {}),
+        ...(loaded?.version === undefined ? {} : { version: loaded.version }),
         ...(restartTo() === undefined ? {} : { restartTo: restartTo() })
       },
       ...(current.last === undefined ? {} : { last: current.last }),

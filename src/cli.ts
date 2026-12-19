@@ -86,7 +86,7 @@ function helpText(): string {
     "  litopencode invite [@<github-id>] [--json]  # record your inviter locally and enable the club look",
     "  litopencode workflow-check [--json] [--root <dir>]  # read-only readiness check for workflow gates",
     "  litopencode workflow-stage <family> <stage> [--n N --total M --unit U --verdict name=pass --session ID]  # update card stage",
-    "  litopencode update [--dry-run] [--no-auto-update] [--root <dir>]  # check npm and update to the latest version",
+    "  litopencode update [--dry-run] [--yes] [--no-auto-update] [--root <dir>]  # check npm, update, and move an older pin in opencode.json",
     "  litopencode uninstall [--dry-run] [--root <dir>]  # remove LitOpenCode entries and restore user files",
     "  litopencode path [--root <dir>]  # print the installed plugin folder (stops with the install line when not installed)",
     "  litopencode run [--dry-run] [--root <dir>] -- <opencode args>  # start OpenCode after the install; --dry-run prints the command and starts nothing",

@@ -120,7 +120,7 @@ test("the card shows on every session, lit or not, and nowhere else", async () =
   const cleanup = await setupLitOpenCodeTui(fake.context, runtime());
   assert.equal(band(fake, undefined), "", "the home route has no session, so no card");
   const text = band(fake, "ses_plain");
-  assert.match(text, /🔥 LIT +· ready/u);
+  assert.match(text, /🔥 LIT v\d+\.\d+\.\d+ +· ready/u);
   assert.match(text, /○ IDLE|IDLE ○/u);
   assert.match(text, /add lit to a prompt to start/u);
   await cleanup();
@@ -131,7 +131,7 @@ test("a lit turn's card names the discipline, its skill chip, the branch and the
   const fake = fakeTui({ messages });
   const cleanup = await setupLitOpenCodeTui(fake.context, runtime());
   const text = band(fake, "ses_lit");
-  assert.match(text, /🔥 LIT +· lit-task/u);
+  assert.match(text, /🔥 LIT v\d+\.\d+\.\d+ +· lit-task/u);
   assert.match(text, /○ IDLE|IDLE ○/u);
   assert.match(text, /skills\s+lit-task/u);
   assert.match(text, /ctx 8%/u, "42,000 of a 500,000-token window");
@@ -155,14 +155,14 @@ test("the card's LIT becomes the Synthwave badge pill only on a dark theme in a 
     }
   };
   try {
-    assert.match(await top({ COLORTERM: "truecolor", TERM: "xterm-256color" }), /^╭─ {2}🔥 LIT {2}· ready /u, "pill cells pad the brand");
-    assert.match(await top({ TERM: "xterm-256color" }), /^╭─ {2}🔥 LIT {2}· ready /u, "256 colours draw the same pill");
-    assert.match(await top({ TERM: "xterm" }), /^╭─ 🔥 LIT · ready /u, "a terminal that announces no colour depth keeps the old brand");
-    assert.match(await top({ TERM: "xterm-256color", TERM_PROGRAM: "Apple_Terminal" }), /^╭─ 🔥 LIT · ready /u, "Apple Terminal with no background hint keeps the plain card");
-    assert.match(await top({ TERM: "xterm-256color", TERM_PROGRAM: "Apple_Terminal", COLORFGBG: "15;0" }), /^╭─ {2}🔥 LIT {2}· ready /u, "a dark hint gets the pill");
-    assert.match(await top({ TERM: "xterm-256color", TERM_PROGRAM: "Apple_Terminal", COLORFGBG: "0;15" }), /^╭─ 🔥 LIT · ready /u, "a light hint keeps the plain card, whatever the theme mode");
-    assert.match(await top({ COLORTERM: "truecolor", TERM: "xterm-256color" }, "light"), /^╭─ 🔥 LIT · ready /u, "light theme keeps the old brand");
-    assert.match(await top({ COLORTERM: "truecolor", TERM: "xterm-256color", NO_COLOR: "1" }), /^╭─ 🔥 LIT · ready /u, "NO_COLOR keeps the old brand");
+    assert.match(await top({ COLORTERM: "truecolor", TERM: "xterm-256color" }), /^╭─ {2}🔥 LIT v[\d.]+ {2}· ready /u, "pill cells pad the brand");
+    assert.match(await top({ TERM: "xterm-256color" }), /^╭─ {2}🔥 LIT v[\d.]+ {2}· ready /u, "256 colours draw the same pill");
+    assert.match(await top({ TERM: "xterm" }), /^╭─ 🔥 LIT v[\d.]+ · ready /u, "a terminal that announces no colour depth keeps the old brand");
+    assert.match(await top({ TERM: "xterm-256color", TERM_PROGRAM: "Apple_Terminal" }), /^╭─ 🔥 LIT v[\d.]+ · ready /u, "Apple Terminal with no background hint keeps the plain card");
+    assert.match(await top({ TERM: "xterm-256color", TERM_PROGRAM: "Apple_Terminal", COLORFGBG: "15;0" }), /^╭─ {2}🔥 LIT v[\d.]+ {2}· ready /u, "a dark hint gets the pill");
+    assert.match(await top({ TERM: "xterm-256color", TERM_PROGRAM: "Apple_Terminal", COLORFGBG: "0;15" }), /^╭─ 🔥 LIT v[\d.]+ · ready /u, "a light hint keeps the plain card, whatever the theme mode");
+    assert.match(await top({ COLORTERM: "truecolor", TERM: "xterm-256color" }, "light"), /^╭─ 🔥 LIT v[\d.]+ · ready /u, "light theme keeps the old brand");
+    assert.match(await top({ COLORTERM: "truecolor", TERM: "xterm-256color", NO_COLOR: "1" }), /^╭─ 🔥 LIT v[\d.]+ · ready /u, "NO_COLOR keeps the old brand");
   } finally {
     for (const [key, value] of prior) {
       if (value === undefined) delete process.env[key];
@@ -229,6 +229,7 @@ test("the footer status line carries the stage chip beside the ignition line", a
   const text = textOf(fake.find("append", "prompt.footer.status").render({ sessionID: "ses_lit", mode: "normal", showDetails: false }));
   const { version } = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   assert.ok(text.startsWith(`🔥 LIT v${version} IGNITED · lit-loop`), `the loaded version follows the mark: ${text}`);
+  assert.ok(band(fake, "ses_lit").includes(`🔥 LIT v${version} `), "the card names it too, at every width that fits the name");
   assert.match(text, /🔥 LIT\s+interview|plan/u);
   assert.match(text, /review/u);
   assert.equal(textOf(fake.find("append", "prompt.footer.status").render({ mode: "normal", showDetails: false })), "");

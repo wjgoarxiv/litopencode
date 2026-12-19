@@ -19,9 +19,13 @@ const assetRoot = "docs/assets/readme";
 // them by paths relative to docs/. The landing README's demo slot shows a recorded session GIF.
 const pageAssetRoot = "assets/readme";
 const githubReadmes = ["README.md", "README-Ko-KR.md"];
+// The card states and the handoff pictures are explained on the guide pages.
+const guidePages = ["docs/guide.md", "docs/guide-Ko-KR.md"];
 const screenPages = ["docs/screens.md", "docs/screens-Ko-KR.md"];
 const npmReadmes = ["README-npm.md", "README-npm-Ko-KR.md"];
 const MAX_SCREEN_BYTES = 70 * 1024;
+// The recap map is a whole page of coloured text, so it gets a little more.
+const MAX_RECAP_BYTES = 80 * 1024;
 const plain = (value) => value.replace(/\u001b\[[0-9;]*m/gu, "");
 
 function activationToast(skillId = "lit-loop") {
@@ -117,7 +121,7 @@ test("on-screen captions say whether a picture is a capture or a sample", async 
   for (const file of githubReadmes) {
     const content = await fs.readFile(file, "utf8");
     assert.doesNotMatch(content, /camera|카메라|replayed|다시 재생/u, `${file}: the demo film carries no notes on how it was made`);
-    assert.ok(content.includes(file === "README.md" ? "[Screens](./docs/screens.md)" : "[화면 미리 보기](./docs/screens-Ko-KR.md)"), `${file}: the quick start still points to the screens page`);
+    assert.ok(content.includes(file === "README.md" ? "[Screens](./docs/screens.md)" : "[화면 미리 보기](./docs/screens-Ko-KR.md)"), `${file}: the README still points to the screens page`);
     assert.doesNotMatch(content, /(?:doctor-output|ignition-toast|planner-permissions)-(?:dark|light)/u, `${file}: the other on-screen pictures live on the screens page`);
   }
   for (const file of npmReadmes) {
@@ -126,7 +130,7 @@ test("on-screen captions say whether a picture is a capture or a sample", async 
   }
 });
 
-test("the README status card pictures show what the shipped card draws, and stay out of the package", async () => {
+test("the guide status card pictures show what the shipped card draws, and stay out of the package", async () => {
   // The pictures are the shipped card code drawn at 110 columns (a 108-cell card) with OpenCode's
   // opencode dark theme, round caps and the sunset (working at t = 3.4 s), from the states below; they must carry every string the alt text names.
   const now = Date.parse("2026-10-13T08:05:00.000Z");
@@ -150,30 +154,37 @@ test("the README status card pictures show what the shipped card draws, and stay
     const bytes = await fs.readFile(`${assetRoot}/${file}`);
     assert.equal(bytes.subarray(8, 12).toString("ascii"), "WEBP", file);
     assert.ok(bytes.length <= MAX_SCREEN_BYTES, `${file} is ${bytes.length} bytes`);
-    assert.ok(!ignore.includes(`!${assetRoot}/${file}`), `${file} is shown only by the GitHub README, so .npmignore keeps it out`);
-    for (const readme of githubReadmes) {
+    assert.ok(!ignore.includes(`!${assetRoot}/${file}`), `${file} is shown only by the GitHub pages, so .npmignore keeps it out`);
+    for (const readme of guidePages) {
       const content = await fs.readFile(readme, "utf8");
-      const tag = content.match(new RegExp(`<img src="\\./docs/assets/readme/${file.replace(".", "\\.")}" width="760" alt="([^"]+)" />`, "u"));
+      const tag = content.match(new RegExp(`<img src="\\./assets/readme/${file.replace(".", "\\.")}" width="760" alt="([^"]+)" />`, "u"));
       assert.ok(tag, `${readme} shows the ${state} card with alt text`);
       for (const text of strings) {
-        if (readme === "README.md") assert.ok(tag[1].includes(text), `${readme}: ${state} alt names "${text}"`);
+        if (readme === "docs/guide.md") assert.ok(tag[1].includes(text), `${readme}: ${state} alt names "${text}"`);
         assert.ok(rows.join(" ").includes(text.split(", ")[0]), `${state}: "${text}" comes from the shipped card`);
       }
       assert.doesNotMatch(tag[1], /PLAN ━ WORK ━ REVIEW/u, `${readme}: the ${state} picture shows the workflow map, not the old three-step track`);
     }
   }
   // The card wears the LIT colours: the alt text names them, never a theme's purple.
-  const colourWords = { "README.md": [/pink LIT/u, /bright cyan chip/u], "README-Ko-KR.md": [/분홍색 LIT/u, /밝은 하늘색 칩/u] };
-  for (const readme of githubReadmes) {
+  const colourWords = { "docs/guide.md": [/pink LIT/u, /bright cyan chip/u], "docs/guide-Ko-KR.md": [/분홍색 LIT/u, /밝은 하늘색 칩/u] };
+  for (const readme of guidePages) {
     const content = await fs.readFile(readme, "utf8");
-    const alts = [...content.matchAll(/<img src="\.\/docs\/assets\/readme\/status-card-[a-z]+\.webp" width="760" alt="([^"]+)" \/>/gu)].map((match) => match[1]).join("\n");
+    const alts = [...content.matchAll(/<img src="\.\/assets\/readme\/status-card-[a-z]+\.webp" width="760" alt="([^"]+)" \/>/gu)].map((match) => match[1]).join("\n");
     for (const word of colourWords[readme]) assert.match(alts, word, `${readme}: the card alt text names ${word}`);
     assert.doesNotMatch(alts, /purple|보라/u, `${readme}: no theme purple left in the card alt text`);
+  }
+  // The landing README shows the working card only, with the alt text checked above.
+  for (const [readme, page] of [["README.md", "docs/guide.md"], ["README-Ko-KR.md", "docs/guide-Ko-KR.md"]]) {
+    const alt = (content) => content.match(/status-card-working\.webp" width="760" alt="([^"]+)"/u)?.[1];
+    const shown = alt(await fs.readFile(readme, "utf8"));
+    assert.ok(shown, `${readme} shows the working card`);
+    assert.equal(shown, alt(await fs.readFile(page, "utf8")), `${readme}: the working card carries the guide's alt text`);
   }
   for (const file of npmReadmes) assert.doesNotMatch(await fs.readFile(file, "utf8"), /status-card-/u, `${file} does not embed the card pictures`);
 });
 
-test("the README automatic handoff pictures quote what LitOpenCode says and stay out of the package", async () => {
+test("the guide automatic handoff pictures quote what LitOpenCode says and stay out of the package", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-readme-handoff-"));
   try {
     const settings = createAutoHandoffSettings({ stateFile: path.join(dir, "auto-handoff.json"), config: { enabled: false, percent: null }, env: {} });
@@ -201,11 +212,11 @@ test("the README automatic handoff pictures quote what LitOpenCode says and stay
         assert.ok(bytes.length <= MAX_SCREEN_BYTES, `${name}-${theme}.webp is ${bytes.length} bytes`);
         assert.ok(!ignore.includes(`!${assetRoot}/${name}-${theme}.webp`), `${name}-${theme}.webp stays out of the package`);
       }
-      for (const readme of githubReadmes) {
+      for (const readme of guidePages) {
         const content = await fs.readFile(readme, "utf8");
-        const tag = content.match(new RegExp(`<picture><source media="\\(prefers-color-scheme: dark\\)" srcset="\\./docs/assets/readme/${name}-dark\\.webp" /><img src="\\./docs/assets/readme/${name}-light\\.webp" width="${width}" alt="([^"]+)" /></picture>`, "u"));
+        const tag = content.match(new RegExp(`<picture><source media="\\(prefers-color-scheme: dark\\)" srcset="\\./assets/readme/${name}-dark\\.webp" /><img src="\\./assets/readme/${name}-light\\.webp" width="${width}" alt="([^"]+)" /></picture>`, "u"));
         assert.ok(tag, `${readme} shows ${name} as a dark/light picture`);
-        if (readme === "README.md") for (const text of strings) assert.ok(tag[1].includes(text), `${readme}: ${name} alt names "${text}"`);
+        if (readme === "docs/guide.md") for (const text of strings) assert.ok(tag[1].includes(text), `${readme}: ${name} alt names "${text}"`);
       }
     }
     for (const file of npmReadmes) assert.doesNotMatch(await fs.readFile(file, "utf8"), /auto-handoff-(?:settings|compact|doctor)/u, `${file} does not embed the handoff pictures`);
@@ -214,12 +225,12 @@ test("the README automatic handoff pictures quote what LitOpenCode says and stay
   }
 });
 
-test("the quick start carries a copyable install prompt for a coding agent", async () => {
+test("the install section carries a copyable install prompt for a coding agent", async () => {
   for (const file of githubReadmes) {
     const content = await fs.readFile(file, "utf8");
-    const quickStart = content.slice(content.indexOf(file === "README.md" ? "## Quick start" : "## 빠르게 시작하기"), content.indexOf(file === "README.md" ? "## What you get" : "## 할 수 있는 일"));
-    const prompt = quickStart.match(/```text\n((?:(?!```)[\s\S])*?litopencode doctor[\s\S]*?)```/u)?.[1];
-    assert.ok(prompt, `${file}: the quick start has an agent install prompt`);
+    const install = content.slice(content.indexOf(file === "README.md" ? "## Install" : "## 설치"), content.indexOf(file === "README.md" ? "## Quick start" : "## 빠르게 시작하기"));
+    const prompt = install.match(/```text\n((?:(?!```)[\s\S])*?litopencode doctor[\s\S]*?)```/u)?.[1];
+    assert.ok(prompt, `${file}: the install section has an agent install prompt`);
     for (const text of ["@litfamily/litopencode", "npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --dry-run", "npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --yes --round", "npm exec --yes --package @litfamily/litopencode@latest -- litopencode doctor", "install.ok", "lit-loop"]) {
       assert.ok(prompt.includes(text), `${file}: the agent prompt includes "${text}"`);
     }
@@ -229,50 +240,58 @@ test("the quick start carries a copyable install prompt for a coding agent", asy
 });
 
 test("the What you can make gallery shows the product's own output, then three extension-pack outputs, as small WebP files kept out of the package", async () => {
-  // The first twelve pictures are the package's own output, taken in a throwaway home; the last three were made with the extension pack.
+  // These pictures are the package's own output, taken in a throwaway home; the last three were made with the extension pack.
   const own = {
     "showcase-install-banner": 400, "showcase-install-steps": 400, "showcase-toast-ignition": 400, "showcase-toast-gates": 400,
     "showcase-goal-question": 800, "showcase-card-lanes": 800, "showcase-card-loop": 800, "showcase-card-turn": 800,
-    "showcase-inbox": 800, "showcase-end-report": 800, "showcase-card-done": 800, "showcase-adhd-en": 400, "showcase-adhd-ko": 400
+    "showcase-inbox": 800, "showcase-end-report": 800, "showcase-card-done": 800, "showcase-adhd-en": 400, "showcase-adhd-ko": 400,
+    "showcase-recap-en": 800, "showcase-recap-ko": 800
   };
   const extension = { "showcase-deck": "lit-pptx", "showcase-ui": "frontend-ui-ux", "showcase-pid": "lit-schematic" };
-  // The English page shows the lit adhd card in both languages; the Korean page shows the Korean card only.
-  const absent = { "README.md": [], "README-Ko-KR.md": ["showcase-adhd-en"] };
-  const headings = { "README.md": "## What you can make", "README-Ko-KR.md": "## 만들 수 있는 것" };
-  const extensionLine = { "README.md": "[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)", "README-Ko-KR.md": "[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)" };
-  const extensionAnchor = { "README.md": "](#extensions)", "README-Ko-KR.md": "](#확장-스킬)" };
+  // The English page shows the lit adhd card in both languages and the English recap; the Korean page shows the Korean ones only.
+  const absent = { "docs/screens.md": ["showcase-recap-ko"], "docs/screens-Ko-KR.md": ["showcase-adhd-en", "showcase-recap-en"] };
+  const headings = { "docs/screens.md": "## What you can make", "docs/screens-Ko-KR.md": "## 만들 수 있는 것" };
+  const extensionLine = { "docs/screens.md": "[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)", "docs/screens-Ko-KR.md": "[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)" };
+  const extensionAnchor = { "docs/screens.md": "](../README.md#extensions)", "docs/screens-Ko-KR.md": "](../README-Ko-KR.md#확장-스킬)" };
   const ignore = await fs.readFile(".npmignore", "utf8");
   for (const name of [...Object.keys(own), ...Object.keys(extension)]) {
     const bytes = await fs.readFile(`${assetRoot}/${name}.webp`);
     assert.equal(bytes.subarray(0, 4).toString("ascii"), "RIFF", name);
     assert.equal(bytes.subarray(8, 12).toString("ascii"), "WEBP", name);
-    assert.ok(bytes.length <= MAX_SCREEN_BYTES, `${name}.webp is ${bytes.length} bytes`);
-    assert.ok(!ignore.includes(`!${assetRoot}/${name}.webp`), `${name}.webp is shown only by the GitHub README, so .npmignore keeps it out`);
+    assert.ok(bytes.length <= (name.startsWith("showcase-recap-") ? MAX_RECAP_BYTES : MAX_SCREEN_BYTES), `${name}.webp is ${bytes.length} bytes`);
+    assert.ok(!ignore.includes(`!${assetRoot}/${name}.webp`), `${name}.webp is shown only by the GitHub pages, so .npmignore keeps it out`);
   }
   await assert.rejects(fs.access(`${assetRoot}/showcase-adhd-brief.webp`), { code: "ENOENT" }, "the old lit-adhd brief picture stays removed");
-  for (const readme of githubReadmes) {
+  for (const readme of screenPages) {
     const content = await fs.readFile(readme, "utf8");
     const start = content.indexOf(`\n${headings[readme]}\n`);
     assert.ok(start > 0, `${readme} has the gallery section`);
     assert.ok(start < content.indexOf("\n## ", start + 1), `${readme}: the gallery is followed by another section`);
     const section = content.slice(start, content.indexOf("\n## ", start + 1));
     for (const [name, width] of Object.entries(own)) {
-      const tag = section.match(new RegExp(`<img src="\\./docs/assets/readme/${name}\\.webp" width="${width}" alt="([^"]{40,})" />`, "u"));
+      const tag = section.match(new RegExp(`<img src="\\./assets/readme/${name}\\.webp" width="${width}" alt="([^"]{40,})" />`, "u"));
       if (absent[readme].includes(name)) assert.ok(!section.includes(`${name}.webp`), `${readme}: ${name} is not shown on this page`);
       else assert.ok(tag, `${readme}: ${name} is in the gallery at ${width} px with a full alt text`);
     }
     assert.ok(section.includes("`--en`"), `${readme}: the lit adhd text names the --en switch, because the language comes from the route and not from the prompt`);
-    assert.ok(readme === "README.md" ? section.includes("Korean by default") : section.includes("기본은 한국어"), `${readme}: the lit adhd text says Korean is the default`);
+    assert.ok(readme === "docs/screens.md" ? section.includes("Korean by default") : section.includes("기본은 한국어"), `${readme}: the lit adhd text says Korean is the default`);
     assert.doesNotMatch(section, /follows the language you write in|쓰는 언어를 따라/u, `${readme}: no claim that lit adhd follows the prompt language`);
-    const lastOwn = section.lastIndexOf("showcase-adhd-");
+    const lastOwn = section.lastIndexOf("showcase-recap-");
     assert.ok(section.includes(extensionLine[readme]) && section.includes(extensionAnchor[readme]), `${readme}: the extension row says where the pack lives and links how to add it`);
     for (const [name, skill] of Object.entries(extension)) {
-      const tag = section.match(new RegExp(`<img src="\\./docs/assets/readme/${name}\\.webp" width="260" alt="([^"]{60,})" />`, "u"));
+      const tag = section.match(new RegExp(`<img src="\\./assets/readme/${name}\\.webp" width="260" alt="([^"]{60,})" />`, "u"));
       assert.ok(tag, `${readme}: ${name} is in the extension row with a full alt text`);
       assert.ok(section.includes(`<b>${skill}</b>`), `${readme}: the extension row names ${skill}`);
       assert.ok(section.indexOf(`${name}.webp`) > lastOwn, `${readme}: ${name} sits after the product's own pictures`);
     }
     assert.ok(!section.includes(JSON.parse(await fs.readFile("package.json", "utf8")).version), `${readme}: the gallery captions carry no package version`);
+  }
+  // The landing README shows the extension row and its language's recap, and nothing whose text the gallery does not carry.
+  for (const [readme, page] of [["README.md", "docs/screens.md"], ["README-Ko-KR.md", "docs/screens-Ko-KR.md"]]) {
+    const gallery = await fs.readFile(page, "utf8");
+    const shown = [...(await fs.readFile(readme, "utf8")).matchAll(/showcase-([a-z-]+)\.webp" width="\d+" alt="([^"]+)"/gu)];
+    for (const name of ["deck", "ui", "pid", "end-report", readme === "README.md" ? "recap-en" : "recap-ko"]) assert.ok(shown.some((match) => match[1] === name), `${readme} shows ${name}`);
+    for (const [, name, alt] of shown) assert.ok(gallery.includes(`alt="${alt}"`), `${readme}: ${name} carries the gallery's alt text`);
   }
   for (const file of npmReadmes) assert.doesNotMatch(await fs.readFile(file, "utf8"), /showcase-/u, `${file} does not embed the gallery pictures`);
 });

@@ -5,7 +5,7 @@
 // read from a fixture record; a gauge appears only when both of its numbers are recorded.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, it } from "node:test";
@@ -415,6 +415,65 @@ describe("lit adhd recap: the journey map", () => {
     assert.deepEqual(data.journey.stalePlans.map(({ name }) => name), ["north"]);
     assert.deepEqual(data.journey.dropped, [{ plan: "plans/2026-12-11-zeta.md", title: "Zeta gold mode", status: "dropped" }]);
     assert.match(renderJourney(data.journey, { lang: "ko", width: 100 }), /그만둔 계획 1개: Zeta gold mode/u);
+  });
+
+  it("a closed plan supplies no north star, whether it is the newest or the one HANDOFF points at", async () => {
+    const ws = workspace();
+    const path = join(ws.repo, "plans", "2026-12-14-north.md");
+    writeFileSync(path, readFileSync(path, "utf8").replace("# North work\n", "# North work\n\nStatus: superseded by plans/other.md\n"));
+    utimesSync(path, at(ws.now - 4 * DAY), at(ws.now - 4 * DAY));
+    assert.equal((await journeyOf(ws)).northStar, null);
+    writeFileSync(join(ws.repo, "HANDOFF.md"), "# HANDOFF: x\n\nnorth-star: plans/2026-12-14-north.md\n");
+    const journey = await journeyOf(ws);
+    assert.equal(journey.northStar, null);
+    assert.match(renderJourney(journey, { lang: "ko", width: 100 }), /북극성 기록 없음/u);
+  });
+
+  it("a finished litgoal is not an open roadmap row; an open one still is", async () => {
+    const ws = workspace();
+    const before = (await journeyOf(ws)).roadmap;
+    const dir = join(ws.repo, ".litopencode", "litgoal", "lit-loop");
+    const goal = (status) => writeFileSync(join(dir, "goals.json"), JSON.stringify({ status, objective: "Old goal", criteria: [{ id: "c1", scenario: "Evidence", status: "pending" }] }));
+    goal("complete");
+    assert.deepEqual((await journeyOf(ws)).roadmap, before);
+    goal("completed");
+    assert.deepEqual((await journeyOf(ws)).roadmap, before);
+    goal("active");
+    assert.deepEqual((await journeyOf(ws)).roadmap, { done: before.done, total: before.total + 1 });
+  });
+
+  it("② names every herdr agent that the wait step counts, and never this pane, an idle agent or one lane twice", async () => {
+    const ws = workspace();
+    const agent = (pane, name, status, title, session) => ({ pane_id: pane, agent: name, agent_status: status, cwd: ws.repo, terminal_title_stripped: title, ...(session ? { agent_session: { value: session } } : {}) });
+    const agents = [agent("w1:p1", "opencode", "working", "me"), agent("w1:p2", "muse", "working", "fix the port"), agent("w1:p3", "codex", "idle", "resting"), agent("w1:p4", "opencode", "working", "same lane", "ses_peer")];
+    const bin = join(ws.home, "herdr-bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "agents.json"), JSON.stringify({ result: { agents } }));
+    writeFileSync(join(bin, "herdr"), `#!/bin/sh\ncat '${join(bin, "agents.json")}'\n`, { mode: 0o755 });
+    const now = ws.now;
+    const db = join(ws.home, "opencode.db");
+    buildStore(db, { sessions: [{ id: "ses_peer", directory: ws.repo, title: "Fix the HUD", created: now - 30 * 60_000, updated: now - 20_000, messages: [{ role: "user", parts: [{ type: "text", text: "fix", role: "user" }] }] }] });
+    const env = { ...process.env, HERDR_ENV: "1", HERDR_PANE_ID: "w1:p1", PATH: `${bin}:${process.env.PATH}` };
+    const data = await collect(ws, { db, env, session: "ses_self" });
+    assert.equal(data.recommended.lanes, 2, "the count is unchanged: the working session and one other agent");
+    assert.deepEqual(data.journey.running.sessions, ["Fix the HUD", "muse · fix the port"]);
+    for (const text of [renderJourney(data.journey, { lang: "ko", width: 100 }), renderJourneyMarkdown(data.journey, { lang: "ko" })]) {
+      assert.match(text, /다른 세션\**: Fix the HUD/u);
+      assert.match(text, /다른 세션\**: muse · fix the port/u);
+      assert.doesNotMatch(text, /resting|same lane/u);
+    }
+    assert.doesNotMatch(renderJourney(data.journey, { lang: "ko", width: 60 }), /resting|same lane/u, "the compact map shows the first session only");
+  });
+
+  it("the footer lists herdr as unread only when HERDR_ENV=1 and herdr fails", async () => {
+    const ws = workspace();
+    const bin = join(ws.home, "herdr-broken");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "herdr"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+    delete env.HERDR_ENV;
+    assert.equal((await journeyOf(ws, { env })).unread.includes("herdr"), false, "no herdr pane: nothing to read");
+    assert.equal((await journeyOf(ws, { env: { ...env, HERDR_ENV: "1" } })).unread.includes("herdr"), true, "inside herdr and it fails: unread");
   });
 
   it("a long plans folder shows its newest plans, not the first alphabetical ones", async () => {

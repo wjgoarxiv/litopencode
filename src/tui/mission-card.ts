@@ -10,7 +10,7 @@ import { mixHex, motionTiming, type MotionFrame } from "./mission-motion.ts";
 import { rainbowColor, rainbowPill, rewindMark, type Rainbow } from "./mission-rainbow.ts";
 import { neonAt, neonRow, paintSky, sceneBreath, stageFrom, sunColumn } from "./mission-sunset.ts";
 import { rail, type ThreadRow, type ThreadStatus } from "./mission-threads.ts";
-import { cellWidth, chipSparkCells, chipSparkWidth, depthLine, gauge, gradientAt, lineWidth, linkColor, liveSegments, rateRing, roundPills, shimmerAt, shine, stageColor, stageFlash, statusSegments, synthwavePill, truncateCells, type LastMission, type Line, type MissionPalette, type Segment } from "./mission-text.ts";
+import { cellWidth, chipSparkCells, chipSparkWidth, depthLine, gauge, gradientAt, lineWidth, linkColor, liveSegments, pillWords, rateRing, roundPills, shimmerAt, shine, stageColor, stageFlash, statusSegments, synthwavePill, truncateCells, type LastMission, type Line, type MissionPalette, type Segment } from "./mission-text.ts";
 
 /** Below this width the plain card reads better. */
 export const fullCardMinimum = 72;
@@ -234,11 +234,11 @@ function flipped(mark: Line): Line {
   return only === null ? mark : [{ ...mark[0], text: `${only[2]} ${only[1]}` }];
 }
 
-function titleEdge(view: MissionView, palette: MissionPalette, width: number, border: string, brand: Line, mark: Line): Line {
+function titleEdge(view: MissionView, palette: MissionPalette, width: number, border: string, brand: Line, mark: Line, versionBrand?: Line): Line {
   const name = view.active ? view.discipline : "ready";
   const named = (room: number): Line => [...brand, plainText(" · ", palette.muted), plainText(truncateCells(name, room), view.active ? palette.accent : palette.muted, view.active)];
   const room = width - at(named(0)) - at(mark) - 9;
-  const lines = [room >= Math.min(4, cellWidth(name)) ? ruled("╭─", named(room), mark, "─╮", width, border) : undefined, ruled("╭─", brand, mark, "─╮", width, border), ruled("╭─", brand, [], "─╮", width, border)];
+  const lines = [versionBrand !== undefined && room - at(versionBrand) + at(brand) >= cellWidth(name) ? ruled("╭─", [...versionBrand, ...named(room).slice(brand.length)], mark, "─╮", width, border) : undefined, room >= Math.min(4, cellWidth(name)) ? ruled("╭─", named(room), mark, "─╮", width, border) : undefined, ruled("╭─", brand, mark, "─╮", width, border), ruled("╭─", brand, [], "─╮", width, border)];
   return lines.find((line) => line !== undefined) ?? fitLine([plainText("╭" + "─".repeat(width), border)], width, palette);
 }
 
@@ -321,9 +321,11 @@ export function missionCard(input: CardInputs, palette: MissionPalette, width: n
   const scene = frame.celebrate === undefined ? input.scene : undefined;
   const neon = scene !== undefined && plain && !view.complete && view.warnings.length === 0 && frame.warn === 0;
   const dim = plain && input.busy !== true;
-  const brand = rainbow !== undefined ? rainbowPill(" 🔥 LIT ", rainbow, 90) : synthwavePill(undefined, 0.22 * sceneBreath(scene?.t));
+  const { version } = input.figures;
+  const brandOf = (named?: string): Line => rainbow !== undefined ? rainbowPill(pillWords(named), rainbow, 90) : synthwavePill(undefined, 0.22 * sceneBreath(scene?.t), named);
+  const brand = brandOf();
   const mark = turn !== undefined ? turnMark(palette, turn.glow) : rainbow !== undefined ? rewindMark(rainbow) : lanes !== undefined ? reviewMark(lanes, palette) : stateMark(view, frame, palette, rest);
-  const title = titleEdge(view, palette, width, border, brand, rainbow === undefined ? flipped(mark) : mark);
+  const title = titleEdge(view, palette, width, border, brand, rainbow === undefined ? flipped(mark) : mark, version === undefined || version === "" ? undefined : brandOf(version));
   const top = lanes === undefined ? title : laneRule(title, lanes, palette);
   const work = workRowsFor(input, view, rest, inner, palette, rainbow);
   const held = Math.min(workRows, (input.reserve ?? 0) === 0 ? 0 : (input.reserve ?? 0) + 1);

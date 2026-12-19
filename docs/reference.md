@@ -2,6 +2,8 @@
 
 [Quick start](../README.md) · [한국어](reference-Ko-KR.md)
 
+**On this page:** [Install](#install) · [First use](#first-use) · [Core commands](#core-commands) · [Skill learning state](#skill-learning-state) · [Runtime Skills](#runtime-skills) · [Release Readiness](#release-readiness) · [Verify](#verify) · [Remove](#remove) · [OpenCode 2](#opencode-2) · [TUI mission panel](#tui-mission-panel) · [Automatic handoff](#automatic-handoff) · [Start-work autopilot](#start-work-autopilot) · [Safety and updates](#safety-and-updates) · [Package surface](#package-surface) · [Documentation](#documentation) · [Installed canonical skill assets](#installed-canonical-skill-assets) · [Symlinked native skills root and shadow copies](#symlinked-native-skills-root-and-shadow-copies) · [Moved content skills](#moved-content-skills)
+
 *Workflow discipline in one view: a plan earns approval only with binary checks, and a slice closes only after the real surface, evidence, and cleanup are complete. Tests alone do not close the slice.*
 
 ```mermaid
@@ -95,7 +97,7 @@ flowchart LR
     end
     E1 --> RT; E2 --> RT; E3 --> GUARD; E4 --> GUARD; E5 --> RT
     RT --> LEDGER; GUARD --> LEDGER
-    LO --> S["42 skills"]
+    LO --> S["41 core skills<br/>10 pointers"]
 ```
 
 Optional permission and model choices are explicit:
@@ -293,7 +295,7 @@ On a typed `lit` work prompt, `src/skill-plan.ts` writes the skill plan block: e
 | `litopencode sessions [--project <dir>] [--json]` | The live sessions of a project, newest first, with run ownership and active goal. |
 | `litopencode invite [@<github-id>] [--json]` | Records your inviter in `~/.litopencode/invite.json` on this machine, with no network, and enables the club look. |
 | `litopencode workflow-check [--json]`, `workflow-stage <family> <stage> ...` | Gate readiness (outcomes go to `.litopencode/gates.json`) and the stage the status card shows (`.litopencode/workflow-stack/<session>.json`). An unknown family exits 2 and lists the valid ones. |
-| `litopencode update [--dry-run] [--no-auto-update]`, `uninstall [--dry-run]` | Update from npm with a backup and rollback; remove LitOpenCode's entries and restore your files. A `--dry-run=<value>` other than `true`, `1` or `yes` exits 64 before anything runs. |
+| `litopencode update [--dry-run] [--yes] [--no-auto-update] [--root <dir>]`, `uninstall [--dry-run]` | Update from npm with a backup and rollback, and move an older `@litfamily/litopencode@x.y.z` pin in `opencode.json` or `opencode.jsonc` to the new release (`--yes` never waits, and is not consent to the extension pack); remove LitOpenCode's entries and restore your files. A `--dry-run=<value>` other than `true`, `1` or `yes` exits 64 before anything runs. |
 | `litopencode path`, `litopencode run [--dry-run] -- <args>` | Print the installed plugin folder (exit 1 with the install line when not installed); start OpenCode after the install check. |
 | `litopencode extensions prune-versions [--yes] [--dry-run]` | Lists old cached extension versions and deletes them only with `--yes`. |
 | `litopencode unknown add\|resolve\|list`, `record-evidence --inputs`, `native-worker --condition "<line>"` | The litgoal register of open questions, evidence bound to file hashes, and a separate worker session that is only printed unless `--execute` is given. |
@@ -604,7 +606,7 @@ settings but does not send them yet.
 - *Ignition mark.* OpenCode 2 has no hook that edits the finished answer, so the mark moves into the
   TUI: the line under the prompt (`prompt.footer.status`) reads `🔥 LIT IGNITED · <discipline>` while the
   latest prompt of the session is a lit prompt. With room it also carries the version this start loaded
-  (`🔥 LIT v<version> IGNITED · <discipline>`), which is the first thing to go when the line is short; the cards show none. On OpenCode 1 the mark stays where it was.
+  (`🔥 LIT v<version> IGNITED · <discipline>`), which is the first thing to go when the line is short. The status card carries the version inside its LIT badge (`🔥 LIT v<version>`). On OpenCode 1 the mark stays where it was.
 - *Toasts.* The server cannot show toasts on OpenCode 2. The TUI raises the ignition toast itself when a
   user message arrives with the lit mark the server writes into its metadata, and it raises the same gate
   toasts as OpenCode 1 (plan saved, goal set, criterion passed, blockers, complete) plus three more that
@@ -846,7 +848,7 @@ record and the research folder every two seconds; an idle session does not.
 
 The LIT parts wear the LIT colours in every theme: the `🔥 LIT` pill runs the Tokyo Night stops `#7dcfff`,
 `#7aa2f7`, `#bb9af7`, `#f7768e`, and each letter takes its own cell's hue, deepened until it reads at 4.5:1 or
-better. On the prompt row it also carries `v<version>` once the host has loaded one; the cards show no version.
+better. On the prompt row it also carries `v<version>` once the host has loaded one, and so does the badge of the status card while the whole title fits.
 The stage ramp runs flame, pink, then the LIT accent (`#5fd7ff`), the running stage
 and the current skill chips are accent pills, the bar runs flame to accent, and the state colours are
 LIT amber (`#ffaf3c`), green (`#6bdb8f`) and red (`#ff5f5f`). The other pills use dark ink (`#0b0f14`). Text, muted
@@ -1094,3 +1096,14 @@ unmanaged copy, or accept that OpenCode may prefer it over the LitOpenCode-manag
 `install <id...>|--family <name>|--all`, `update [<id...>|--all]` and `remove <id...>` are dry runs until `--yes`. In a terminal (stdin and stdout are TTYs, `CI` unset) they instead show the plan and ask `Install now? [y/N]` (`Update now?`, `Remove now?`); only `y` or `yes` runs it, and `--yes`, `--dry-run`, CI and a pipe never ask (`LITOPENCODE_EXTENSIONS_PROMPT=1` makes a pipe count as a terminal for tests, `=0` turns the question off). At the end of `install` and of an interactive `update`, `extensionsOffer` in `litopencode.json` remembers a No, and the product's own `--yes` is not consent to the pack. Install refuses when a competing copy exists unless `--allow-shadow` is passed, and then only warns; that copy is never written. It copies `variants/litopencode/<id>/` into a stage folder under `skills/`, writes the receipt (`id`, `source`, `variant`, `installed_at`, and `sha256`, a hash of the tree without the receipt or Python bytecode), checks the stage against the source hash, moves any existing folder whole into `extension-backups/<YYYYmmdd-HHMMSS>[-n]/<id>`, then renames the stage into place; a failed swap moves the old folder back. A source with a symbolic link or special file, a symlinked destination or backup folder, or a missing `variants/litopencode/<id>/SKILL.md` stops the run before any write. Update compares by content hash only: it reinstalls when the source hash differs from the receipt and otherwise prints `current`. When the hash matches but the source path changed (for example between `--from <clone>` and the cache clone), it rewrites only the receipt's `source` field, with no backup and no copy. Remove moves only receipt-carrying folders into the backups and refuses a user-managed one by path; `litopencode install` then brings the pointer back. `prune-backups [--older-than <days>]` lists the dated folders with sizes and deletes them only with `--yes`, only directly under `extension-backups/`.
 
 Without `--from <clone>` the shelf is a shallow, sparse git clone of `variants/litopencode` in `$XDG_CACHE_HOME/litopencode/extensions-src` (default `~/.cache/litopencode/extensions-src`), cloned into a temporary folder and renamed when complete; `update --yes` fetches it again first. Without git, or offline, the run stops with the `--from` hint and installs nothing. Doctor adds an `extensions` object whose `line` reads `EXTENSIONS: <n> installed, <n> pointers, <n> need a look`, and the install notice gains one line pointing at `litopencode extensions check` when the check finds something. Nothing changes on its own.
+
+### Install an extension by hand
+
+Clone the shelf once and run these four lines for each skill. The first only lists same-name folders; the other three move aside, copy and write the receipt. Run them again to update, or run the second line alone to remove. Use `$XDG_CONFIG_HOME/opencode/` in place of `~/.config/opencode/` when that is set.
+
+```sh
+ls -d ~/.config/opencode/skills/<skill> ~/.agents/skills/<skill> ~/.claude/skills/<skill> 2>/dev/null
+d=~/.config/opencode/extension-backups/$(date +%Y%m%d-%H%M%S); [ ! -e ~/.config/opencode/skills/<skill> ] || { mkdir -p "$d" && mv ~/.config/opencode/skills/<skill> "$d/"; }
+mkdir -p ~/.config/opencode/skills && cp -R "<path to your wjgoarxiv-skills clone>/variants/litopencode/<skill>" ~/.config/opencode/skills/<skill>
+printf '{"id":"%s","source":"%s","variant":"litopencode","installed_at":"%s"}\n' <skill> "<path to your wjgoarxiv-skills clone>/variants/litopencode/<skill>" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ~/.config/opencode/skills/<skill>/.litfamily-extension.json
+```

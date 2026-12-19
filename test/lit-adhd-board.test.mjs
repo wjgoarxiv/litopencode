@@ -248,3 +248,16 @@ test("go stays the word only when a step is armed here; lanes say to wait; ascii
     assert.match(ascii, /#####-----/u);
   });
 });
+
+test("the Korean step names a paused session without a particle that depends on the name's last sound", async () => {
+  await repo(async (dir, file) => {
+    buildStore(file, { sessions: [{ id: "ses_p", directory: dir, title: "준비", created: NOW - 60 * MIN, updated: NOW - 30 * MIN, messages: [{ role: "user", parts: [text("loop", "user")] }] }] });
+    await fs.mkdir(path.join(dir, ".litopencode", "workflow-stack"), { recursive: true });
+    await fs.writeFile(path.join(dir, ".litopencode", "workflow-stack", "ses_p.json"), JSON.stringify({ schema: "litopencode.workflow-stack/v1", sessionID: "ses_p", updatedAt: NOW, frames: [{ skill: "lit-loop", status: "paused", at: NOW, phase: "work", done: 2, total: 5 }] }));
+    const report = await collect({ root: dir, db: file, now: NOW, session: "ses_me" });
+    assert.equal(report.recommended.say.reason, "paused");
+    const ko = renderBoard(report, { lang: "ko" });
+    assert.match(ko, /"준비" 세션으로 돌아가기/u);
+    assert.doesNotMatch(ko, /"준비"(?:을|를|은|는|이|가|로|으로)/u);
+  });
+});

@@ -208,8 +208,8 @@ test("X41: postinstall prints only the install line and writes nothing, in any e
 });
 
 
-test("X42: both READMEs give the plugin-only route with the one-route warning; doctor warns on double load only", async () => {
-  for (const name of ["README.md", "README-Ko-KR.md"]) {
+test("X42: both guides give the plugin-only route with the one-route warning; doctor warns on double load only", async () => {
+  for (const name of ["docs/guide.md", "docs/guide-Ko-KR.md"]) {
     const text = fs.readFileSync(path.join(repoRoot, name), "utf8");
     assert.match(text, /Plugin only|플러그인만/u, name);
     assert.match(text, /"@litfamily\/litopencode"/u, name);

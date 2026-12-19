@@ -72,6 +72,116 @@ test("C13 update: reports up-to-date when latest matches installed, and plans up
   }
 });
 
+function stalePinFixture(t, plugin, name = "opencode.json") {
+  const file = path.join(t.dir, name);
+  fs.writeFileSync(file, JSON.stringify({ plugin, theme: "x" }, null, 2) + "\n");
+  return file;
+}
+
+test("update: the CLI is current but the config pins an older version, so the update path moves the pin and says so", async () => {
+  const t = tempRoot();
+  try {
+    const file = stalePinFixture(t, ["other@1.0.0", "@litfamily/litopencode@7.3.0"]);
+    const calls = [];
+    const res = await runUpdateCommand(["--root", t.dir], {
+      currentVersion: "7.4.0",
+      fetchLatestVersion: async () => "7.4.0",
+      runUpdate: async (options) => {
+        calls.push({ currentVersion: options.currentVersion, configRoot: options.configRoot, target: await options.fetchLatestVersion() });
+        return { status: "updated" };
+      }
+    });
+    assert.equal(res.exitCode, 0, res.stderr);
+    assert.deepEqual(calls, [{ currentVersion: "7.3.0", configRoot: t.dir, target: "7.4.0" }]);
+    assert.doesNotMatch(res.stdout ?? "", /UP_TO_DATE/u);
+    assert.match(res.stdout ?? "", /UPDATED: @litfamily\/litopencode 7\.3\.0 -> 7\.4\.0/u);
+    assert.match(res.stdout ?? "", /opencode\.json pinned 7\.3\.0/u);
+    assert.match(fs.readFileSync(file, "utf8"), /7\.3\.0/u, "only the update path writes the config; the stub did not");
+  } finally {
+    t.cleanup();
+  }
+});
+
+test("update --dry-run shows the stale pin plan and changes nothing; a jsonc config counts too", async () => {
+  const t = tempRoot();
+  try {
+    const file = stalePinFixture(t, [["@litfamily/litopencode@7.3.0", { a: 1 }]], "opencode.jsonc");
+    const before = fs.readFileSync(file);
+    let ran = false;
+    const res = await runUpdateCommand(["--root", t.dir, "--dry-run"], {
+      currentVersion: "7.4.0",
+      fetchLatestVersion: async () => "7.4.0",
+      runUpdate: async () => {
+        ran = true;
+        return { status: "updated" };
+      }
+    });
+    assert.equal(res.exitCode, 0, res.stderr);
+    assert.match(res.stdout ?? "", /UPDATE_PLAN: @litfamily\/litopencode 7\.3\.0 -> 7\.4\.0/u);
+    assert.match(res.stdout ?? "", /opencode\.jsonc pinned 7\.3\.0/u);
+    assert.match(res.stdout ?? "", /dry run/iu);
+    assert.equal(ran, false);
+    assert.deepEqual(fs.readFileSync(file), before);
+  } finally {
+    t.cleanup();
+  }
+});
+
+test("update leaves an unpinned, local-path, current or newer entry alone and still says up to date", async () => {
+  for (const plugin of [["@litfamily/litopencode"], ["@litfamily/litopencode@latest"], ["/work/litopencode"], ["file:///work/litopencode"], ["@litfamily/litopencode@7.4.0"], ["@litfamily/litopencode@7.5.0"], ["other@0.0.1"]]) {
+    const t = tempRoot();
+    try {
+      stalePinFixture(t, plugin);
+      let ran = false;
+      const res = await runUpdateCommand(["--root", t.dir], {
+        currentVersion: "7.4.0",
+        fetchLatestVersion: async () => "7.4.0",
+        runUpdate: async () => {
+          ran = true;
+          return { status: "updated" };
+        }
+      });
+      assert.equal(res.exitCode, 0, `${plugin}: ${res.stderr}`);
+      assert.match(res.stdout ?? "", /UP_TO_DATE/u, String(plugin));
+      assert.equal(ran, false, String(plugin));
+    } finally {
+      t.cleanup();
+    }
+  }
+});
+
+test("update with an unreadable config reports it instead of calling the install up to date", async () => {
+  const t = tempRoot();
+  try {
+    fs.writeFileSync(path.join(t.dir, "opencode.json"), "{ not json");
+    const res = await runUpdateCommand(["--root", t.dir], { currentVersion: "7.4.0", fetchLatestVersion: async () => "7.4.0" });
+    assert.notEqual(res.exitCode, 0);
+    assert.doesNotMatch(res.stdout ?? "", /UP_TO_DATE/u);
+    assert.match(res.stderr ?? "", /opencode\.json/u);
+    assert.match(res.stderr ?? "", /could not read|cannot be read|unreadable/iu);
+  } finally {
+    t.cleanup();
+  }
+});
+
+test("update accepts --yes, asks nothing and never treats it as consent to the extension pack", async () => {
+  const t = tempRoot();
+  try {
+    let asked = 0;
+    const extensionsIo = { interactive: true, ask: async () => { asked += 1; return true; } };
+    const same = await runUpdateCommand(["--root", t.dir, "--yes"], { currentVersion: "7.4.0", fetchLatestVersion: async () => "7.4.0" });
+    assert.equal(same.exitCode, 0, same.stderr);
+    assert.match(same.stdout ?? "", /UP_TO_DATE/u);
+    stalePinFixture(t, ["@litfamily/litopencode@7.3.0"]);
+    const res = await runUpdateCommand(["--yes", "--root", t.dir], { currentVersion: "7.4.0", fetchLatestVersion: async () => "7.4.0", runUpdate: async () => ({ status: "updated" }), extensionsIo });
+    assert.equal(res.exitCode, 0, res.stderr);
+    assert.match(res.stdout ?? "", /UPDATED/u);
+    assert.equal(asked, 0, "--yes never waits for an answer");
+  } finally {
+    t.cleanup();
+  }
+});
+
 test("C13 case 5 (must never): uninstall removes only LitOpenCode entries and restores user plugins, AGENTS.md, user skills, and config", async () => {
   const t = tempRoot();
   try {
