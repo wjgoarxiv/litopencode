@@ -41,8 +41,28 @@ function sandbox(fn, { shelf = ids } = {}) {
     mkdirSync(path.join(cached, "variants"), { recursive: true });
     writeFileSync(path.join(cached, ".git", "HEAD"), "ref: refs/heads/main\n");
     cpSync(path.join(clone, "variants", "litopencode"), path.join(cached, "variants", "litopencode"), { recursive: true });
+    // A stand-in `opencode` on PATH, so the end-of-install tests run on a machine without OpenCode (CI).
+    const fakeBin = path.join(dir, "bin");
+    const fakeJs = path.join(dir, "fake-opencode.mjs");
+    mkdirSync(fakeBin, { recursive: true });
+    writeFileSync(fakeJs, [
+      "import fs from 'node:fs';",
+      "import path from 'node:path';",
+      "if (process.argv[2] === '--version') { console.log('1.0.0'); process.exit(0); }",
+      "if (process.argv[2] !== 'plugin') process.exit(2);",
+      "const dir = path.join(process.env.XDG_CONFIG_HOME, 'opencode');",
+      // Like OpenCode: an existing opencode.json is kept, otherwise it writes opencode.jsonc.
+      "const file = fs.existsSync(path.join(dir, 'opencode.json')) ? path.join(dir, 'opencode.json') : path.join(dir, 'opencode.jsonc');",
+      "let parsed = {};",
+      "try { parsed = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}",
+      "const plugins = Array.isArray(parsed.plugin) ? parsed.plugin : [];",
+      "if (!plugins.includes(process.argv[3])) plugins.push(process.argv[3]);",
+      "fs.mkdirSync(path.dirname(file), { recursive: true });",
+      "fs.writeFileSync(file, JSON.stringify({ ...parsed, plugin: plugins }, null, 2) + '\\n');"
+    ].join("\n"));
+    writeFileSync(path.join(fakeBin, "opencode"), "#!/bin/sh\nexec " + JSON.stringify(process.execPath) + " " + JSON.stringify(fakeJs) + ' "$@"\n', { mode: 0o755 });
     const env = {
-      PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: path.join(home, ".config"), XDG_CACHE_HOME: cache,
+      PATH: `${fakeBin}${path.delimiter}${process.env.PATH}`, HOME: home, XDG_CONFIG_HOME: path.join(home, ".config"), XDG_CACHE_HOME: cache,
       NO_UPDATE_NOTIFIER: "1", LITOPENCODE_NO_UPDATE_CHECK: "1", LITOPENCODE_NO_AUTO_UPDATE: "1"
     };
     const run = (args, { input, extra = {} } = {}) => spawnSync(process.execPath, [bin, ...args], { cwd: project, env: { ...env, ...extra }, input, encoding: "utf8", timeout: 60_000 });
