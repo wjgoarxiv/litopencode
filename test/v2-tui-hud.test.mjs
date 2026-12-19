@@ -227,7 +227,8 @@ test("the footer status line carries the stage chip beside the ignition line", a
   const fake = fakeTui({ messages });
   const cleanup = await setupLitOpenCodeTui(fake.context, runtime([], 200));
   const text = textOf(fake.find("append", "prompt.footer.status").render({ sessionID: "ses_lit", mode: "normal", showDetails: false }));
-  assert.match(text, /🔥 LIT IGNITED · lit-loop/u);
+  const { version } = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.ok(text.startsWith(`🔥 LIT v${version} IGNITED · lit-loop`), `the loaded version follows the mark: ${text}`);
   assert.match(text, /🔥 LIT\s+interview|plan/u);
   assert.match(text, /review/u);
   assert.equal(textOf(fake.find("append", "prompt.footer.status").render({ mode: "normal", showDetails: false })), "");
@@ -237,7 +238,7 @@ test("the footer status line carries the stage chip beside the ignition line", a
 test("the footer line steps down with the terminal width and is never cut mid-word", async () => {
   const messages = { ses_lit: [user("m1", "lit loop fix it", mark("lit-loop"))] };
   const widths = [];
-  for (const columns of [200, 130, 100, 90, 70, 50, 30]) {
+  for (const columns of [200, 160, 150, 130, 100, 90, 70, 50, 30]) {
     const fake = fakeTui({ messages });
     const cleanup = await setupLitOpenCodeTui(fake.context, runtime([], columns));
     const text = textOf(fake.find("append", "prompt.footer.status").render({ sessionID: "ses_lit", mode: "normal", showDetails: false }));
@@ -245,8 +246,11 @@ test("the footer line steps down with the terminal width and is never cut mid-wo
     await cleanup();
   }
   const at = (columns) => widths.find(([width]) => width === columns)?.[1] ?? "";
-  assert.match(at(200), /🔥 LIT IGNITED · lit-loop {3}🔥 LIT.*review/u, "wide: mark and the whole chip");
-  assert.match(at(100), /^🔥 LIT IGNITED · lit-loop {2}🔥 {2}\S+ $/u, "100 columns: mark and the small chip");
+  assert.match(at(200), /^🔥 LIT v\d+\.\d+\.\d+\S* IGNITED · lit-loop {3}🔥 LIT.*review/u, "wide: version, mark and the whole chip");
+  assert.match(at(160), /^🔥 LIT v\d+\.\d+\.\d+\S* IGNITED · lit-loop {2}🔥 {2}\S+ {2}› review$/u, "160 columns: version, mark and the middle chip");
+  assert.match(at(150), /^🔥 LIT IGNITED · lit-loop {2}🔥 {2}\S+ {2}› review$/u, "150 columns: the version goes before the chip shrinks");
+  assert.doesNotMatch(at(130), /LIT/u, "130 columns with the sidebar open: little room, so no version and no mark words");
+  assert.match(at(100), /^🔥 LIT IGNITED · lit-loop {2}🔥 {2}\S+ $/u, "100 columns: the version goes first; mark and the small chip stay");
   assert.match(at(90), /^🔥 {2}\S+ {2}› review$/u, "90 columns: the mark's words go, the chip stays");
   assert.match(at(70), /^🔥 {2}\S+ $/u, "70 columns: the small chip");
   assert.equal(at(50), "", "50 columns: the host's own figures leave no room, so nothing");

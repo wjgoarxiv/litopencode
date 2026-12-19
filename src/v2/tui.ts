@@ -155,6 +155,8 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
   const readLedger = createLedgerReader();
   const readWork = createWorkReader();
   const colorAllowed = rainbowAllowed(motionEnabled, process.env.NO_COLOR);
+  // The version this start loaded, read once; the ignition line in the prompt footer names it.
+  const loaded = await readPackageMetadata().catch(() => undefined);
   const sessions = new Map<string, Entry>();
   const ignitions = new Map<string, string | undefined>();
   const trackedAt = new Map<string, number>();
@@ -587,7 +589,8 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
             view: current?.view,
             frame: current?.frame ?? sampleMotion(idleMotion, clock()),
             palette: palette(),
-            budget: footerBudget({ columns: columns(), sidebar, busy: current?.card.busy === true })
+            budget: footerBudget({ columns: columns(), sidebar, busy: current?.card.busy === true }),
+            version: loaded?.version
           });
           if (footer.length === 0) return null;
           return ui.jsx("box", {

@@ -104,7 +104,8 @@ test("the collector keeps the user's last look in .litopencode/adhd/cursor.json 
     const cursor = JSON.parse(await fs.readFile(path.join(dir, ".litopencode", "adhd", "cursor.json"), "utf8"));
     assert.equal(cursor.schema, "litopencode.adhd-cursor/v1");
     assert.doesNotMatch(run(), /^처음 봄/u, "the second look compares against the first");
-    assert.match(run("--recap"), /this worktree family/u, "the recap view prints the session cards");
+    assert.match(run("--recap", "ses_none"), /this worktree family/u, "the recap view of one session prints that session's cards");
+    assert.match(run("--recap"), /lit adhd · 어디까지 왔나/u, "the recap view without a session id is the journey map");
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

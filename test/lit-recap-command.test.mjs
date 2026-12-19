@@ -37,7 +37,7 @@ test("each wording picks its lit-adhd view, and only the old words add the moved
   assert.deepEqual(adhdViewForPrompt("lit adhd recap"), { view: "recap", movedFrom: false, lang: "ko" });
   assert.deepEqual(adhdViewForPrompt("lit adhd recap ses_4f2a9c"), { view: "recap", movedFrom: false, lang: "ko", recapSession: "ses_4f2a9c" });
   assert.deepEqual(adhdViewForPrompt("lit recap"), { view: "recap", movedFrom: true, lang: "ko" });
-  assert.match(promptForChatActivationMode("lit-adhd", "lit recap"), /View for this request: recap\. Add --recap --moved\. Show the collector's output from its first line/u);
+  assert.match(promptForChatActivationMode("lit-adhd", "lit recap"), /View for this request: recap\. Add --recap --moved --format md\. Show the collector's output from its first line/u);
   assert.match(promptForChatActivationMode("lit-adhd", "lit adhd recap ses_4f2a9c"), /Add --recap ses_4f2a9c\. Show/u);
   assert.doesNotMatch(promptForChatActivationMode("lit-adhd", "lit adhd recap"), /--moved/u);
   assert.match(promptForChatActivationMode("lit-adhd", "lit adhd"), /View for this request: card/u);
@@ -48,13 +48,13 @@ test("/lit-recap stays a read-only command that opens the recap view with the mo
     const command = findLitOpenCodeCommand("lit-recap");
     assert.equal(command?.slash, "/lit-recap");
     assert.equal(command.readOnly, true);
-    assert.ok(litRecapPromptInjection.includes("Add --recap --moved."));
+    assert.ok(litRecapPromptInjection.includes("Add --recap --moved --format md."));
     const output = { parts: [] };
     await createCommandActivationHook(dir)({ command: "/lit-recap", sessionID: "session-recap", arguments: "" }, output);
     const part = output.parts.at(-1);
     assert.equal(part.metadata.litopencode.command, "lit-recap");
     assert.equal(part.metadata.litopencode.mode, "lit-adhd");
-    assert.ok(part.text.includes("Add --recap --moved."));
+    assert.ok(part.text.includes("Add --recap --moved --format md."));
     assert.match(part.text, /skill name: lit-adhd/u);
     assert.match(part.text, /LitOpenCode session id for --session: session-recap/u);
   });
@@ -80,7 +80,7 @@ test("the lit-recap skill is gone from the catalog; its command alias remains an
     await ensureCommandAliases(dir);
     const alias = await fs.readFile(path.join(dir, "command", "lit-recap.md"), "utf8");
     assert.match(alias, /^litopencodeGenerated: true$/mu);
-    assert.ok(alias.includes("Add --recap --moved."));
+    assert.ok(alias.includes("Add --recap --moved --format md."));
   });
 });
 

@@ -409,26 +409,44 @@ export function containsStandaloneLitTrigger(text: string): boolean {
   return detectChatActivationMode(text) !== undefined;
 }
 
+// A line that reports a `lit` prompt instead of typing one is not a request (test results such as
+// `lit brainstorm names for a cafe -> [Image #7]` routed the whole message). Such a line starts with `lit` after a
+// list marker, or carries a result arrow, and is not the first line: the first line is the user's own request.
+// (A `>` quote is already inert above.) `lit` mid-sentence, or on a later plain line, still routes.
+const reportedLitLine = /^[ \t]*(?:[-*+]|\d{1,3}[.)])[ \t]+lit(?:work)?\b|^[ \t]*lit(?:work)?[ \t].*?(?:->|→|=>|⇒)/iu;
+
+function withoutReportedLitLines(text: string, blank: (line: string) => string): string {
+  const parts = text.split(/(\r\n|[\n\r])/u);
+  let seenFirst = false;
+  for (let index = 0; index < parts.length; index += 2) {
+    const line = parts[index];
+    if (line.trim() === "") continue;
+    if (seenFirst && reportedLitLine.test(line)) parts[index] = blank(line);
+    seenFirst = true;
+  }
+  return parts.join("");
+}
+
 function withoutInactiveContent(text: string): string {
-  return text
+  return withoutReportedLitLines(text
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`[^`]*`/g, " ")
     .replace(/^\s*>.*$/gmu, " ")
     .replace(/"[^"\r\n]*"/gu, " ")
     .replace(/“[^”\r\n]*”|‘[^’\r\n]*’|「[^」\r\n]*」|『[^』\r\n]*』/gu, " ")
-    .replace(/(^|[\s([{])'[^'\r\n]*'(?=$|[\s)\]},.!?;:])/gmu, "$1 ");
+    .replace(/(^|[\s([{])'[^'\r\n]*'(?=$|[\s)\]},.!?;:])/gmu, "$1 "), () => " ");
 }
 
 /** withoutInactiveContent at the same length: each inactive part becomes spaces (line breaks kept), so offsets match the prompt. */
 function blankedInactiveContent(text: string): string {
   const blank = (part: string): string => part.replace(/[^\r\n]/gu, " ");
-  return text
+  return withoutReportedLitLines(text
     .replace(/```[\s\S]*?```/g, blank)
     .replace(/`[^`]*`/g, blank)
     .replace(/^\s*>.*$/gmu, blank)
     .replace(/"[^"\r\n]*"/gu, blank)
     .replace(/“[^”\r\n]*”|‘[^’\r\n]*’|「[^」\r\n]*」|『[^』\r\n]*』/gu, blank)
-    .replace(/(^|[\s([{])'[^'\r\n]*'(?=$|[\s)\]},.!?;:])/gmu, (part: string, lead: string) => `${lead}${blank(part.slice(lead.length))}`);
+    .replace(/(^|[\s([{])'[^'\r\n]*'(?=$|[\s)\]},.!?;:])/gmu, (part: string, lead: string) => `${lead}${blank(part.slice(lead.length))}`), blank);
 }
 
 function normalizedTriggerText(text: string): string {

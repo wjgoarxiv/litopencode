@@ -6,7 +6,9 @@ The current removal candidate has retired the Skill Observer and skill-learning 
 project-local learning records are inert and may be deleted; no other state is affected. Installed
 users need a patch release to stop receiving the old behavior.
 
-## 1.1.4 Release Scope
+## 1.1.5 Release Scope
+
+- `lit adhd recap` draws the journey map (`skills/lit-adhd/scripts/journey.mjs`, `--format md`, `--glyphs ascii`, `--width`); a `WAITING-ON-USER` reply ends the start-work continuation; lit words in quoted or listed test-result lines do not route; the OpenCode 2 footer shows the version; patched development dependencies (`npm audit` clean).
 
 - Models: `gpt-6.3-astra`/`xhigh` is the fresh lead, planning and review route (`low` to `max`, 1.05M context, 128K output), `gpt-6.2-sol`/`xhigh` the coding-lead alternative (`low` to `max`, OpenCode 1.19.5). `gpt-6.2-astra`, `gpt-6-astra` and `gpt-6.1-sol` stay selectable as earlier generations, and saved routes naming them are kept as written.
 

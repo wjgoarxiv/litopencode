@@ -704,13 +704,13 @@ export const litOpenCodeFeatures = Object.freeze([
     id: "lit-adhd",
     title: "Lit Adhd",
     summary:
-      "Shows a read-only verdict card of this worktree family from a deterministic collector (what changed since the last look, the one step to take now and the exact text to type, why and what skipping it costs, what else waits, and which records were read), keeps the KPI board with the per-session cards on request (detail), recaps each session (recap, which replaced lit-recap), and follows the step on go; typed start-work, lit approve, lit deny and lit cancel drive the bounded run without pasted JSON.",
+      "Shows a read-only verdict card of this worktree family from a deterministic collector (what changed since the last look, the one step to take now and the exact text to type, why and what skipping it costs, what else waits, and which records were read), keeps the KPI board with the per-session cards on request (detail), draws the project as a five-section journey map or recaps one session (recap, which replaced lit-recap), and follows the step on go; typed start-work, lit approve, lit deny and lit cancel drive the bounded run without pasted JSON.",
     bindings: [
       {
         kind: "config",
         id: "skills/lit-adhd/SKILL.md",
         surface: "LitOpenCode native-installed managed skill",
-        description: "Ships the skill with three references and the zero-dependency rewind.mjs collector, installed together so the script the skill names can run."
+        description: "Ships the skill with four references and the zero-dependency rewind.mjs collector with its verdict.mjs and journey.mjs helpers, installed together so the script the skill names can run."
       },
       {
         kind: "command",

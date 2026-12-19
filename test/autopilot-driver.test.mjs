@@ -1326,3 +1326,79 @@ test("parked list hygiene: a failed step stops only the steps parked with it; th
     run.cleanup();
   }
 });
+
+// A reply that starts with WAITING-ON-USER: is the answer the continuation asks for. While a row is BLOCKED or a step
+// is parked, an open row nobody marks (a success-criteria checkbox, say) must not draw the same "next row" turn again.
+const waitingRows = ["- [x] 1. First", "- [ ] 2. Second", "  Committed 4e2775b. BLOCKED: the guard holds the test run.", "- [ ] 3. Third"];
+
+test("a WAITING-ON-USER: reply while a row is blocked ends the continuation", async () => {
+  const run = await start({ plan: { rows: waitingRows } });
+  try {
+    const decision = await run.end({ lastReply: "WAITING-ON-USER: row 2 waits on the test run." });
+    assert.notEqual(decision.kind, "continue", JSON.stringify(decision));
+    assert.ok(["wrap-up", "ended"].includes(decision.kind), JSON.stringify(decision));
+    assert.match(decision.text, /row 3/u, "the row nobody marked is listed instead of being named as the next task");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("a WAITING-ON-USER: reply while a step is parked ends the continuation", async () => {
+  const run = await start({ plan: { rows: ["- [x] 1. First", "- [ ] 2. Second"] } });
+  try {
+    assert.equal((await run.park("touch later.txt")).kind, "deny");
+    const decision = await run.end({ lastReply: "  WAITING-ON-USER: the touch step waits for lit approve." });
+    assert.ok(["wrap-up", "ended"].includes(decision.kind), JSON.stringify(decision));
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("a WAITING-ON-USER: reply while only a path boundary is parked ends the continuation", async () => {
+  const run = await start({ plan: { rows: ["- [x] 1. First", "- [ ] 2. Second"] } });
+  const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-boundary-")));
+  try {
+    const live = await run.lifecycle.read();
+    await run.lifecycle.pause({ schemaVersion: 3, requestId: "park-w", workId: live.workId, sessionID, expectedRevision: live.revision, boundary: { action: "write", root: outside } });
+    const decision = await run.end({ lastReply: "WAITING-ON-USER: the write outside the project waits for lit approve." });
+    assert.ok(["wrap-up", "ended"].includes(decision.kind), JSON.stringify(decision));
+  } finally {
+    fs.rmSync(outside, { recursive: true, force: true });
+    run.cleanup();
+  }
+});
+
+test("any other reply still gets the next row", async () => {
+  const run = await start({ plan: { rows: waitingRows } });
+  try {
+    const decision = await run.end({ lastReply: "Row 2 is blocked." });
+    assert.equal(decision.kind, "continue");
+    assert.match(decision.text, /Next open row: row 3/u);
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("with nothing blocked or parked, a WAITING-ON-USER: reply still gets the next row", async () => {
+  const run = await start();
+  try {
+    const decision = await run.end({ lastReply: "WAITING-ON-USER: done for now." });
+    assert.equal(decision.kind, "continue");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("the runtime hands the host's reply text to the turn end once, so a WAITING-ON-USER: reply ends one continuation only", async () => {
+  const run = await start({ plan: { rows: waitingRows } });
+  try {
+    const runtime = createAutopilotRuntime({ projectRoot: run.root, directory: run.root });
+    runtime.noteReply(sessionID, "WAITING-ON-USER: row 2 waits on the test run.");
+    const first = await runtime.turnEnd(sessionID);
+    assert.ok(["wrap-up", "ended"].includes(first.kind), JSON.stringify(first));
+    // The reply is read once: a later turn end with no new reply text is not held by the old one.
+    assert.equal((await runtime.turnEnd(sessionID)).kind, "continue");
+  } finally {
+    run.cleanup();
+  }
+});

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { buildMissionView, idleMission } from "../src/tui/mission-model.ts";
 import { restingFrameFor } from "../src/tui/mission-motion.ts";
@@ -71,4 +72,35 @@ test("an idle session has no chip: the mark steps from full to short to the flam
 test("a long discipline name is dropped whole when it does not fit", () => {
   const line = draw(14, idle, "a-very-long-discipline-name");
   assert.equal(text(line), "🔥", "dropped whole rather than cut");
+});
+
+// The ignition line names the loaded version, `🔥 LIT v<version> IGNITED · <discipline>`; the cards keep none.
+// The version is the first thing to go when the room is short, before any of the discipline words.
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const drawV = (budget, view = working, name = "lit-loop") => footerStatus({ name, view, frame: restingFrameFor(view), palette, budget, version });
+
+test("with room, the ignition mark carries the loaded version", () => {
+  assert.equal(text(drawV(200, idle)), `🔥 LIT v${version} IGNITED · lit-loop`);
+  assert.ok(text(drawV(200)).startsWith(`🔥 LIT v${version} IGNITED · lit-loop   🔥 LIT  plan`), text(drawV(200)));
+});
+
+test("squeezed, the version goes before the mark's words, the chip or the discipline", () => {
+  const withVersion = `🔥 LIT v${version} IGNITED · lit-loop`;
+  const bare = "🔥 LIT IGNITED · lit-loop";
+  assert.equal(text(drawV(withVersion.length, idle)), withVersion, "exactly enough room keeps the version");
+  assert.equal(text(drawV(withVersion.length - 1, idle)), bare, "one cell short drops only the version");
+  assert.equal(text(drawV(bare.length, idle)), bare);
+  assert.equal(text(drawV(bare.length - 1, idle)), "🔥 lit-loop", "then the mark's words go");
+  assert.equal(text(drawV(6, idle)), "🔥");
+  assert.deepEqual(drawV(1, idle), []);
+  // With a chip: wherever the old line fit, the version is what is missing, never anything else.
+  for (const budget of [45, 36, 35, 20, 12, 8, 2]) assert.equal(text(drawV(budget)), text(draw(budget)), `budget ${budget} is unchanged by the version`);
+});
+
+test("with a version, every budget still gets a line that fits and no word is cut", () => {
+  for (let budget = 200; budget >= 0; budget -= 1) {
+    const line = drawV(budget);
+    assert.ok(lineWidth(line) <= budget, `budget ${budget}: ${text(line)}`);
+    assert.doesNotMatch(text(line), /lit-loo\b|IGNITE\b|IGNIT\b|\bv\d+\.\d*$/u, `no word is cut at ${budget}`);
+  }
 });

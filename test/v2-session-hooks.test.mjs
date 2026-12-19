@@ -178,7 +178,7 @@ test("local knowledge records reach the model in the user message, not as system
     const parts = lastUserText(event);
     assert.equal(parts[0], text);
     assert.ok(parts.slice(1).some((part) => part.includes("claims.jsonl")), "knowledge appended to the user message");
-    assert.ok(event.messages.at(-1) instanceof Message, "the host's own message class is kept");
+    assert.equal(event.messages.at(-1).constructor, Message.user("earlier").constructor, "the host's own message class is kept");
     assert.ok(!event.system.some((part) => part.text.includes("claims.jsonl")), "no knowledge in system parts");
     assert.deepEqual(event.messages[0].content.map((part) => part.text), ["earlier"], "older messages untouched");
   }, async (dir) => {

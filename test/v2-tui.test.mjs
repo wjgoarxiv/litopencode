@@ -106,10 +106,10 @@ test("the footer shows the ignition line for a lit turn and nothing otherwise", 
     ses_plain: [userMessage("msg_2", "hello")]
   };
   const fake = fakeTui(messages);
-  const cleanup = await setupLitOpenCodeTui(fake.context, runtime());
+  const cleanup = await setupLitOpenCodeTui(fake.context, { ...runtime(), useTerminalDimensions: () => () => ({ width: 200, height: 40 }) });
   const footer = fake.claim("prompt.footer.status");
   assert.equal(textOf(footer.render({ mode: "normal", showDetails: false })), "");
-  assert.match(textOf(footer.render({ sessionID: "ses_lit", mode: "normal", showDetails: false })), /^🔥 LIT IGNITED · lit-task/u);
+  assert.match(textOf(footer.render({ sessionID: "ses_lit", mode: "normal", showDetails: false })), /^🔥 LIT v\d+\.\d+\.\d+\S* IGNITED · lit-task/u);
   assert.equal(textOf(footer.render({ sessionID: "ses_plain", mode: "normal", showDetails: false })), "");
   await cleanup();
 });

@@ -251,6 +251,12 @@ function queueOf(report, verdict, labels) {
   return items;
 }
 
+/** The one action as a sentence in `lang` (the journey map's next step reads it too). */
+export function actionText(action, lang = "ko") {
+  const describe = (LABELS[lang] ?? LABELS.ko).actions[action.kind];
+  return typeof describe === "function" ? (Array.isArray(action.arg) ? describe(...action.arg) : describe(action.arg)) : describe;
+}
+
 /** The card as text plus the structured verdict. `lang` is ko (the default) or en. */
 export function renderVerdict(report, { lang = "ko", cursor = null } = {}) {
   const labels = LABELS[lang] ?? LABELS.ko;
@@ -264,9 +270,7 @@ export function renderVerdict(report, { lang = "ko", cursor = null } = {}) {
   }
   const action = verdict.action;
   if (action) {
-    const describe = labels.actions[action.kind];
-    const text = typeof describe === "function" ? (Array.isArray(action.arg) ? describe(...action.arg) : describe(action.arg)) : describe;
-    lines.push(`${labels.doNow}: ${labels.at(action.where, text)} #${action.fp}`);
+    lines.push(`${labels.doNow}: ${labels.at(action.where, actionText(action, lang))} #${action.fp}`);
     lines.push(`${labels.type}: ${action.type ? `\`${action.type}\`` : action.kind === "wait" ? labels.typeWait : labels.typeNothing(action.where)}`);
     lines.push(`${labels.why}: ${labels.why_[action.kind]} · ${labels.ifNot}: ${labels.ifNot_[action.kind]}`);
   } else {

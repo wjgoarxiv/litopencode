@@ -83,16 +83,24 @@
           "sha256": "9f7b6695b158d399baf7edf6e8a48c4de4ffa73aa4e81947012114fbde1b7f22"
         },
         {
+          "path": "references/journey-map.md",
+          "sha256": "8ba804119d0a70f8c1903acc17f557ee0b886b4caf14edfdb3661e9e128326ab"
+        },
+        {
           "path": "references/status-taxonomy.md",
           "sha256": "55dc00c35d482ef30a73e2ff99ed2d0876fc13d5cfb0d401bc3a7899e59d551b"
         },
         {
+          "path": "scripts/journey.mjs",
+          "sha256": "6662d612c947606f1d90ccd535162ed41f4d939077c86f303e906bc8cf7a2a9a"
+        },
+        {
           "path": "scripts/rewind.mjs",
-          "sha256": "d0a5f8288e8f53655ea5823ef1b1ef91104437df2e53154c31b3ad978d9c6faa"
+          "sha256": "adfd5ac2d460b3ea13d918f94c02c22f06acc7e2393053b0eb0470d29ebaad4e"
         },
         {
           "path": "scripts/verdict.mjs",
-          "sha256": "19e5d0b3fed15878f4f3e9383a92b86faaf318364709d48b6a5224e8a28c7b22"
+          "sha256": "dd0164dfaf8702c7d8e5851d4761a199496825bd536a59ff2166bbf733d173a7"
         }
       ]
     },

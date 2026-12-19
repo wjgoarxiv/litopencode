@@ -2,7 +2,8 @@
 // The row is the host's spinner and `esc interrupt` hint on the left and its token, goal and `ctrl+p commands`
 // figures on the right; our line is squeezed between them, and the host clips it mid-word when it is too long.
 // So the line is chosen by width: the ignition mark with the whole stage chip, the chip at a smaller size,
-// the chip as `🔥 1/3`, the bare flame, then nothing. The numbers were measured on opencode2 2.2.5.
+// the chip as `🔥 1/3`, the bare flame, then nothing. The loaded version (`🔥 LIT v1.2.3 IGNITED …`) is the
+// first thing to go, before any of the discipline words. The numbers were measured on opencode2 2.2.5.
 import { activationDiscipline } from "../activation-probe.ts";
 import { spinnerCaption } from "../tui/screen-status.ts";
 import type { MissionView } from "../tui/mission-model.ts";
@@ -32,36 +33,43 @@ export type FooterInput = {
   readonly frame: MotionFrame;
   readonly palette: MissionPalette;
   readonly budget: number;
+  /** The version this start loaded, shown after the LIT mark while there is room; none when it could not be read. */
+  readonly version?: string | undefined;
 };
 
 const flameWidth = 2;
 
 /** The footer line for `budget` cells, as segments; empty when not even the flame fits. */
 export function footerStatus(input: FooterInput): Line {
-  return depthLine(footerSegments(input), input.palette);
+  const bare = footerSegments(input, false);
+  if (input.version === undefined || input.version === "") return depthLine(bare, input.palette);
+  // The version goes first: the line with it is used only when nothing else on the line had to shrink for it.
+  const marked = footerSegments(input, true);
+  const textOf = (line: Line): string => line.map((segment) => segment.text).join("");
+  return depthLine(textOf(marked).replace(` v${input.version}`, "") === textOf(bare) ? marked : bare, input.palette);
 }
 
-function footerSegments(input: FooterInput): Line {
+function footerSegments(input: FooterInput, withVersion: boolean): Line {
   const { palette, budget } = input;
   const discipline = activationDiscipline(input.name);
   const mark = (text: string): Line => [{ text, fg: palette.primary, bold: true }];
   const active = input.view !== undefined && input.view.active;
-  const plain = `🔥 LIT IGNITED · ${discipline}`;
+  const plain = withVersion ? `🔥 LIT v${input.version} IGNITED · ${discipline}` : `🔥 LIT IGNITED · ${discipline}`;
   const caption = active && input.view !== undefined ? spinnerCaption(input.view) : discipline;
   const suffix = caption.startsWith(`${discipline} `) ? caption.slice(discipline.length) : "";
-  const counted = `${plain}${suffix}`;
   const chipFor = (room: number, largest: ChipTier): Line => {
     if (!active || input.view === undefined || room < flameWidth) return [];
     const chip = chipLine(input.view, input.frame, palette, room, largest);
     return lineWidth(chip) <= room ? chip : [];
   };
 
-  const full = active && chipFor(budget - cellWidth(counted) - gap, "full").length > 0 ? counted : plain;
   if (!active) {
-    if (cellWidth(full) <= budget) return mark(full);
+    if (cellWidth(plain) <= budget) return mark(plain);
   } else {
-    const beside = chipFor(budget - cellWidth(full) - gap, "full");
-    if (beside.length > 0) return [...mark(full), { text: " ".repeat(gap), fg: palette.muted }, ...beside];
+    for (const candidate of [`${plain}${suffix}`, plain]) {
+      const beside = chipFor(budget - cellWidth(candidate) - gap, "full");
+      if (beside.length > 0) return [...mark(candidate), { text: " ".repeat(gap), fg: palette.muted }, ...beside];
+    }
     // The chip is worth more than the mark's words, so it stays alone when both do not fit. Alone it never
     // grows past the middle size, so the line only gets smaller as the room does.
     const alone = chipFor(budget, "medium");

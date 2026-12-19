@@ -121,3 +121,27 @@ test("9.169: a pasted minified line or a long path token is read in linear time"
   skillPlanCompanions(blob);
   assert.ok(performance.now() - start < 500, "the code-task check backtracks on long tokens");
 });
+
+// A message that reported test results, one `lit <word> -> [Image]` line per test, went to a lit route though the
+// user's own request was its last line. A line that reports a lit prompt (a list item, or one with a result
+// arrow, after the first line) is not a request; the first line of the message still is.
+const REPORT = "# Results from the app \n\nlit plan a weekend trip -> [Image #6]\nlit brainstorm names for a cafe -> [Image #7]\nlit goal: finish my reading list -> [Image #8]\n\n---\n\nJudge whether the app is normally working now.";
+
+test("lit words in quoted or listed test-result lines do not route the message", () => {
+  for (const prompt of [
+    REPORT,
+    "Results:\n- lit plan a weekend trip: PASS\n- lit brainstorm names for a cafe: FAIL\nWhy did the second one fail?",
+    "Results:\n1. lit plan a weekend trip\n2) lit review this paragraph\nBoth looked fine.",
+    "> lit brainstorm names for a cafe\nIs this reply any good?"
+  ]) {
+    assert.equal(detectChatActivationMode(prompt), undefined, prompt);
+  }
+});
+
+test("lit at the start of the request, mid-sentence or on a later plain line still routes", () => {
+  assert.notEqual(detectChatActivationMode("lit plan a weekend trip -> [Image #6]"), undefined, "the first line is the request");
+  assert.notEqual(detectChatActivationMode("lit plan the move\n- pack the books\n- book the van"), undefined);
+  assert.notEqual(detectChatActivationMode("please lit plan x"), undefined);
+  assert.equal(detectChatActivationMode("Context: the app shipped.\n\nlit brainstorm names for a cafe"), "lit-brainstorm");
+  assert.equal(detectChatActivationMode("lit brainstorm names for a cafe"), "lit-brainstorm");
+});

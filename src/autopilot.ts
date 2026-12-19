@@ -852,7 +852,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
    * turn end after a fence may be the only one), so no later turn end is coming to draw the inbox: a fenced turn end then
    * still closes or wraps up, and only a decision to continue is left to the fence.
    */
-  async function turnEnd(input: { readonly sessionID: string; readonly lanes?: readonly Lane[]; readonly now?: number; readonly continuationMayHaveRun?: boolean }): Promise<TurnEndDecision> {
+  async function turnEnd(input: { readonly sessionID: string; readonly lanes?: readonly Lane[]; readonly now?: number; readonly continuationMayHaveRun?: boolean; readonly lastReply?: string }): Promise<TurnEndDecision> {
     return serialized(async () => {
       const live = await current(input.sessionID);
       if (live === undefined) return { kind: "silent", reason: "no active run for this session" };
@@ -967,7 +967,11 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         }
       } else {
         const workable = open.filter((row) => row.blocked === undefined && row.impossible === undefined);
-        if (workable.length > 0) {
+        // A reply that starts with WAITING-ON-USER: while a row is BLOCKED or a step is parked is the answer the
+        // continuation asks for, so it is not asked again; the rows nobody marked show up in the wrap-up instead.
+        const waitingReply = input.lastReply !== undefined && /^\s*WAITING-ON-USER:/u.test(input.lastReply);
+        const waitsOnUser = waitingReply && (open.some((row) => row.blocked !== undefined) || state.parked.length > 0 || run.parkedBoundaries.length > 0);
+        if (workable.length > 0 && !waitsOnUser) {
           const next = workable[0];
           outcome = budgeted(
             state,

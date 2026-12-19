@@ -74,7 +74,7 @@
       "maxSkillBytes": 34000,
       "minFiles": 5,
       "maxFiles": 8,
-      "maxBytes": 185000
+      "maxBytes": 240000
     },
     "lit-brainstorm": {
       "minSkillBytes": 19700,
@@ -448,12 +448,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 25615,
-        "sha256": "6548ff8e9532b36fbe22990428dbd1086b721e82a6530ce8bc1b5b3bf297f77a"
+        "bytes": 27085,
+        "sha256": "cfff1ede4c1d0a87c5051a38de5dc61245caca48a6fbde54c9f2c620366d834a"
       },
-      "files": 6,
-      "bytes": 148956,
-      "sha256": "fbacb44a007cb1ab4345ebf18ec0c224946f3446452c96f073600d7da3affc79"
+      "files": 8,
+      "bytes": 230913,
+      "sha256": "36a95a363a2a227bfbc62a440192b08222b322cd07c0f254663af10110dc8036"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -1404,7 +1404,9 @@
     "skills/lit-adhd/SKILL.md",
     "skills/lit-adhd/references/brief-format.md",
     "skills/lit-adhd/references/card-examples.md",
+    "skills/lit-adhd/references/journey-map.md",
     "skills/lit-adhd/references/status-taxonomy.md",
+    "skills/lit-adhd/scripts/journey.mjs",
     "skills/lit-adhd/scripts/rewind.mjs",
     "skills/lit-adhd/scripts/verdict.mjs",
     "skills/lit-brainstorm/SKILL.md",

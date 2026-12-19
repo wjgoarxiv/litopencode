@@ -61,3 +61,19 @@ test("R11: OpenCode 1: a host-made (synthetic) part carrying lit activates nothi
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a typed message that only reports lit test results does not activate; its first line still does", async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-report-")));
+  try {
+    const hook = createChatMessageActivationHook(dir, { getSession: async (id) => ({ id }), activationMemory: createActivationMemory() });
+    const send = async (id, text) => {
+      const output = { message: { id, sessionID: "ses_report", role: "user" }, parts: [{ id: `p_${id}`, sessionID: "ses_report", messageID: id, type: "text", text }] };
+      await hook({ sessionID: "ses_report", messageID: id, agent: "build" }, output);
+      return output.parts.length;
+    };
+    assert.equal(await send("m1", "# Results\n\nlit plan a weekend trip -> [Image #6]\nlit brainstorm names for a cafe -> [Image #7]\n\nJudge whether it works."), 1, "nothing was added");
+    assert.ok((await send("m2", "lit plan a weekend trip -> [Image #6]")) > 1, "the first line is the request");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

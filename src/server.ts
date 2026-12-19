@@ -403,6 +403,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       },
       "experimental.text.complete": async (textInput, textOutput) => {
         skillCheck.text(textInput.sessionID, textOutput.text);
+        autopilot.noteReply(textInput.sessionID, textOutput.text);
         interfaceGate.text(textInput.sessionID, textOutput.text);
         planDraft.text(textInput.sessionID, textOutput.text);
         noteReplyText(textInput.sessionID, textOutput.text);

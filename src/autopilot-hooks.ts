@@ -76,6 +76,8 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
   const autopilot = createAutopilot(options.projectRoot, options.autopilot);
   const lanes = new Map<string, Lane & { readonly owner: string }>();
   const sent = new Set<string>();
+  /** The latest reply text of each session's turn, as the host reported it; the next turn end reads it once. */
+  const replies = new Map<string, string>();
   /** Sessions whose current turn is a check-back report: no writes, lanes or changing shell steps. */
   const reportOnly = new Set<string>();
   let parkPing: ((step: ParkedStep) => void) | undefined;
@@ -184,8 +186,10 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
 
   async function turnEnd(sessionID: string, options: { readonly continuationMayHaveRun?: boolean } = {}): Promise<TurnEndDecision> {
     let decision: TurnEndDecision;
+    const lastReply = replies.get(sessionID);
+    replies.delete(sessionID);
     try {
-      decision = await autopilot.turnEnd({ sessionID, lanes: lanesOf(sessionID), ...(options.continuationMayHaveRun === true ? { continuationMayHaveRun: true } : {}) });
+      decision = await autopilot.turnEnd({ sessionID, lanes: lanesOf(sessionID), ...(lastReply === undefined ? {} : { lastReply }), ...(options.continuationMayHaveRun === true ? { continuationMayHaveRun: true } : {}) });
     } catch {
       // The guards already fail closed on an unreadable run; a turn end only goes quiet.
       return { kind: "silent", reason: "the run state cannot be read" };
@@ -262,11 +266,17 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
     return result.handled ? { ...result, reply: capped(result.reply) } : result;
   }
 
+  /** The reply text of the turn; a later text replaces the earlier one, and an empty one changes nothing. */
+  function noteReply(sessionID: string, text: string): void {
+    if (text.trim() !== "") replies.set(sessionID, text);
+  }
+
   function forget(sessionID: string): void {
+    replies.delete(sessionID);
     for (const [id, lane] of lanes) if (lane.owner === sessionID) lanes.delete(id);
   }
 
-  return { autopilot, beforeTool, afterTool, turnEnd, answer, isOwnText, markSent, forget, onPark };
+  return { autopilot, beforeTool, afterTool, turnEnd, answer, isOwnText, markSent, noteReply, forget, onPark };
 }
 
 export type AutopilotRuntime = ReturnType<typeof createAutopilotRuntime>;

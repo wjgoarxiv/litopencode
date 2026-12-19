@@ -1,6 +1,6 @@
 ---
 name: lit-adhd
-description: "Pick up where you left off: a read-only six-line verdict card of this worktree family (what changed since your last look, the one step to take now and the exact text to type, why, what else waits, what was read) with `go`; the KPI board on `detail`, each session's recap on `recap`. Use after a break, a restart, a context switch, or when several sessions are open and you lost track. Aliases: lit-rewind; lit-recap moved here."
+description: "Pick up where you left off: a read-only six-line verdict card of this worktree family (what changed since your last look, the one step to take now and the exact text to type, why, what else waits, what was read) with `go`; the KPI board on `detail`, a five-section journey map of the project on `recap`. Use after a break, a restart, a context switch, or when several sessions are open and you lost track. Aliases: lit-rewind; lit-recap moved here."
 ---
 
 # Lit Adhd
@@ -40,6 +40,7 @@ opencode_surfaces:
   - "OpenCode native skill tool"
   - "skills/lit-adhd/scripts/rewind.mjs"
   - "skills/lit-adhd/scripts/verdict.mjs"
+  - "skills/lit-adhd/scripts/journey.mjs"
   - ".litopencode/workflow-stack and .litopencode/adhd state"
   - "OpenCode TUI mission band idle hint and thread rows"
   - "skills/lit-adhd/SKILL.md"
@@ -47,6 +48,7 @@ verdicts: [PASS, FAIL, BLOCKED]
 verification:
   - "node --test test/lit-adhd.test.mjs"
   - "node --test test/lit-adhd-board.test.mjs"
+  - "node --test test/lit-adhd-journey.test.mjs"
   - "node --test test/adhd-verdict.test.mjs"
   - "node --test test/lit-recap-command.test.mjs"
   - "node --test test/adhd-go.test.mjs"
@@ -63,7 +65,7 @@ verification:
 | --- | --- |
 | `session_id` | The id of the session that typed the request. The route prompt states it; pass it as `--session`. Without it the brief still prints but no `go` step is armed. |
 | `lang` | Picked by LitOpenCode, never by the model: `--lang ko` (the default) for every request, English prompts included; `--lang en` only when the request says `--en`, "in English" or 영어로. The activation's `Language for this request` line names it; pass that flag unchanged. The collector writes every label and sentence in that language. |
-| `view` | The route prompt's view line names it. `card` (the default): no flag. `detail`: `--detail`, the KPI board with the per-session cards under it (`lit adhd detail`, `lit adhd 자세히`). `recap`: `--recap [session]`, the per-session recap that replaced lit-recap (`lit adhd recap`, `lit recap`, `litrecap`, `/lit-recap`). |
+| `view` | The route prompt's view line names it. `card` (the default): no flag. `detail`: `--detail`, the KPI board with the per-session cards under it (`lit adhd detail`, `lit adhd 자세히`). `recap`: `--recap [session]`, the recap that replaced lit-recap (`lit adhd recap`, `lit recap`, `litrecap`, `/lit-recap`). Without a session id it is the journey map and the route prompt's view line adds `--format md` (a chat reply is markdown); with an id it is that session's cards. A terminal user may add `--width N`, `--glyphs ascii` or `--format text`. |
 | `cursor` | `.litopencode/adhd/cursor.json`, the user's last look: when it was, which proven items they had seen, and the fingerprint of the action shown. `--write-cursor` moves it after the card is drawn. |
 | `scope` | This worktree and the other worktrees of the same git repository. `--root <dir>` points elsewhere; `--all-dirs` is not used unless the user asks. |
 | `store` | The OpenCode session database (`opencode.db`), opened read-only, else the older JSON session store, else nothing. A missing store is said in words. |
@@ -81,7 +83,7 @@ verification:
 ## #contract.procedure
 
 1. Run `node <skill dir>/scripts/rewind.mjs --brief --lang <ko|en> --write-next --write-cursor --session <session id>` from the workspace root, plus the one flag the view line names (`--detail`, or `--recap [session]`). Use `--json` instead of `--brief` only when you need the structured report; its `verdict` field holds the rule, the action with its fingerprint and precondition, and the coverage, `verdictText` the card, `boardText` the board. If the collector fails, reply `BLOCKED:` with its reason and stop.
-2. Show the output exactly as printed: the card's lines, the board's sections, the recap's cards, with every number and fingerprint. When the user writes in a language other than Korean or English, translate the labels and keep every figure. Do not redraw, reorder, summarize or add bars, actions or reminders of your own. For the recap view through an old lit-recap word the view line adds `--moved`, and the collector itself prints `lit-recap moved into lit-adhd (lit adhd recap).` as the first line of the view; show it there, with nothing between the probe line and it.
+2. Show the output exactly as printed: the card's lines, the board's sections, the recap's journey map or cards, with every number and fingerprint. When the user writes in a language other than Korean or English, translate the labels and keep every figure. Do not redraw, reorder, summarize or add bars, actions or reminders of your own. For the recap view through an old lit-recap word the view line adds `--moved`, and the collector itself prints `lit-recap moved into lit-adhd (lit adhd recap).` as the first line of the view; show it there, with nothing between the probe line and it.
 3. Add at most one short line after it, only when it helps (for example that `go` runs the step here). The card's own `입력`/`Type` line already says what to type.
 4. Stop. This skill never edits product files, starts work or answers a boundary.
 
@@ -90,7 +92,7 @@ verification:
 - The verdict card by default, about six lines: (1) what changed since the last look (`18:02 이후: 2개 끝남, 1개가 너를 기다림`, or `처음 봄` with no cursor yet, plus `지난 할 일 #<fp> 철회` when the last action's records moved); (2) `지금 할 일: <where> 에서 <one action> #<fp>`; (3) `입력: \`<exact text>\``; (4) `이유: … · 안 하면: …`; (5) `다음 대기: …`, two at most, where a push or a release only ever appears as `네 확인 필요: <question>`; (6) `읽음 N/M 세션 — 못 읽음: …`. With nothing to do and every source read it says `지금 할 일 없음 — 확인한 기록 N개`; with a source unread it never claims that.
 - With `--detail`: the KPI board, in Markdown, in six sections in a fixed order: Do this now (one action, one reason, the exact text to type or what to wait for), At a glance (four bucket counts and an overall bar), Milestones, Done lately (five at most), Still to do (seven at most, then a count of the rest), Don't forget (five reminders at most). About forty lines.
 - On request only, under the board: the per-session detail, which is the earlier brief: a three-line opener (done so far, doing now, next), a headline, a card per live session grouped by worktree and branch, ended sessions as one table, the roadmap, one boxed recommended step, and `go`.
-- With `--recap [session]`: the per-session cards alone (what each session was asked, what it did, what waits, what is next), for one session when an id or id suffix is given.
+- With `--recap`: the journey map (below), as markdown with `--format md`. With `--recap <session>`: that session's cards alone (what it was asked, what it did, what waits, what is next), for an id or id suffix.
 - At most two files written: `.litopencode/adhd/next-<session>.json` (only with `--write-next`, only for the asking session) and `.litopencode/adhd/cursor.json` (only with `--write-cursor`).
 - `PASS` when the brief printed, `BLOCKED:` with the missing capability otherwise.
 
@@ -132,7 +134,11 @@ This is static documentation for the LitOpenCode `lit-adhd` feature. Do not exec
 
 The default answer. In five seconds the reader knows what moved, the one thing to do, and exactly what to type. A versioned rule table (`litopencode.adhd-verdict/v1` in `scripts/verdict.mjs`) picks the one action, top rule first: approve this session's parked steps, answer a session that waits, look at a blocked session, resume this session's paused discipline, wait for lanes at work, keep this session's run going, follow another session's run, start the single open plan, review uncommitted changes, the HANDOFF.md next item, pick up an unfinished session, the one open plan in another worktree. The inputs are gated by evidence: a commit, a finished start-work run and a plan with every row ticked count as finished; a session that only says it is done does not. Every action line ends with a six-character fingerprint of the records it rests on; when those records move before the next look, the card says the old action is withdrawn instead of repeating it. A push, a publish or a release is never the action, only a `네 확인 필요` question in the queue. `--en` writes the same card in English.
 
-The KPI board and the per-session cards below are the `detail` view; the per-session cards alone are the `recap` view, which is where lit-recap went: `lit adhd recap`, `lit adhd recap <session>`, and the old `lit recap`, `litrecap` and `/lit-recap`, which add one line saying it moved.
+The KPI board and the per-session cards below are the `detail` view. The `recap` view is where lit-recap went: `lit adhd recap` (the journey map), `lit adhd recap <session>` (that session's cards), and the old `lit recap`, `litrecap` and `/lit-recap`, which add one line saying it moved.
+
+### The journey map (`recap`)
+
+Five sections, drawn by `scripts/journey.mjs` from records only (`references/journey-map.md` lists every source and rule): a header with a one-line summary, then ① the road: finished plans of the last 7 days as stations on one route in date order (`✓━●┄○┄★`, k/n bars; ◐ when every row left is marked `IMPOSSIBLE:`), ② what runs now, ③ what waits on the user (unpushed local commits, parked steps, HANDOFF "Ask" items, a cancelled run to start again, a session that asks), ④ the north star (bars passed from the plan's own north-star table, the roadmap total of open plans) and ⑤ one next step in a heavy frame, with a footer naming what could not be read. A plan whose first lines say `Status: dropped` is not open work, and `Summary-ko:` names a plan in `--lang ko`. A gauge appears only when both numbers are recorded; otherwise the line says unknown. The map is 100 columns and degrades to a vertical route below that. Print it as the collector wrote it and add nothing.
 
 `lit-adhd` is the way back in. After a lunch, a crash, a week away, or three half-finished conversations, you do not need a transcript; you need to know the one thing to do now, what is done, what is left and what you must not forget. The skill reads what the earlier sessions left on disk, prints one KPI board, recommends exactly one next step, and waits for `go`. The per-session cards that used to be the whole brief are still there when you ask for them.
 
@@ -141,7 +147,7 @@ The KPI board and the per-session cards below are the `detail` view; the per-ses
 ## Feature Binding
 
 - Runtime feature ids: `lit-adhd` (the brief and the collector) and `workflow-stack` (the paused-discipline record the collector and the mission band read).
-- Visible corpus: `skills/lit-adhd/SKILL.md`, three files under `skills/lit-adhd/references/`, and `skills/lit-adhd/scripts/rewind.mjs`, all installed together by the native installer so the script this file names can run.
+- Visible corpus: `skills/lit-adhd/SKILL.md`, four files under `skills/lit-adhd/references/`, and `skills/lit-adhd/scripts/rewind.mjs` with its helpers `verdict.mjs` and `journey.mjs`, all installed together by the native installer so the script this file names can run.
 - Command surface: `/lit-adhd` and `/lit-rewind`, installed as command aliases next to the other lit commands.
 - Chat surface: `lit adhd` or `lit rewind` as the first words after `lit`; the route word must sit right after `lit`, so "lit debug the adhd screening form" stays with debug. After the brief, a bare `go` (also `lit go`, `ㄱㄱ`, `고`, `진행`) follows the armed step for 2 hours in that one session.
 - TUI: the mission band shows `lit adhd to pick up where you left off` while the session is idle, takes a rainbow look while this skill is the active discipline (off under reduced motion), and shows one row per parallel lane or paused discipline.

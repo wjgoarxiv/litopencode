@@ -161,6 +161,7 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     },
     onText: (sessionID, text) => {
       skillCheck.text(sessionID, text);
+      autopilot.noteReply(sessionID, text);
       interfaceGate.text(sessionID, text);
       planDraft.text(sessionID, text);
       noteReplyText(sessionID, text);

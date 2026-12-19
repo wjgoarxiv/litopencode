@@ -3,6 +3,14 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## 1.1.5 - 2026-12-19
+
+- **`lit adhd recap` is a journey map.** Without a session id the recap draws five sections: a header with a one-line summary; the road, which is the last week's finished plans as stations on one route in date order with k/n bars, then what runs now, the next plan and a star; what runs now; what waits on you (unpushed local commits, parked steps, HANDOFF asks, a cancelled run to start again, a session that asks); the distance to the north star, with bars passed read from the plan's own north-star table and the roadmap total, only from recorded facts; and one next step in a heavy frame. A footer lists what could not be read. `--lang ko` or `en`, 100 columns that fall back to a vertical route, colour only on a terminal (truecolor or 256, never with `NO_COLOR`), `--glyphs ascii` for terminals without UTF-8, and `--format md` for the chat reply, which the model prints exactly. `lit adhd recap <session>` and `lit adhd detail` stay as they were. A plan whose first lines say `Status: dropped` is not open work, a `Summary-ko:` line names a plan in the Korean map, and ⏳ ✅ ⭐ now count two columns.
+- **A `WAITING-ON-USER` reply ends the continuation.** The start-work continuation stops after a reply that says `WAITING-ON-USER`, also while a row is blocked, a step is parked, or only a path boundary is parked.
+- **Lit words in test-result lines do not route.** A `lit` word inside a quoted or listed test-result line no longer starts a workflow.
+- **The OpenCode 2 footer shows the version.**
+- **Patched development dependencies.** The OpenCode 2 plugin types move to 2.6.4 and `cross-spawn`, `effect`, `glob` and `tar` are pinned to patched releases, so `npm audit` reports no vulnerability. Nothing changes in the packed runtime.
+
 ## 1.1.4 - 2026-12-19
 
 - **Extensions install from one yes or no.** A moved-skill pointer, the skill-plan "not installed" hint, the interface hand-off and the next-session notice now tell the agent to ask the user one y/N (default No, in the user's language). On a yes the agent runs `litopencode extensions install <id> --yes` itself and carries on with the installed skill; on no or unclear it installs nothing and does not ask again that session. Several missing extensions are asked about once.
