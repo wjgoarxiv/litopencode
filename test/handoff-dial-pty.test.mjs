@@ -28,7 +28,20 @@ async function withHome(run) {
     await fs.writeFile(path.join(root, "opencode.json"), "{}");
     const project = path.join(home, "project");
     await fs.mkdir(path.join(project, ".git"), { recursive: true });
-    const env = { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: xdg, XDG_DATA_HOME: path.join(home, "data"), XDG_CACHE_HOME: path.join(home, "cache"),
+    // A stand-in `opencode` first on PATH, so this runs on a machine without OpenCode (CI) and starts no real host.
+    const bins = path.join(home, "bin");
+    await fs.mkdir(bins);
+    await fs.writeFile(path.join(home, "fake-opencode.mjs"), [
+      "import fs from 'node:fs';",
+      "if (process.argv[2] === '--version') { console.log('1.18.35'); process.exit(0); }",
+      "if (process.argv[2] !== 'plugin') process.exit(2);",
+      `const file = ${JSON.stringify(path.join(root, "opencode.json"))};`,
+      "const config = JSON.parse(fs.readFileSync(file, 'utf8'));",
+      "config.plugin = [...new Set([...(config.plugin ?? []), process.argv[3]])];",
+      "fs.writeFileSync(file, JSON.stringify(config));"
+    ].join("\n"));
+    await fs.writeFile(path.join(bins, "opencode"), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(home, "fake-opencode.mjs"))} "$@"\n`, { mode: 0o755 });
+    const env = { ...process.env, PATH: `${bins}${path.delimiter}${process.env.PATH}`, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: xdg, XDG_DATA_HOME: path.join(home, "data"), XDG_CACHE_HOME: path.join(home, "cache"),
       LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8", TERM: "xterm-256color", COLORTERM: "truecolor", NO_UPDATE_NOTIFIER: "1", LITOPENCODE_GLYPHS: "basic" };
     for (const key of ["CI", "NO_COLOR", "FORCE_COLOR", "LC_CTYPE", "OPENAI_API_KEY", "XAI_API_KEY", "LITOPENCODE_AGENT_FILE_PROMPT", "LITOPENCODE_AGENT_FILE", "COLORFGBG", "LITOPENCODE_AUTO_HANDOFF", "LITOPENCODE_AUTO_HANDOFF_PERCENT"]) delete env[key];
     return await run({ root, env, home, project });
