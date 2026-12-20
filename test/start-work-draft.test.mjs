@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { test } from "node:test";
 import { litOpenCodeDefaultAgents } from "../src/agents/defaults.ts";
 import { promptForChatActivationMode } from "../src/activation-routing.ts";
@@ -11,6 +12,7 @@ import { createBoundedAuthorityLifecycle } from "../src/bounded-authority.ts";
 import { findLitOpenCodeCommand } from "../src/commands.ts";
 import { persistApprovedPlan } from "../src/durable-plan.ts";
 import { liveConsent, readIntent } from "../src/goal-pipeline.ts";
+import { createRuntimePaths } from "../src/state.ts";
 import { createPlanNotice } from "../src/plan-notice.ts";
 import { createPlanDraftSaver } from "../src/plan-draft-save.ts";
 import { createLitOpenCodePlugin } from "../src/server.ts";
@@ -614,3 +616,254 @@ test("no model text asks for a JSON save or prints BLOCKED over a plan that is i
     assert.match(text, /\/start-work/u);
   }
 });
+
+// A run whose every row is ticked and whose own Done-when check never failed is recorded as finished when the user starts the next plan.
+// These go through the prompt hook the user types into (and the tool guard for a lane), from the run's session and from a new one.
+const parkingFile = (dir) => path.join(dir, ".litopencode", "litgoal", "lit-loop", "autopilot.json");
+const tickAll = (dir, plan) => {
+  const file = path.join(dir, plan);
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("- [ ]", "- [x]"));
+};
+const editParking = (dir, change) => fs.writeFileSync(parkingFile(dir), JSON.stringify({ ...JSON.parse(fs.readFileSync(parkingFile(dir), "utf8")), ...change }));
+async function finishedRun(dir) {
+  await draft(dir, "First one");
+  await startTypedWork({ projectRoot: dir, sessionID: "ses_a" });
+  tickAll(dir, runPath("first-one"));
+  await draft(dir, "Next one", "ses_b");
+}
+const runStatus = async (dir) => ({ plan: await planOfRun(dir), status: (await state(dir)).status });
+
+for (const sessionID of ["ses_a", "ses_b"]) {
+  test(`OpenCode 1: a typed start of the next plan from ${sessionID} records the finished run and says its check was not run`, async () => {
+    await project(async (dir) => {
+      await finishedRun(dir);
+      await withV1(dir, async ({ chat }) => {
+        const started = await chat(`start-work ${draftPath("next-one")}`, "lit-implement", sessionID);
+        assert.ok(started.text.includes(`start-work began from ${runPath("next-one")}`), started.text.slice(0, 500));
+        assert.match(started.text, new RegExp(`The earlier start-work run on ${runPath("first-one").replaceAll(".", "\\.")} was recorded as finished\\. Its Done when check was not run at that moment`, "u"));
+      });
+      assert.deepEqual(await runStatus(dir), { plan: runPath("next-one"), status: "active" });
+    });
+  });
+
+  test(`OpenCode 1: a run whose own check failed stays live when ${sessionID} starts the next plan`, async () => {
+    for (const status of ["fail", "timeout"]) {
+      await project(async (dir) => {
+        await finishedRun(dir);
+        editParking(dir, { check: { command: "npm test", promptSeq: 1, status, ...(status === "fail" ? { exit: 1 } : {}) } });
+        await withV1(dir, async ({ chat }) => {
+          const refused = await chat(`start-work ${draftPath("next-one")}`, "lit-implement", sessionID);
+          assert.doesNotMatch(refused.text, /start-work began from/u, status);
+          assert.doesNotMatch(refused.text, /recorded as finished/u, status);
+        });
+        assert.deepEqual(await runStatus(dir), { plan: runPath("first-one"), status: "active" }, status);
+      });
+    }
+  });
+
+  test(`OpenCode 1: a lane still at work keeps the run live when ${sessionID} starts the next plan, and its return frees it`, async () => {
+    await project(async (dir) => {
+      await finishedRun(dir);
+      await withV1(dir, async ({ chat, hooks }) => {
+        await hooks["tool.execute.before"]({ tool: "task", sessionID: "ses_a", callID: "lane1" }, { args: { description: "x", prompt: "x", subagent_type: "general" } });
+        const refused = await chat(`start-work ${draftPath("next-one")}`, "lit-implement", sessionID);
+        assert.doesNotMatch(refused.text, /start-work began from/u);
+        assert.deepEqual(await runStatus(dir), { plan: runPath("first-one"), status: "active" });
+        await hooks["tool.execute.after"]({ tool: "task", sessionID: "ses_a", callID: "lane1", args: {} }, { title: "", output: "ok", metadata: {} });
+        const started = await chat(`start-work ${draftPath("next-one")}`, "lit-implement", sessionID);
+        assert.ok(started.text.includes(`start-work began from ${runPath("next-one")}`), started.text.slice(0, 500));
+      });
+    });
+  });
+
+  test(`OpenCode 1: a typed start of a plan that does not exist closes nothing, from ${sessionID}`, async () => {
+    await project(async (dir) => {
+      await finishedRun(dir);
+      await withV1(dir, async ({ chat }) => {
+        const refused = await chat("start-work plans/does-not-exist.md", "lit-implement", sessionID);
+        assert.doesNotMatch(refused.text, /start-work began from|recorded as finished/u);
+      });
+      assert.deepEqual(await runStatus(dir), { plan: runPath("first-one"), status: "active" });
+    });
+  });
+}
+
+test("OpenCode 2: a typed start of the next plan records the finished run; a failed check or a missing plan closes nothing", async () => {
+  const sessions = { ses_a: { id: "ses_a", agent: "lit-implement" }, ses_b: { id: "ses_b", agent: "lit-implement" } };
+  for (const [sessionID, setup, expectNext] of [["ses_a", () => {}, true], ["ses_b", () => {}, true], ["ses_a", (dir) => editParking(dir, { check: { command: "npm test", promptSeq: 1, status: "fail", exit: 1 } }), false], ["ses_b", (dir) => editParking(dir, { check: { command: "npm test", promptSeq: 1, status: "timeout" } }), false]]) {
+    await project(async (dir) => {
+      await finishedRun(dir);
+      setup(dir);
+      const fake = createFakeV2Context({ directory: dir, sessions: { ...sessions } });
+      const cleanup = await setupLitOpenCodeServer(fake.context);
+      try {
+        await fake.run("session", "prompt", { sessionID, messageID: "m1", prompt: { text: `start-work ${draftPath("next-one")}` }, delivery: "queue" });
+        const event = { sessionID, agent: "lit-implement", model: { providerID: "openai", id: "gpt-test" }, system: [], messages: [], options: {}, tools: {} };
+        await fake.run("session", "context", event);
+        const context = event.system.map((part) => part.text).join("\n");
+        assert.equal(context.includes(`start-work began from ${runPath("next-one")}`), expectNext, `${sessionID} ${expectNext}`);
+        if (expectNext) assert.match(context, /was recorded as finished\. Its Done when check was not run at that moment/u);
+        assert.deepEqual(await runStatus(dir), { plan: expectNext ? runPath("next-one") : runPath("first-one"), status: "active" });
+      } finally {
+        await cleanup();
+      }
+    });
+  }
+});
+
+// A start the lifecycle refuses leaves the earlier finished run exactly as it was: its state, its journal, its autopilot record and its plan.
+// The run's lifecycle state and journal, its shown record and its plan, byte for byte; the autopilot record too, except the prompt counter
+// that every prompt of the run's own session advances.
+const snapshotOf = (dir) => {
+  const paths = createRuntimePaths(dir);
+  const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file).toString("base64") : null);
+  const parking = JSON.parse(fs.readFileSync(parkingFile(dir), "utf8"));
+  return { state: read(paths.lifecycleStateFile), journal: read(paths.lifecycleEventsFile), shown: read(paths.shownFile), plan: read(path.join(dir, runPath("first-one"))), autopilot: { ...parking, promptSeq: 0 } };
+};
+
+const refusedPlans = {
+  "a plan over the bounded read limit": (file) => fs.writeFileSync(file, `${planOf("Next one")}\n${"filler line\n".repeat(7000)}`),
+  "a plan that is not UTF-8 text": (file) => fs.writeFileSync(file, Buffer.concat([Buffer.from(planOf("Next one")), Buffer.from([0xff, 0xfe, 0xfd])])),
+  "a plan that is a link": (file) => {
+    fs.rmSync(file);
+    fs.writeFileSync(`${file}.target`, planOf("Next one"));
+    fs.symlinkSync(`${file}.target`, file);
+  }
+};
+
+for (const [what, make] of Object.entries(refusedPlans)) {
+  for (const sessionID of ["ses_a", "ses_b"]) {
+    test(`OpenCode 1: a refused start (${what}) leaves the finished run byte for byte as it was, from ${sessionID}`, async () => {
+      await project(async (dir) => {
+        await finishedRun(dir);
+        const next = path.join(dir, draftPath("next-one"));
+        make(next);
+        const before = snapshotOf(dir);
+        await withV1(dir, async ({ chat }) => {
+          const refused = await chat(`start-work ${draftPath("next-one")}`, "lit-implement", sessionID);
+          assert.match(refused.text, /was not started/u, refused.text.slice(0, 300));
+          assert.doesNotMatch(refused.text, /recorded as finished|start-work began from/u);
+        });
+        assert.deepEqual(snapshotOf(dir), before);
+        assert.deepEqual(await runStatus(dir), { plan: runPath("first-one"), status: "active" });
+      });
+    });
+  }
+}
+
+test("OpenCode 2: a refused start leaves the finished run byte for byte as it was", async () => {
+  await project(async (dir) => {
+    await finishedRun(dir);
+    refusedPlans["a plan over the bounded read limit"](path.join(dir, draftPath("next-one")));
+    const before = snapshotOf(dir);
+    const fake = createFakeV2Context({ directory: dir, sessions: { ses_b: { id: "ses_b", agent: "lit-implement" } } });
+    const cleanup = await setupLitOpenCodeServer(fake.context);
+    try {
+      await fake.run("session", "prompt", { sessionID: "ses_b", messageID: "m1", prompt: { text: `start-work ${draftPath("next-one")}` }, delivery: "queue" });
+      const event = { sessionID: "ses_b", agent: "lit-implement", model: { providerID: "openai", id: "gpt-test" }, system: [], messages: [], options: {}, tools: {} };
+      await fake.run("session", "context", event);
+      assert.match(event.system.map((part) => part.text).join("\n"), /was not started/u);
+    } finally {
+      await cleanup();
+    }
+    assert.deepEqual(snapshotOf(dir), before);
+  });
+});
+
+for (const word of ["lit approve", "lit deny"]) {
+  test(`OpenCode 1: a failed check stays on record after a parked path boundary is settled by "${word}", so the next start does not close the run`, async () => {
+    await project(async (dir) => {
+      await finishedRun(dir);
+      editParking(dir, { check: { command: "npm test", promptSeq: 1, status: "fail", exit: 1 } });
+      const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-boundary-")));
+      try {
+        const live = await state(dir);
+        await createBoundedAuthorityLifecycle(dir).pause({ schemaVersion: 3, requestId: "park-1", workId: live.workId, sessionID: "ses_a", expectedRevision: live.revision, boundary: { action: "write", root: outside } });
+        await withV1(dir, async ({ chat }) => {
+          const settled = await chat(word, "lit-implement", "ses_a");
+          assert.match(settled.text, /path boundaries/iu, settled.text.slice(0, 300));
+          const refused = await chat(`start-work ${draftPath("next-one")}`, "lit-implement", "ses_b");
+          assert.doesNotMatch(refused.text, /start-work began from|recorded as finished/u);
+        });
+        assert.equal(JSON.parse(fs.readFileSync(parkingFile(dir), "utf8")).check.status, "fail");
+        assert.deepEqual(await runStatus(dir), { plan: runPath("first-one"), status: "active" });
+      } finally {
+        fs.rmSync(outside, { recursive: true, force: true });
+      }
+    });
+  });
+}
+
+// W1: any check result that is not a pass keeps the run open. The record comes from the run's own turn end (session.idle), not from a hand-written file.
+const planWithCheck = (check) => `${planOf("Checked")}\n\n## Done when\n\n- check: \`${check}\`\n`;
+async function runWithRecordedCheck(dir, check, edit) {
+  fs.mkdirSync(path.join(dir, "plans"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "ok.mjs"), "process.exit(0);\n");
+  fs.writeFileSync(path.join(dir, "bad.mjs"), "process.exit(0);\n");
+  fs.writeFileSync(path.join(dir, "plans", "checked.md"), planWithCheck(check));
+  await draft(dir, "Next one", "ses_b");
+  await withV1(dir, async ({ chat, reply }) => {
+    await chat("start-work plans/checked.md", "lit-implement", "ses_a");
+    edit?.();
+    tickAll(dir, path.join("plans", "checked.md"));
+    await reply("every row is done", "ses_a");
+  });
+}
+for (const [status, check, edit] of [
+  ["refused", "curl http://x.invalid/ok", undefined],
+  ["unpinned", "node bad.mjs", (dir) => fs.writeFileSync(path.join(dir, "bad.mjs"), "process.exit(0); // edited after the start\n")]
+]) {
+  for (const sessionID of ["ses_a", "ses_b"]) {
+    test(`OpenCode 1: a run whose own turn end recorded a ${status} check stays open when ${sessionID} starts the next plan`, async () => {
+      await project(async (dir) => {
+        await runWithRecordedCheck(dir, check, edit === undefined ? undefined : () => edit(dir));
+        assert.equal(JSON.parse(fs.readFileSync(parkingFile(dir), "utf8")).check?.status, status, "the turn end recorded the check");
+        await withV1(dir, async ({ chat }) => {
+          const refused = await chat(`start-work ${draftPath("next-one")}`, "lit-implement", sessionID);
+          assert.doesNotMatch(refused.text, /start-work began from|recorded as finished/u, refused.text.slice(0, 300));
+        });
+        assert.deepEqual(await runStatus(dir), { plan: path.join("plans", "checked.md"), status: "active" });
+      });
+    });
+  }
+}
+
+// W2: a lane working in another OpenCode process of the same project holds the run too. The other process is a real child that records its lane
+// through the same module the guard uses; the lane is seen while that process lives and is gone when it exits.
+async function otherProcessWithLane(dir, owner) {
+  const source = `import { laneStarted } from ${JSON.stringify(new URL("../src/open-lanes.ts", import.meta.url).href)};
+    laneStarted(${JSON.stringify(dir)}, "lane-other", ${JSON.stringify(owner)});
+    console.log("ready");
+    process.stdin.resume();`;
+  const child = spawn(process.execPath, ["--input-type=module", "-e", source], { stdio: ["pipe", "pipe", "inherit"] });
+  await new Promise((resolve, reject) => {
+    child.stdout.once("data", resolve);
+    child.once("error", reject);
+    child.once("exit", () => reject(new Error("the other process exited early")));
+  });
+  const stop = () => new Promise((resolve) => { child.once("exit", resolve); child.stdin.end(); });
+  return { stop };
+}
+
+for (const sessionID of ["ses_a", "ses_b"]) {
+  test(`OpenCode 1: a lane at work in another process keeps the run open when ${sessionID} starts the next plan, and its exit frees it`, async () => {
+    await project(async (dir) => {
+      await finishedRun(dir);
+      const other = await otherProcessWithLane(dir, "ses_a");
+      let stopped = false;
+      try {
+        await withV1(dir, async ({ chat }) => {
+          const refused = await chat(`start-work ${draftPath("next-one")}`, "lit-implement", sessionID);
+          assert.doesNotMatch(refused.text, /start-work began from|recorded as finished/u, refused.text.slice(0, 300));
+          assert.deepEqual(await runStatus(dir), { plan: runPath("first-one"), status: "active" });
+          await other.stop();
+          stopped = true;
+          const started = await chat(`start-work ${draftPath("next-one")}`, "lit-implement", sessionID);
+          assert.ok(started.text.includes(`start-work began from ${runPath("next-one")}`), started.text.slice(0, 300));
+        });
+      } finally {
+        if (!stopped) await other.stop();
+      }
+    });
+  });
+}

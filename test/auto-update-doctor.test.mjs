@@ -60,6 +60,33 @@ test("doctor reports an installed update that the running OpenCode has not loade
   });
 });
 
+// 9.213: doctor never advises a version older than the one installed: an older receipt is history, not advice.
+test("doctor does not advise an update that an older receipt describes when a newer version is installed or running", async () => {
+  await withHome(async (home) => {
+    await writeReceipt(home, {});
+    await autoUpdate.recordAutoUpdateCheck(home, "0.4.1", { status: "updated", currentVersion: "0.4.1", targetVersion: "0.4.2" });
+    const installedNewer = await inspectAutoUpdate({ homeDir: home, env: {}, pinnedVersion: "0.4.5", installedVersion: "0.4.5" });
+    assert.notEqual(installedNewer.state, "next-start");
+    assert.equal(installedNewer.cause, null);
+    assert.equal(installedNewer.nextStart, null);
+    const stillNext = await inspectAutoUpdate({ homeDir: home, env: {}, pinnedVersion: "0.4.2", installedVersion: "0.4.2" });
+    assert.equal(stillNext.state, "next-start", "the receipt's own version installed is still news");
+  });
+  await withHome(async (home) => {
+    await writeReceipt(home, {});
+    await autoUpdate.recordAutoUpdateCheck(home, "0.4.4", { status: "skipped", reason: "up-to-date", currentVersion: "0.4.4", targetVersion: "0.4.4" });
+    const runningNewer = await inspectAutoUpdate({ homeDir: home, env: {}, pinnedVersion: "0.4.4" });
+    assert.equal(runningNewer.cause, null, "running 0.4.4 is newer than the receipt's 0.4.2");
+    assert.equal(runningNewer.nextStart, null);
+  });
+  await withHome(async (home) => {
+    await writeReceipt(home, { status: "failed", backupRetained: true, priorStateVerified: false, rollback: { ok: false }, failure: { step: "install", timedOut: false, missingCommand: false } });
+    await autoUpdate.recordAutoUpdateCheck(home, "0.4.1", { status: "failed", currentVersion: "0.4.1", targetVersion: "0.4.2" });
+    const fixed = await inspectAutoUpdate({ homeDir: home, env: {}, pinnedVersion: "0.4.5", installedVersion: "0.4.5" });
+    assert.notEqual(fixed.cause, "stopped", "a failed update to 0.4.2 says nothing once 0.4.5 is installed");
+  });
+});
+
 test("doctor reports current once an OpenCode start ran the installed version", async () => {
   await withHome(async (home) => {
     await writeReceipt(home, {});

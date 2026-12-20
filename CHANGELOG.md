@@ -3,6 +3,14 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## 1.1.11 - 2026-12-20
+
+- A route word such as `recap`, `review-work` or `comprehend` counts only as a word of its own. Inside a path, a file name, a URL or a joined name (`lit continue .../2026-12-19-recap-readme/RESUME.md`, `recap-oc2닫아줘`, `lit fix docs/review-notes.md`) it no longer picks a route (a dot joins a name only before a letter, digit, `_` or `-`; hyphen compounds such as `plan-only` and `review-and-fix` keep their route); `recap해줘`, `recap을 보여줘` and `recap.` still open the recap, `recap컴포넌트` does not.
+- `lit adhd recap en`, `english`, `ko`, `korean`, `영어로`, `한국어로` (and `--ko`) pick the language of the recap, never a session id; a real session id after it still opens that session. The language counts only when nothing but language words and one id follow `recap`.
+- The lit-loop goal question runs nothing from your project before you answer: the `litwork` action `goal-propose` no longer runs the check, and a finished piece of work asks no goal question. Without a test command the model runs its own failing check first, as ordinary work.
+- Typing the next plan's start no longer closes the earlier run when its own Done-when check has failed or timed out, a lane of it is still at work, or the plan you named does not exist. When it does close a finished run, the start says so and that the check was not run at that moment.
+- `litopencode doctor` no longer advises an update that an older receipt describes once a newer version is installed or running.
+
 ## 1.1.10 - 2026-12-20
 
 - `lit crucible` (also `lit-crucible`) can now be pointed at a plan that exists. Before anything is ticked it writes a premortem: how the plan would probably break, each cause tied to a row, the points where the run needs you, and what to watch for as a reason to halt. Once a run is going it replies `CONTINUE`, `FIX` or `STOP`, decided by a new read-only `lit-oracle` helper; on the planning-only `lit-plan` agent behind `/lit-crucible` the session decides alone, says so, and prints the plan lines instead of writing them. Without a plan you get the planning packet as before, and with several open plans it asks which one you mean. It never ends a run or ticks a row.

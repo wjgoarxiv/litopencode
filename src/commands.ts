@@ -518,6 +518,16 @@ export const litOpenCodeCommands = Object.freeze([
   }
 ] satisfies readonly LitOpenCodeCommand[]);
 
+/**
+ * A command body that reaches a prompt hook as plain text carries the activation banner itself; only the command's
+ * own name and what the user typed after the body say what was asked. Any other text comes back as it is.
+ */
+export function askedAfterCommandBody(text: string): string {
+  const trimmed = text.trimStart();
+  const command = litOpenCodeCommands.find((candidate) => trimmed.startsWith(candidate.activationText.trim()));
+  return command === undefined ? text : `${command.id} ${trimmed.slice(command.activationText.trim().length)}`;
+}
+
 export function findLitOpenCodeCommand(input: string): LitOpenCodeCommand | undefined {
   const normalized = input.trim().replace(/^\//, "").toLowerCase();
   const renamed = renamedSkillId(normalized);

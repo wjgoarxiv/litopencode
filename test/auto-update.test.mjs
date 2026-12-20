@@ -723,3 +723,23 @@ test("restart chip: the installed version comes from the package on disk and an 
     assert.equal(restartVersion("3.4.7", installed), undefined);
   });
 });
+
+// 9.213: only the background plugin update waits out a recent failed attempt; an update the user types never does.
+test("a typed update is never held back by the failure backoff that holds the background update", async () => {
+  await withFixture(async ({ home, root }) => {
+    await fs.mkdir(path.join(home, ".litopencode"), { recursive: true, mode: 0o700 });
+    await fs.writeFile(autoUpdate.autoUpdateReceiptPath(home), JSON.stringify({
+      schemaVersion: 1, status: "rolled-back", reason: "plugin", currentVersion: "0.1.63", targetVersion: "0.1.64",
+      spec: "@litfamily/litopencode@0.1.64", configRoot: root, startedAt: Date.now() - 2_000, finishedAt: Date.now() - 1_000,
+      journalPath: autoUpdate.autoUpdateJournalPath(home), backupPath: path.join(home, ".litopencode", ".auto-update-backup-x"), backupRetained: false,
+      priorStateVerified: true, stagedStateKnown: true, doctor: { ok: false }, rollback: { ok: true }
+    }) + "\n", { encoding: "utf8", mode: 0o600 });
+    const run = (reason) => autoUpdate.runAutoUpdate({
+      reason, homeDir: home, configRoot: root, currentVersion: "0.1.63", env: { HOME: home, PATH: process.env.PATH },
+      fetchLatestVersion: async () => "0.1.64",
+      runCommand: async () => { throw new Error("stop here: the backoff gate is already behind us"); }
+    });
+    assert.equal((await run("plugin")).reason, "backoff");
+    assert.notEqual((await run("management")).reason, "backoff");
+  });
+});

@@ -12,7 +12,8 @@
 //
 // A lit-loop or litwork run with no plan gets one question too: `Set goal for this lit-loop: /goal <condition>? (yes / no)`,
 // where the condition is the project's test command exiting 0 with the objective done. Its consent carries
-// `kind: "loop"` and no plan, and a `yes` arms the goal without starting any start-work run.
+// `kind: "loop"` and no plan, and a `yes` arms the goal without starting any start-work run. Asking it and the yes run
+// nothing from the project: the model ran its own failing check as ordinary work before it asked.
 //
 // Nothing here sets a host goal. A goal LitOpenCode did not create is never touched.
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
@@ -197,13 +198,13 @@ export function closingCheckAllowed(projectRoot: string, check: string): boolean
 }
 
 /**
- * Why a check may not be spawned for the dry run, or undefined. The same limits as the start-work shell guard's repo-check
- * rule: a package manager runs only the repository's own `test`, `check`, `lint`, `build` or `typecheck` script (never
+ * Why a check may not be the loop goal's check, or undefined. It runs later (at turn end, as the native goal), so the question
+ * refuses it up front, under the same limits as the start-work shell guard's repo-check rule: a package manager runs only the repository's own `test`, `check`, `lint`, `build` or `typecheck` script (never
  * `release`, `publish`, `version` or an install), and no word may name a path with `..` or outside the project.
  */
 export function spawnRefusal(projectRoot: string, check: string): string | undefined {
   const words = check.trim().split(/\s+/u);
-  const refuse = (why: string): string => `\`${check}\` ${why}, so it is not run to test the goal`;
+  const refuse = (why: string): string => `\`${check}\` ${why}, so it cannot be the goal's check`;
   const outside = outsidePath(projectRoot, words);
   if (outside !== undefined) return refuse(outside);
   if (["npm", "pnpm", "yarn", "bun"].includes(words[0] ?? "")) {
@@ -212,16 +213,6 @@ export function spawnRefusal(projectRoot: string, check: string): string | undef
     return refuse("is not the repository's own test, check, lint, build or typecheck script");
   }
   return undefined;
-}
-
-/** A lit-loop has no unticked rows to keep its goal false, so its check must fail right now. */
-export function falsifyLoop(cwd: string, check: string, timeoutMs = falsifyTimeoutMs, run: CheckRunner = defaultRunner): GoalResult<{ readonly exit: "fail" }> {
-  const refused = spawnRefusal(cwd, check);
-  if (refused !== undefined) return { ok: false, reason: refused };
-  const result = runCheck(cwd, check, "", timeoutMs, run);
-  if (result.state === "error") return { ok: false, reason: result.reason };
-  if (result.state === "pass") return { ok: false, reason: `\`${check}\` already passes, so the goal would be met at once; write the failing test first` };
-  return { ok: true, exit: "fail" };
 }
 
 export type GoalConsent = {
@@ -327,8 +318,8 @@ function consentHash(condition: string, plan: string | null, offer = false): str
 }
 
 /**
- * The lit-loop question: compiles `<check> exits 0 and this is done: <objective>`, lints it and, unless
- * `falsifyNow` is false (the prompt hook cannot wait on a test run), dry-runs the check, which must fail now.
+ * The lit-loop question: compiles `<check> exits 0 and this is done: <objective>` and lints it. The check is never
+ * run here: the model ran its own failing check before it asked, and a finished piece of work asks nothing.
  * Records a `kind: "loop"` consent and returns the one line to show, or `No goal set: <reason>` and records nothing.
  */
 export function proposeLoopGoal(input: {
@@ -337,9 +328,6 @@ export function proposeLoopGoal(input: {
   readonly objective: string;
   readonly sessionID: string;
   readonly now?: number;
-  readonly timeoutMs?: number;
-  readonly run?: CheckRunner;
-  readonly falsifyNow?: boolean;
 }): { readonly line: string; readonly kind?: GoalQuestionKind; readonly consent?: GoalConsent } {
   const objective = normalizeLoopObjective(input.objective);
   const check = input.check.trim();
@@ -348,10 +336,8 @@ export function proposeLoopGoal(input: {
   if (!built.ok) return { line: goalStatus.skipped(built.reason) };
   const lint = lintCondition(built.condition, check);
   if (!lint.ok) return { line: goalStatus.skipped(lint.reasons.join("; ")) };
-  if (input.falsifyNow !== false) {
-    const dry = falsifyLoop(input.projectRoot, check, input.timeoutMs, input.run);
-    if (!dry.ok) return { line: goalStatus.skipped(dry.reason) };
-  }
+  const refused = spawnRefusal(input.projectRoot, check);
+  if (refused !== undefined) return { line: goalStatus.skipped(refused) };
   const consent: GoalConsent = {
     schema: "litopencode.goal-consent/v1",
     kind: "loop",

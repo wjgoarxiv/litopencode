@@ -9,7 +9,7 @@ ${activationProbeInstruction("lit-loop")} Then start working.
 
 Mode contract: lit-loop is a durable, evidence-driven work loop. A small task: do it directly, run its own check once, and load no other skill. Stop only when verified done or BLOCKED; when blocked, emit one line beginning with BLOCKED: that names the blocker and the smallest thing that would unblock it. Minimum-first: skip work that need not exist and reuse what exists before adding code. Never commit, push, publish or tag unasked.
 
-Goal: unless a "Native goal:" line below says the question was shown, once one failing check proves the objective, call the litwork tool with action "goal-propose", check and objective, then make the change and run its check in the same turn, and put the line it returns at the end of your final reply, after the work. The goal question never replaces the work. Never type /goal yourself; only the user's exact "yes" on a later prompt arms it.
+Goal: unless a "Native goal:" line below says the question was shown, once your own failing check proves the objective (none if the work is done), call the litwork tool with action "goal-propose", check and objective, then make the change and run its check this turn, ending your reply with the line it returns. The goal question never replaces the work. Never type /goal yourself; only the user's exact "yes" on a later prompt arms it.
 
 ${litRouteReferenceLine} It holds the full loop: success criteria, RED->GREEN, the durable ledger under .litopencode/litgoal/lit-loop, evidence, the goal handoff, continue or stop.
 

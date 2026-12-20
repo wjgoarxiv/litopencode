@@ -1422,3 +1422,44 @@ test("the runtime hands the host's reply text to the turn end once, so a WAITING
     run.cleanup();
   }
 });
+
+// A failed Done-when check stays on record when a parked step is settled, so the next start does not read the run as finished.
+test("a failed Done-when check is still on record after a parked step is approved or denied", async () => {
+  for (const word of ["lit approve", "lit approve x", "lit deny"]) {
+    const run = await start({ git: true, checkSource: "process.exit(1);\n" });
+    try {
+      run.tick(1);
+      run.tick(2);
+      await run.park("git pu" + "sh origin main");
+      await run.end();
+      assert.equal(run.state().parked.length > 0, true, word);
+      await run.say(word);
+      const after = run.state();
+      assert.equal(after.check?.status, "fail", `${word}: ${JSON.stringify(after.check)}`);
+    } finally {
+      run.cleanup();
+    }
+  }
+});
+
+test("a failed Done-when check is still on record after a parked path boundary is approved or denied", async () => {
+  for (const word of ["lit approve", "lit deny"]) {
+    const run = await start({ checkSource: "process.exit(1);\n" });
+    const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-boundary-")));
+    try {
+      run.tick(1);
+      run.tick(2);
+      await run.end();
+      assert.equal(run.state().check?.status, "fail", `${word}: the check failed first`);
+      const live = await run.lifecycle.read();
+      await run.lifecycle.pause({ schemaVersion: 3, requestId: "park-1", workId: live.workId, sessionID, expectedRevision: live.revision, boundary: { action: "write", root: outside } });
+      await run.end();
+      await run.say(word);
+      assert.equal((await run.lifecycle.read()).parkedBoundaries.length, 0, word);
+      assert.equal(run.state().check?.status, "fail", `${word}: ${JSON.stringify(run.state().check)}`);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+      run.cleanup();
+    }
+  }
+});

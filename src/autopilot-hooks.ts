@@ -12,6 +12,7 @@ import { readIntent } from "./goal-pipeline.ts";
 import { autopilotContextBytes, createAutopilot, guardLead, type AutopilotOptions, type Lane, type ParkedStep, type PromptAnswer, type TurnEndDecision } from "./autopilot.ts";
 import { classifyShellCommand } from "./autopilot-shell.ts";
 import { checkBackReport, isCheckBack } from "./check-back.ts";
+import { laneEnded, laneStarted, lanesForgotten } from "./open-lanes.ts";
 import { isPrunePrompt, prunePromptReply } from "./prune.ts";
 import { inviteShareLine, isBareInvitePrompt, parseInvitePrompt, recordInvite } from "./invite.ts";
 import { formatConfigList } from "./cli/config-command.ts";
@@ -100,9 +101,7 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
   /** Throws to refuse the call; a parked step also reaches the park ping. */
   /** Any error inside the guard propagates, and the host refuses the call on a throw: the guard fails closed. */
   async function beforeTool(call: ToolCall, args: unknown): Promise<void> {
-    // `litwork goal-propose` dry-runs its check, which is a command run: it takes the shell guard's verdict like a bash call.
-    const goalCheck = call.tool === "litwork" && isRecord(args) && args.action === "goal-propose" && typeof args.check === "string" && args.check.trim() !== "";
-    if (!goalCheck && !shellTools.has(call.tool) && !fileTools.has(call.tool) && !laneTools.has(call.tool)) return;
+    if (!shellTools.has(call.tool) && !fileTools.has(call.tool) && !laneTools.has(call.tool)) return;
     const record = isRecord(args) ? args : {};
     if (reportOnly.has(call.sessionID) && !(shellTools.has(call.tool) && readsOnly(record))) {
       throw new Error("LitOpenCode: this check-back turn is report-only, so this call was refused. Report what the check-back said and end the turn; the next prompt the user types lifts this.");
@@ -114,6 +113,7 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
     }
     if (laneTools.has(call.tool)) {
       lanes.set(call.callID, { id: call.callID, startedAt: Date.now(), owner });
+      laneStarted(options.projectRoot, call.callID, owner);
       return;
     }
     if (fileTools.has(call.tool)) {
@@ -131,7 +131,7 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
       return;
     }
     const cwd = typeof record.workdir === "string" ? record.workdir : typeof record.cwd === "string" ? record.cwd : options.directory;
-    const result = await autopilot.guardShell({ sessionID: call.sessionID, ownerSessionID: owner, command: goalCheck ? record.check : record.command, cwd });
+    const result = await autopilot.guardShell({ sessionID: call.sessionID, ownerSessionID: owner, command: record.command, cwd });
     if (result.kind === "deny") {
       if (result.parked !== undefined) {
         try {
@@ -177,7 +177,10 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
   }
 
   function afterTool(call: ToolCall): void {
-    if (laneTools.has(call.tool)) lanes.delete(call.callID);
+    if (laneTools.has(call.tool)) {
+      lanes.delete(call.callID);
+      laneEnded(options.projectRoot, call.callID);
+    }
   }
 
   function lanesOf(owner: string): readonly Lane[] {
@@ -221,6 +224,7 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
     const lane = lanes.get(match[1]);
     if (lane === undefined || lane.owner !== sessionID) return { handled: true, word: "lane-finalize", reply: `No running lane ${match[1]} in this run; nothing changed.` };
     lanes.delete(match[1]);
+    laneEnded(options.projectRoot, match[1]);
     return { handled: true, word: "lane-finalize", reply: `Closed lane ${match[1]}. It no longer holds the run open; if its task still returns, its result is ignored by the run.` };
   }
 
@@ -274,6 +278,7 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
   function forget(sessionID: string): void {
     replies.delete(sessionID);
     for (const [id, lane] of lanes) if (lane.owner === sessionID) lanes.delete(id);
+    lanesForgotten(options.projectRoot, sessionID);
   }
 
   return { autopilot, beforeTool, afterTool, turnEnd, answer, isOwnText, markSent, noteReply, forget, onPark };

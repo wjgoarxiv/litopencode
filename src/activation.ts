@@ -25,6 +25,7 @@ import { queryKnowledge } from "./knowledge.ts";
 import { activationDiscipline } from "./activation-probe.ts";
 import { adhdSessionNote } from "./activation-workflow-prompts.ts";
 import { typedPromptReply } from "./adhd-next.ts";
+import { askedAfterCommandBody } from "./commands.ts";
 import { loopGoalContext, offerLoopGoal } from "./loop-goal.ts";
 import { decideReentry, recordActivation, shownReentry, type ActivationMemory } from "./activation-reentry.ts";
 import { startTypedWork, takeCancelNotice, typedStartArgument } from "./start-work-typed.ts";
@@ -411,7 +412,9 @@ export function createChatMessageActivationHook(
     }
 
     // The activation is lit-loop's; re-entry, the goal question and the native-goal record read a bounded bare lit as lit-task.
-    const behaviour = sessionMode(mode, triggerText ?? "");
+    // A command body that arrives as chat text carries the banner itself: only its name and what follows it say what was asked.
+    const asked = askedAfterCommandBody(triggerText ?? "");
+    const behaviour = sessionMode(mode, asked);
     const reentry = options.activationMemory === undefined
       ? ({ kind: "full" } as const)
       : shownReentry(await decideReentry({
@@ -419,7 +422,7 @@ export function createChatMessageActivationHook(
           projectRoot,
           sessionID: input.sessionID,
           mode: behaviour,
-          text: triggerText ?? ""
+          text: asked
         }), mode);
     const markMode = reentry.kind === "continue" ? reentry.mode : mode;
     // The turn-end check holds the model to this plan, so a short re-entry note carries it too; a bare repeat keeps the running one.
@@ -445,7 +448,7 @@ export function createChatMessageActivationHook(
 
     // A run route's first activation asks the goal question itself; the model is told it was shown.
     if ((reentry.kind === "full" || reentry.kind === "continue") && triggerText !== undefined) {
-      const offered = await offerLoopGoal({ projectRoot, sessionID: input.sessionID, mode: behaviour, text: triggerText, repeat: reentry.kind === "continue" });
+      const offered = await offerLoopGoal({ projectRoot, sessionID: input.sessionID, mode: behaviour, text: asked, repeat: reentry.kind === "continue" });
       if (offered !== undefined) {
         options.onLoopGoalQuestion?.(offered.screen);
         activationText = `${activationText}\n${loopGoalContext(offered.line)}`;
@@ -475,7 +478,7 @@ export function createChatMessageActivationHook(
     }
     if (judgement !== undefined) options.onCrucibleJudging?.(input.sessionID);
     await options.onSkillActivation?.(input.sessionID, mode, appendedLit);
-    const goalRoute = nativeGoalRoute(behaviour, triggerText ?? "");
+    const goalRoute = nativeGoalRoute(behaviour, asked);
     if (goalRoute !== undefined) await recordNativeGoalUnavailable(projectRoot, input.sessionID, goalRoute, "opencode-1");
 
     if (mode === "lit-scientific-visualization") {

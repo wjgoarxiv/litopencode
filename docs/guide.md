@@ -50,7 +50,7 @@ You can also use the plugin without the installer: add `"@litfamily/litopencode"
 
 There is no separate edition of LitOpenCode for the OpenCode web or desktop app. The same plugin is what an app loads, the terminal is the supported surface, and the apps are untested. `doctor` prints an `app surfaces:` line that says so. Change the card and the other options with `litopencode config` in a terminal. `config look off` asks an app for no theme and no motion, and `config look still` asks for the theme without motion.
 
-This checkout is `@litfamily/litopencode@1.1.10`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
+This checkout is `@litfamily/litopencode@1.1.11`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
 
 ### Install options
 
@@ -79,7 +79,7 @@ lit Build a to-do list in one index.html with no dependencies; check adding and 
 
 Your first result is `index.html`. Open it and try adding and completing an item.
 
-When you come back later, `/lit-adhd` reads the record and shows a short card: what changed since you last looked, the one thing to do now and the exact text to type. `lit adhd recap` draws the whole project: the plans you finished, what is running, what waits for you, how far the goal still is, and one next step. With a session id it reads back that session instead. The old `/lit-recap` still opens the same view. Both answer in Korean unless you add `--en` or say "in English".
+When you come back later, `/lit-adhd` reads the record and shows a short card: what changed since you last looked, the one thing to do now and the exact text to type. `lit adhd recap` draws the whole project: the plans you finished, what is running, what waits for you, how far the goal still is, and one next step. With a session id it reads back that session instead. The old `/lit-recap` still opens the same view. Both answer in Korean unless you add `--en` or `en` after `recap` or say "in English"; a language word after `recap` is never read as a session id, and counts only when nothing but language words and one session id follow `recap`.
 
 When a `lit` prompt asks for more than one kind of work, say a plan that also needs a chart, LitOpenCode lines up every skill that fits (eight besides the main one at most) and names them on the line after the LIT IGNITED line. Each one is required: the model loads it when its part of the work starts, or writes `SKIP <id>: <reason>`. If the turn ends with one neither loaded nor skipped, LitOpenCode reminds the model once. A skill from the extras package joins only when it is installed; otherwise you get the one install line. A read-only route such as `review-work` never pulls in a skill that writes. To pick the skills yourself, add them after `lit`: `lit +viz +review compare the two runs`.
 

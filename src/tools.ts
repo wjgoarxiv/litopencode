@@ -132,9 +132,9 @@ export const litworkTool = tool({
         const root = projectRootFromContext(context);
         const check = typeof args.check === "string" ? args.check : "";
         const objective = typeof args.objective === "string" ? args.objective : "";
-        // The dry run executes the check, so only the loop routes (the lit-loop agent) may ask: lit-plan is planning-only and never runs a command.
+        // Only the loop routes (the lit-loop agent) ask: lit-plan is planning-only and has no work to finish.
         if (context.agent !== "lit-loop") {
-          const why = context.agent === "lit-plan" ? "lit-plan is a planning-only agent and never runs a command, so it cannot dry-run a goal check" : "only the lit-loop routes may ask the goal question, because its dry run executes the check";
+          const why = context.agent === "lit-plan" ? "lit-plan is a planning-only agent and has no work to finish, so it asks no goal question" : "only the lit-loop routes may ask the goal question";
           return { title: "LitOpenCode lit-loop goal question", output: questionForModel({ line: goalStatus.skipped(why) }), metadata: { command: "litwork", action, asked: false } };
         }
         const open =readIntent(root, context.sessionID) !== undefined || hasPendingConsent(root);

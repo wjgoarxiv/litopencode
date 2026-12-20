@@ -664,12 +664,12 @@
     },
     "litwork": {
       "skillMd": {
-        "bytes": 18046,
-        "sha256": "ee90165f783eaa670fcc3692cf9662f3d9d563a23a5ef74e6b6eeed99612484c"
+        "bytes": 18108,
+        "sha256": "9d13ea75cfe26f206363bb42d4dc503635568c5c02a9d3cf589d00868d7b65c7"
       },
       "files": 1,
-      "bytes": 18046,
-      "sha256": "2946d185e049f320548d7d5b4713010c0a6da5835cc2c9f4d10ad781377440a6"
+      "bytes": 18108,
+      "sha256": "62ce7b2e06594e1963ad2059da1abf2754ffae97d4b88bdcbfad8ed52200969b"
     },
     "lsp": {
       "skillMd": {
@@ -817,12 +817,12 @@
     },
     "workflow-loop": {
       "skillMd": {
-        "bytes": 30706,
-        "sha256": "8dd372cbe879973bc46a6cd3d64934d7c8853c312ef2485a377672668fbb011b"
+        "bytes": 30830,
+        "sha256": "b368af265cff5ccd0914bd9deb51399eb4a992269cb34510127e64a70d9ce0ed"
       },
       "files": 1,
-      "bytes": 30706,
-      "sha256": "2c8a04b11da406433d501188406f2b7361b79fb119a5629dab4db90c04b0d527"
+      "bytes": 30830,
+      "sha256": "1b6eabc98fb40d0385a9d5a32909fb04f1ac14ec549050dc20fef3b28eee68cc"
     }
   },
   "pack": [
@@ -1100,6 +1100,8 @@
     "dist/moved-skills.js",
     "dist/native-goal-ledger.d.ts",
     "dist/native-goal-ledger.js",
+    "dist/open-lanes.d.ts",
+    "dist/open-lanes.js",
     "dist/output-mark.d.ts",
     "dist/output-mark.js",
     "dist/plan-draft-save.d.ts",

@@ -13,6 +13,7 @@ import { clearParkedForCancel, createAutopilot } from "./autopilot.ts";
 import { resolveLatestDurablePlan } from "./durable-plan.ts";
 import { dropPlanConsent, updateIntent } from "./goal-pipeline.ts";
 import { currentPlanPath, draftDirectory, promoteDraft, readSessionDraft, replacedDrafts } from "./plan-draft-save.ts";
+import { lanesAtWork } from "./open-lanes.ts";
 import { parseScopeRoots } from "./plan-scope-roots.ts";
 import { agoText, lastRunActivity, otherSessionLine, staleRunMs } from "./run-activity.ts";
 import { createRuntimePaths } from "./state.ts";
@@ -94,12 +95,16 @@ async function runPlanPath(projectRoot: string, state: BoundedAuthorityState): P
   return path.relative(await fs.realpath(projectRoot), state.plan.path);
 }
 
-/** True for an open run with nothing left: every row of its plan is ticked and no step waits for an answer. */
+/**
+ * True for an open run with nothing left: every row of its plan is ticked, no step waits for an answer, no lane of the run
+ * is still at work and its own Done-when check has no recorded result other than a pass (failed, timed out, refused, unpinned). A run held open on its check is still live.
+ */
 async function leftOpenAfterLastRow(projectRoot: string, state: BoundedAuthorityState): Promise<boolean> {
   if (state.status !== "active" || state.parkedBoundaries.length > 0) return false;
   try {
     const plan = await fs.readFile(state.plan.path, "utf8");
-    const parking = JSON.parse(await fs.readFile(path.join(createRuntimePaths(projectRoot).litLoopDir, "autopilot.json"), "utf8")) as { workId?: unknown; parked?: unknown };
+    const parking = JSON.parse(await fs.readFile(path.join(createRuntimePaths(projectRoot).litLoopDir, "autopilot.json"), "utf8")) as { workId?: unknown; parked?: unknown; check?: { status?: unknown } | null };
+    if ((parking.check !== null && parking.check !== undefined && parking.check.status !== "pass") || lanesAtWork(projectRoot, state.sessionID) > 0) return false;
     return /^- \[[xX]\] /mu.test(plan) && !/^\s*- \[ \] /mu.test(plan) && parking.workId === state.workId && Array.isArray(parking.parked) && parking.parked.length === 0;
   } catch { // no-excuse-ok: catch -- a run whose files cannot be read is not known to be finished.
     return false;
@@ -208,10 +213,12 @@ export async function startTypedWork(input: {
     const named = input.plan === undefined || input.plan === "" ? undefined : path.normalize(currentPlanPath(input.projectRoot, input.plan));
     const running = state?.status === "active" && state.sessionID === input.sessionID ? await runPlanPath(input.projectRoot, state) : undefined;
     // A run whose rows are all ticked but that never closed gives way to the next plan.
+    // The finished run is not closed here: it is handed to the init below, which ends it inside its own lock once the new plan passed every check of the start.
     const finished = state !== undefined && (await leftOpenAfterLastRow(input.projectRoot, state));
     const next = finished ? (await resolvePlan(input.projectRoot, input.sessionID, input.plan)).plan : undefined;
+    let replaces: { readonly workId: string; readonly revision: number; readonly plan: string } | undefined;
     if (finished && state !== undefined && next !== undefined && next !== (await runPlanPath(input.projectRoot, state))) {
-      state = (await lifecycle.end({ schemaVersion: 3, requestId: `finished-${randomUUID()}`, workId: state.workId, sessionID: state.sessionID, expectedRevision: state.revision, trustedUser: true })).state;
+      replaces = { workId: state.workId, revision: state.revision, plan: await runPlanPath(input.projectRoot, state) };
     } else if (state !== undefined && running !== undefined && (named === undefined || named === running)) {
       const draft = waitingDraft(input.projectRoot, input.sessionID);
       if (named === undefined && draft !== undefined && draft.plan !== running && draft.at > Date.parse(state.createdAt)) {
@@ -231,7 +238,7 @@ export async function startTypedWork(input: {
       return { started: false, text: `${text} These plans have open rows: ${resolved.open.join(", ")}. Ask the user which one, or tell them to type /start-work <plan>.` };
     }
     let tookOver = "";
-    if (state !== undefined && state.status !== "cancelled" && state.status !== "completed" && state.status !== "ended") {
+    if (replaces === undefined && state !== undefined && state.status !== "cancelled" && state.status !== "completed" && state.status !== "ended") {
       if (state.sessionID === input.sessionID) {
         return {
           started: false,
@@ -259,8 +266,10 @@ export async function startTypedWork(input: {
         { action: "write", root: "." },
         { action: "execute", root: "." },
         ...(await planScopeGrants(input.projectRoot, plan))
-      ]
+      ],
+      ...(replaces === undefined ? {} : { replacesFinished: { workId: replaces.workId, revision: replaces.revision } })
     });
+    const finishedNote = replaces === undefined ? "" : `The earlier start-work run on ${replaces.plan} was recorded as finished. Its Done when check was not run at that moment.\n`;
     if (input.answersQuestion !== true) dropPlanConsent(input.projectRoot, input.sessionID);
     // The user typed this start, so an unset `autonomy` setting means zero-touch (given a snapshot).
     const driver = createAutopilot(input.projectRoot, input.options);
@@ -272,7 +281,7 @@ export async function startTypedWork(input: {
     return {
       started: true,
       plan,
-      text: `${tookOver}${typedStartApproval}\nPlan to work: ${plan}\n${receipt(started.state)}\nLitOpenCode: start-work began from ${plan}. It may read, write and run commands under this workspace. ${refusal}${passed}${autopilot === undefined ? "" : `\n${autopilot}`}`
+      text: `${tookOver}${finishedNote}${typedStartApproval}\nPlan to work: ${plan}\n${receipt(started.state)}\nLitOpenCode: start-work began from ${plan}. It may read, write and run commands under this workspace. ${refusal}${passed}${autopilot === undefined ? "" : `\n${autopilot}`}`
     };
   } catch (error) {
     if (error instanceof LifecycleConflictError || error instanceof LifecycleSafetyError) {

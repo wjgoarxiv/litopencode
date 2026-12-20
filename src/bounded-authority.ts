@@ -164,6 +164,11 @@ export type LifecycleInitRequest = {
   readonly worktree: string | null;
   readonly authorized: boolean;
   readonly authority: readonly { readonly action: string; readonly root: string }[];
+  /**
+   * A finished run this start gives way to. It is ended inside the same lock, after the new plan and grants passed every
+   * check of this init and before the new run is written, so a refused start leaves the earlier run untouched.
+   */
+  readonly replacesFinished?: { readonly workId: string; readonly revision: number };
 };
 
 export type LifecycleBoundaryRequest = {
@@ -879,8 +884,12 @@ export function createBoundedAuthorityLifecycle(
       const expectedRevision = requireRevision(request.expectedRevision, "expectedRevision");
       const loaded = await load();
       if (replayReceipt(loaded.state, requestId, "init", fingerprint)) return { outcome: "replayed", state: loaded.state! };
-      if (loaded.state !== undefined && !terminalStatuses.has(loaded.state.status)) {
-        throw new LifecycleConflictError("An active or paused work item already owns this lifecycle.");
+      const replaced = loaded.state !== undefined && !terminalStatuses.has(loaded.state.status) ? loaded.state : undefined;
+      if (replaced !== undefined) {
+        const gives = request.replacesFinished;
+        if (gives === undefined || gives.workId !== replaced.workId || gives.revision !== replaced.revision || replaced.status !== "active" || replaced.parkedBoundaries.length > 0) {
+          throw new LifecycleConflictError("An active or paused work item already owns this lifecycle.");
+        }
       }
       const currentRevision = loaded.state?.revision ?? 0;
       if (expectedRevision !== currentRevision) {
@@ -906,8 +915,17 @@ export function createBoundedAuthorityLifecycle(
         const grant = await canonicalGrant(raw, worktree);
         if (!grants.some((entry) => entry.action === grant.action && entry.root === grant.root)) grants.push(grant);
       }
+      // Everything the start can refuse has been checked; only now does the finished run end, then the new one begins.
+      let events = loaded.events;
+      let ended: BoundedAuthorityState | undefined;
+      if (replaced !== undefined) {
+        ended = nextState(replaced, "end", "work.ended", `${requestId}:finished`, fingerprint, { status: "ended", pendingBoundary: null, parkedBoundaries: Object.freeze([]) });
+        const endEvent: LifecycleJournalEvent = { schemaVersion: 3, type: "work.ended", revision: ended.revision, requestId: `${requestId}:finished`, state: ended };
+        await persist(ended, endEvent, events);
+        events = [...events, endEvent];
+      }
       const timestamp = options.now().toISOString();
-      const revision = currentRevision + 1;
+      const revision = (ended?.revision ?? currentRevision) + 1;
       const state: BoundedAuthorityState = Object.freeze({
         schemaVersion: 3,
         workId: randomUUID(),
@@ -927,7 +945,7 @@ export function createBoundedAuthorityLifecycle(
         updatedAt: timestamp
       });
       const event: LifecycleJournalEvent = { schemaVersion: 3, type: "work.initialized", revision, requestId, state };
-      await persist(state, event, loaded.events);
+      await persist(state, event, events);
       return { outcome: "applied", state };
     });
   }

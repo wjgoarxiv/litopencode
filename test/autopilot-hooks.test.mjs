@@ -46,50 +46,19 @@ test("C-4: a patch that touches the run's state or .git is refused, and a patch 
   }
 });
 
-test("while a run is live the goal-propose check goes through the shell guard: what it would park is refused, anything else is not its business", async () => {
+// 9.214: the question runs nothing, so a goal-propose check is no shell call for the start-work guard to judge.
+test("while a run is live a goal-propose call is not a shell call: nothing runs, so nothing is refused or parked", async () => {
   const run = await started(["- [ ] 1. row"]);
   try {
     const call = (id) => ({ tool: "litwork", sessionID, callID: id });
     const propose = (check) => ({ action: "goal-propose", check, objective: "make it pass" });
-    await assert.rejects(run.runtime.beforeTool(call("g1"), propose("npm run release")), /parked \[X\]/u);
-    await assert.rejects(run.runtime.beforeTool(call("g2"), propose("node ../../outside/tool.mjs --out=/tmp/x")), /parked|refused/u);
+    await run.runtime.beforeTool(call("g1"), propose("npm run release"));
+    await run.runtime.beforeTool(call("g2"), propose(`${["git", "pu" + "sh"].join(" ")} origin HEAD`));
     const state = JSON.parse(fs.readFileSync(run.runtime.autopilot.stateFile, "utf8"));
-    assert.equal(state.parked.some((step) => step.command === "npm run release"), true, "the refused check is listed for the user like any parked step");
+    assert.equal(state.parked.length, 0, "no step is parked for a question that runs nothing");
     await run.runtime.beforeTool(call("g3"), { action: "status" });
-    await run.runtime.beforeTool(call("g4"), { action: "goal-propose", objective: "no check given" });
-    await run.runtime.beforeTool({ tool: "litwork", sessionID: "ses_unrelated", callID: "g5" }, propose("npm run release"));
   } finally {
     run.cleanup();
-  }
-});
-
-test("9.157: the goal-propose check runs during a run only when it would itself run under the guard", async () => {
-  const call = (id) => ({ tool: "litwork", sessionID, callID: id });
-  const propose = (check) => ({ action: "goal-propose", check, objective: "make it pass" });
-  const outward = `${["git", "pu" + "sh"].join(" ")} origin HEAD`;
-  const bad = await started(["- [ ] 1. row"], outward);
-  try {
-    await assert.rejects(bad.runtime.beforeTool(call("h1"), propose(outward)), /parked \[X\]/u, "a plan whose check is an outward step parks the goal check like any call");
-    const state = JSON.parse(fs.readFileSync(bad.runtime.autopilot.stateFile, "utf8"));
-    assert.equal(state.parked.some((step) => step.command === outward), true, "the refused check is listed for the user");
-  } finally {
-    bad.cleanup();
-  }
-  for (const check of ["node check.mjs; rm -rf data", "node check.mjs && echo $HOME"]) {
-    const chained = await started(["- [ ] 1. row"], check);
-    try {
-      await assert.rejects(chained.runtime.beforeTool(call("h2"), propose(check)), /parked|refused/u, `a plan whose check is \`${check}\` parks the goal check`);
-    } finally {
-      chained.cleanup();
-    }
-  }
-  const good = await started(["- [ ] 1. row"], "node check.mjs");
-  try {
-    fs.writeFileSync(path.join(good.root, "check.mjs"), "process.exit(0);\n");
-    await good.runtime.beforeTool(call("h3"), propose("node check.mjs"));
-    await assert.rejects(good.runtime.beforeTool(call("h4"), propose(outward)), /parked \[X\]/u, "another check than the plan's still faces the guard");
-  } finally {
-    good.cleanup();
   }
 });
 

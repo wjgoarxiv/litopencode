@@ -85,7 +85,16 @@ export type ChatActivationMode =
 
 const compoundWordBoundary = /^[A-Za-z0-9_-]$/;
 const recapWordCharacter = /^[A-Za-z0-9_\u{AC00}-\u{D7A3}\u{1100}-\u{11FF}\u{3130}-\u{318F}]$/u;
-const recapBoundedWords = Object.freeze(["recap", "litrecap", "리캡"] as const);
+// The bare Latin word `recap` is a word of its own, so a joined name (`recap-oc2`) is not it; the Korean word, and the
+// longer spellings, keep the wider word-character rule they always had. `recap해줘` is recap (see `recapKoreanParticle`).
+const recapNameCharacter = /^[A-Za-z0-9_\-\u{AC00}-\u{D7A3}\u{1100}-\u{11FF}\u{3130}-\u{318F}]$/u;
+const recapBoundedWords = Object.freeze([
+  ["recap", recapNameCharacter],
+  ["lit-recap", recapWordCharacter],
+  ["litrecap", recapWordCharacter],
+  ["리캡", recapWordCharacter]
+] as const);
+const recapKoreanParticle = /recap(?=해|을|를|좀|보여)/gu;
 const routeTriggerWords = Object.freeze(["lit", "litopencode", "litwork"] as const);
 // D2 route words for lit-brainstorm: `lit brainstorm ...` and its near forms.
 const brainstormRouteWords = Object.freeze(["brainstorm", "brainstorming", "ideation", "ideate", "idea", "ideas"] as const);
@@ -282,7 +291,6 @@ export function setAsideDeliverables(raw: string): string {
 /** Every content route a lit prompt matches, in the cascade's priority order, without duplicates. */
 export function skillPlanCompanions(text: string): readonly string[] {
   const raw = setAsideDeliverables(rawTriggerText(skillHatchRouteText(text)));
-  const words = routeWords(normalizedTriggerText(skillHatchRouteText(text)));
   const routes: string[] = [];
   if (hasMotionVideoIntent(raw)) routes.push("lit-typographic-motion");
   if (hasSchematicRequest(raw)) routes.push("lit-schematic");
@@ -291,7 +299,7 @@ export function skillPlanCompanions(text: string): readonly string[] {
     if (slidesNoun.test(raw)) routes.push("lit-pptx");
     if (spreadsheetNoun.test(raw)) routes.push("lit-xlsx");
   }
-  if (containsLitRoute(words, "research")) routes.push("litresearch");
+  if (litRouteWord(raw, "research")) routes.push("litresearch");
   if (uiIntentNoun.test(raw) && (hasUiBuildIntent(raw) || uiAuditCue.test(raw) || uiHardenCue.test(raw))) routes.push("frontend-ui-ux");
   if (vizNoun.test(raw) && vizCue.test(raw)) routes.push("lit-scientific-visualization");
   if (diagramNoun.test(raw) && (schematicDrawVerb.test(raw) || schematicMakeVerb.test(raw) || officeAuthoringVerb.test(raw))) routes.push("lit-diagram-drawer");
@@ -468,7 +476,8 @@ function hasLitTrigger(prompt: string): boolean {
 }
 
 function containsRecapTrigger(text: string): boolean {
-  return recapBoundedWords.some((word) => containsCompoundBoundedWord(text, word, recapWordCharacter));
+  const spaced = text.replace(recapKoreanParticle, "recap ");
+  return recapBoundedWords.some(([word, wordCharacter]) => containsCompoundBoundedWord(spaced, word, wordCharacter));
 }
 
 function routeWords(text: string): readonly string[] {
@@ -648,10 +657,10 @@ export function detectChatActivationMode(input: string, agent?: string): ChatAct
   const uiIntent = hasLitTrigger(raw) ? hasUiBuildIntent(raw) || uiAuditCue.test(raw) || uiHardenCue.test(raw) : hasUntokenedUiIntent(raw);
   if (!motion && !schematic && uiIntentNoun.test(raw) && uiIntent) return "frontend-ui-ux";
   if (!hasLitTrigger(raw)) return undefined;
-  if (containsLitRoute(words, "review")) return "review-work";
-  if (containsLitRoute(words, "research")) return "lit-research";
-  if (containsLitRoute(words, "goal")) return "litgoal";
-  if (containsLitRoute(words, "plan")) return "lit-plan";
+  if (litRouteWord(raw, "review")) return "review-work";
+  if (litRouteWord(raw, "research")) return "lit-research";
+  if (litRouteWord(raw, "goal")) return "litgoal";
+  if (litRouteWord(raw, "plan")) return "lit-plan";
   if (
     (containsCompoundBoundedWord(raw, "start-work") || containsLitRoute(words, "start", "work")) &&
     !endsWithStandaloneLitInvocation(raw)
@@ -663,18 +672,49 @@ export function detectChatActivationMode(input: string, agent?: string): ChatAct
 
 
 const adhdDetailCue = /(?<![a-z])(?:detail|details|detailed)(?![a-z])|자세히|상세/u;
-const recapSessionArgument = /(?:^|\s)(?:recap|리캡)\s+((?:ses_)?[A-Za-z0-9_-]*\d[A-Za-z0-9_-]{3,})(?=\s|$)/u;
+const recapSessionToken = /^(?:ses_)?[A-Za-z0-9_-]*\d[A-Za-z0-9_-]{3,}$/u;
+const recapLanguageToken = /^(?:--)?(?:(en|english|영어로?)|(ko|korean|한국어로?))$/u;
+
+/**
+ * What follows the recap word. A session id directly after it is the session, as it always was. A language word (`en`,
+ * `english`, `--en`, `ko`, `korean`, `영어로`, `한국어로`) counts only when nothing but language words and at most one
+ * session id follow the recap word, in either order; any other word after it (`recap english homework session`) leaves the
+ * language to the rest of the prompt.
+ */
+/** Strips trailing `.`, `!` and `?` with one backward scan; a `$`-anchored regex rescans every run of them. */
+function trimSentenceEnd(word: string): string {
+  let end = word.length;
+  while (end > 0 && (word[end - 1] === "." || word[end - 1] === "!" || word[end - 1] === "?")) end -= 1;
+  return word.slice(0, end);
+}
+
+function recapArguments(text: string): { readonly session?: string; readonly lang?: "ko" | "en" } {
+  const words = withoutInactiveContent(text).split(/\s+/u);
+  const at = words.findIndex((word) => /^(?:recap|리캡)$/u.test(word.toLowerCase()));
+  if (at < 0) return {};
+  const rest = words.slice(at + 1).map(trimSentenceEnd).filter((word) => word !== "");
+  const direct = rest[0] !== undefined && recapSessionToken.test(rest[0]) ? rest[0] : undefined;
+  let session: string | undefined;
+  let lang: "ko" | "en" | undefined;
+  for (const word of rest) {
+    const language = recapLanguageToken.exec(word.toLowerCase());
+    if (language !== null) lang = language[1] === undefined ? "ko" : "en";
+    else if (session === undefined && recapSessionToken.test(word)) session = word;
+    else return direct === undefined ? {} : { session: direct };
+  }
+  return { ...(session === undefined ? {} : { session }), ...(lang === undefined ? {} : { lang }) };
+}
 
 /** Which lit-adhd view a prompt asked for: the recap (and whether it came through an old lit-recap word), the detail, or the card. */
 export function adhdViewForPrompt(text: string): { readonly view: AdhdView; readonly movedFrom: boolean; readonly recapSession?: string; readonly lang: "ko" | "en" } {
   const raw = rawTriggerText(text);
   // English only when asked for; an English-looking prompt alone still gets the Korean card.
-  const lang = /(?:^|\s)--en(?:\s|$)|\bin english\b|영어로/iu.test(raw) ? "en" : "ko";
+  const asked: "ko" | "en" = /(?:^|\s)--ko(?:\s|$)|한국어로|\bin korean\b/iu.test(raw) ? "ko" : /(?:^|\s)--en(?:\s|$)|\bin english\b|영어로/iu.test(raw) ? "en" : "ko";
   if (containsRecapTrigger(raw)) {
-    const session = recapSessionArgument.exec(withoutInactiveContent(text))?.[1];
-    return { view: "recap", movedFrom: !startsAdhdRoute(raw), lang, ...(session === undefined ? {} : { recapSession: session }) };
+    const { session, lang } = recapArguments(text);
+    return { view: "recap", movedFrom: !startsAdhdRoute(raw), lang: lang ?? asked, ...(session === undefined ? {} : { recapSession: session }) };
   }
-  return { view: adhdDetailCue.test(raw) ? "detail" : "card", movedFrom: false, lang };
+  return { view: adhdDetailCue.test(raw) ? "detail" : "card", movedFrom: false, lang: asked };
 }
 
 export function promptForChatActivationMode(mode: ChatActivationMode, triggerText = ""): string {
@@ -843,7 +883,93 @@ function containsCompoundBoundedWord(
     if (!text.startsWith(word, index)) continue;
     const previous = index === 0 ? undefined : text[index - 1];
     const next = text[index + word.length];
-    if (isCompoundWordBoundary(previous, wordCharacter) && isCompoundWordBoundary(next, wordCharacter)) return true;
+    if (isCompoundWordBoundary(previous, wordCharacter) && isCompoundWordBoundary(next, wordCharacter) && !insideName(text, index, index + word.length)) return true;
+  }
+  return false;
+}
+
+// A route word is a word of its own. Inside a path (`docs/review-work.md`, `/x/recap/a`), a file name (`recap.md`) or a
+// dotted name (`a.review-work`) it picks no route. A slash token without an extension whose parts are all route words or all
+// Hangul (`plan/review`, `리뷰/수정해줘`) is a list of alternatives, and a slash that opens a token (`/litrecap`) is a slash command.
+const alternativeWords: ReadonlySet<string> = new Set(["recap", "litrecap", "lit-recap", "review", "review-work", "review-plan", "plan", "research", "litresearch", "goal", "litgoal", "work", "start-work", "handoff", "adhd", "rewind", "debugging", "refactor", "comprehend", "brainstorm", "team", "hijack", "crucible", "fix", "test", "build", "run"]);
+// A dot joins a name only when an ASCII letter, digit, `_` or `-` is on the far side of it (`a.md`, `x.recap`), not a space, another dot or Hangul.
+const nameCharacter = /[a-z0-9_-]/iu;
+
+// A token longer than this on either side of a route word is a name, not words: scanning more would let one long token
+// with many route words cost time quadratic in its length.
+const nameScanLimit = 1024;
+const isSpace = (character: string): boolean => character <= " " || (character > "\u007f" && /\s/u.test(character));
+
+function slashTokenAt(text: string, start: number, end: number): string | undefined {
+  let from = start;
+  while (from > 0 && !isSpace(text[from - 1])) {
+    from -= 1;
+    if (start - from > nameScanLimit) return undefined;
+  }
+  let to = end;
+  while (to < text.length && !isSpace(text[to])) {
+    to += 1;
+    if (to - end > nameScanLimit) return undefined;
+  }
+  return text.slice(from, to).replace(/\\/gu, "/").replace(/^[(["'\u201c\u2018]+/u, "").replace(/[)\]"'\u201d\u2019.,!?;:]+$/u, "");
+}
+
+/** True when a token with a slash is a path or a URL; false for a slash command or a list of alternatives. */
+function isPathToken(token: string | undefined): boolean {
+  if (token === undefined) return true;
+  if (!token.includes("/")) return false;
+  if (/^\/[^/]+$/u.test(token)) return false;
+  if (/\.[a-z0-9]+$/iu.test(token)) return true;
+  const parts = token.split("/");
+  return parts.some((part) => part === "") || !parts.every((part) => alternativeWords.has(part) || /^[\p{Script=Hangul}]+$/u.test(part));
+}
+
+function insideName(text: string, start: number, end: number): boolean {
+  const before = start === 0 ? "" : text[start - 1];
+  const after = text[end] ?? "";
+  if (before === "/" || before === "\\" || after === "/" || after === "\\") return isPathToken(slashTokenAt(text, start, end));
+  if (before === "." && start >= 2 && nameCharacter.test(text[start - 2])) return true;
+  return after === "." && nameCharacter.test(text[end + 1] ?? "");
+}
+
+/** The token right after `lit` starts with a route word and a slash: the route of that first word stands unless the token is a path (extension, `://`, backslash or an empty part). */
+function opensSlashList(text: string, start: number): boolean {
+  let to = start;
+  while (to < text.length && !isSpace(text[to])) {
+    to += 1;
+    if (to - start > nameScanLimit) return false;
+  }
+  const token = text.slice(start, to).replace(/[)\]"'\u201d\u2019.,!?;:]+$/u, "");
+  return !/\.[a-z0-9]+$/iu.test(token) && !token.includes("://") && !token.includes("\\") && token.split("/").every((part) => part !== "");
+}
+
+/**
+ * `lit <route word>`: the word right after a standalone `lit` (any punctuation between, as the routes always read it).
+ * `lit` itself, and the word, never sit inside a name. A token of letters, digits and hyphens is an ordinary compound
+ * (`review-work`, `plan-only`, `q3-plan`) and keeps the route; an extension (`plan-b.md`), an underscore (`review_notes`),
+ * a path (`plan/index.ts`) or a URL make it a name. A slash list that opens with the route word (`review/fix`) keeps it.
+ * `(` and `:` end the word (`review(src/a.ts)`), and Hangul after it never joins a name.
+ */
+function litRouteWord(raw: string, word: string): boolean {
+  const lit = /(?<![a-z0-9])(?:lit|litopencode|litwork)(?![a-z0-9])[^a-z0-9]*/gu;
+  for (let match = lit.exec(raw); match !== null; match = lit.exec(raw)) {
+    const litEnd = match.index + /^[a-z]+/u.exec(match[0])![0].length;
+    if (insideName(raw, match.index, litEnd)) continue;
+    const start = match.index + match[0].length;
+    if (!raw.startsWith(word, start) || /[a-z0-9]/u.test(raw[start + word.length] ?? "")) continue;
+    let end = start + word.length;
+    let joined = false;
+    for (; end < raw.length; end += 1) {
+      if (end - start > nameScanLimit) {
+        joined = true;
+        break;
+      }
+      if (raw[end] === "_") joined = true;
+      else if (raw[end] === "." && nameCharacter.test(raw[end + 1] ?? "")) joined = true;
+      else if (!nameCharacter.test(raw[end])) break;
+    }
+    if (joined || raw.startsWith("://", end)) continue;
+    if (raw[end] === "/" || raw[end] === "\\" ? opensSlashList(raw, start) : true) return true;
   }
   return false;
 }

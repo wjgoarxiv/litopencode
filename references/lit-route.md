@@ -77,12 +77,12 @@ OpenCode 1 and older OpenCode 2 hosts have none; the work then runs on the ledge
 A lit-loop with no plan gets one goal question: "Set goal for this lit-loop: /goal <condition>?
 (yes / no)". When the project has a test command LitOpenCode shows it to the user itself as the
 loop starts, and a "Native goal:" note below says so; then do not ask it again. Otherwise, once one
-failing check proves the objective (after the RED step), call the litwork tool with action
+failing check you ran yourself proves the objective (after the RED step), call the litwork tool with action
 "goal-propose", check and objective, then carry on: make the change and run its check in the same
 turn, and put the line it returns at the end of your final reply, after the work. The goal question
 never replaces the work: a one-shot run gets no "yes", so it still finishes the task. The tool prints
-"No goal set: <reason>" and records nothing when the check already passes, cannot run or is not an
-allowlisted test command. Only a check the project already has counts: never write a file or a check to set a goal, and a read-only request gets none. Only the user's exact
+"No goal set: <reason>" and records nothing when the check is not an allowlisted test command; it runs
+nothing, and finished work asks no goal question. Only a check the project already has counts: never write a file or a check to set a goal, and a read-only request gets none. Only the user's exact
 "yes" on a later prompt arms it.
 The durable ledger under .litopencode/litgoal/lit-loop is the evidence record on every host:
 a goal counts as done only when OpenCode's verdict and the ledger both say so, so never

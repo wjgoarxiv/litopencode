@@ -87,7 +87,7 @@ export async function offerLoopGoal(input: {
     if (check === undefined) return undefined;
     if (readIntent(input.projectRoot, input.sessionID) !== undefined || hasPendingConsent(input.projectRoot)) return undefined;
     if ((await nativeGoalOwnership(input.projectRoot, input.sessionID)).goalID !== undefined) return undefined;
-    const offer = proposeLoopGoal({ projectRoot: input.projectRoot, check, objective, sessionID: input.sessionID, falsifyNow: false });
+    const offer = proposeLoopGoal({ projectRoot: input.projectRoot, check, objective, sessionID: input.sessionID });
     return offer.consent === undefined ? undefined : { line: offer.line, screen: questionForScreen(offer) };
   } catch { // no-excuse-ok: catch -- a failed goal offer must never block the activation; the run goes on without a goal.
     return undefined;

@@ -45,6 +45,7 @@ import {
   readAutoUpdateCheck,
   readAutoUpdateReceipt
 } from "./auto-update.ts";
+import { compareStableVersions } from "./update-notifier.ts";
 
 const updateNow = "npx @litfamily/litopencode@latest install";
 
@@ -80,11 +81,15 @@ export async function inspectAutoUpdate(input: {
   readonly homeDir?: string;
   readonly env: NodeJS.ProcessEnv;
   readonly pinnedVersion: string | null;
+  /** The version of the package doctor itself runs from; a receipt for an older version is history, not advice. */
+  readonly installedVersion?: string;
 }): Promise<Record<string, unknown>> {
   const enabled = !isAutoUpdateDisabled(input.env);
   const receipt = await readAutoUpdateReceipt(input.homeDir);
   const lastCheck = await readAutoUpdateCheck(input.homeDir);
-  const summary = receipt === undefined || receipt.status === "unreadable" ? undefined : receipt;
+  const readable = receipt === undefined || receipt.status === "unreadable" ? undefined : receipt;
+  const older = (version: string | undefined, than: string | undefined): boolean => version !== undefined && than !== undefined && (compareStableVersions(version, than) ?? 0) < 0;
+  const summary = readable !== undefined && older(readable.targetVersion, input.installedVersion) ? undefined : readable;
   let cause: AutoUpdateCause | null = null;
   let nextStart: string | null = null;
   if (summary !== undefined && (summary.status === "failed" || (summary.status === "rolled-back" && !(summary.rollbackOk && summary.priorStateVerified && summary.stagedStateKnown)))) {
@@ -95,7 +100,7 @@ export async function inspectAutoUpdate(input: {
     cause = summary.failure.missingCommand ? "missing-command" : summary.failure.timedOut ? "timeout" : "install-failed";
   } else if (summary?.status === "updated" && summary.targetVersion !== undefined) {
     const running = lastCheck?.runningVersion ?? summary.currentVersion;
-    if (running !== undefined && running !== summary.targetVersion) {
+    if (running !== undefined && running !== summary.targetVersion && !older(summary.targetVersion, running)) {
       cause = "next-start";
       nextStart = `installed ${summary.targetVersion}, running ${running}: takes effect the next time OpenCode starts`;
     }
@@ -459,6 +464,7 @@ export async function doctor(root: string, hostChoice: HostChoice = "auto"): Pro
         },
         autoUpdate: await inspectAutoUpdate({
           env: process.env,
+          installedVersion: metadata.version,
           pinnedVersion: installPlugin.configured?.startsWith(`${metadata.name}@`) === true ? installPlugin.configured.slice(metadata.name.length + 1) : null
         }),
         install: {

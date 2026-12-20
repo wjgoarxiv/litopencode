@@ -10,7 +10,7 @@ import { typedPromptReply } from "../adhd-next.ts";
 import { questionForModel, questionForScreen } from "../goal-guide.ts";
 import { proposeGoal } from "../goal-pipeline.ts";
 import { loopGoalContext, offerLoopGoal } from "../loop-goal.ts";
-import { findLitOpenCodeCommand, litOpenCodeCommands, savedPlanStop } from "../commands.ts";
+import { askedAfterCommandBody, findLitOpenCodeCommand, litOpenCodeCommands, savedPlanStop } from "../commands.ts";
 import { describePlanSaveError, formatSavedPlanNotice, persistApprovedPlan, readPlanSaveArgument } from "../durable-plan.ts";
 import { retireSavedDraft } from "../plan-draft-save.ts";
 import { createActivationMemory, decideReentry, recordActivation, shownReentry } from "../activation-reentry.ts";
@@ -424,8 +424,10 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       return;
     }
     // The activation is lit-loop's; re-entry, the goal question and the native goal read a bounded bare lit as lit-task.
-    const behaviour = sessionMode(mode, input);
-    startNativeGoal(event.sessionID, nativeGoalRoute(behaviour, input), input);
+    // A command body carries the lit-loop banner itself, so only the command's own name and what the user typed after it say what was asked.
+    const asked = askedAfterCommandBody(input);
+    const behaviour = sessionMode(mode, asked);
+    startNativeGoal(event.sessionID, nativeGoalRoute(behaviour, asked), input);
     const trigger = mode === "lit-handoff" ? "handoff" : mode === "lit-scientific-visualization" ? mode : "lit";
     let activation = promptForChatActivationMode(mode, input);
     const skillPlan = skillPlanOf(mode, input, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot));
@@ -467,7 +469,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       projectRoot: options.projectRoot,
       sessionID: event.sessionID,
       mode: behaviour,
-      text: input
+      text: asked
     }), mode);
     // The turn-end check holds the model to this plan, so every request shows it; a bare repeat keeps the running one.
     if (reentry.kind !== "continue" || reentry.bare !== true) {
@@ -477,7 +479,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     if (reentry.kind === "continue") {
       state.turn.push(reentry.text);
       // A repeated lit asks again only when this session's earlier goal has closed.
-      const again = await offerLoopGoal({ projectRoot: options.projectRoot, sessionID: event.sessionID, mode: behaviour, text: input, repeat: true });
+      const again = await offerLoopGoal({ projectRoot: options.projectRoot, sessionID: event.sessionID, mode: behaviour, text: asked, repeat: true });
       if (again !== undefined) {
         appendNotice(createRuntimePaths(options.projectRoot).noticesFile, { title: "LitOpenCode goal", message: again.screen, variant: "info", duration: 15000 });
         state.turn.push(loopGoalContext(again.line));
@@ -494,7 +496,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     }
     // A run route's first activation asks the goal question itself, on the TUI notice row; the model is told it was shown.
     if (reentry.kind === "full") {
-      const offered = await offerLoopGoal({ projectRoot: options.projectRoot, sessionID: event.sessionID, mode: behaviour, text: input });
+      const offered = await offerLoopGoal({ projectRoot: options.projectRoot, sessionID: event.sessionID, mode: behaviour, text: asked });
       if (offered !== undefined) {
         appendNotice(createRuntimePaths(options.projectRoot).noticesFile, { title: "LitOpenCode goal", message: offered.screen, variant: "info", duration: 15000 });
         activation = `${activation}\n${loopGoalContext(offered.line)}`;
