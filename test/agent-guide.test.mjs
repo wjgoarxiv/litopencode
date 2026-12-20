@@ -89,7 +89,7 @@ async function askedCards() {
   await promptModelSelection(undefined, "always", false, { class: "fresh", originalDispatchId: null }, "/x/litopencode.json", undefined, () => ({ models: [], known: true }), cards);
   await promptPermissionMode("safe", "always", false, cards);
   await promptOutputStyle("off", "always", false, cards);
-  await askAutoHandoff({ current: 70, hostPercent: null, cards });
+  await askAutoHandoff({ current: 40, hostPercent: null, cards });
   await askAgentFileCard(cards, "/x/AGENTS.md");
   return asked;
 }

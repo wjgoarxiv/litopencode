@@ -13,7 +13,7 @@ export type AutoHandoffSource = "env" | "command" | "config" | "default" | "none
  * before OpenCode compacts on its own. `autoHandoff.enabled: false` in a LitOpenCode config file, the
  * saved `lit-handoff auto off` setting or LITOPENCODE_AUTO_HANDOFF=0 turns it off.
  */
-export const defaultAutoHandoff: { readonly enabled: boolean; readonly percent: number } = Object.freeze({ enabled: true, percent: 70 });
+export const defaultAutoHandoff: { readonly enabled: boolean; readonly percent: number } = Object.freeze({ enabled: true, percent: 40 });
 
 export type AutoHandoffResolution = {
   readonly enabled: boolean;

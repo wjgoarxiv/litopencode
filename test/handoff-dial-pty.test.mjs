@@ -88,7 +88,7 @@ test("the real installer: the dial card moves with keys, folds to one line, and 
       card("Output style", "\r"),
       card("Auto handoff", `${right}${right}`),
       // A redraw writes only the rows that changed, so a step waits for the changed value, not for the key hints.
-      [shown("80%"), "o"],
+      [shown("50%"), "o"],
       ["\\boff", "8"],
       [shown("10%"), "5\r"],
       pack
@@ -111,7 +111,7 @@ test("the real installer: off chosen at the card holds in a project, and a typed
     const receipt = tty(place, [card("Output style", "\r"), card("Auto handoff", "o\r"), pack]);
     assert.equal(receipt.exit, 0, strip(receipt.output));
     assert.match(strip(receipt.output), /Auto handoff +off/u);
-    assert.deepEqual(await stored(place.root), { enabled: false, percent: 70 });
+    assert.deepEqual(await stored(place.root), { enabled: false, percent: 40 });
     assert.equal(inForce(place).enabled, false);
     assert.equal(inForce(place, { LITOPENCODE_AUTO_HANDOFF_PERCENT: "60", LITOPENCODE_AUTO_HANDOFF: "1" }).percent, 60, "the environment wins");
     const typed = spawnSync(process.execPath, ["--input-type=module", "-e", `
@@ -158,13 +158,13 @@ test("the real installer: a terminal without cards asks one plain question with 
     const text = strip(receipt.output);
     assert.equal(receipt.exit, 0, text);
     assert.deepEqual(receipt.answers, ["", "85"]);
-    assert.match(text, /At what context percent \(10-95\) or off \[70%\]: /u);
+    assert.match(text, /At what context percent \(10-95\) or off \[40%\]: /u);
     assert.deepEqual(await stored(place.root), { enabled: true, percent: 85 });
   });
   await withHome(async (place) => {
     const receipt = tty(place, undefined, { answers: ["", "off"], extraEnv: { TERM: "dumb", LITOPENCODE_EXTENSIONS_PROMPT: "0" } });
     assert.equal(receipt.exit, 0, strip(receipt.output));
-    assert.deepEqual(await stored(place.root), { enabled: false, percent: 70 });
+    assert.deepEqual(await stored(place.root), { enabled: false, percent: 40 });
   });
   await withHome(async (place) => {
     const receipt = tty(place, undefined, { answers: ["", "lots"], extraEnv: { TERM: "dumb", LITOPENCODE_EXTENSIONS_PROMPT: "0" } });

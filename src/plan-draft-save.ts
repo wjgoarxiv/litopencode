@@ -161,7 +161,7 @@ const planningWorkflows: ReadonlySet<string> = new Set(["lit-plan", "lit-crucibl
 const besidePlanning: ReadonlySet<string> = new Set(["review-work", "review-plan", "lit-adhd", "lit-rewind", "lit-recap", "lit-research", "litresearch"]);
 const fileTools: ReadonlySet<string> = new Set(["write", "edit", "multiedit", "patch", "apply_patch"]);
 
-type Turn = { startedAt: number; beside?: boolean; plan?: string; last?: string; readonly files: string[]; changedCode?: boolean };
+type Turn = { startedAt: number; beside?: boolean; judging?: boolean; wasPlanning?: boolean; plan?: string; last?: string; readonly files: string[]; changedCode?: boolean };
 
 export function createPlanDraftSaver(options: { readonly projectRoot: string; readonly directory?: string; readonly now?: () => Date }) {
   const planning = new Set<string>();
@@ -181,9 +181,25 @@ export function createPlanDraftSaver(options: { readonly projectRoot: string; re
 
   /** The workflow the user activated, by chat word or command. A follow-up without one keeps the session's workflow. */
   function activated(sessionID: string, workflow: string): void {
+    const turn = turnOf(sessionID);
+    // A plan under judgement leaves the session's workflow as it was.
+    if (turn.judging === true) return;
+    turn.wasPlanning ??= planning.has(sessionID);
     if (besidePlanning.has(workflow)) turnOf(sessionID).beside = true;
     else if (planningWorkflows.has(workflow)) planning.add(sessionID);
     else planning.delete(sessionID);
+  }
+
+  /**
+   * lit-crucible is looking at a plan or a run that exists (a premortem, a mid-run check, a question which one): its reply
+   * may quote task rows, and it is no plan. The turn saves no draft, drops no approval question and, if the session was not
+   * planning, does not make it so. It may come before or after the turn's own activation.
+   */
+  function judging(sessionID: string): void {
+    const turn = turnOf(sessionID);
+    turn.wasPlanning ??= planning.has(sessionID);
+    turn.judging = true;
+    if (!turn.wasPlanning) planning.delete(sessionID);
   }
 
   function text(sessionID: string, reply: string): void {
@@ -234,9 +250,21 @@ export function createPlanDraftSaver(options: { readonly projectRoot: string; re
 
   async function turnEnd(sessionID: string, agent: string | undefined): Promise<PlanDraftDecision> {
     const turn = turns.get(sessionID);
-    if (turn === undefined || (turn.last === undefined && turn.files.length === 0)) return { kind: "none" };
+    if (turn === undefined) return { kind: "none" };
+    if (turn.last === undefined && turn.files.length === 0) {
+      // A judged turn that said nothing ends here, so the next turn is its own.
+      delete turn.judging;
+      return { kind: "none" };
+    }
     // What the driver sends next still belongs to the user's turn, so only what this reply left is cleared.
-    turns.set(sessionID, { startedAt: Date.now(), files: [], ...(turn.beside === true ? { beside: true } : {}) });
+    turns.set(sessionID, {
+      startedAt: Date.now(),
+      files: [],
+      ...(turn.beside === true ? { beside: true } : {}),
+      ...(turn.judging === true ? { judging: true } : {}),
+      ...(turn.wasPlanning === undefined ? {} : { wasPlanning: turn.wasPlanning })
+    });
+    if (turn.judging === true) return { kind: "none" };
     const earlier = readSessionDraft(options.projectRoot, sessionID);
     // A reply after the plan (an interview question, other talk) is what a `yes` answers now.
     if (earlier !== undefined) dropPlanConsent(options.projectRoot, sessionID, runPathOf(earlier.plan));
@@ -281,5 +309,5 @@ export function createPlanDraftSaver(options: { readonly projectRoot: string; re
     planning.delete(sessionID);
   }
 
-  return { prompt, activated, afterTool, text, turnEnd, forget };
+  return { prompt, activated, judging, afterTool, text, turnEnd, forget };
 }

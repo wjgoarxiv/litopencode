@@ -274,12 +274,19 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
     };
     // Keyed by session: the host resolves command parts into a new array before chat.message runs.
     const trustedCommandActivations = new Map<string, string>();
+    // A `/lit-crucible` that judges a plan: the root-turn reset of the plan saver comes after the command hook, so the chat hook sets it again.
+    const judgingCommands = new Set<string>();
     const commandNotices = new Map<string, string>();
     const commandActivation = createCommandActivationHook(root, {
       commandAliasRoot: defaultOpenCodeConfigRoot(),
       boundedAuthority: loaded.config.boundedAuthority,
       knowledgeCaptureEnabled: loaded.config.knowledge.capture,
       autoHandoffRoute: autoHandoff.route,
+      ...(input?.directory?.trim() ? { directory: input.directory.trim() } : {}),
+      onCrucibleJudging: (sessionID) => {
+        judgingCommands.add(sessionID);
+        planDraft.judging(sessionID);
+      },
       onSkillActivation: recordUserActivation,
       onPlanQuestion: (line) => {
         try {
@@ -366,6 +373,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         },
         onSkillActivation: recordUserActivation,
         onTypedStart: (sessionID) => planDraft.activated(sessionID, "start-work"),
+        onCrucibleJudging: (sessionID) => planDraft.judging(sessionID),
         activationMemory,
         onSkillContinue: (sessionID, skillId, appendedLit = false) => {
           planDraft.activated(sessionID, skillId);
@@ -378,6 +386,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
           return skillId;
         },
         onTrustedSkillResume: (sessionID, skillId) => {
+          if (judgingCommands.delete(sessionID)) planDraft.judging(sessionID);
           planDraft.activated(sessionID, skillId);
           markLitSession(sessionID);
           ignitionState.activate(sessionID, skillId);
@@ -405,6 +414,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       }))),
       "command.execute.before": async (commandInput, commandOutput) => {
         const priorLength = commandOutput.parts.length;
+        judgingCommands.delete(commandInput.sessionID);
         await commandActivation(commandInput, commandOutput);
         const activationPart = commandOutput.parts.slice(priorLength).reverse().find(
           (part) => trustedCommandSkillId(part) !== undefined

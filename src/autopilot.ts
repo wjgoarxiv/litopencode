@@ -56,6 +56,7 @@ function bytes(text: string): number {
 export const autopilotCheckCapMs = 90_000;
 export const autopilotReplayBudgetMs = 100_000;
 const stuckLaneMs = 30 * 60_000;
+const crucibleOffer = " This is the last reminder for this row: if it keeps failing, load the `lit-crucible` skill with the skill tool and follow its mid-run check (continue, fix or stop) before another try.";
 const outputTail = 400;
 /** A parked step nobody asked for again in this long belongs to work that moved on; it expires on load. */
 const parkedStepTtlMs = 12 * 60 * 60_000;
@@ -162,6 +163,8 @@ export type AutopilotState = {
   /** X-tier and B-tier overflow counts, tracked separately so the inbox message can say "irreversible" for X. Optional for backward compatibility with state files that pre-date this field. */
   readonly overflowX?: number;
   readonly overflowB?: number;
+  /** The row numbers the driver has offered the lit-crucible mid-run check for; a row number is offered once, however its text changes. */
+  readonly crucibleOffered?: readonly number[];
   /** The progress checkpoint the driver last saw; a newer delivered one means the progress fence already continued this turn. */
   readonly fenceSeen?: string | null;
   /** Set when the run was attached: `zero-touch` only with a snapshot taken, else `ask`. A state without it is an `ask` run. */
@@ -974,12 +977,16 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         const waitsOnUser = waitingReply && (open.some((row) => row.blocked !== undefined) || state.parked.length > 0 || run.parkedBoundaries.length > 0);
         if (workable.length > 0 && !waitsOnUser) {
           const next = workable[0];
+          // The budget allows two reminders; when the second goes out for an unchanged row it carries a one-time pointer to the mid-run check.
+          const offered = Array.isArray(state.crucibleOffered) ? state.crucibleOffered : [];
+          const offerCheck = unchanged && state.budget.blocks === autopilotCaps.blocksPerState - 1 && !offered.includes(next.number);
           outcome = budgeted(
             state,
             key,
-            () => nudge(`Next open row: row ${next.number}: ${next.text}`),
+            () => nudge(`Next open row: row ${next.number}: ${next.text}${offerCheck ? crucibleOffer : ""}`),
             () => inboxText(run, state, facts, `Start-work run ${codeSpan(label)} could not move past row ${next.number} (${next.text}). Tick it, mark it BLOCKED or IMPOSSIBLE, or answer below; \`lit skip-row ${next.number}\` skips it.`)
           );
+          if (offerCheck && outcome.decision.kind === "continue") outcome = { ...outcome, state: { ...outcome.state, crucibleOffered: [...offered, next.number].slice(-200) } };
         } else if (open.length > 0 && open.every((row) => row.impossible !== undefined) && state.parked.length === 0 && run.parkedBoundaries.length === 0) {
           if (state.budget.inboxShown) {
             outcome = { decision: { kind: "silent", reason: "the impossible rows were already reported" }, state };

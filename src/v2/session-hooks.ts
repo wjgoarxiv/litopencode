@@ -36,6 +36,7 @@ import type { AgentRequestOptions } from "./agents.ts";
 import { aliasGoalRoute, type NativeGoal } from "./native-goal-runtime.ts";
 import { nativeGoalRoute } from "./native-goal.ts";
 import { sessionMode } from "../lit-loop-request.ts";
+import { crucibleModeText, judgeCrucible } from "../crucible-mode.ts";
 import { forgetLitSession, markLitSession } from "../lit-session.ts";
 
 export type SystemPartLike = { readonly type: "text"; readonly text: string };
@@ -75,6 +76,8 @@ export type V2SessionHookOptions = {
   /** Extra system text for this request, such as the saved handoff after a compaction. */
   readonly extraSystem?: (sessionID: string) => Promise<readonly string[]>;
   readonly onActivation?: (sessionID: string, mode: ChatActivationMode | string) => void;
+  /** lit-crucible judges a plan or a run that exists on this turn, so the turn is no plan turn. */
+  readonly onJudging?: (sessionID: string) => void;
   /** Accepts a command mark the plugin itself sent for this session; anything else is dropped. */
   readonly acceptCommandMark?: (sessionID: string, marker: unknown) => { readonly command: string; readonly banner: string; readonly work?: string } | undefined;
   /** Sets and manages OpenCode 2's native goal for lit-loop, start-work and litwork. */
@@ -284,6 +287,14 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
         if (saved !== undefined) state.user.push(saved);
         else await commandStart(event.sessionID, mark.work);
       }
+      if (mark.command === "lit-crucible") {
+        // The command runs on the planning-only agent, so a judged plan is read and answered there, never edited.
+        const judgement = await judgeCrucible({ projectRoot: options.projectRoot, ...(options.directory === undefined ? {} : { directory: options.directory }), sessionID: event.sessionID, prompt: mark.work });
+        if (judgement !== undefined) {
+          state.turn.push(crucibleModeText(judgement, true));
+          options.onJudging?.(event.sessionID);
+        }
+      }
       const asked = await offerCommandLoopGoal(event.sessionID, mark.command, mark.work);
       if (asked !== undefined) state.turn.push(asked);
       return;
@@ -419,6 +430,11 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     let activation = promptForChatActivationMode(mode, input);
     const skillPlan = skillPlanOf(mode, input, options.extensionsNoticeRoot === undefined ? new Set() : installedExtensionSkills(options.extensionsNoticeRoot));
     const routeLine = routeLineForPrompt(mode, input, session.agent);
+    // lit-crucible on a plan or a run that exists judges it; the plan or run frame stays where it is.
+    const judgement = mode === "lit-crucible"
+      ? await judgeCrucible({ projectRoot: options.projectRoot, ...(options.directory === undefined ? {} : { directory: options.directory }), sessionID: event.sessionID, prompt: input })
+      : undefined;
+    if (judgement !== undefined) activation = `${activation}\n${crucibleModeText(judgement, session.agent === "lit-plan")}`;
     if (mode === "lit-adhd") activation = `${activation}\n${adhdSessionNote(event.sessionID)}`;
     if (mode === "start-work") {
       const directive = parseStartWorkLifecycleDirective(input, { chat: true });
@@ -472,7 +488,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     }
     if (reentry.kind === "resume") activation = `${reentry.line}\n${activation}`;
     else if (reentry.kind === "confirm") activation = `${activation}\n${reentry.line}`;
-    if (reentry.kind !== "confirm" && mode !== "lit-handoff" && mode !== "lit-scientific-visualization") {
+    if (reentry.kind !== "confirm" && judgement === undefined && mode !== "lit-handoff" && mode !== "lit-scientific-visualization") {
       const recorded = await recordActivation({ memory: activationMemory, projectRoot: options.projectRoot, sessionID: event.sessionID, mode: behaviour });
       if (recorded.line !== undefined) activation = `${activation}\n${recorded.line}`;
     }
@@ -489,6 +505,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       ...(event.metadata ?? {}),
       litopencode: { mode, trigger, source: "prompt", ...(reentry.kind === "full" ? {} : { reentry: reentry.kind }) }
     };
+    if (judgement !== undefined) options.onJudging?.(event.sessionID);
     activated(event.sessionID, mode);
 
     if (behaviour === "lit-task" || mode === "lit-brainstorm" || mode === "ultra-brainstorm" || isReadOnlyWorkflowFamilyPlan(mode)) return;

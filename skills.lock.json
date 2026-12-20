@@ -511,12 +511,12 @@
     },
     "lit-crucible": {
       "skillMd": {
-        "bytes": 16050,
-        "sha256": "798a7e32c772fa352a1704326b89de572baa5a137baadd7be369ca470212a270"
+        "bytes": 17513,
+        "sha256": "0bc848561d7c6de853ebccacd809c25c952b8246534f534cf88c1e5ce83c9ac2"
       },
-      "files": 1,
-      "bytes": 16050,
-      "sha256": "5f164c6aedb3f4e9a29bca918155d6ac20d61789a54524bad6375ee17827ea01"
+      "files": 2,
+      "bytes": 24061,
+      "sha256": "db9600a6665efd12f76957c0bb12c2dc03b4a8fd3b2943a4463414648368acea"
     },
     "lit-diagram-drawer": {
       "skillMd": {
@@ -548,11 +548,11 @@
     "lit-handoff": {
       "skillMd": {
         "bytes": 14930,
-        "sha256": "928c5dd5f791750e3f2493a69703707a6e313dfd3df6a0641392719400d1fa2e"
+        "sha256": "098734053ae7c78d7ad40cedfcd927c195dbe28770ca7713638e51970d2ef02e"
       },
       "files": 1,
       "bytes": 14930,
-      "sha256": "ac38b9c2843cc2c0c21725552f38eb1b6d6786e3bf74ba82c21af655b846259f"
+      "sha256": "e5ff2172e80a1b96a51dccb98aaa9daa760866f3b5225dd70c7bd382db6d1397"
     },
     "lit-hijack": {
       "skillMd": {
@@ -583,12 +583,12 @@
     },
     "lit-plan": {
       "skillMd": {
-        "bytes": 36164,
-        "sha256": "1e686bbb5e9ff45a8280059dafc2f809e378e5bb21dea6e75b45bd5810dbd92a"
+        "bytes": 36346,
+        "sha256": "971a53121413b1d46d7d91db8f06c226c6b69468444d68f3024250aae00d6573"
       },
       "files": 2,
-      "bytes": 48885,
-      "sha256": "e7853e21cb3e4176617b178f91c8a8527572fd8a0191ed2cb07d3cd9a763544b"
+      "bytes": 49067,
+      "sha256": "39859de7f5dc05f62b19f87526d2321c4e50fe4451872dd4e86f6ab232034d47"
     },
     "lit-pptx": {
       "skillMd": {
@@ -763,12 +763,12 @@
     },
     "start-work": {
       "skillMd": {
-        "bytes": 39855,
-        "sha256": "0bbe8728969eec79f47cdf31799d3e5636edd0d814c00b6192a34dba390cb035"
+        "bytes": 40224,
+        "sha256": "0c4cdcca19c0ef30deda09f9d15e443fc0c397f5fa0e4730ae9fbadde60bc217"
       },
       "files": 1,
-      "bytes": 39855,
-      "sha256": "dec75bfc3e291d01ea74c224a2002b7de76d1dd699ced1608ce9bce26e7fa6eb"
+      "bytes": 40224,
+      "sha256": "f7f4e6a22fec8dc189342eb45e5ef0ae91bfc64131c398d5b672422617dcc102"
     },
     "structural-search": {
       "skillMd": {
@@ -1026,6 +1026,8 @@
     "dist/config-parser.js",
     "dist/config.d.ts",
     "dist/config.js",
+    "dist/crucible-mode.d.ts",
+    "dist/crucible-mode.js",
     "dist/deliverable-hedge-guard.d.ts",
     "dist/deliverable-hedge-guard.js",
     "dist/durable-plan.d.ts",
@@ -1450,6 +1452,7 @@
     "skills/lit-comprehend/references/micro-worlds.md",
     "skills/lit-comprehend/scripts/verify-explainer.ts",
     "skills/lit-crucible/SKILL.md",
+    "skills/lit-crucible/references/premortem.md",
     "skills/lit-diagram-drawer/SKILL.md",
     "skills/lit-docx/SKILL.md",
     "skills/lit-fetch/SKILL.md",

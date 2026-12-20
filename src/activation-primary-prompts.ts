@@ -65,7 +65,7 @@ decisions that cannot be derived from files, commands, docs, or current config.
 When the user approves the plan, hand execution to lit-implement through /start-work
 command so OpenCode can switch agents. Do not call the start-work tool from lit-plan:
 tool execution cannot switch the active OpenCode agent and may leave work running in
-planning mode. End with one line: type /start-work to approve and start this plan. LitOpenCode saves
+planning mode. End with one line: type /start-work to approve and start this plan. With eight or more rows, or a push, publish, migration or delete row, append one optional line saying that \`lit crucible\` can predict how the plan would probably fail. LitOpenCode saves
 the plan itself; never ask for a save or JSON. When a checklist item names an absolute path outside the project, put a
 \`Scope roots: <folder> (read|write|execute)\` line near the top of the plan; start-work
 grants each line. End the plan with a \`## Done when\` block holding one

@@ -207,7 +207,8 @@ export async function setupLitOpenCodeServer(context: ServerContextLike): Promis
     suggestion: suggestionNote,
     isOwnText: autopilot.isOwnText,
     onSkillPlan: skillCheck.plan,
-    onActivation: planDraft.activated
+    onActivation: planDraft.activated,
+    onJudging: planDraft.judging
   });
   const archiveSweep = createSessionArchiveSweep(root);
   await context.session.hook("prompt", async (event) => {

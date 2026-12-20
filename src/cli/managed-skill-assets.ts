@@ -7,11 +7,13 @@ import { renamedSkillIds } from "../skill-renames.ts";
 // the package and install as a private canonical/ subtree of their native wrapper. lit-plan joined this list when it gained
 // scripts/scaffold-plan.mjs, because the skill invokes that script by skill-root path and a script
 // that does not install cannot be invoked. lit-code, debugging and lsp-setup joined for the same reason:
-// their SKILL.md bodies link references/ trees that an unmanaged install left behind.
+// their SKILL.md bodies link references/ trees that an unmanaged install left behind. lit-crucible joined with
+// references/premortem.md, which its mid-run offer reaches through the skill tool.
 export type ManagedSkillId =
   | "lit-code"
   | "debugging"
   | "lsp-setup"
+  | "lit-crucible"
   | "lit-brainstorm"
   | "ultra-brainstorm"
   | "lit-team"
@@ -59,6 +61,7 @@ export function managedSkillDefinition(id: LitOpenCodeRuntimeSkillId): ManagedSk
     id !== "lit-code" &&
     id !== "debugging" &&
     id !== "lsp-setup" &&
+    id !== "lit-crucible" &&
     id !== "lit-brainstorm" &&
     id !== "ultra-brainstorm" &&
     id !== "lit-team" &&

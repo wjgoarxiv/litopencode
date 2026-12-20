@@ -78,9 +78,9 @@ const assistant = (total) => ({
 
 // ---- configuration ----
 
-test("the default config carries an ON auto-handoff block at 70", () => {
-  assert.deepEqual(defaultGlobalConfigFile().autoHandoff, { enabled: true, percent: 70 });
-  assert.deepEqual(defaultGlobalConfigJson().autoHandoff, { enabled: true, percent: 70 });
+test("the default config carries an ON auto-handoff block at 40", () => {
+  assert.deepEqual(defaultGlobalConfigFile().autoHandoff, { enabled: true, percent: 40 });
+  assert.deepEqual(defaultGlobalConfigJson().autoHandoff, { enabled: true, percent: 40 });
 });
 
 test("the config file parses auto-handoff strictly", async () => {
@@ -96,7 +96,7 @@ test("the config file parses auto-handoff strictly", async () => {
     assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: true, percent: 40 });
 
     await write({ autoHandoff: { enabled: false } });
-    assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: false, percent: 70 });
+    assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: false, percent: 40 });
 
     for (const bad of [
       { autoHandoff: "on" },
@@ -245,7 +245,7 @@ test("doctor shows the auto-handoff state and warns at or above the host compact
   });
 });
 
-test("doctor reports ON at 70 by default with no warnings", async () => {
+test("doctor reports ON at 40 by default with no warnings", async () => {
   await withCliTempDir(async (dir) => {
     const result = runCli(["doctor", "--root", dir, "--no-auto-update"], {
       cwd: dir,
@@ -254,7 +254,7 @@ test("doctor reports ON at 70 by default with no warnings", async () => {
     assert.equal(result.status, 0, result.stderr);
     const report = JSON.parse(result.stdout).autoHandoff;
     assert.equal(report.enabled, true);
-    assert.equal(report.percent, 70);
+    assert.equal(report.percent, 40);
     assert.deepEqual(report.warnings, []);
     assert.equal(report.env.enabled, "LITOPENCODE_AUTO_HANDOFF");
     assert.equal(report.env.percent, "LITOPENCODE_AUTO_HANDOFF_PERCENT");

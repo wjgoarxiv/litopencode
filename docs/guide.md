@@ -50,7 +50,7 @@ You can also use the plugin without the installer: add `"@litfamily/litopencode"
 
 There is no separate edition of LitOpenCode for the OpenCode web or desktop app. The same plugin is what an app loads, the terminal is the supported surface, and the apps are untested. `doctor` prints an `app surfaces:` line that says so. Change the card and the other options with `litopencode config` in a terminal. `config look off` asks an app for no theme and no motion, and `config look still` asks for the theme without motion.
 
-This checkout is `@litfamily/litopencode@1.1.9`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
+This checkout is `@litfamily/litopencode@1.1.10`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
 
 ### Install options
 
@@ -106,6 +106,8 @@ For a bigger job, go one step at a time. Each step hands its result to the next,
 | 5. Review | `/review-work` | Five angles on the change, worst findings first |
 | 6. Hand off | `handoff` | Decisions and the next step, saved to `HANDOFF.md` |
 
+**Checking a plan you already have.** Point lit-crucible at a plan that exists (`/lit-crucible`, or `lit crucible` in chat) and it examines that plan instead of waiting for a new brief. Nothing ticked yet: you get a premortem of at most 25 lines with up to five likely causes, each tied to a plan row and a small check you can run, the points where the run would stop for you, and the signs that should make you halt. A run in progress, or a plan with ticked rows, gets one verdict, `CONTINUE`, `FIX` or `STOP`, from a fresh read-only helper (`lit-oracle`) that is handed file paths and the unedited `git status` and `git diff --stat` output, never the session's own account. `FIX` edits plan lines only, and it asks you first if the goal, the scope, the grants or `## Done when` would shift. `STOP` writes `BLOCKED: <decision>` under the row and keeps the run open. It does not end a run or tick a row. Name a plan path after the word to choose the plan, written any usual way (in backticks, after `@`, absolute, relative to a subfolder); a path that cannot be read is reported as not found and no other plan stands in for it. With several open plans and no path it asks which. `/lit-crucible` runs on the planning-only `lit-plan` agent, which can start no helper and edit nothing, so there the session judges alone, says so, and prints the lines for you to apply; type `lit crucible` in the run's own session to get the helper and the edit. The start-work driver suggests the check once for each stuck row, in its second reminder, and `start-work` names two more moments to ask for it: right before a step that is hard to undo, and when a fact the plan relied on proves wrong. After a plan of eight or more rows, or one with a push, publish, migration or delete row, `lit-plan` adds a single optional line about it.
+
 ## Leaving a run to finish by itself
 
 Say you approved a plan with two rows and this block at the end:
@@ -151,7 +153,7 @@ In the asking run, nothing waits for an answer in the middle. When the model tri
 
 A command that prints a credential or the environment, such as `gh auth token`, `git credential fill` or `printenv`, is refused here too and never parked, so `lit approve x` can never run it.
 
-The nudging has a limit. The same plan state gets at most two nudges, then one inbox, then silence until something changes. The inbox lists the rows that wait on you (`BLOCKED:`), the rows that cannot be done (`IMPOSSIBLE:`), the folders the run asked for, and the parked commands an answer can run, numbered `1.` to `n.` in run order, up to eight per tier and each written out in full. A step's folder is shown only when it is not the project root. Held steps fold into one count line; their full text stays in the run's state file. The answers follow one per line under "Answer with one of:", and after `lit approve x` the reply opens with how many of the listed [X] steps ran. Steps marked [B] stay inside the project and can be undone. Steps marked [X] can reach outside, like `git push`.
+The nudging has a limit. The same plan state gets at most two nudges, then one inbox, then silence until something changes. The second reminder for a row that did not move also offers a `lit crucible` check, once per row. The inbox lists the rows that wait on you (`BLOCKED:`), the rows that cannot be done (`IMPOSSIBLE:`), the folders the run asked for, and the parked commands an answer can run, numbered `1.` to `n.` in run order, up to eight per tier and each written out in full. A step's folder is shown only when it is not the project root. Held steps fold into one count line; their full text stays in the run's state file. The answers follow one per line under "Answer with one of:", and after `lit approve x` the reply opens with how many of the listed [X] steps ran. Steps marked [B] stay inside the project and can be undone. Steps marked [X] can reach outside, like `git push`.
 
 | Answer | What happens |
 | --- | --- |
@@ -202,7 +204,7 @@ OpenCode 2.2 added `/goal`, which keeps a session going until a reviewer agrees 
 
 ## Automatic handoff
 
-A long conversation eventually fills the model's context window, and whatever falls out is forgotten. Automatic handoff saves your place before that happens. It is on from the start, at 70% of the window, and both the switch and the percent are yours to change.
+A long conversation eventually fills the model's context window, and whatever falls out is forgotten. Automatic handoff saves your place before that happens. It is on from the start, at 40% of the window, and both the switch and the percent are yours to change.
 
 LitOpenCode watches how full the context window is. When the conversation reaches your percent and the current turn ends, it asks the model to write a handoff. It then checks that the handoff file was really saved, compacts the conversation, and puts the start of that handoff back in front of the model on the next turn.
 
@@ -235,7 +237,7 @@ This is the message the model gets, and the toast that follows. The saved file m
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/auto-handoff-compact-dark.webp" /><img src="./assets/readme/auto-handoff-compact-light.webp" width="760" alt="The message LitOpenCode sends once the conversation reaches 70%: Automatic handoff: this conversation has reached about 70% of the context window. Write the handoff now. It asks for the line Auto-handoff marker: ses_2b9f1c7a4e 2026-10-12T17:05:00.000Z under the handoff's title and a one-sentence reply that names the file. Below it, a toast titled LitOpenCode auto-handoff reads Handoff saved. Compacting the conversation now." /></picture></p>
 
-The installer asks for the percent with a dial. Press ← or → to move five points, ↑ or ↓ to move one, type a number, or press `o` for off, then Enter. The dial starts on the value in force now, so Enter alone changes nothing. LitOpenCode saves the answer in `~/.config/opencode/litopencode.json`, so it holds in every project. To set it without the dial, run `litopencode install --auto-handoff 80` (or `off`), or `litopencode config autoHandoff 80`. A plain `--yes` install never asks and never changes it. If OpenCode is set up to compact at or below the percent you pick, the dial warns you, because OpenCode would compact first.
+The installer asks for the percent with a dial. Press ← or → to move five points, ↑ or ↓ to move one, type a number, or press `o` for off, then Enter. The dial starts on the value in force now, so Enter alone changes nothing. LitOpenCode saves the answer in `~/.config/opencode/litopencode.json`, so it holds in every project. To set it without the dial, run `litopencode install --auto-handoff 40` (or `off`), or `litopencode config autoHandoff 40`. A plain `--yes` install never asks and never changes it. If OpenCode is set up to compact at or below the percent you pick, the dial warns you, because OpenCode would compact first.
 
 A percent typed in one project with `lit-handoff auto on 60` wins over the saved one there, and so does `lit-handoff auto off`. The environment wins over both. `lit-handoff auto status` and `litopencode doctor` say which one is in force.
 
@@ -244,7 +246,7 @@ If you prefer the environment, set `LITOPENCODE_AUTO_HANDOFF=1` and set `LITOPEN
 To keep the setting in a file, add an `autoHandoff` block to `.litopencode/config.json` in your project, or to `~/.config/opencode/litopencode.json` for every project. `"autoHandoff": { "enabled": false }` turns it off there. The environment and the chat setting both come before the file.
 
 ```json
-{ "autoHandoff": { "enabled": true, "percent": 70 } }
+{ "autoHandoff": { "enabled": true, "percent": 40 } }
 ```
 
 Pick a percent below the point where OpenCode compacts by itself. With the limits LitOpenCode installs, that point is 90% of the window, and doctor warns when your percent is at or above it, because OpenCode would compact first and the handoff would have no time to run. Run from your project, doctor also shows the setting and where it came from: chat, a config file or the environment that starts OpenCode.
@@ -285,7 +287,7 @@ Each LitOpenCode skill the request uses gets a bright chip of its own, with a sh
 
 The track is a map of the whole workflow. A request that starts with an interview walks through `interview › plan › work › review › done`, and the step you are on is lit with its count, such as `WORK 3/7` while `/start-work` works through a saved plan. A lit-loop goal counts its criteria and loop turns instead, and a litresearch run follows its own steps from `decompose` through each `wave` to `synthesis`. The chip beside the prompt shows the same map around the current step, the sidebar draws it top to bottom with a line that fills as you move forward, and while a tool runs its name and elapsed time sit beside it, like `⠹ bash · 0:48`.
 
-The card also reports facts when it has them. Its bottom border shows the model, the context window with the share used, and the git branch. The 5-hour and weekly limits, with a run-out estimate such as `~15m`, appear only when the host sends them. After a turn, `turn +1.7k · cache 91%` gives the turn's weight and cache rate, and it stays hidden when the host reports no usage. `handoff@70%` shows while automatic handoff is on. A helper that has been silent for ten minutes turns amber and reads `quiet for 12m`. Parked steps and rows that wait on you are named: `paused · approval needed` means a parked step can run on your `lit approve`, and `paused · waiting on you` means every open row needs an answer. A toast marks each change of workflow, stage, goal or lane. A parked step gets its own notice, which names the step and says to type `lit approve` or `lit deny`. `litopencode config notify finish` sends one more notice when a turn of three minutes or more ends, and `NO_COLOR` or `TERM=dumb` paints no colour at all. `LITOPENCODE_HUD_COLOR_DEPTH` (`plain`, `16`, `256` or `truecolor`) forces a depth for one terminal.
+The card also reports facts when it has them. Its bottom border shows the model, the context window with the share used, and the git branch. The 5-hour and weekly limits, with a run-out estimate such as `~15m`, appear only when the host sends them. After a turn, `turn +1.7k · cache 91%` gives the turn's weight and cache rate, and it stays hidden when the host reports no usage. `handoff@40%` shows while automatic handoff is on. A helper that has been silent for ten minutes turns amber and reads `quiet for 12m`. Parked steps and rows that wait on you are named: `paused · approval needed` means a parked step can run on your `lit approve`, and `paused · waiting on you` means every open row needs an answer. A toast marks each change of workflow, stage, goal or lane. A parked step gets its own notice, which names the step and says to type `lit approve` or `lit deny`. `litopencode config notify finish` sends one more notice when a turn of three minutes or more ends, and `NO_COLOR` or `TERM=dumb` paints no colour at all. `LITOPENCODE_HUD_COLOR_DEPTH` (`plain`, `16`, `256` or `truecolor`) forces a depth for one terminal.
 
 ### Colours, round ends and other terminals
 

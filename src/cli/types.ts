@@ -274,6 +274,6 @@ export type InstallReport = {
     readonly override?: string;
   };
   readonly cliJson?: { readonly path: string; readonly removed: number; readonly changed: boolean };
-  /** The user default for the automatic handoff, `80%` or `off`; present after a real install and in a dry run given the flag. */
+  /** The user default for the automatic handoff, `40%` or `off`; present after a real install and in a dry run given the flag. */
   readonly autoHandoff?: { readonly value: string; readonly changed: boolean };
 };

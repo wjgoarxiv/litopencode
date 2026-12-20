@@ -530,6 +530,15 @@ function startsHijackRoute(raw: string): boolean {
   return token !== null && hijackRouteAfterLit.test(raw.slice(token.index + token[0].length));
 }
 
+// `lit crucible` is a spelling of `lit-crucible`: the word right after the first `lit`, as for hijack. `lit fix the
+// crucible test` and `lit crucibles` keep their own route, and the words after it go on to the skill as typed.
+const crucibleRouteAfterLit = /^\s+crucible(?![\w/\\-]|\.\w)/iu;
+
+function startsCrucibleRoute(raw: string): boolean {
+  const token = standaloneLitToken.exec(raw);
+  return token !== null && crucibleRouteAfterLit.test(raw.slice(token.index + token[0].length));
+}
+
 // `lit adhd` and `lit rewind` follow the same rule: the route word is the word right after the first `lit`.
 // `lit debug the adhd screening form` and `how to rewind a git branch` keep their own routes.
 const adhdRouteAfterLit = /^(?:\s+(?:adhd|rewind)|-(?:adhd|rewind))(?![\w/\\-]|\.\w)/iu;
@@ -590,6 +599,7 @@ export function detectChatActivationMode(input: string, agent?: string): ChatAct
   // Same precedence for `lit hijack ...`: porting a published technique outranks the plan, review and
   // research words that its sources and targets usually contain.
   if (startsHijackRoute(raw)) return "lit-hijack";
+  if (startsCrucibleRoute(raw)) return "lit-crucible";
   // Coming back to earlier work outranks the plan and research words a brief request may contain.
   if (startsAdhdRoute(raw)) return "lit-adhd";
   const workflowFamilyMode = detectWorkflowFamilyChatMode(raw);

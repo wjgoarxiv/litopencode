@@ -3,6 +3,12 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## 1.1.10 - 2026-12-20
+
+- `lit crucible` (also `lit-crucible`) can now be pointed at a plan that exists. Before anything is ticked it writes a premortem: how the plan would probably break, each cause tied to a row, the points where the run needs you, and what to watch for as a reason to halt. Once a run is going it replies `CONTINUE`, `FIX` or `STOP`, decided by a new read-only `lit-oracle` helper; on the planning-only `lit-plan` agent behind `/lit-crucible` the session decides alone, says so, and prints the plan lines instead of writing them. Without a plan you get the planning packet as before, and with several open plans it asks which one you mean. It never ends a run or ticks a row.
+- The start-work driver brings the check up once for each stuck row, on its second reminder. `lit-plan` mentions it under a plan with eight or more rows, or one that pushes, publishes, migrates or deletes.
+- Automatic handoff now starts at 40% of the context window, down from 70%. It is still on from the start, and a saved percent, the environment and a project setting still win in the same order. To get 70% back, run `litopencode install --auto-handoff 70` (or `litopencode config autoHandoff 70`).
+
 ## 1.1.9 - 2026-12-20
 
 - **An ultra-brainstorm launch needs a bare count.** `100`, `40 agents` or an offered label starts the run; `No, not 100 agents` stops it and a number inside a sentence asks again.

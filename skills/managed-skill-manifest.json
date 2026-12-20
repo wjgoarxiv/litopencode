@@ -997,6 +997,17 @@
           "sha256": "97af0f01c38c33009199c06b9f167637a3d58ee321b244199ac97032b91c8247"
         }
       ]
+    },
+    "lit-crucible": {
+      "distributionFiles": [
+        "SKILL.md"
+      ],
+      "canonicalFiles": [
+        {
+          "path": "references/premortem.md",
+          "sha256": "646385651a8aa70a7b44e90d53eb2833ff1dbacca3a30fca988dc316a850c3ed"
+        }
+      ]
     }
   },
   "renamedSkills": {

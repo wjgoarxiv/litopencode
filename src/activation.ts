@@ -28,6 +28,7 @@ import { typedPromptReply } from "./adhd-next.ts";
 import { loopGoalContext, offerLoopGoal } from "./loop-goal.ts";
 import { decideReentry, recordActivation, shownReentry, type ActivationMemory } from "./activation-reentry.ts";
 import { startTypedWork, takeCancelNotice, typedStartArgument } from "./start-work-typed.ts";
+import { crucibleModeText, judgeCrucible } from "./crucible-mode.ts";
 import { takePendingExtensionsNotice } from "./extensions-notice.ts";
 import { supportsMarkGlyphs } from "./lit-mark.ts";
 import { replyMarkRows } from "./synthwave-mark.ts";
@@ -151,6 +152,8 @@ export type ChatMessageActivationOptions = {
   readonly onSkillPlan?: (sessionID: string, required: readonly string[], decide?: readonly string[]) => void;
   /** A typed `go` or `yes` started a run, so the session is working, not planning. */
   readonly onTypedStart?: (sessionID: string) => void;
+  /** lit-crucible judges a plan or a run that exists on this turn, so the turn is no plan turn. Called before the activation. */
+  readonly onCrucibleJudging?: (sessionID: string) => void;
 };
 
 // Activation belongs to root user sessions only: a delegated child prompt that
@@ -368,6 +371,11 @@ export function createChatMessageActivationHook(
     if (skillPlan !== undefined) activationText = `${activationText}\n${skillPlan.text}`;
     const routeLine = triggerText === undefined ? undefined : routeLineForPrompt(mode, triggerText, agent);
     if (routeLine !== undefined) activationText = `${activationText}\n${routeLine}`;
+    // lit-crucible on a plan or a run that exists judges it; the plan or run frame stays where it is.
+    const judgement = mode === "lit-crucible" && triggerText !== undefined
+      ? await judgeCrucible({ projectRoot, ...(options.directory === undefined ? {} : { directory: options.directory }), sessionID: input.sessionID, prompt: triggerText })
+      : undefined;
+    if (judgement !== undefined) activationText = `${activationText}\n${crucibleModeText(judgement, agent === "lit-plan")}`;
     if (mode === "lit-adhd") activationText = `${activationText}\n${adhdSessionNote(input.sessionID)}`;
     if (mode === "start-work" && nonEmptyTextParts.length === 1) {
       const directive = parseStartWorkLifecycleDirective(nonEmptyTextParts[0].text, { chat: true });
@@ -427,6 +435,7 @@ export function createChatMessageActivationHook(
       options.activationMemory !== undefined &&
       reentry.kind !== "continue" &&
       reentry.kind !== "confirm" &&
+      judgement === undefined &&
       mode !== "lit-handoff" &&
       mode !== "lit-scientific-visualization"
     ) {
@@ -464,6 +473,7 @@ export function createChatMessageActivationHook(
       await options.onSkillContinue?.(input.sessionID, markMode, appendedLit);
       return;
     }
+    if (judgement !== undefined) options.onCrucibleJudging?.(input.sessionID);
     await options.onSkillActivation?.(input.sessionID, mode, appendedLit);
     const goalRoute = nativeGoalRoute(behaviour, triggerText ?? "");
     if (goalRoute !== undefined) await recordNativeGoalUnavailable(projectRoot, input.sessionID, goalRoute, "opencode-1");

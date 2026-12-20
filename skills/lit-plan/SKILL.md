@@ -121,7 +121,7 @@ Use this skill when a contributor needs OpenCode-native planning guidance before
 7. Apply adaptive detail: stay concise for simple work and use SDD-like gates for risky, irreversible, or multi-stage work; add no padding.
 8. Apply minimum-first planning: skip unnecessary work, prefer existing code, platform features, standard library behavior, installed dependencies, or one clear line before custom code.
 9. Identify risks such as stale state, misleading success output, prompt injection, destructive operations, flaky tests, missing credentials, and release boundaries.
-10. Stop at an approval gate. Do not implement from `lit-plan`; tell the user to run `/start-work` after approving the plan.
+10. Stop at an approval gate. Do not implement from `lit-plan`; tell the user to run `/start-work` after approving the plan. When the plan has eight or more rows, or a push, publish, migration or delete row, append one optional line saying that `lit crucible` can predict how this plan would probably fail.
 
 ## Safety Boundaries
 

@@ -21,7 +21,7 @@ import {
   storeAutoHandoffDefault
 } from "../src/cli/handoff-dial.ts";
 
-const card = { title: "Auto handoff", note: "When the chat fills up, LIT writes a handoff note so nothing is lost. At how much context?", min: 10, max: 95, goodStart: 70 };
+const card = { title: "Auto handoff", note: "When the chat fills up, LIT writes a handoff note so nothing is lost. At how much context?", min: 10, max: 95, goodStart: 40 };
 const settings = async (root) => JSON.parse(await fs.readFile(path.join(root, "litopencode.json"), "utf8"));
 
 async function drive(initial, presses, over = {}, options) {
@@ -102,7 +102,7 @@ test("a start at off says which value is a good start", async () => {
   const term = fakeTerminal();
   const answer = term.cards.dial({ ...card, initial: null });
   await pause();
-  assert.match(term.text(), /70 is a good start/u);
+  assert.match(term.text(), /40 is a good start/u);
   term.stdin.write(keys.enter);
   await answer;
   const on = fakeTerminal();
@@ -207,7 +207,7 @@ test("the flag stores the user default; --yes alone never touches it", async () 
     const root = path.join(dir, "config");
     const plain = runCli(["install", "--root", root, "--yes", "--no-agent-file", "--no-auto-update"]);
     assert.equal(plain.status, 0, plain.stderr);
-    assert.deepEqual((await settings(root)).autoHandoff, { enabled: true, percent: 70 }, "--yes alone leaves the shipped default as the install always wrote it");
+    assert.deepEqual((await settings(root)).autoHandoff, { enabled: true, percent: 40 }, "--yes alone leaves the shipped default as the install always wrote it");
     const set = runCli(["install", "--root", root, "--yes", "--no-agent-file", "--no-auto-update", "--auto-handoff", "80"]);
     assert.equal(set.status, 0, set.stderr);
     assert.deepEqual((await settings(root)).autoHandoff, { enabled: true, percent: 80 });
@@ -234,14 +234,14 @@ test("a dry run with the flag shows the plan and writes nothing", async () => {
   });
 });
 
-test("the stored value: read, store, keep the other keys, and fall back to the shipped 70 on anything unusable", async () => {
+test("the stored value: read, store, keep the other keys, and fall back to the shipped 40 on anything unusable", async () => {
   await withTempDir(async (dir) => {
     const root = path.join(dir, "config");
     await fs.mkdir(root, { recursive: true });
     const file = path.join(root, "litopencode.json");
-    assert.equal(await readAutoHandoffDefault(root), 70, "no file: the shipped default");
+    assert.equal(await readAutoHandoffDefault(root), 40, "no file: the shipped default");
     await fs.writeFile(file, JSON.stringify({ outputStyle: "eli5" }));
-    assert.equal(await readAutoHandoffDefault(root), 70);
+    assert.equal(await readAutoHandoffDefault(root), 40);
     await storeAutoHandoffDefault(root, 85);
     assert.deepEqual(await settings(root), { outputStyle: "eli5", autoHandoff: { enabled: true, percent: 85 } });
     assert.equal(await readAutoHandoffDefault(root), 85);
@@ -250,13 +250,13 @@ test("the stored value: read, store, keep the other keys, and fall back to the s
     assert.equal(await readAutoHandoffDefault(root), "off");
     for (const text of ["{not json", "[]", JSON.stringify({ autoHandoff: "yes" }), JSON.stringify({ autoHandoff: { enabled: true, percent: "x" } }), JSON.stringify({ autoHandoff: { enabled: false, percent: null } })]) {
       await fs.writeFile(file, text);
-      assert.equal(await readAutoHandoffDefault(root), 70, text);
+      assert.equal(await readAutoHandoffDefault(root), 40, text);
     }
     await fs.writeFile(file, JSON.stringify({ autoHandoff: { enabled: true, percent: 99 } }));
     assert.equal(await readAutoHandoffDefault(root), 95, "a stored 99 starts the dial at its top stop");
     await fs.rm(file);
     await fs.symlink(path.join(dir, "elsewhere.json"), file);
-    assert.equal(await readAutoHandoffDefault(root), 70, "a dangling link is ignored");
+    assert.equal(await readAutoHandoffDefault(root), 40, "a dangling link is ignored");
   });
 });
 

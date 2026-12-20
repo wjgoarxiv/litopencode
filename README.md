@@ -5,7 +5,7 @@
 **LitOpenCode is an add-on for OpenCode. It makes the agent check its own work before it says "done", and leaves a note so the next session starts where this one stopped.**
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.9" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.10" /></a>
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://img.shields.io/npm/dm/@litfamily/litopencode?label=downloads&color=D7F75B" alt="npm downloads per month" /></a>
 <a href="./LICENSE"><img src="./docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
 <a href="https://github.com/wjgoarxiv/litopencode"><img src="https://img.shields.io/github/stars/wjgoarxiv/litopencode?style=social" alt="GitHub stars" /></a>
@@ -47,7 +47,7 @@ Please install LitOpenCode, the lit workflow plugin for OpenCode, on this machin
    Lead model: gpt-6.3-astra on OpenAI (--provider <openai|xai> --model <id>, or --model <provider/id>), effort xhigh (--effort <e>).
    Helper model: gpt-6-luna on OpenAI (--subagent-model <provider/id>, together with --model), effort max (--subagent-effort <e>).
    Permissions: Safe (--permission-mode <safe|balanced|yolo>). LitFamily block in AGENTS.md: Yes (--no-agent-file).
-   Auto handoff: a handoff note at 70% of the context window (--auto-handoff <10-95|off>).
+   Auto handoff: a handoff note at 40% of the context window (--auto-handoff <10-95|off>).
    No flag, so I can choose them later: the model route with /lit-model in a chat, the output style (None) with install in my own terminal.
    Icon font: --round adds SymbolsNerdFontMono-Regular.ttf to ~/Library/Fonts (macOS) or ~/.local/share/fonts (Linux), only when no icon font is here.
    Visible surface: the LIT card under the prompt and the LIT panel in the sidebar, both on by default.
@@ -121,7 +121,7 @@ Write a plan with `lit plan <task>` and answer `yes`. LitOpenCode first saves a 
 
 If you don't like the result, run `litopencode start-work restore <work-id>` from the report, and the saved files come back. When no restore point can be made, for example without git, the run asks you instead. The guard reads commands as text, so it is a careful helper and not a sandbox. [How a run works, and how to make it ask](./docs/guide.md#leaving-a-run-to-finish-by-itself)
 
-Long conversations are covered too. At 70% of the context window LitOpenCode saves a handoff, compacts the conversation and loads the note back. [Change the percent or turn it off](./docs/guide.md#automatic-handoff)
+Long conversations are covered too. At 40% of the context window LitOpenCode saves a handoff, compacts the conversation and loads the note back. [Change the percent or turn it off](./docs/guide.md#automatic-handoff)
 
 ## Extensions
 

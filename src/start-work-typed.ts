@@ -54,7 +54,7 @@ export function typedStartArgument(text: string): string | undefined {
 export const typedStartApproval = "Typing `/start-work <plan>` is the user's approval of that plan. Start its first open row now; do not ask for approval.";
 
 /** The plans with an open row, drafts included; a draft that a later one of its session replaced is not one. */
-async function openPlans(projectRoot: string): Promise<string[]> {
+export async function openPlans(projectRoot: string): Promise<string[]> {
   const replaced = replacedDrafts(projectRoot);
   const open: string[] = [];
   for (const directory of planDirectories) {

@@ -807,7 +807,7 @@ LitOpenCode 항목이 있는 파일을 고치고, 없으면 `tui.json`과 `tui.j
 
 ## 자동 인수인계
 
-자동 인수인계는 기본으로 켜져 있고, 컨텍스트 창의 70%에서 시작합니다. LitOpenCode 설정 파일에 `"autoHandoff": { "enabled": false }`를 적으면 꺼집니다. `litopencode install`은 퍼센트를 다이얼로 묻고 사용자의 `litopencode.json`에 `autoHandoff`로 저장합니다. `--auto-handoff <10-95|off>`로 미리 답할 수 있습니다. 우선순위는 환경 변수, 프로젝트에서 입력한 퍼센트, 설정 파일, 기본값 순서입니다. 플러그인의 `event` 훅과 `experimental.chat.system.transform` 훅에서 동작하고, 대화 내용은 읽지 않으며 assistant 메시지의 토큰 수만 봅니다.
+자동 인수인계는 기본으로 켜져 있고, 컨텍스트 창의 40%에서 시작합니다. LitOpenCode 설정 파일에 `"autoHandoff": { "enabled": false }`를 적으면 꺼집니다. `litopencode install`은 퍼센트를 다이얼로 묻고 사용자의 `litopencode.json`에 `autoHandoff`로 저장합니다. `--auto-handoff <10-95|off>`로 미리 답할 수 있습니다. 우선순위는 환경 변수, 프로젝트에서 입력한 퍼센트, 설정 파일, 기본값 순서입니다. 플러그인의 `event` 훅과 `experimental.chat.system.transform` 훅에서 동작하고, 대화 내용은 읽지 않으며 assistant 메시지의 토큰 수만 봅니다.
 
 ### 한 번의 흐름
 
@@ -829,8 +829,8 @@ OpenCode는 세션이 바쁜 동안 들어온 `summarize` 호출을 줄 세웠�
 | 위치 | 내용 | 참고 |
 | --- | --- | --- |
 | 채팅 `lit-handoff auto on <percent>`, `lit-handoff auto off`, `lit-handoff auto status` | 저장된 설정 | 메시지 전체가 그 한 줄이어야 합니다. `/lit-handoff auto ...`도 같습니다. 숫자 없는 `on`은 마지막 퍼센트를 다시 쓰고, 없으면 물어봅니다. `on <percent>`는 핸드오프만 저장하고 `/compact`를 알려 주며, `on <percent> compact`는 압축까지 합니다(기본값, 설정 파일, 환경 변수는 압축합니다) |
-| `.litopencode/auto-handoff.json` | `{"enabled": true, "percent": 70}` | 위 경로가 쓰고 사용할 때마다 읽습니다 |
-| `litopencode.json` 또는 `.litopencode/config.json`의 `autoHandoff` | `{"enabled": true, "percent": 70}` | `{"enabled": false}`가 끄는 스위치입니다. 알 수 없는 키와 잘못된 타입은 설정을 읽을 때 거부합니다. 예전 설치가 써 둔 `{"enabled": false, "percent": null}`은 선택으로 보지 않고 기본값을 그대로 둡니다 |
+| `.litopencode/auto-handoff.json` | `{"enabled": true, "percent": 40}` | 위 경로가 쓰고 사용할 때마다 읽습니다 |
+| `litopencode.json` 또는 `.litopencode/config.json`의 `autoHandoff` | `{"enabled": true, "percent": 40}` | `{"enabled": false}`가 끄는 스위치입니다. 알 수 없는 키와 잘못된 타입은 설정을 읽을 때 거부합니다. 예전 설치가 써 둔 `{"enabled": false, "percent": null}`은 선택으로 보지 않고 기본값을 그대로 둡니다 |
 | `LITOPENCODE_AUTO_HANDOFF`, `LITOPENCODE_AUTO_HANDOFF_PERCENT` | `1` 또는 `0`, 1~99 정수 | 우선순위가 가장 높습니다 |
 
 우선순위는 환경 변수, 저장된 설정, 설정 파일, 기본값(켜짐, 70%) 순서입니다. 1~99 밖의 퍼센트, 1과 0이 아닌 스위치 값, 퍼센트 없이 켜진 스위치는 기능을 끄고, 이유가 상태 응답과 `litopencode doctor`에 나옵니다.
@@ -926,6 +926,8 @@ OpenCode는 세션이 바쁜 동안 들어온 `summarize` 호출을 줄 세웠�
 - 사용자 상태 루트: `~/.litopencode/`
 
 ## 스킬 이름 변경
+
+`lit-crucible`(채팅에서는 `lit-crucible`, `lit crucible`, `hyperplan`, `/lit-crucible`로 부릅니다. 띄어 쓴 형태는 첫 `lit` 바로 뒤의 낱말일 때만 인식하며 `src/activation-routing.ts`의 `startsCrucibleRoute`가 OpenCode 1과 2에 같이 적용하므로 `lit fix the crucible test`는 lit-loop에 남습니다)은 한 스킬에 세 가지 모드를 둡니다. 모드는 있는 것에서 골라 답변 첫 줄에 이름을 밝힙니다(`src/crucible-mode.ts`). 계획이 없거나 프롬프트가 자기 요청을 가져오면 기획 전 패킷, 체크된 줄이 없는 계획이면 계획 프리모템, 이 세션의 실행이나 체크된 줄이 있는 계획이면 실행 중 점검입니다. 계획은 프롬프트의 경로, 이 세션의 실행, 승인을 기다리는 초안, 열린 계획 하나뿐인 경우의 순서로 고릅니다(맨 `start-work`가 쓰는 열린 계획 목록이라 짧은 체크리스트도 계획으로 칩니다). 열린 계획이 여럿인데 경로가 없으면 어느 쪽인지 묻습니다. 판단하는 두 모드는 패킷 본문 뒤에 `skills/lit-crucible/references/premortem.md`를 붙이고, 새 계획을 쓰지 않으며, 진행 중인 실행을 워크플로 스택에 그대로 두고, 계획 저장기(`createPlanDraftSaver().judging`)가 그 턴을 건너뛰어 작업 줄을 인용한 답이 초안으로 저장되지 않고 열려 있던 승인 질문도 그대로 남습니다. 실행 중 점검의 도우미는 task 도구로 부르는 `lit-oracle`입니다. 계획 전용 `lit-plan` 에이전트는 task 도구도 편집도 없고 `/lit-crucible`이 도는 에이전트이기도 해서, 거기서는 세션이 직접 판단했다고 밝히고 `FIX`나 `STOP`의 줄을 쓰지 않고 보여 줍니다. 드라이버의 권유는 움직이지 않는 열린 줄에 대한 두 번째이자 마지막 재촉에 붙는 한 문장이며, 줄 번호마다 한 번이라 수정으로 줄 문구가 바뀌어도 다시 권하지 않습니다(`.litopencode/litgoal/lit-loop/autopilot.json`의 `crucibleOffered`). 프롬프트에 적은 경로는 백틱, 대괄호, 굵은 글씨, `@` 뒤, 절대 경로, 실행 폴더 기준 상대 경로로 써도 읽고 조사가 붙어도 인식하며, 프로젝트 안으로 풀려야 합니다. 읽을 수 없는 경로는 다른 계획이나 패킷으로 넘어가지 않고 `Crucible mode: plan not found`로 답합니다. 계획을 고르는 것은 가리키는 말(프리모템, 중간 점검, 이 계획, 실행, 군더더기)뿐이고, `check-in`을 포함한 다른 낱말이 있으면 자기 요청으로 봅니다.
 
 새 명령은 `/lit-crucible`, `/lit-init`, `/lit-commit`, `/lit-burnoff`, `/lit-burnoff-file`,
 `/lit-korean`, `/lit-fetch`, `/lit-code`, `/litgoal`(이전 `durable-litgoal`)입니다. 이전 이름은 한 릴리스 동안 새 명령으로

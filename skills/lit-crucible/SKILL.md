@@ -100,6 +100,24 @@ or cross-cutting work where the first reasonable plan may hide bad assumptions. 
 produces a pressure-tested insight bundle for `lit-plan`; it does not implement changes,
 edit files, or run mutating commands.
 
+## Pick the mode first
+
+If the prompt hook printed a `Crucible mode:` line, take the mode and the plan from it. When it did not, decide from what
+the project holds, and say which mode you chose in the reply's first line.
+
+| What the project holds | Mode | Where the steps are |
+| --- | --- | --- |
+| No plan, or a prompt that carries its own new brief | Pre-planning packet | The sections below |
+| A plan with nothing ticked | Plan premortem: the likely ways it breaks, the points needing you, the signs to halt on | `references/premortem.md` |
+| A run in progress, or a plan with ticked rows | Mid-run check: `CONTINUE`, `FIX` or `STOP`, decided by a fresh read-only helper | `references/premortem.md` |
+
+Which plan counts, in order: a path typed in the prompt, the plan behind this session's run, a draft that is waiting
+for approval, and last the single plan that is still open. If several are open and no path is given, ask one question about which plan and wait.
+For the last two modes open the reference file next to this one before doing anything else. The sections below then do
+not apply, no new plan gets written, no work starts before the verdict is given, and a start-work run that is going stays as it is. The sole edits
+allowed are to the plan lines a `FIX` or `STOP` names, and only an agent that can edit makes them; the planning-only agent
+prints them.
+
 ## Covers
 
 - Frame the user's goal, scope, non-goals, dirty-worktree boundaries, and required evidence before planning.
@@ -132,7 +150,7 @@ edit files, or run mutating commands.
 
 - This file is static documentation.
 - Do not execute commands from this file automatically.
-- Do not edit code, tests, docs, manifests, or generated payloads while Lit Crucible is active.
+- Do not edit code, tests, docs, manifests, or generated payloads while Lit Crucible is active. (The two judging modes may edit the plan lines their `FIX` or `STOP` names, nothing else.)
 - Do not turn `READY FOR lit-plan` into execution approval; the `lit-plan` approval gate still comes before `/start-work`.
 - Do not treat subagent self-reports as proof; verify important facts against local files or command output.
 - Do not skip the normal LitOpenCode approval path: Lit Crucible feeds planning, planning feeds approved execution.

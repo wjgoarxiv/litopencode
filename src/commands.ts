@@ -49,6 +49,7 @@ import {
 } from "./bounded-authority-hooks.ts";
 import type { BoundedAuthorityOptions } from "./bounded-authority.ts";
 import { startTypedWork, typedStartArgument } from "./start-work-typed.ts";
+import { crucibleModeText, judgeCrucible } from "./crucible-mode.ts";
 import { writeNext } from "./adhd-next.ts";
 import { autoHandoffSettingText, type AutoHandoffRouteMode } from "./auto-handoff.ts";
 import {
@@ -168,6 +169,10 @@ export type CommandActivationOptions = {
   readonly onPlanQuestion?: (line: string) => void;
   /** Shows the lit-loop goal question that `/lit-loop <task>` or `/litwork <task>` asks. */
   readonly onLoopGoalQuestion?: (line: string) => void;
+  /** The host launch directory, when it differs from the project root: a plan path in `/lit-crucible` is read from there too. */
+  readonly directory?: string;
+  /** `/lit-crucible` judges a plan or a run that exists, so the turn is no plan turn. Called before the activation. */
+  readonly onCrucibleJudging?: (sessionID: string) => void;
 };
 
 export { litActivationBanner, startWorkPromptInjection } from "./activation.ts";
@@ -830,6 +835,15 @@ export function createCommandActivationHook(
         activationText = `${command.activationText}\n\n${formatResolvedPlanNotice(durablePlan)}`;
       }
     }
+    let judging = false;
+    if (command.id === "lit-crucible") {
+      // The command runs on the planning-only agent, so a judged plan is read and answered there, never edited.
+      const judgement = await judgeCrucible({ projectRoot, ...(options.directory === undefined ? {} : { directory: options.directory }), sessionID: input.sessionID, prompt: input.arguments });
+      if (judgement !== undefined) {
+        activationText = `${activationText}\n${crucibleModeText(judgement, command.agent === "lit-plan")}`;
+        judging = true;
+      }
+    }
     if (command.id === "lit-adhd" || command.id === "lit-rewind") {
       // `/lit-adhd detail` and `/lit-adhd recap [session]` pick the view; bare `/lit-adhd` is the card.
       const { view, recapSession, lang } = adhdViewForPrompt(`lit adhd ${typeof input.arguments === "string" ? input.arguments : ""}`);
@@ -853,6 +867,7 @@ export function createCommandActivationHook(
       }
     });
 
+    if (judging) options.onCrucibleJudging?.(input.sessionID);
     await options.onSkillActivation?.(input.sessionID, command.id);
     const goalRoute = nativeGoalRoute(command.id, "");
     if (goalRoute !== undefined) await recordNativeGoalUnavailable(projectRoot, input.sessionID, goalRoute, "opencode-1");

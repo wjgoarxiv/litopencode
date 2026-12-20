@@ -255,6 +255,9 @@ gets the autopilot, on both OpenCode 1 and OpenCode 2. It never widens what the 
   closes the run itself when it passes and no parked step reaches outside; local parked steps are set
   aside and named. Otherwise one inbox lists waiting and impossible rows, parked path boundaries and the
   newest eight parked commands of each tier in full, newest first.
+- **Mid-run check.** Load the `lit-crucible` skill with the skill tool when you want an outside verdict on the run: continue, fix
+  the plan, or stop for a decision. Ask for it right before a step that is hard to undo, and when a fact the plan relied
+  on proves wrong. The driver also suggests it, one time per row, in the final reminder for a row that has not moved.
 - **Answers** (the owner's whole typed prompt only): `lit approve` (or `lit 승인`) grants the parked path
   boundaries and replays the listed [B] steps in the order they were parked (oldest first); `lit approve x`,
   typed exactly and alone, replays the listed [X] steps the same way. When a step of that tier was parked

@@ -128,7 +128,7 @@ limitations_channel: inline
 
 ## #contract.auto_handoff
 
-Automatic handoff runs on top of the manual routes. It is ON by default at 70% of the context window; the user can
+Automatic handoff runs on top of the manual routes. It is ON by default at 40% of the context window; the user can
 move the percent or turn it off, and `"autoHandoff": { "enabled": false }` in a LitOpenCode config file is the off switch.
 
 | Step | Who does it on OpenCode | What happens |

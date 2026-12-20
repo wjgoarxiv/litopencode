@@ -5,7 +5,7 @@
 **LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이번 세션이 멈춘 곳에서 바로 시작하도록 기록을 남깁니다.**
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.9" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.10" /></a>
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://img.shields.io/npm/dm/@litfamily/litopencode?label=downloads&color=D7F75B" alt="월간 npm 다운로드 수" /></a>
 <a href="./LICENSE"><img src="./docs/assets/readme/badge-license.svg" alt="MIT 라이선스" /></a>
 <a href="https://github.com/wjgoarxiv/litopencode"><img src="https://img.shields.io/github/stars/wjgoarxiv/litopencode?style=social" alt="GitHub 스타" /></a>
@@ -47,7 +47,7 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install
    리드 모델: OpenAI의 gpt-6.3-astra (--provider <openai|xai> --model <id> 또는 --model <provider/id>), 추론 강도 xhigh (--effort <e>).
    헬퍼 모델: OpenAI의 gpt-6-luna (--model과 함께 --subagent-model <provider/id>), 추론 강도 max (--subagent-effort <e>).
    권한: Safe (--permission-mode <safe|balanced|yolo>). AGENTS.md의 LitFamily 블록: 예 (--no-agent-file).
-   자동 인수인계: 컨텍스트 창의 70%에서 인수인계 메모를 씀 (--auto-handoff <10-95|off>).
+   자동 인수인계: 컨텍스트 창의 40%에서 인수인계 메모를 씀 (--auto-handoff <10-95|off>).
    플래그가 없어서 나중에 내가 고르는 것: 모델 경로는 채팅의 /lit-model, 출력 스타일(None)은 내 터미널에서 실행하는 install.
    아이콘 글꼴: --round는 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf를 ~/Library/Fonts(macOS)나 ~/.local/share/fonts(Linux)에 넣어.
    눈에 보이는 화면: 입력창 아래 LIT 카드와 사이드바의 LIT 패널. 둘 다 기본으로 켜져 있어.
@@ -121,7 +121,7 @@ lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
 
 결과가 마음에 들지 않으면 보고에 적힌 `litopencode start-work restore <work-id>`를 실행하세요. 저장해 둔 파일이 돌아옵니다. git이 없는 경우처럼 복원 지점을 만들 수 없으면 실행이 대신 물어봅니다. 이 보호 장치는 명령을 글로 읽고 판단하므로 샌드박스처럼 완전히 막아 주지는 못합니다. [실행이 움직이는 방식과, 물어보게 하는 방법](./docs/guide-Ko-KR.md#자리를-비워도-끝나는-실행)
 
-대화가 길어져도 이어집니다. 컨텍스트 창이 70% 차면 LitOpenCode가 인수인계를 저장하고, 대화를 압축하고, 그 기록을 다시 불러옵니다. [퍼센트를 바꾸거나 끄는 방법](./docs/guide-Ko-KR.md#자동-인수인계)
+대화가 길어져도 이어집니다. 컨텍스트 창이 40% 차면 LitOpenCode가 인수인계를 저장하고, 대화를 압축하고, 그 기록을 다시 불러옵니다. [퍼센트를 바꾸거나 끄는 방법](./docs/guide-Ko-KR.md#자동-인수인계)
 
 ## 확장 스킬
 

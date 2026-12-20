@@ -10,7 +10,7 @@ import { runCli, withTempDir } from "../test-support/cli-fixture.ts";
 import { applyTrustedStartWorkDirective } from "../src/bounded-authority-hooks.ts";
 import { createLitOpenCodePlugin } from "../src/server.ts";
 
-// The automatic handoff is ON by default (70% of the window). One setting turns it off: autoHandoff.enabled
+// The automatic handoff is ON by default (40% of the window). One setting turns it off: autoHandoff.enabled
 // false in a LitOpenCode config file; the saved `lit-handoff auto off` and LITOPENCODE_AUTO_HANDOFF=0 still work.
 
 const envNames = ["LITOPENCODE_AUTO_HANDOFF", "LITOPENCODE_AUTO_HANDOFF_PERCENT"];
@@ -85,24 +85,24 @@ async function writeProjectConfig(dir, value) {
   await fs.writeFile(path.join(dir, ".litopencode", "config.json"), JSON.stringify(value));
 }
 
-test("the shipped default is ON at 70 percent, and the config carries it", async () => {
-  assert.deepEqual({ ...handoff.defaultAutoHandoff }, { enabled: true, percent: 70 });
-  assert.deepEqual(defaultGlobalConfigFile().autoHandoff, { enabled: true, percent: 70 });
+test("the shipped default is ON at 40 percent, and the config carries it", async () => {
+  assert.deepEqual({ ...handoff.defaultAutoHandoff }, { enabled: true, percent: 40 });
+  assert.deepEqual(defaultGlobalConfigFile().autoHandoff, { enabled: true, percent: 40 });
   await withProject(async (dir) => {
-    assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: true, percent: 70 });
+    assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: true, percent: 40 });
   });
 });
 
-test("with no setting anywhere the resolution is ON at 70 and names the default as its source", () => {
+test("with no setting anywhere the resolution is ON at 40 and names the default as its source", () => {
   const resolved = handoff.resolveAutoHandoff({ config: defaultGlobalConfigFile().autoHandoff, state: undefined, env: {} });
   assert.equal(resolved.enabled, true);
-  assert.equal(resolved.percent, 70);
+  assert.equal(resolved.percent, 40);
   assert.deepEqual(resolved.sources, { enabled: "default", percent: "default" });
   assert.deepEqual(resolved.warnings, []);
 });
 
 test("an explicit enabled false in a config file names the config as its source", () => {
-  const resolved = handoff.resolveAutoHandoff({ config: { enabled: false, percent: 70 }, state: undefined, env: {} });
+  const resolved = handoff.resolveAutoHandoff({ config: { enabled: false, percent: 40 }, state: undefined, env: {} });
   assert.equal(resolved.enabled, false);
   assert.equal(resolved.sources.enabled, "config");
 });
@@ -111,10 +111,10 @@ test("the plugin saves a handoff before the compaction by default, and brings it
   await withProject(async (dir) => {
     const { client, calls } = recordingClient();
     const hooks = await startPlugin(dir, client);
-    await hooks.event({ event: assistant(700) });
+    await hooks.event({ event: assistant(400) });
     await hooks.event({ event: idleEvent });
     const prompt = calls.find((call) => call.kind === "promptAsync");
-    assert.ok(prompt, "a handoff request is sent at 70% with no switch set");
+    assert.ok(prompt, "a handoff request is sent at 40% with no switch set");
     const marker = /Auto-handoff marker: (\S+ \S+)/.exec(prompt.request.body.parts[0].text)[1];
     await fs.writeFile(path.join(dir, "HANDOFF.md"), `# Handoff\nAuto-handoff marker: ${marker}\nNext step: row 3.\n`);
     await hooks.event({ event: { type: "session.status", properties: { sessionID: "ses_w", status: { type: "busy" } } } });
@@ -127,11 +127,11 @@ test("the plugin saves a handoff before the compaction by default, and brings it
   });
 });
 
-test("below 70 percent nothing is sent", async () => {
+test("below 40 percent nothing is sent", async () => {
   await withProject(async (dir) => {
     const { client, calls } = recordingClient();
     const hooks = await startPlugin(dir, client);
-    await hooks.event({ event: assistant(699) });
+    await hooks.event({ event: assistant(399) });
     await hooks.event({ event: idleEvent });
     assert.deepEqual(calls, []);
   });
@@ -140,7 +140,7 @@ test("below 70 percent nothing is sent", async () => {
 test("autoHandoff.enabled false in the project config turns it off and keeps the percent", async () => {
   await withProject(async (dir) => {
     await writeProjectConfig(dir, { autoHandoff: { enabled: false } });
-    assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: false, percent: 70 });
+    assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: false, percent: 40 });
     const { client, calls } = recordingClient();
     const hooks = await startPlugin(dir, client);
     await hooks.event({ event: assistant(950) });
@@ -152,7 +152,7 @@ test("autoHandoff.enabled false in the project config turns it off and keeps the
 test("the saved lit-handoff auto off and LITOPENCODE_AUTO_HANDOFF=0 still win over the default", async () => {
   await withProject(async (dir) => {
     await fs.mkdir(path.join(dir, ".litopencode"), { recursive: true });
-    await fs.writeFile(path.join(dir, ".litopencode", "auto-handoff.json"), JSON.stringify({ enabled: false, percent: 70 }) + "\n");
+    await fs.writeFile(path.join(dir, ".litopencode", "auto-handoff.json"), JSON.stringify({ enabled: false, percent: 40 }) + "\n");
     const { client, calls } = recordingClient();
     const hooks = await startPlugin(dir, client);
     await hooks.event({ event: assistant(950) });
@@ -172,13 +172,13 @@ test("the old shipped block { enabled: false, percent: null } records no choice,
   await withProject(async (dir) => {
     const legacy = { enabled: false, percent: null };
     const merged = mergeConfigs(defaultGlobalConfigFile(), { autoHandoff: legacy });
-    assert.deepEqual(merged.autoHandoff, { enabled: true, percent: 70 });
+    assert.deepEqual(merged.autoHandoff, { enabled: true, percent: 40 });
     // Earlier installs wrote that block into the global file; the project file can carry it too.
     await fs.mkdir(path.join(dir, "xdg-config", "opencode"), { recursive: true });
     await fs.writeFile(path.join(dir, "xdg-config", "opencode", "litopencode.json"), JSON.stringify({ autoHandoff: legacy }));
-    assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: true, percent: 70 });
+    assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: true, percent: 40 });
     await writeProjectConfig(dir, { autoHandoff: legacy });
-    assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: true, percent: 70 });
+    assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: true, percent: 40 });
     // A user who turned it off by name stays off.
     await writeProjectConfig(dir, { autoHandoff: { enabled: false, percent: 50 } });
     assert.deepEqual((await loadConfig(dir)).config.autoHandoff, { enabled: false, percent: 50 });
@@ -199,7 +199,7 @@ test("B-STALL: during a start-work run the handoff owns the turn ends, compacts,
     const texts = () => calls.filter((call) => call.kind === "promptAsync").map((call) => call.request.body.parts.map((part) => part.text).join("\n"));
     const busy = { type: "session.status", properties: { sessionID: "ses_w", status: { type: "busy" } } };
     try {
-      await hooks.event({ event: assistant(700) });
+      await hooks.event({ event: assistant(400) });
       await hooks.event({ event: idleEvent });
       assert.equal(texts().length, 1, "the crossing turn end sends the handoff request and no driver continuation");
       assert.match(texts()[0], /continues the start-work run from this handoff/u);
@@ -232,7 +232,7 @@ test("B-STALL: without a run the plugin compacts and sends no resume prompt", as
     const { client, calls } = recordingClient();
     const hooks = await createLitOpenCodePlugin(async () => ({ status: "skipped" }))({ directory: dir, worktree: dir, client });
     try {
-      await hooks.event({ event: assistant(700) });
+      await hooks.event({ event: assistant(400) });
       await hooks.event({ event: idleEvent });
       const prompts = () => calls.filter((call) => call.kind === "promptAsync");
       const marker = /Auto-handoff marker: (\S+ \S+)/u.exec(prompts()[0].request.body.parts[0].text)[1];
@@ -249,7 +249,7 @@ test("B-STALL: without a run the plugin compacts and sends no resume prompt", as
   });
 });
 
-test("doctor reports ON at 70 from the default, with no warnings", async () => {
+test("doctor reports ON at 40 from the default, with no warnings", async () => {
   await withTempDir(async (dir) => {
     const result = runCli(["doctor", "--root", dir, "--no-auto-update"], {
       cwd: dir,
@@ -258,7 +258,7 @@ test("doctor reports ON at 70 from the default, with no warnings", async () => {
     assert.equal(result.status, 0, result.stderr);
     const report = JSON.parse(result.stdout).autoHandoff;
     assert.equal(report.enabled, true);
-    assert.equal(report.percent, 70);
+    assert.equal(report.percent, 40);
     assert.deepEqual(report.sources, { enabled: "default", percent: "default" });
     assert.deepEqual(report.warnings, []);
     assert.equal(report.resume, handoff.autoHandoffResumeNote, "doctor says what follows the compaction");
