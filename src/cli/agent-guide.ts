@@ -34,6 +34,7 @@ export const installQuestions: readonly InstallQuestion[] = [
   { title: "Model route", default: "Continue", later: "/lit-model in an OpenCode chat" },
   { title: "Permissions", default: "Safe", flag: "--permission-mode <safe|balanced|yolo>" },
   { title: "Output style", default: "None", later: `${run} install in their own terminal` },
+  { title: "Auto handoff", default: "70%", flag: "--auto-handoff <10-95|off>" },
   { title: "LitFamily block", default: "Yes", flag: "--no-agent-file" }
 ];
 

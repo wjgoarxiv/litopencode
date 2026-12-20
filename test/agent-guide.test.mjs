@@ -7,6 +7,7 @@ import { agentCommands, agentGuide, agentPointer, installQuestions, pill } from 
 import { askAgentFileCard } from "../src/cli/agent-file-command.ts";
 import { parseArgs } from "../src/cli/args.ts";
 import { iconFontPins } from "../src/cli/icon-font.ts";
+import { askAutoHandoff } from "../src/cli/handoff-dial.ts";
 import { modelChoiceCards, promptModelSelection, promptOutputStyle, promptPermissionMode } from "../src/cli/model-routing.ts";
 import { runCli, withTempDir } from "../test-support/cli-fixture.ts";
 import { fakeTerminal, keys, pause, utf8 } from "../test-support/card-terminal.mjs";
@@ -81,19 +82,21 @@ async function askedCards() {
     choose: async ({ title, choices, initial }) => { asked.push({ title, answer: choices[initial].label }); return initial; },
     confirm: async ({ title, initial }) => { asked.push({ title, answer: initial ? "Yes" : "No" }); return initial; },
     proceed: async ({ title }) => { asked.push({ title, answer: "Continue" }); },
+    dial: async ({ title, initial }) => { asked.push({ title, answer: initial === null ? "off" : `${initial}%` }); return initial; },
     busy: (title, waiting, task) => task(),
     warn() {}, skip() {}, panel() {}, notice() {}
   };
   await promptModelSelection(undefined, "always", false, { class: "fresh", originalDispatchId: null }, "/x/litopencode.json", undefined, () => ({ models: [], known: true }), cards);
   await promptPermissionMode("safe", "always", false, cards);
   await promptOutputStyle("off", "always", false, cards);
+  await askAutoHandoff({ current: 70, hostPercent: null, cards });
   await askAgentFileCard(cards, "/x/AGENTS.md");
   return asked;
 }
 
 test("drift: the guide lists exactly the questions the installer asks, with their real defaults", async () => {
   const asked = await askedCards();
-  assert.equal(asked.length, modelChoiceCards + 3);
+  assert.equal(asked.length, modelChoiceCards + 4);
   assert.deepEqual(installQuestions.map(({ title }) => title), asked.map(({ title }) => title));
   for (const [index, { title, answer }] of asked.entries()) assert.ok(answer.toLowerCase().includes(installQuestions[index].default.toLowerCase()), `${title}: the installer marks ${answer}, the guide says ${installQuestions[index].default}`);
   const guide = agentGuide();
@@ -108,7 +111,7 @@ test("drift: the guide lists exactly the questions the installer asks, with thei
 test("drift: every flag in the guide is a flag the parser takes", () => {
   const argvOf = (command) => command.split(" -- litopencode ")[1].split(" ");
   for (const command of Object.values(agentCommands)) assert.doesNotThrow(() => parseArgs(argvOf(command)), command);
-  const sample = { "--provider": ["--provider", "openai", "--model", "gpt-6-astra"], "--model": ["--provider", "openai", "--model", "gpt-6-astra"], "--effort": ["--model", "openai/gpt-6-astra", "--effort", "high"], "--subagent-model": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna"], "--subagent-effort": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna", "--subagent-effort", "max"], "--permission-mode": ["--permission-mode", "balanced"], "--glyphs": ["--glyphs", "round"], "--host": ["--host", "both"], "--package": [] };
+  const sample = { "--provider": ["--provider", "openai", "--model", "gpt-6-astra"], "--model": ["--provider", "openai", "--model", "gpt-6-astra"], "--effort": ["--model", "openai/gpt-6-astra", "--effort", "high"], "--subagent-model": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna"], "--subagent-effort": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna", "--subagent-effort", "max"], "--permission-mode": ["--permission-mode", "balanced"], "--auto-handoff": ["--auto-handoff", "80"], "--glyphs": ["--glyphs", "round"], "--host": ["--host", "both"], "--package": [] };
   const flags = new Set(agentGuide().match(/--[a-z][a-z-]+/gu));
   for (const flag of flags) if (flag !== "--agent") assert.doesNotThrow(() => parseArgs(["install", ...(sample[flag] ?? [flag])]), flag);
   const install = parseArgs(argvOf(agentCommands.install));

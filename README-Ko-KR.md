@@ -5,7 +5,7 @@
 **LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이번 세션이 멈춘 곳에서 바로 시작하도록 기록을 남깁니다.**
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.7" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.8" /></a>
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://img.shields.io/npm/dm/@litfamily/litopencode?label=downloads&color=D7F75B" alt="월간 npm 다운로드 수" /></a>
 <a href="./LICENSE"><img src="./docs/assets/readme/badge-license.svg" alt="MIT 라이선스" /></a>
 <a href="https://github.com/wjgoarxiv/litopencode"><img src="https://img.shields.io/github/stars/wjgoarxiv/litopencode?style=social" alt="GitHub 스타" /></a>
@@ -19,7 +19,7 @@ LitOpenCode가 있으면 같은 요청에 `lit`만 붙이면 됩니다. 에이�
 <a href="#설치">설치</a> &nbsp; <a href="#빠르게-시작하기">빠르게 시작하기</a> &nbsp; <a href="./docs/guide-Ko-KR.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 사용 안내</a> &nbsp; <a href="./docs/screens-Ko-KR.md"><img src="./docs/assets/readme/lucide-play.svg" width="16" alt="" /> 화면</a> &nbsp; <a href="./docs/skills-Ko-KR.md">스킬</a> &nbsp; <a href="./LICENSE"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> MIT</a> &nbsp; <a href="./README.md">English</a>
 </p>
 
-<p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="LitOpenCode를 쓰는 OpenCode 세션의 무음 반복 영상입니다. 프롬프트 &quot;lit add a --shout flag that prints the greeting in capitals, with a test&quot;를 보내면 🔥 LIT IGNITED · lit-task 🔥 토스트가 뜨고, 아래의 LIT 카드가 인터뷰와 계획을 건너뛴 채 WORK를 밝힙니다. 막대는 OpenCode의 할 일 목록을 따라가고, Lit Forge와 Lit Prover 두 레인이 자기 줄을 얻으며, 실시간 단계는 도구와 시계를 보여 줍니다. 테스트가 통과하고 node greet.js --shout Ada가 HELLO, ADA!를 출력하면 카드가 COMPLETE를 한 번 재생하고 노을 아래에서 쉽니다." /><br /><sub>요청 하나가 끝나기까지의 한 판입니다. 알림, 할 일 목록을 따르는 막대, 레인 두 개, COMPLETE. LIT 카드와 알림은 LitOpenCode가 직접 만든 출력이고, 그 주변의 OpenCode 화면은 다시 그린 것입니다.</sub></p> <!-- demo-gif -->
+<p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="LitOpenCode를 쓰는 OpenCode 세션의 무음 반복 영상이며, 여덟 단계마다 자막이 붙습니다. 프롬프트 &quot;lit --shout 플래그가 대문자로 출력되게 고치고, 테스트도 같이 만들어 줘&quot;를 보내면 🔥 LIT IGNITED · lit-loop 🔥 토스트가 뜨고, 입력창 아래의 LIT 카드가 WORK를 밝힙니다. 막대는 OpenCode의 할 일 목록을 0/3부터 따라가고, Lit Forge와 Lit Prover 두 레인이 자기 줄을 얻습니다. 테스트가 먼저 실패하고 Goal set 토스트가 뜨며, 고친 뒤에는 통과해 C1 passed 토스트가 뜹니다. node greet.js --shout Ada가 HELLO, ADA!를 출력하면 카드는 기준 1/1과 COMPLETE ✓로 끝납니다." /><br /><sub>요청 하나가 끝나기까지의 한 판입니다. 알림, 할 일 목록을 따르는 막대, 레인 두 개, COMPLETE. LIT 카드와 알림은 LitOpenCode가 직접 만든 출력이고, 그 주변의 OpenCode 화면은 다시 그린 것입니다.</sub></p> <!-- demo-gif -->
 
 ## 설치
 
@@ -29,7 +29,7 @@ Node.js와 npm, 그리고 모델 제공자를 설정해 둔 [OpenCode](https://o
 npm exec --package @litfamily/litopencode@latest -- litopencode install
 ```
 
-설치 프로그램이 `opencode`와 `opencode2`를 찾아 있는 쪽을 각각 설정합니다. 어떤 모델을 쓸지, 에이전트에게 권한을 얼마나 줄지(처음에는 무언가 하기 전에 OpenCode가 먼저 물어보는 `safe`입니다), 답변을 어떤 모양으로 받을지, OpenCode의 전역 `AGENTS.md`에 짧은 LitFamily 블록을 넣을지 묻습니다. 모두 화살표와 Enter로 답하면 됩니다. 마지막에는 확장 모음을 설치할지 한 번 묻고, Enter는 아니오입니다.
+설치 프로그램이 `opencode`와 `opencode2`를 찾아 있는 쪽을 각각 설정합니다. 어떤 모델을 쓸지, 에이전트에게 권한을 얼마나 줄지(처음에는 무언가 하기 전에 OpenCode가 먼저 물어보는 `safe`입니다), 답변을 어떤 모양으로 받을지, 컨텍스트 창이 몇 %까지 찼을 때 인수인계 메모를 쓸지(`--auto-handoff <10-95|off>`로 미리 답할 수 있습니다), OpenCode의 전역 `AGENTS.md`에 짧은 LitFamily 블록을 넣을지 묻습니다. 모두 화살표와 Enter로 답하면 됩니다. 마지막에는 확장 모음을 설치할지 한 번 묻고, Enter는 아니오입니다.
 
 먼저 보고 싶다면 `--dry-run`을 붙이세요. 아무것도 쓰지 않고 바뀔 내용만 보여 줍니다. 설치한 뒤에는 OpenCode를 다시 시작해야 플러그인이 올라옵니다. [설치 옵션 전체](./docs/guide-Ko-KR.md#설치-옵션), [모델 고르기](./docs/guide-Ko-KR.md#모델-고르기), [설치 프로그램 없이 쓰는 방법](./docs/guide-Ko-KR.md#설치-프로그램-없이-플러그인만)은 사용 안내에 있습니다.
 
@@ -47,6 +47,7 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install
    리드 모델: OpenAI의 gpt-6.3-astra (--provider <openai|xai> --model <id> 또는 --model <provider/id>), 추론 강도 xhigh (--effort <e>).
    헬퍼 모델: OpenAI의 gpt-6-luna (--model과 함께 --subagent-model <provider/id>), 추론 강도 max (--subagent-effort <e>).
    권한: Safe (--permission-mode <safe|balanced|yolo>). AGENTS.md의 LitFamily 블록: 예 (--no-agent-file).
+   자동 인수인계: 컨텍스트 창의 70%에서 인수인계 메모를 씀 (--auto-handoff <10-95|off>).
    플래그가 없어서 나중에 내가 고르는 것: 모델 경로는 채팅의 /lit-model, 출력 스타일(None)은 내 터미널에서 실행하는 install.
    아이콘 글꼴: --round는 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf를 ~/Library/Fonts(macOS)나 ~/.local/share/fonts(Linux)에 넣어.
    눈에 보이는 화면: 입력창 아래 LIT 카드와 사이드바의 LIT 패널. 둘 다 기본으로 켜져 있어.

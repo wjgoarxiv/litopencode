@@ -5,7 +5,7 @@
 **LitOpenCode is an add-on for OpenCode. It makes the agent check its own work before it says "done", and leaves a note so the next session starts where this one stopped.**
 
 <p align="center">
-<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.7" /></a>
+<a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.8" /></a>
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://img.shields.io/npm/dm/@litfamily/litopencode?label=downloads&color=D7F75B" alt="npm downloads per month" /></a>
 <a href="./LICENSE"><img src="./docs/assets/readme/badge-license.svg" alt="MIT license" /></a>
 <a href="https://github.com/wjgoarxiv/litopencode"><img src="https://img.shields.io/github/stars/wjgoarxiv/litopencode?style=social" alt="GitHub stars" /></a>
@@ -19,7 +19,7 @@ With LitOpenCode you add `lit` to the same request. The agent reads the code fir
 <a href="#install">Install</a> &nbsp; <a href="#quick-start">Quick start</a> &nbsp; <a href="./docs/guide.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> Guide</a> &nbsp; <a href="./docs/screens.md"><img src="./docs/assets/readme/lucide-play.svg" width="16" alt="" /> Screens</a> &nbsp; <a href="./docs/skills.md">Skills</a> &nbsp; <a href="./LICENSE"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> MIT</a> &nbsp; <a href="./README-Ko-KR.md">한국어</a>
 </p>
 
-<p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of an OpenCode session with LitOpenCode. The prompt &quot;lit add a --shout flag that prints the greeting in capitals, with a test&quot; raises a toast, 🔥 LIT IGNITED · lit-task 🔥, and the LIT card at the bottom lights WORK with interview and plan skipped. Its bar follows OpenCode's todo list, two lanes, Lit Forge and Lit Prover, get their own rows, and the live step names each tool with its clock. The tests pass, node greet.js --shout Ada prints HELLO, ADA!, the card plays COMPLETE once and rests under a sunset." /><br /><sub>One request from start to finish: a toast, the todo-driven bar, two lanes and COMPLETE. The LIT card and the toast are LitOpenCode's own output; the OpenCode screen around them is redrawn.</sub></p> <!-- demo-gif -->
+<p align="center"><img src="./docs/assets/demo.webp" width="960" alt="A silent loop of an OpenCode session with LitOpenCode, in eight captioned steps. The prompt &quot;lit fix the --shout flag so it prints capitals, with a test&quot; raises a toast, 🔥 LIT IGNITED · lit-loop 🔥, and the LIT card under the prompt lights WORK. Its bar follows OpenCode's todo list from 0/3, and two lanes, Lit Forge and Lit Prover, get their own rows. The test fails first, a toast says Goal set, the fix passes and the next toast says C1 passed. node greet.js --shout Ada prints HELLO, ADA!, and the card ends on COMPLETE ✓ with criteria 1/1." /><br /><sub>One request from start to finish: a toast, the todo-driven bar, two lanes and COMPLETE. The LIT card and the toast are LitOpenCode's own output; the OpenCode screen around them is redrawn.</sub></p> <!-- demo-gif -->
 
 ## Install
 
@@ -29,7 +29,7 @@ You need Node.js with npm, and [OpenCode](https://opencode.ai) with a model prov
 npm exec --package @litfamily/litopencode@latest -- litopencode install
 ```
 
-The installer finds `opencode` and `opencode2` and sets up each one it finds. It asks which models to use, how much freedom the agents get (it starts at `safe`, where OpenCode asks you before acting), how replies should look, and whether to add a short LitFamily block to OpenCode's global `AGENTS.md`. Arrow keys and Enter answer every question. At the end it offers the extension pack once, and Enter means no.
+The installer finds `opencode` and `opencode2` and sets up each one it finds. It asks which models to use, how much freedom the agents get (it starts at `safe`, where OpenCode asks you before acting), how replies should look, at what share of the context window it writes a handoff note (`--auto-handoff <10-95|off>` answers it in advance), and whether to add a short LitFamily block to OpenCode's global `AGENTS.md`. Arrow keys and Enter answer every question. At the end it offers the extension pack once, and Enter means no.
 
 Want to look first? Add `--dry-run` to see every change before anything is written. After the install, restart OpenCode so the plugin loads. The guide covers [every install option](./docs/guide.md#install-options), [choosing models](./docs/guide.md#choosing-models) and [the plugin without the installer](./docs/guide.md#plugin-only-without-the-installer).
 
@@ -47,6 +47,7 @@ Please install LitOpenCode, the lit workflow plugin for OpenCode, on this machin
    Lead model: gpt-6.3-astra on OpenAI (--provider <openai|xai> --model <id>, or --model <provider/id>), effort xhigh (--effort <e>).
    Helper model: gpt-6-luna on OpenAI (--subagent-model <provider/id>, together with --model), effort max (--subagent-effort <e>).
    Permissions: Safe (--permission-mode <safe|balanced|yolo>). LitFamily block in AGENTS.md: Yes (--no-agent-file).
+   Auto handoff: a handoff note at 70% of the context window (--auto-handoff <10-95|off>).
    No flag, so I can choose them later: the model route with /lit-model in a chat, the output style (None) with install in my own terminal.
    Icon font: --round adds SymbolsNerdFontMono-Regular.ttf to ~/Library/Fonts (macOS) or ~/.local/share/fonts (Linux), only when no icon font is here.
    Visible surface: the LIT card under the prompt and the LIT panel in the sidebar, both on by default.

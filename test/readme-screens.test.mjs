@@ -64,11 +64,15 @@ test("the on-screen pictures quote text the product prints", async () => {
       }
     }
   }
-  // The film's session routes the small task to lit-task; its toast label comes from the product.
-  const demoToast = activationToast("lit-task").message.split("\n").at(-1);
-  assert.equal(demoToast, "🔥 LIT IGNITED · lit-task 🔥");
+  // The film's session runs under lit-loop; its toast label comes from the product.
+  const demoToast = activationToast("lit-loop").message.split("\n").at(-1);
+  assert.equal(demoToast, "🔥 LIT IGNITED · lit-loop 🔥");
   // The Korean page plays its own copy of the film, with Korean lines.
   const films = { "README.md": "demo.webp", "README-Ko-KR.md": "demo-ko.webp" };
+  const filmPrompts = {
+    "README.md": "lit fix the --shout flag so it prints capitals, with a test",
+    "README-Ko-KR.md": "lit --shout 플래그가 대문자로 출력되게 고치고, 테스트도 같이 만들어 줘"
+  };
   for (const name of Object.values(films)) {
     const film = await fs.readFile(`docs/assets/${name}`);
     assert.equal(film.subarray(0, 4).toString("ascii"), "RIFF", `${name} is a RIFF container`);
@@ -84,7 +88,7 @@ test("the on-screen pictures quote text the product prints", async () => {
     assert.ok(line, `${file} marks its demo slot`);
     const tag = line.match(new RegExp(`<img src="\\./docs/assets/${films[file]}" width="960" alt="([^"]{80,})" />`, "u"));
     assert.ok(tag, `${file}: the demo slot shows the session film with a full alt text`);
-    for (const text of [demoToast, "lit add a --shout flag that prints the greeting in capitals, with a test", "HELLO, ADA!"]) {
+    for (const text of [demoToast, filmPrompts[file], "HELLO, ADA!"]) {
       assert.ok(tag[1].includes(text), `${file}: demo alt names "${text}"`);
     }
     assert.ok(content.indexOf("<!-- demo-gif -->") < content.indexOf("\n## "), `${file}: the demo slot sits above the first section`);

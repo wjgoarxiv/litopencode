@@ -719,6 +719,97 @@ export function createInstallCards(terminal: CardTerminal, glyphs: GlyphChoice =
     return wrapValue(say(text), width - 2).map((line, index): CardRow => [[index === 0 ? `${glyph.warn} ` : "  ", { fg: amber, bold: true }], [line, { bold: true }]]);
   }
 
+  // ---- a dial: off, then min..max
+  type DialCard = {
+    readonly title: string;
+    readonly note: string;
+    /** The value now; null is off. */
+    readonly initial: number | null;
+    readonly min: number;
+    readonly max: number;
+    /** Said in the note when the dial starts at off. */
+    readonly goodStart?: number;
+    /** A line about the value, shown as a warning while it returns text. */
+    readonly warn?: (value: number | null) => string | undefined;
+  };
+
+  async function dial({ title, note, initial, min, max, goodStart, warn }: DialCard): Promise<number | null> {
+    let value = initial;
+    let typedDigits = "";
+    const label = (at: number | null): string => (at === null ? "off" : `${String(at)}%`);
+    const bigStep = (by: 1 | -1): void => {
+      typedDigits = "";
+      if (value === null) {
+        if (by > 0) value = min;
+      } else if (by > 0) value = Math.min(max, (Math.floor(value / 5) + 1) * 5);
+      else {
+        const next = (Math.ceil(value / 5) - 1) * 5;
+        value = next < min ? null : next;
+      }
+    };
+    const smallStep = (by: 1 | -1): void => {
+      typedDigits = "";
+      if (value === null) {
+        if (by > 0) value = min;
+      } else if (by > 0) value = Math.min(max, value + 1);
+      else value = value - 1 < min ? null : value - 1;
+    };
+
+    const view = (): readonly CardRow[] => {
+      const inner = innerWidth();
+      // The dial's own row: arrow, off, the track, the top stop, arrow. Off sits half a step under the lowest value.
+      const lead = `${ascii ? "<" : "◂"}  off `;
+      const tail = ` ${String(max)}  ${ascii ? ">" : "▸"}`;
+      const cells = Math.max(12, Math.min(44, inner - lead.length - tail.length));
+      const floor = min - 5;
+      const knob = value === null ? 0 : Math.round(((value - floor) / (max - floor)) * (cells - 1));
+      const indent = Math.max(0, Math.floor((inner - (lead.length + cells + tail.length)) / 2));
+      const filled = ascii ? "=" : "━";
+      const empty = ascii ? "-" : "─";
+      const track: Span[] = [
+        [filled.repeat(knob), { fg: accent }],
+        [ascii ? "O" : "●", { fg: pink, bold: true }],
+        [empty.repeat(cells - knob - 1), { dim: true }]
+      ];
+      const dialRow: CardRow = [[" ".repeat(indent)], [lead, { bold: true }], ...track, [tail, { bold: true }]];
+      const chip = pill(label(value), [pink, violet]);
+      const chipWidth = rowWidth(chip);
+      const at = Math.max(0, Math.min(inner - chipWidth, indent + lead.length + knob - Math.floor(chipWidth / 2)));
+      const valueRow: CardRow = [[" ".repeat(at)], ...chip];
+
+      const noteRows = [...wrapRows(note, inner), ...(initial === null && goodStart !== undefined ? wrapRows(`Off now. ${String(goodStart)} is a good start.`, inner) : [])];
+      const trouble = warn?.(value);
+      const troubleRows = trouble === undefined ? [] : warningIn(trouble, inner);
+      const keyHints = [`${glyph.sides} 5 points`, `${glyph.updown} 1 point`, "type a number", "o off", "Enter keeps this", "Ctrl+C stop"];
+      return fit(tag(), title, [
+        () => [[], ...noteRows, [], dialRow, valueRow, ...(troubleRows.length > 0 ? [[], ...troubleRows] : []), agentRow(), ...hintRows(keyHints)],
+        () => [...noteRows, dialRow, valueRow, ...troubleRows, ...tightHintRows(keyHints)],
+        () => [dialRow, valueRow, ...troubleRows, ...tightHintRows(keyHints)]
+      ]).rows;
+    };
+
+    return ask<number | null>({
+      title,
+      view,
+      fold: (picked) => [answered(title, label(picked))],
+      onKey: ({ text, name, enter, ctrl }) => {
+        if (enter) return { value };
+        if (name === "left") bigStep(-1);
+        else if (name === "right") bigStep(1);
+        else if (name === "down") smallStep(-1);
+        else if (name === "up") smallStep(1);
+        else if (!ctrl && /^o$/iu.test(text)) {
+          typedDigits = "";
+          value = null;
+        } else if (!ctrl && /^\d$/u.test(text)) {
+          typedDigits = typedDigits.length >= 2 ? text : typedDigits + text;
+          value = Math.max(min, Math.min(max, Number(typedDigits)));
+        }
+        return undefined;
+      }
+    });
+  }
+
   // ---- work in progress
   // Keys pressed while work runs are dropped (echoed, they would push the card about). Ctrl+C still ends the
   // whole job, as the terminal would: a host command this process started must not outlive it.
@@ -793,7 +884,7 @@ export function createInstallCards(terminal: CardTerminal, glyphs: GlyphChoice =
       printBlock([[[" "], [say(heading), { bold: true }]], ...lines.map((line): CardRow => [["   "], [say(line)]])]);
     },
     get textWidth(): number { return innerWidth() + 2; },
-    choose, confirm, proceed, type: typed, busy,
+    choose, confirm, proceed, type: typed, dial, busy,
 
     startSteps(title: string, rows: readonly { readonly name: string; readonly text: string }[]): void {
       holdKeys();

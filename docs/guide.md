@@ -50,7 +50,7 @@ You can also use the plugin without the installer: add `"@litfamily/litopencode"
 
 There is no separate edition of LitOpenCode for the OpenCode web or desktop app. The same plugin is what an app loads, the terminal is the supported surface, and the apps are untested. `doctor` prints an `app surfaces:` line that says so. Change the card and the other options with `litopencode config` in a terminal. `config look off` asks an app for no theme and no motion, and `config look still` asks for the theme without motion.
 
-This checkout is `@litfamily/litopencode@1.1.7`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
+This checkout is `@litfamily/litopencode@1.1.8`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
 
 ### Install options
 
@@ -60,6 +60,7 @@ This checkout is `@litfamily/litopencode@1.1.7`. The registry's `@latest` can be
 | `--yes` | The defaults are fine and you'd rather skip the questions; it also says yes to the block |
 | `--no-agent-file` | You want to skip the `AGENTS.md` block for one run |
 | `--round` | You want the pills to end round and have no icon font yet: it adds Symbols Nerd Font Mono to your font folder |
+| `--auto-handoff <10-95\|off>` | You know the context percent for the automatic handoff and want to skip the dial; it is saved for every project |
 | `--glyphs round`, `square` or `auto` | You have seen how the pills end on your screen and want to keep that choice |
 | `litopencode install --agent` | You want a coding agent to read the install steps itself |
 | `litopencode agent-file remove` | You want the block back out, with your own text untouched |
@@ -233,6 +234,10 @@ The step table further up describes the default and the `compact` form. Without 
 This is the message the model gets, and the toast that follows. The saved file must carry the marker line from that message, so a handoff left over from earlier never counts.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/auto-handoff-compact-dark.webp" /><img src="./assets/readme/auto-handoff-compact-light.webp" width="760" alt="The message LitOpenCode sends once the conversation reaches 70%: Automatic handoff: this conversation has reached about 70% of the context window. Write the handoff now. It asks for the line Auto-handoff marker: ses_2b9f1c7a4e 2026-10-12T17:05:00.000Z under the handoff's title and a one-sentence reply that names the file. Below it, a toast titled LitOpenCode auto-handoff reads Handoff saved. Compacting the conversation now." /></picture></p>
+
+The installer asks for the percent with a dial. Press ← or → to move five points, ↑ or ↓ to move one, type a number, or press `o` for off, then Enter. The dial starts on the value in force now, so Enter alone changes nothing. LitOpenCode saves the answer in `~/.config/opencode/litopencode.json`, so it holds in every project. To set it without the dial, run `litopencode install --auto-handoff 80` (or `off`), or `litopencode config autoHandoff 80`. A plain `--yes` install never asks and never changes it. If OpenCode is set up to compact at or below the percent you pick, the dial warns you, because OpenCode would compact first.
+
+A percent typed in one project with `lit-handoff auto on 60` wins over the saved one there, and so does `lit-handoff auto off`. The environment wins over both. `lit-handoff auto status` and `litopencode doctor` say which one is in force.
 
 If you prefer the environment, set `LITOPENCODE_AUTO_HANDOFF=1` and set `LITOPENCODE_AUTO_HANDOFF_PERCENT` to a whole number from 1 to 99. The environment wins over the saved setting. The config file holds the same two values in an `autoHandoff` block. A percent outside 1 to 99 switches the feature off, and `litopencode doctor` says why.
 

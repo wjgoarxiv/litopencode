@@ -6,7 +6,7 @@ The current removal candidate has retired the Skill Observer and skill-learning 
 project-local learning records are inert and may be deleted; no other state is affected. Installed
 users need a patch release to stop receiving the old behavior.
 
-## 1.1.7 Release Scope
+## 1.1.8 Release Scope
 
 - A bare `/start-work`, `go` or `yes` starts the plan just shown in chat, also when the agent stays `lit-loop`; command parts carry unique ids on OpenCode 1; `save-plan` takes an edited or ticked plan; a finished run closes on OpenCode 1 and no longer blocks the next plan; `/start-work` starts a run on OpenCode 2.
 

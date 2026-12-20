@@ -50,7 +50,7 @@ OpenCode 1과 OpenCode 2는 한 컴퓨터에 같이 있을 수 있고, 플러그
 
 OpenCode 웹이나 데스크톱 앱용 LitOpenCode 별도 판은 없습니다. 앱이 불러오는 것도 같은 플러그인이고, 지원하는 화면은 터미널이며, 앱에서는 테스트하지 않았습니다. `doctor`가 `app surfaces:` 줄로 그렇게 알려 줍니다. 카드와 나머지 옵션은 터미널의 `litopencode config`로 바꾸세요. `config look off`는 앱에 테마도 움직임도 요청하지 않고, `config look still`은 움직임 없이 테마만 요청합니다.
 
-이 체크아웃의 패키지 버전은 `@litfamily/litopencode@1.1.7`입니다. registry의 `@latest`와 다를 수 있으니, 정확한 버전이 중요하면 `npm view @litfamily/litopencode version`으로 확인하세요.
+이 체크아웃의 패키지 버전은 `@litfamily/litopencode@1.1.8`입니다. registry의 `@latest`와 다를 수 있으니, 정확한 버전이 중요하면 `npm view @litfamily/litopencode version`으로 확인하세요.
 
 ### 설치 옵션
 
@@ -60,6 +60,7 @@ OpenCode 웹이나 데스크톱 앱용 LitOpenCode 별도 판은 없습니다. �
 | `--yes` | 기본값으로 충분해서 질문을 건너뛰고 싶을 때. 블록에도 예로 답합니다 |
 | `--no-agent-file` | 이번 실행에서만 `AGENTS.md` 블록을 건너뛸 때 |
 | `--round` | 알약 끝을 둥글게 보고 싶은데 아이콘 글꼴이 없을 때. 글꼴 폴더에 Symbols Nerd Font Mono를 넣습니다 |
+| `--auto-handoff <10-95\|off>` | 자동 인수인계의 컨텍스트 퍼센트를 이미 알고 있어서 다이얼을 건너뛰고 싶을 때. 모든 프로젝트에 저장됩니다 |
 | `--glyphs round`, `square`, `auto` | 화면에서 알약 끝이 어떻게 보이는지 확인하고 그 선택을 저장할 때 |
 | `litopencode install --agent` | 코딩 에이전트가 설치 순서를 직접 읽게 할 때 |
 | `litopencode agent-file remove` | 블록을 빼고 싶을 때. 당신이 쓴 글은 그대로 둡니다 |
@@ -231,6 +232,10 @@ OpenCode는 플러그인이 압축을 직접 시작하도록 허용하므로, �
 모델이 받는 메시지와 그 뒤에 뜨는 알림은 이렇게 생겼습니다. 저장된 파일에는 이 메시지에 적힌 표시 줄이 있어야 하므로, 예전에 남은 인수인계 파일은 인정되지 않습니다.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/auto-handoff-compact-dark.webp" /><img src="./assets/readme/auto-handoff-compact-light.webp" width="760" alt="대화가 70%에 닿았을 때 LitOpenCode가 보내는 메시지: Automatic handoff: this conversation has reached about 70% of the context window. Write the handoff now. 인수인계 제목 바로 아래에 Auto-handoff marker: ses_2b9f1c7a4e 2026-10-12T17:05:00.000Z 줄을 넣고, 파일 경로를 밝히는 한 문장으로 답하라고 요청한다. 그 아래 LitOpenCode auto-handoff라는 제목의 알림에 Handoff saved. Compacting the conversation now.가 적혀 있다." /></picture></p>
+
+설치 프로그램은 퍼센트를 다이얼로 묻습니다. ← →는 5포인트, ↑ ↓는 1포인트씩 움직이고, 숫자를 직접 입력해도 되고, `o`는 끄기이며, 마지막에 Enter를 누릅니다. 다이얼은 지금 적용 중인 값에서 시작하므로 Enter만 눌러도 아무것도 바뀌지 않습니다. 답은 `~/.config/opencode/litopencode.json`에 저장되어 모든 프로젝트에 적용됩니다. 다이얼 없이 정하려면 `litopencode install --auto-handoff 80`(또는 `off`)이나 `litopencode config autoHandoff 80`을 실행하세요. `--yes`만 붙인 설치는 묻지도 않고 이 값을 바꾸지도 않습니다. OpenCode가 고른 퍼센트 이하에서 스스로 압축하도록 설정돼 있으면 다이얼이 경고합니다. OpenCode가 먼저 압축하기 때문입니다.
+
+한 프로젝트에서 `lit-handoff auto on 60`으로 입력한 퍼센트는 그 프로젝트에서 저장된 값보다 우선하고, `lit-handoff auto off`도 마찬가지입니다. 환경 변수는 둘 다보다 우선합니다. `lit-handoff auto status`와 `litopencode doctor`가 어느 쪽이 적용 중인지 알려 줍니다.
 
 환경 변수로 정하고 싶다면 `LITOPENCODE_AUTO_HANDOFF=1`을 설정하고, `LITOPENCODE_AUTO_HANDOFF_PERCENT`에 1부터 99 사이의 정수를 넣으세요. 환경 변수는 저장된 설정보다 우선합니다. 설정 파일의 `autoHandoff` 블록에도 같은 두 값을 적을 수 있습니다. 1~99 밖의 퍼센트는 기능을 끄고, 이유는 `litopencode doctor`가 알려 줍니다.
 

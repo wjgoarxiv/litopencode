@@ -35,6 +35,7 @@ import {
 import { readJsonObjectIfPresent, readPackageMetadata, readTextIfPresent } from "./json.ts";
 import { renderInstallReport, wrapReceiptLine } from "./install-report.ts";
 import { homePath, type CardSection } from "./install-cards.ts";
+import { askAutoHandoff, asksHandoffDial, dialLabel, hostCompactionPercent, readAutoHandoffDefault, storeAutoHandoffDefault, type DialValue } from "./handoff-dial.ts";
 import { cardWordmark, renderLitOpenCodeWordmark } from "./install-tui.ts";
 import { asksOutputStyle, modelChoiceCards, promptModelSelection, promptOutputStyle, promptPermissionMode, shouldPromptForModel, shouldPromptForPermissions } from "./model-routing.ts";
 import { listHostModels, type HostModelList } from "./host-models.ts";
@@ -407,6 +408,7 @@ function summarySections(report: InstallReport, target: OpenCodeInstallTarget, a
           ? [{ label: "Models", value: "as they were (change them: litopencode install --model-prompt, or /lit-model in a chat)" }]
           : [{ label: "Lead", value: route(model) }, { label: "Helpers", value: route(model.helper ?? model) }]),
         { label: "Permissions", value: permissionNames[permissionMode.mode] },
+        ...(report.autoHandoff === undefined ? [] : [{ label: "Auto handoff", value: report.autoHandoff.value }]),
         { label: "Reply style", value: outputStyle.style === "off" ? "none" : outputStyle.style },
         { label: "Stored in", value: homePath(report.litopencodeConfig.path) }
       ]
@@ -428,7 +430,8 @@ export async function install(
   host: HostChoice = "auto",
   agentFileChoice: { readonly assumeYes: boolean; readonly skip: boolean } = { assumeYes: false, skip: false },
   ends: { readonly round: boolean; readonly glyphs?: GlyphChoice } = { round: false },
-  extensions?: ExtensionsIo
+  extensions?: ExtensionsIo,
+  autoHandoffFlag?: DialValue
 ): Promise<CliResult> {
   const metadata = await readPackageMetadata();
   // Asked before anything is drawn, asked or written: an install that cannot register its plugin leaves no trace.
@@ -449,9 +452,11 @@ export async function install(
   const classification = await readInstallModelClassification(root);
   const currentModel = await readInstallModelSelection(root);
   const existingOutputStyle = await readExistingOutputStyle(root);
+  const asksDial = asksHandoffDial(outputStylePrompt, dryRun, autoHandoffFlag);
   cards?.expect((shouldPromptForModel(modelPrompt, modelSelection, dryRun, classification, currentModel) ? modelChoiceCards : 0) + [
     shouldPromptForPermissions(permissionPrompt, permissionMode, dryRun),
     asksOutputStyle(outputStylePrompt, dryRun),
+    asksDial,
     (await planAgentFile(agentFileInput)).action === "ask" && shouldAskAgentFile(process.env),
     cards !== undefined && !agentFileChoice.assumeYes && await willOfferExtensions(root)
   ].filter(Boolean).length);
@@ -467,6 +472,14 @@ export async function install(
   );
   const selectedPermission = await promptPermissionMode(permissionMode, permissionPrompt, dryRun, cards);
   const selectedOutputStyle = await promptOutputStyle(existingOutputStyle, outputStylePrompt, dryRun, cards);
+  const handoffNow = await readAutoHandoffDefault(root);
+  const handoffChoice: DialValue | undefined = asksDial
+    ? await askAutoHandoff({
+        current: handoffNow,
+        hostPercent: hostCompactionPercent(await readJsonObjectIfPresent(await openCodeManagedConfigFile(root)).catch(() => null), selectedModel !== undefined),
+        ...(cards === undefined ? {} : { cards })
+      })
+    : autoHandoffFlag;
   const selectedPermissionMode = selectedPermission.mode;
   const selectedPermissionExplicit = permissionModeExplicit || selectedPermission.explicit;
   const activeProgress = dryRun ? undefined : progress;
@@ -567,7 +580,7 @@ export async function install(
     nativeSkills,
     tui: tui.report,
     patch: mutation.patch,
-    changed: mutation.changed || litopencodeConfig.changed || commandAliases.changed || nativeSkills.changed || hostLimits.changed || tui.report.changed || cliJson.removed > 0 || v2PluginsChanged,
+    changed: mutation.changed || litopencodeConfig.changed || (handoffChoice !== undefined && handoffChoice !== handoffNow) || commandAliases.changed || nativeSkills.changed || hostLimits.changed || tui.report.changed || cliJson.removed > 0 || v2PluginsChanged,
     ...(blocked === undefined ? {} : { blocked }),
     routes,
     hostLimits: { path: configFile, ...hostLimits },
@@ -580,7 +593,10 @@ export async function install(
       evidence: resolved.detection.evidence,
       ...(resolved.detection.override === undefined ? {} : { override: resolved.detection.override })
     },
-    cliJson: { path: cliJson.path, removed: cliJson.removed, changed: cliJson.removed > 0 }
+    cliJson: { path: cliJson.path, removed: cliJson.removed, changed: cliJson.removed > 0 },
+    ...(dryRun && handoffChoice === undefined
+      ? {}
+      : { autoHandoff: { value: dialLabel(handoffChoice ?? handoffNow), changed: handoffChoice !== undefined && handoffChoice !== handoffNow } })
   };
 
   if (dryRun) {
@@ -602,6 +618,7 @@ export async function install(
 
   await withProgress(activeProgress, "Write litopencode.json", async () => {
     await ensureLitConfig(root, selectedModel, selectedPermissionMode, selectedPermissionExplicit, selectedOutputStyle);
+    if (handoffChoice !== undefined) await storeAutoHandoffDefault(root, handoffChoice);
     if (ends.glyphs !== undefined) await storeLitSetting(root, "glyphs", ends.glyphs);
     await ensureCommandAliases(root);
   });

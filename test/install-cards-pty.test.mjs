@@ -50,12 +50,12 @@ test("the real installer asks every question as a card and stores what the plain
     const receipt = tty(place, [
       card("Lead provider", "\r"), card("Lead model", "\r"), card("Lead reasoning effort", `${down}\r`),
       card("Helper provider", "2\r"), card("Helper model", "coder-17"), ["6 of 180|10 of 180", `${down}\r`],
-      card("Model route", "\r"), card("Permissions", "j\r"), card("Output style", "3\r"), card("LitFamily block", "y"), card("LitFamily extensions", "n")
+      card("Model route", "\r"), card("Permissions", "j\r"), card("Output style", "3\r"), card("Auto handoff", "\r"), card("LitFamily block", "y"), card("LitFamily extensions", "n")
     ]);
     const text = strip(receipt.output);
     assert.equal(receipt.exit, 0, text);
-    assert.equal(receipt.stepsSent, 11, text);
-    assert.match(text, /LIT 1\/11[\s\S]*LIT 4\/11[\s\S]*LIT 5\/10[\s\S]*LIT 10\/10/u);
+    assert.equal(receipt.stepsSent, 12, text);
+    assert.match(text, /LIT 1\/12[\s\S]*LIT 4\/12[\s\S]*LIT 5\/11[\s\S]*LIT 11\/11/u);
     assert.match(text, /OPENAI_API_KEY is not set and OpenCode has no stored openai/u);
     assert.match(text, /LitOpenCode \S+ is installed[\s\S]*Restart OpenCode, press Tab, choose lit-loop/u);
     assert.match(await fs.readFile(path.join(place.root, "AGENTS.md"), "utf8"), /lit/u);
@@ -101,7 +101,7 @@ test("a typed model is checked in its card; a No at the block is stored; a saved
   await withRoot(async (place) => {
     const typed = tty(place, [
       card("Lead provider", "4\r"), card("Lead model", "my-gateway/nope\r"), ["does not list my-gateway/nope", "\u0015local-lab/qwen-mini\r"],
-      card("Helper provider", "\r"), card("Helper model", "\r"), card("Model route", "\r"), card("Permissions", "\r"), card("Output style", "\r"), card("LitFamily block", "n"), card("LitFamily extensions", "n")
+      card("Helper provider", "\r"), card("Helper model", "\r"), card("Model route", "\r"), card("Permissions", "\r"), card("Output style", "\r"), card("Auto handoff", "\r"), card("LitFamily block", "n"), card("LitFamily extensions", "n")
     ], { cols: 80, rows: 24 });
     assert.equal(typed.exit, 0, strip(typed.output));
     assert.match(strip(typed.output).replace(/\s+│\n\s*│\s+/gu, " "), /does not list my-gateway\/nope\.[^❯]*[^.]\. 2 tries left\./u);
@@ -122,7 +122,7 @@ test("a typed model is checked in its card; a No at the block is stored; a saved
 test("a failed step stays on screen with the error, and the terminal is restored", { skip, timeout: 120_000 }, async () => {
   await withRoot(async (place) => {
     await fs.writeFile(path.join(place.root, "skills"), "not a folder");
-    const receipt = tty(place, [card("Output style", "\r")], { args: ["--no-model-prompt", "--no-permission-prompt", "--no-agent-file"] });
+    const receipt = tty(place, [card("Output style", "\r"), card("Auto handoff", "\r")], { args: ["--no-model-prompt", "--no-permission-prompt", "--no-agent-file"] });
     const text = strip(receipt.output);
     assert.equal(receipt.exit, 1, text);
     assert.match(text, /✗ Host config[\s\S]*INSTALL STOPPED[\s\S]*✗ Stage +Host config[\s\S]*✗ Reason [\s\S]*\n\nERROR: /u);

@@ -192,6 +192,7 @@ export function renderInstallReport(report: InstallReport): string {
     line("Existing route", existingRoute(report)),
     line("Route class", report.litopencodeConfig.model.classification.class),
     line("Permissions", permissionRoute(report)),
+    ...(report.autoHandoff === undefined ? [] : [line("Auto handoff", report.autoHandoff.value)]),
     line("Authority lifecycle", "schema 3; bounded history/context; trusted resume only"),
     line("Agents", "lit-loop, lit-plan, lit-implement"),
     line("Shipped defaults", shippedDefaultsSummary()),

@@ -60,6 +60,7 @@ function helpText(): string {
     "  litopencode install [--model-prompt | --no-model-prompt | --yes]",
     "  litopencode install [--permission-prompt | --no-permission-prompt] [--permission-mode <safe|balanced|yolo>]",
     "  litopencode install [--no-agent-file] [--round] [--glyphs <auto|round|square>]",
+    "  litopencode install [--auto-handoff <10-95|off>]",
     "  litopencode install --agent",
     "  litopencode install|doctor [--no-auto-update]",
     "  litopencode agent-file on|off|remove [--dry-run] [--root <dir>]",
@@ -170,6 +171,11 @@ function helpText(): string {
     "  --permission-prompt forces the permission picker; --no-permission-prompt keeps safe defaults.",
     "  --permission-mode <safe|balanced|yolo> writes the selected permission behavior explicitly.",
     "  --yolo is shorthand for --permission-mode yolo and also allows external_directory; lit-plan stays deny-only.",
+    "",
+    "Automatic handoff:",
+    "  --auto-handoff <10-95|off> stores the context percent at which the automatic handoff runs, as your default in every project.",
+    "  An interactive install asks with a dial; --yes, --dry-run, CI and pipes never ask or change it.",
+    "  lit-handoff auto typed in a project and LITOPENCODE_AUTO_HANDOFF_PERCENT still win over it.",
     "",
     "Rounded ends:",
     "  --round adds one pinned symbols font (Symbols Nerd Font Mono) to your font folder when no icon font is here; it never replaces a file.",
@@ -341,7 +347,8 @@ export async function runCli(rawArgv: readonly string[] = process.argv.slice(2),
         parsed.host,
         { assumeYes: parsed.assumeYes, skip: parsed.agentFile === "skip" },
         { round: parsed.round, ...(parsed.glyphs === undefined ? {} : { glyphs: parsed.glyphs }) },
-        options.extensionsIo
+        options.extensionsIo,
+        parsed.autoHandoff
       );
     }
     return { exitCode: 2, stderr: `Unknown command: ${parsed.command}` };

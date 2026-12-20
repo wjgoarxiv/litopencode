@@ -2,6 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import { hostChoices, isHostChoice, type HostChoice } from "./host-detect.ts";
 import { glyphChoices, isGlyphChoice, type GlyphChoice } from "../round-glyphs.ts";
+import { dialMax, dialMin, parseDialValue } from "./handoff-dial.ts";
 import { installModelEfforts, isInstallModelEffort, resolveModelRoute } from "./model-catalog.ts";
 import type { InstallModelEffort, InstallModelRoute, InstallModelSelection, InstallPermissionMode, LoopArgs, ModelPromptMode, ParsedArgs, PermissionPromptMode } from "./types.ts";
 
@@ -83,6 +84,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   let agentFileDir: string | undefined;
   let round = false;
   let glyphs: GlyphChoice | undefined;
+  let autoHandoff: ParsedArgs["autoHandoff"];
 
   if (command === "--help" || command === "-h") {
     command = "help";
@@ -142,6 +144,15 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
       const value = cleanOption(argv[index + 1], arg);
       if (!isGlyphChoice(value)) throw new Error("--glyphs must be one of " + glyphChoices.join(", "));
       glyphs = value;
+      index += 1;
+      continue;
+    }
+    if (arg === "--auto-handoff") {
+      if (command !== "install") throw new Error(`Unknown argument: ${arg}`);
+      const value = argv[index + 1];
+      const parsed = value === undefined ? undefined : parseDialValue(value);
+      if (parsed === undefined) throw new Error(`--auto-handoff must be a percent from ${String(dialMin)} to ${String(dialMax)}, or off`);
+      autoHandoff = parsed;
       index += 1;
       continue;
     }
@@ -407,6 +418,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     assumeYes: yes,
     round,
     ...(glyphs === undefined ? {} : { glyphs }),
+    ...(autoHandoff === undefined ? {} : { autoHandoff }),
     host,
     loop: {
       projectRoot,

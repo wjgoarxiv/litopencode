@@ -887,7 +887,7 @@ the `plugin` list stops the install before anything is written. `doctor` reports
 
 ## Automatic handoff
 
-Automatic handoff is ON by default at 70% of the context window. `"autoHandoff": { "enabled": false }` in a LitOpenCode config file turns it off. It works in the plugin's `event` hook and its `experimental.chat.system.transform` hook, and it reads nothing from the conversation except each assistant message's token counts.
+Automatic handoff is ON by default at 70% of the context window. `"autoHandoff": { "enabled": false }` in a LitOpenCode config file turns it off. `litopencode install` asks for the percent with a dial and stores it as `autoHandoff` in the user's `litopencode.json`; `--auto-handoff <10-95|off>` answers it in advance. Order: the environment, then a percent typed in the project, then the config files, then the default. It works in the plugin's `event` hook and its `experimental.chat.system.transform` hook, and it reads nothing from the conversation except each assistant message's token counts.
 
 ### How one cycle runs
 

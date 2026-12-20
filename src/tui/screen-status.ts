@@ -2,7 +2,8 @@
 // the waiting stage, evidence text and the handoff mark. Each figure is omitted when the host did not
 // report it. Nothing here writes a file except the caller that already owns the setting.
 import fs from "node:fs";
-import { isValidAutoHandoffPercent } from "../auto-handoff.ts";
+import { defaultAutoHandoff, isValidAutoHandoffPercent, resolveAutoHandoff, type AutoHandoffResolution } from "../auto-handoff.ts";
+import type { AutoHandoffConfig } from "../config.ts";
 import { litOpenCodeConfigFileForOpenCodeRoot } from "../state.ts";
 
 const hourMs = 3_600_000;
@@ -338,19 +339,61 @@ export function contextLevel(percent: number, handoffMark: string | undefined, w
   return percent >= handoff ? "error" : percent >= handoff - 10 ? "warning" : "calm";
 }
 
-/** The mark for one auto-handoff file. A missing file is omitted; a file that does not add up warns. */
-export function readHandoffMark(file: string): string | undefined {
+const markOf = (resolution: AutoHandoffResolution): string | undefined =>
+  resolution.enabled ? handoffStatusMark({ enabled: true, percent: resolution.percent }) : resolution.warnings.length > 0 ? "handoff ⚠" : undefined;
+
+/**
+ * The setting in litopencode.json files, later files over earlier ones and both over the shipped default: the user's
+ * file first, then the project's. A missing, symlinked or oversized file is skipped; one that cannot be read as JSON
+ * gives undefined, which the mark shows as a warning.
+ */
+export function readAutoHandoffConfigSync(files: readonly string[]): AutoHandoffConfig | undefined {
+  let merged: AutoHandoffConfig = defaultAutoHandoff;
+  for (const file of files) {
+    let raw: unknown;
+    try {
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1_000_000) continue;
+      raw = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch (error) {
+      if (error instanceof Error && "code" in error) continue;
+      return undefined;
+    }
+    const setting = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>).autoHandoff : undefined;
+    if (setting === undefined || setting === null) continue;
+    if (typeof setting !== "object" || Array.isArray(setting)) return undefined;
+    const { enabled, percent } = setting as { readonly enabled?: unknown; readonly percent?: unknown };
+    // The pair older installs wrote records no choice.
+    if (enabled === false && percent === null) continue;
+    merged = {
+      ...merged,
+      ...(typeof enabled === "boolean" ? { enabled } : {}),
+      ...(percent === null || typeof percent === "number" ? { percent } : {})
+    };
+  }
+  return merged;
+}
+
+/**
+ * The mark for one auto-handoff file. A missing file is omitted; a file that does not add up warns. Given the
+ * configured setting, a missing file falls back to it and the environment wins, as in the plugin's own reader.
+ */
+export function readHandoffMark(file: string, config?: AutoHandoffConfig | undefined, env: NodeJS.ProcessEnv = process.env): string | undefined {
   let stat: fs.Stats;
   try {
     stat = fs.lstatSync(file);
   } catch {
-    return undefined;
+    return config === undefined ? undefined : markOf(resolveAutoHandoff({ config, state: undefined, env }));
   }
   if (!stat.isFile() || stat.isSymbolicLink()) return "handoff ⚠";
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
     if (typeof parsed !== "object" || parsed === null) return "handoff ⚠";
     const record = parsed as { readonly enabled?: unknown; readonly percent?: unknown };
+    if (config !== undefined && typeof record.enabled === "boolean") {
+      const percent = typeof record.percent === "number" ? record.percent : null;
+      return markOf(resolveAutoHandoff({ config, state: { enabled: record.enabled, percent }, env }));
+    }
     if (record.enabled === false) return undefined;
     return handoffStatusMark({ enabled: true, percent: record.percent });
   } catch {

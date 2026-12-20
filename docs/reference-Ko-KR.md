@@ -807,7 +807,7 @@ LitOpenCode 항목이 있는 파일을 고치고, 없으면 `tui.json`과 `tui.j
 
 ## 자동 인수인계
 
-자동 인수인계는 기본으로 켜져 있고, 컨텍스트 창의 70%에서 시작합니다. LitOpenCode 설정 파일에 `"autoHandoff": { "enabled": false }`를 적으면 꺼집니다. 플러그인의 `event` 훅과 `experimental.chat.system.transform` 훅에서 동작하고, 대화 내용은 읽지 않으며 assistant 메시지의 토큰 수만 봅니다.
+자동 인수인계는 기본으로 켜져 있고, 컨텍스트 창의 70%에서 시작합니다. LitOpenCode 설정 파일에 `"autoHandoff": { "enabled": false }`를 적으면 꺼집니다. `litopencode install`은 퍼센트를 다이얼로 묻고 사용자의 `litopencode.json`에 `autoHandoff`로 저장합니다. `--auto-handoff <10-95|off>`로 미리 답할 수 있습니다. 우선순위는 환경 변수, 프로젝트에서 입력한 퍼센트, 설정 파일, 기본값 순서입니다. 플러그인의 `event` 훅과 `experimental.chat.system.transform` 훅에서 동작하고, 대화 내용은 읽지 않으며 assistant 메시지의 토큰 수만 봅니다.
 
 ### 한 번의 흐름
 

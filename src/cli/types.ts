@@ -43,6 +43,8 @@ export type ParsedArgs = {
   readonly assumeYes: boolean;
   readonly round: boolean;
   readonly glyphs?: GlyphChoice;
+  /** `--auto-handoff`: the percent of context at which the automatic handoff runs, or "off". */
+  readonly autoHandoff?: number | "off";
   readonly host: HostChoice;
 };
 
@@ -272,4 +274,6 @@ export type InstallReport = {
     readonly override?: string;
   };
   readonly cliJson?: { readonly path: string; readonly removed: number; readonly changed: boolean };
+  /** The user default for the automatic handoff, `80%` or `off`; present after a real install and in a dry run given the flag. */
+  readonly autoHandoff?: { readonly value: string; readonly changed: boolean };
 };

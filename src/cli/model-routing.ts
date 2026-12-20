@@ -35,7 +35,7 @@ const outputStyleOptions: readonly { readonly id: string; readonly label: string
   { id: "eli5-ko", label: "ELI5 (한국어)", hint: "쉽게 설명하기" }
 ];
 
-function shouldPromptForInstallChoice(mode: PermissionPromptMode, dryRun: boolean): boolean {
+export function shouldPromptForInstallChoice(mode: PermissionPromptMode, dryRun: boolean): boolean {
   if (dryRun) return false;
   if (mode === "never") return false;
   if (mode === "always") return true;

@@ -24,7 +24,7 @@ import { readSiblingStacksSync, readStackSync, type WorkflowStack } from "../wor
 import { readLivenessSync, type LivenessRecord } from "../session-liveness.ts";
 import { noticeHash, noticeShown, recordNotice } from "../shown-record.ts";
 import { createRuntimePaths } from "../state.ts";
-import { addTurnUsage, clipPrompt, emptyTurn, formatTurnWeight, readHandoffMark } from "./screen-status.ts";
+import { addTurnUsage, clipPrompt, emptyTurn, formatTurnWeight, readAutoHandoffConfigSync, readHandoffMark } from "./screen-status.ts";
 
 const ledgerByteLimit = 1024 * 1024;
 
@@ -404,7 +404,9 @@ export function readCardInput(state: MissionStateSource, sessionID: string): Car
 function sessionFigures(state: MissionStateSource, messages: ReadonlyArray<MessageLike>): Pick<CardInput, "model" | "windowTokens" | "turn" | "handoff"> {
   const last = [...messages].reverse().find((message) => message.role === "assistant");
   const root = missionProjectRoot(state.path);
-  const handoff = root === undefined ? undefined : readHandoffMark(createRuntimePaths(root).autoHandoffFile);
+  const paths = root === undefined ? undefined : createRuntimePaths(root);
+  const configured = paths === undefined ? undefined : readAutoHandoffConfigSync([paths.globalConfigFile, paths.configFile]);
+  const handoff = paths === undefined ? undefined : configured === undefined ? "handoff ⚠" : readHandoffMark(paths.autoHandoffFile, configured);
   const model = last !== undefined && typeof last.modelID === "string" ? clipPrompt(last.modelID) : "";
   const limit = last === undefined ? undefined : state.provider?.find((provider) => provider.id === last.providerID)?.models[String(last.modelID)]?.limit?.context;
   const cache = last?.tokens?.cache;

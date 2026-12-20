@@ -55,7 +55,7 @@ try:
             time.sleep(0.1)
             os.write(master, steps.pop(0)[1])
             steps_sent += 1
-        prompts = [] if "steps" in request else re.findall(rb"Select \d+-\d+ \[\d+\]: ", output)
+        prompts = [] if "steps" in request else re.findall(rb"(?:Select \d+-\d+ \[\d+\]|At what context percent \([^)]*\) or off \[[^\]]*\]): ", output)
         while len(answers) < len(prompts):
             if len(answers) >= 8:
                 raise RuntimeError("installer exceeded the bounded prompt budget")

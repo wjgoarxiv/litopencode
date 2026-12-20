@@ -451,6 +451,8 @@ function pty(env, argv, steps, { cols = 110, rows = 40 } = {}) {
 }
 // Install asks its output-style question first as a card; Enter keeps the current style.
 const outputStyleCard = ["Output style[\\s\\S]*?Ctrl\\+C stop", "\r"];
+// Then the auto-handoff dial; Enter keeps its value.
+const handoffDialCard = ["Auto handoff[\\s\\S]*?Ctrl\\+C stop", "\r"];
 const ptyEnv = (env) => ({ ...env, TERM: "xterm-256color", LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8", LITOPENCODE_GLYPHS: "basic" });
 
 test("PTY: one y at the terminal installs one extension and no second command is needed", { skip: skipPty, timeout: 200_000 }, () => {
@@ -484,17 +486,17 @@ test("PTY: CI set means no question even at a terminal", { skip: skipPty, timeou
 
 test("PTY: the install cards end with one yes/no card for the pack and a y installs it", { skip: skipPty, timeout: 300_000 }, () => {
   sandbox(({ env, root, target }) => {
-    const run = pty(ptyEnv(env), installArgs(root), [outputStyleCard, ["LitFamily extensions[\\s\\S]*?Ctrl\\+C stop", "y"]]);
+    const run = pty(ptyEnv(env), installArgs(root), [outputStyleCard, handoffDialCard, ["LitFamily extensions[\\s\\S]*?Ctrl\\+C stop", "y"]]);
     assert.equal(run.exit, 0, run.text);
-    assert.equal(run.stepsSent, 2, run.text);
-    assert.match(run.text, /LIT 2\/2/u, "the pack question is counted with the other cards");
+    assert.equal(run.stepsSent, 3, run.text);
+    assert.match(run.text, /LIT 3\/3/u, "the pack question is counted with the other cards");
     for (const id of ids) assert.ok(receipt(target(id)), id);
   });
 });
 
 test("PTY: the install cards' pack question answered with Enter is No and is remembered", { skip: skipPty, timeout: 300_000 }, () => {
   sandbox(({ env, root, target, settings }) => {
-    const run = pty(ptyEnv(env), installArgs(root), [outputStyleCard, ["LitFamily extensions[\\s\\S]*?Ctrl\\+C stop", "\r"]]);
+    const run = pty(ptyEnv(env), installArgs(root), [outputStyleCard, handoffDialCard, ["LitFamily extensions[\\s\\S]*?Ctrl\\+C stop", "\r"]]);
     assert.equal(run.exit, 0, run.text);
     assert.equal(receipt(target("lit-pptx")), false, "the pointer stays; no extension was copied");
     assert.equal(settings().extensionsOffer, "declined");
