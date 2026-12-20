@@ -270,7 +270,7 @@ test("OpenCode 1: the driver and a progress fence continue a run on its own agen
 test("OpenCode 1: a run the user approved in the planning-only agent continues in the default agent", async () => {
   await withDir(async (dir) => {
     const { proposeGoal } = await import("../src/goal-pipeline.ts");
-    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText, sessionID: "ses_owner", run: () => ({ status: 1, signal: null }) });
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText, sessionID: "ses_owner" });
     const prompts = [];
     const client = {
       session: { get: async ({ path: requestPath }) => ({ data: { id: requestPath.id } }), promptAsync: async (input) => { prompts.push(input); return { data: {} }; } },

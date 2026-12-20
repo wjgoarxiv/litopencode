@@ -3,6 +3,11 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## 1.1.9 - 2026-12-20
+
+- **An ultra-brainstorm launch needs a bare count.** `100`, `40 agents` or an offered label starts the run; `No, not 100 agents` stops it and a number inside a sentence asks again.
+- **Nothing from your project runs until you answer a plan question.** Saving a plan, `goal: native` included, runs no check; the `yes` runs it once, and a plan with no open row gets no goal.
+
 ## 1.1.8 - 2026-12-20
 
 - **The installer asks at what context percent the automatic handoff runs.** One dial card (← → five points, ↑ ↓ one point, a typed number, `o` for off, Enter) saves the answer as your default for every project. It starts on the value in force, so Enter alone changes nothing, and it warns when OpenCode would compact first. `--auto-handoff <10-95|off>` answers it for scripts and agents; a plain `--yes` install, a dry run, CI and pipes never ask and never change it. A percent or an off typed in a project with `lit-handoff auto` and the environment still win, and the HUD card now follows the same sources.

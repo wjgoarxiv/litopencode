@@ -2,7 +2,8 @@
 // `/start-work save-plan` saves the approved plan. For a plan with its own `goal: native` line the user's exact
 // `yes` starts the start-work run for that plan and arms the goal in one step; any other plan whose check builds is
 // asked `(yes / yes goal / no)`, where `yes` starts with no goal and `yes goal` also arms it. A refused start arms
-// nothing. On OpenCode 2 the
+// nothing. Saving the plan and asking the question run nothing from the project; the check is dry-run once, when the
+// user answers yes. On OpenCode 2 the
 // armed condition becomes the native `/goal` (v2/native-goal-runtime.ts); OpenCode 1 has no goal, so the same
 // check runs at session.idle as an advisory notice. The records live under `<project>/.litopencode/goal/`:
 //
@@ -283,9 +284,9 @@ function readRecord(file: string): Record<string, unknown> | undefined {
 }
 
 /**
- * Compiles and lints the saved plan's `## Done when` block and records the question in consent.json. A plan goal
- * (`goal: native`) is dry-run here; an offered goal is dry-run only when the user answers `yes goal`, so saving a
- * plan never runs project code before the user said yes.
+ * Compiles and lints the saved plan's `## Done when` block and records the question in consent.json. Nothing from
+ * the project runs here, for a plan goal (`goal: native`) or an offered goal: a plan with an open row is false
+ * already, and the check is dry-run in `answerConsent` once the user answers yes.
  * Returns the one line to show: the question, or `No goal set: <reason>`. It never sets a goal.
  */
 export function proposeGoal(input: {
@@ -294,8 +295,6 @@ export function proposeGoal(input: {
   readonly planText: string;
   readonly sessionID: string;
   readonly now?: number;
-  readonly timeoutMs?: number;
-  readonly run?: CheckRunner;
 }): { readonly line: string; readonly kind?: GoalQuestionKind; readonly consent?: GoalConsent } {
   const built = buildGoal(input);
   const consent: GoalConsent = {
@@ -393,7 +392,7 @@ export function dropPlanConsent(projectRoot: string, sessionID: string, plan?: s
   fs.rmSync(path.join(goalDir(projectRoot), "consent.json"), { force: true });
 }
 
-function buildGoal(input: { readonly projectRoot: string; readonly plan: string; readonly planText: string; readonly timeoutMs?: number; readonly run?: CheckRunner }):
+function buildGoal(input: { readonly plan: string; readonly planText: string }):
   GoalResult<{ readonly condition: string; readonly id: string; readonly check: string; readonly offer: boolean }> {
   if (/^goal:\s*never\s*$/mu.test(input.planText)) return { ok: false, reason: "this plan is marked goal: never" };
   // Without its own `goal: native` line the goal is only offered: the user's `yes goal` arms it, `yes` does not.
@@ -404,10 +403,9 @@ function buildGoal(input: { readonly projectRoot: string; readonly plan: string;
   if (!built.ok) return built;
   const lint = lintCondition(built.condition, done.check);
   if (!lint.ok) return { ok: false, reason: lint.reasons.join("; ") };
-  if (!offer) {
-    const dry = falsify(input.projectRoot, input.plan, input.planText, done.check, input.timeoutMs, input.run);
-    if (!dry.ok) return dry;
-  }
+  // A plan with an open row keeps the condition false, so no run is needed to prove it; a fully ticked plan has no goal to set.
+  const rows = planRows(input.planText);
+  if (rows.total > 0 && rows.open === 0) return { ok: false, reason: `${input.plan} has no open row` };
   return { ok: true, condition: built.condition, id: built.id, check: done.check, offer };
 }
 
@@ -465,9 +463,9 @@ export function answerConsent(
   if (answer === "no") return { answer, line: consent.kind === "loop" ? goalStatus.skipped("you said no") : goalStatus.declined };
   if (consent.condition === "") return { answer, line: goalStatus.skipped(consent.noGoal ?? "this plan has no checkable Done-when block") };
   if (consent.offer === true && answer === "yes") return { answer, line: goalStatus.skipped("you answered yes; `yes goal` would also have set it") };
-  if (consent.offer === true) {
-    // The offer was saved without a dry run; the user's `yes goal` is when the check may run, and a goal that is
-    // already true is refused here with the reason.
+  if (consent.kind !== "loop") {
+    // A plan question is saved without a dry run; the user's yes (or `yes goal`) is when the check may run, and a
+    // goal that is already true is refused here with the reason.
     const dry = offerDryRun(projectRoot, consent, run);
     if (!dry.ok) return { answer, line: goalStatus.skipped(dry.reason) };
   }

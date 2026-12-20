@@ -170,7 +170,7 @@ test("R8 v2: a yes that starts a one-row run which closes on the stream's idle s
     await fs.writeFile(path.join(dir, "plans", "p.md"), planText);
     await fs.writeFile(path.join(dir, "check.mjs"), "process.exit(0);\n");
     const { proposeGoal } = await import("../src/goal-pipeline.ts");
-    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText, sessionID: "ses_root", run: () => ({ status: 1, signal: null }) });
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText, sessionID: "ses_root" });
     fake.emit({ type: "session.text.ended", data: { sessionID: "ses_root", assistantMessageID: "a1", text: "Approve plan and start work? (yes / yes goal / no)\nType the word alone." } });
     await settle(20);
     await fake.run("session", "experimental.idle", { sessionID: "ses_root" });

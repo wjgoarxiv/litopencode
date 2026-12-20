@@ -30,18 +30,27 @@ export function costLine(lanes) {
   return `${lanes} idea lanes (lit-ideator: helper route, lowest effort) + ${reducers} reducers (lit-explorer: helper route) + 1 judge (lit-oracle: lead route) ≈ ${m(tokensLow)}–${m(tokensHigh)}M tokens, most of it this session re-reading its context once per lane`;
 }
 
+// Words an offered option's label may carry around its count; nothing else may sit beside the number.
+const LABEL_WORDS = /\b(?:recommended|minimum|idea|lanes?|agents?)\b|명|개/gu;
+const REFUSAL_OPENER = /^(?:no|nope|not|don't|do not|never|cancel|stop)(?![a-z])|^(?:아니|취소|싫)/u;
+const REFUSAL_CLOSER = /(?:하지\s*마(?:세요)?|싫어(?:요)?)$/u;
+
 /**
- * Reads the launch answer. A question dialog may hand back the picked option's whole label, such as
- * `(Recommended) 100 (recommended minimum)` or `300명 (Recommended)`, so the count is the one number in it.
- * A plain no stops; no number, two different numbers or one over the cap asks again.
+ * Reads the launch answer. This spends money, so only a bare count or an offered option's label launches:
+ * `100`, `100.`, `40 agents`, `300명`, `(Recommended) 100 (recommended minimum)`. The label words are stripped and
+ * exactly one whole number must remain. A refusal that names a number (`No, not 100 agents`, `취소해 100`) stops;
+ * a plain no stops; anything else (a number inside a sentence, two counts, no count, over the cap) asks again.
  */
 export function parseLaunchAnswer(text) {
-  const answer = String(text).trim().toLowerCase().replace(/[.!]+$/u, "");
+  const answer = String(text).trim().toLowerCase().replace(/[’‘]/gu, "'").replace(/[.!]+$/u, "");
   if (/^(?:no|stop|cancel|아니|아니요|아니오|취소)$/u.test(answer)) return { answer: "stop" };
   const counts = [...new Set([...answer.matchAll(/\d[\d,]*/gu)].map((match) => Number(match[0].replace(/,/gu, ""))))];
+  if (counts.length > 0 && (REFUSAL_OPENER.test(answer) || REFUSAL_CLOSER.test(answer))) return { answer: "stop" };
   if (counts.length === 0) return { answer: "ask", reason: "no count" };
   if (counts.length > 1) return { answer: "ask", reason: "more than one count" };
-  const lanes = counts[0];
+  const rest = answer.replace(/[()]/gu, " ").replace(LABEL_WORDS, " ").replace(/\s+/gu, " ").trim();
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/u.test(rest)) return { answer: "ask", reason: "not a bare count" };
+  const lanes = Number(rest.replace(/,/gu, ""));
   if (!Number.isInteger(lanes) || lanes < 1) return { answer: "ask", reason: "no count" };
   if (lanes > MAX_LANES) return { answer: "ask", reason: `over ${MAX_LANES}` };
   return { answer: "launch", lanes };

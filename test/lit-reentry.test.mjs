@@ -164,7 +164,7 @@ async function offerApproval(dir, sessionID) {
   await fs.writeFile(path.join(dir, "plans", "p.md"), approvalPlan);
   await fs.writeFile(path.join(dir, "check.mjs"), "process.exit(0);\n");
   const { proposeGoal } = await import("../src/goal-pipeline.ts");
-  proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: approvalPlan, sessionID, run: () => ({ status: 1, signal: null }) });
+  proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: approvalPlan, sessionID });
 }
 
 test("lit plan, then a typed yes, then lit continue speaks for the run, not for the plan", async () => {

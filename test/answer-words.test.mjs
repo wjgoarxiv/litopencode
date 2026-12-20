@@ -63,7 +63,7 @@ const runState = (dir) => createBoundedAuthorityLifecycle(dir).read().catch(() =
 
 test("go answers the plan question as yes does: same record, it starts the run, and the question is spent", async () => {
   await workspace(async (dir) => {
-    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan, sessionID: "ses_a", run: exits(1) });
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan, sessionID: "ses_a" });
     const reply = await typedPromptReply(dir, "ses_a", "go", undefined, undefined, "m1");
     assert.equal(reply?.kind, "goal", reply?.text);
     assert.match(reply.text, /start-work began from plans\/p\.md/u);
@@ -74,7 +74,7 @@ test("go answers the plan question as yes does: same record, it starts the run, 
 
 test("go never answers another session's question, an expired one, or a lit-loop goal question", async () => {
   await workspace(async (dir) => {
-    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan, sessionID: "ses_a", run: exits(1) });
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan, sessionID: "ses_a" });
     const other = await typedPromptReply(dir, "ses_b", "go", undefined, undefined, "m1");
     assert.doesNotMatch(other?.text ?? "", /start-work began/u);
     assert.equal(await runState(dir), undefined, "another session's go starts nothing");
@@ -93,7 +93,7 @@ test("a refused start keeps the question: go works again once the other run is g
       schemaVersion: 3, requestId: "init-x", sessionID: "ses_x", trustedUser: true, expectedRevision: 0, planPath: "plans/other.md", worktree: null, authorized: true,
       authority: [{ action: "read", root: "." }]
     });
-    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan, sessionID: "ses_a", run: exits(1) });
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan, sessionID: "ses_a" });
     const refused = await typedPromptReply(dir, "ses_a", "go", undefined, undefined, "m1");
     assert.match(refused?.text ?? "", /^Work not started and no goal set: .*belongs to another session/u);
     await createBoundedAuthorityLifecycle(dir).cancel({ schemaVersion: 3, requestId: "c", workId: blocker.state.workId, sessionID: "ses_x", expectedRevision: blocker.state.revision, trustedUser: true });
@@ -119,7 +119,7 @@ test("OpenCode 1: go after a compaction and from a nested folder of the project 
   await workspace(async (dir) => {
     await fsp.mkdir(path.join(dir, "packages", "inner"), { recursive: true });
     await withPlugin({ directory: path.join(dir, "packages", "inner"), worktree: dir }, async (send, hooks) => {
-      proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan, sessionID: "ses_a", run: exits(1) });
+      proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: offerPlan, sessionID: "ses_a" });
       await hooks["experimental.session.compacting"]({ sessionID: "ses_a" }, { context: [] });
       const text = await send("go");
       assert.match(text, /start-work began from plans\/p\.md/u, text);
@@ -295,7 +295,7 @@ test("lit cancel from a nested checkout closes the run above it, lifts the guard
 
 test("lit cancel closes the goal LitOpenCode armed for the run's owner", async () => {
   await workspace(async (dir) => {
-    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: nativePlan, sessionID: "ses_owner", run: exits(1) });
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: nativePlan, sessionID: "ses_owner" });
     assert.ok(answerConsent(dir, "ses_owner", "yes", true, Date.now(), { started: true, text: "started" }).intent);
     await lifecycleRun(dir);
     const nested = path.join(dir, "sub");

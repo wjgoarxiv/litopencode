@@ -131,7 +131,7 @@ test("the launch answer parser reads a count from the picked option's full label
   const script = path.join(skillDir, "scripts", "estimate.mjs");
   const read = (text) => JSON.parse(execFileSync(process.execPath, [script, "--answer"], { encoding: "utf8", input: text }));
   // OpenCode's question tool hands back the picked option's label verbatim.
-  for (const [text, lanes] of [["100 (recommended minimum)", 100], ["(Recommended) 100 (recommended minimum)", 100], ["300명 (Recommended)", 300], ["300", 300], ["  1,000 ", undefined], ["250 lanes please", 250]]) {
+  for (const [text, lanes] of [["100 (recommended minimum)", 100], ["(Recommended) 100 (recommended minimum)", 100], ["300명 (Recommended)", 300], ["300", 300], ["300 (recommended)", 300], ["100.", 100], ["40 agents", 40], ["100명", 100], ["  1,000 ", undefined]]) {
     assert.deepEqual(read(text), lanes === undefined ? { answer: "ask", reason: "over 900" } : { answer: "launch", lanes }, text);
   }
   assert.deepEqual(read("100 or 300?"), { answer: "ask", reason: "more than one count" });
@@ -142,11 +142,25 @@ test("the launch answer parser reads a count from the picked option's full label
   assert.match(promptForChatActivationMode("ultra-brainstorm", "ultra-brainstorm names"), /estimate\.mjs --answer/u);
 });
 
+test("a launch reply must be a bare count or an offered label; a refusal that names a number stops, anything else asks again", () => {
+  const script = path.join(skillDir, "scripts", "estimate.mjs");
+  const read = (text) => JSON.parse(execFileSync(process.execPath, [script, "--answer"], { encoding: "utf8", input: text }));
+  for (const text of ["No, not 100 agents", "no 100", "don't launch 100", "don’t launch 100", "cancel the 100", "아니요, 100명은 싫어요", "100명 하지 마", "취소해 100", "no problem, 100", "No idea, 100?", "NO, NOT 100"]) {
+    assert.deepEqual(read(text), { answer: "stop" }, text);
+  }
+  for (const text of ["100 is too many", "100명은 너무 많아", "maybe 40", "why 100", "100 or 300?", "not sure", "-100", "1.5", "100%", "100k", "", "   ", "Launch 100", "yes, 100", "250 lanes please", "about 100", "0", "100 100x", "100 100"]) {
+    const result = read(text);
+    assert.equal(result.answer, "ask", `${JSON.stringify(text)} must not launch: ${JSON.stringify(result)}`);
+  }
+  assert.deepEqual(read("1,000"), { answer: "ask", reason: "over 900" });
+  assert.deepEqual(read("100 is too many"), { answer: "ask", reason: "not a bare count" });
+});
+
 test("a launch reply with shell syntax is read from a quoted heredoc as data, never run", async () => {
   const script = path.join(skillDir, "scripts", "estimate.mjs");
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-answer-"));
   try {
-    for (const [reply, expected] of [["100 $(touch x) (recommended minimum)", { answer: "launch", lanes: 100 }], ["`touch y` no", { answer: "ask", reason: "no count" }]]) {
+    for (const [reply, expected] of [["100 $(touch x) (recommended minimum)", { answer: "ask", reason: "not a bare count" }], ["100\n", { answer: "launch", lanes: 100 }], ["`touch y` no", { answer: "ask", reason: "no count" }]]) {
       const command = `"${process.execPath}" "${script}" --answer <<'LIT_REPLY_END_9Q7'\n${reply}\nLIT_REPLY_END_9Q7\n`;
       assert.deepEqual(JSON.parse(execFileSync("/bin/sh", ["-c", command], { cwd: dir, encoding: "utf8" })), expected, reply);
     }

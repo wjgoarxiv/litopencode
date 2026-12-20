@@ -206,7 +206,7 @@ test("R8 v1: a yes that starts a one-row run which closes on its first idle send
     await fs.writeFile(path.join(dir, "plans", "p.md"), planText);
     await fs.writeFile(path.join(dir, "check.mjs"), "process.exit(0);\n");
     const { proposeGoal } = await import("../src/goal-pipeline.ts");
-    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText, sessionID: "ses_owner", run: () => ({ status: 1, signal: null }) });
+    proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText, sessionID: "ses_owner" });
     await reply("Approve plan and start work? (yes / yes goal / no)\nType the word alone.");
     await idle();
     assert.equal(nudges().length, 0, "the question waits; the plan carries over");

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -41,8 +42,11 @@ async function withHost(options, fn) {
 // The user said yes to the goal question for this session: the only way a goal gets set.
 const goalPlan = "# P\n\ngoal: native\n\n## TODOs\n\n- [ ] 1. a — Action: a; Output: b; Verification: c\n\n## Done when\n\n- check: `npm test`\n";
 function arm(dir, sessionID = "ses_root") {
-  proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: goalPlan, sessionID, run: () => ({ status: 1, signal: null, error: undefined }) });
-  return answerConsent(dir, sessionID, "yes", false).intent.condition;
+  mkdirSync(path.join(dir, "plans"), { recursive: true });
+  writeFileSync(path.join(dir, "plans", "p.md"), goalPlan);
+  proposeGoal({ projectRoot: dir, plan: "plans/p.md", planText: goalPlan, sessionID });
+  // The yes dry-runs the check; a stand-in runner that fails keeps the test off the real npm.
+  return answerConsent(dir, sessionID, "yes", false, Date.now(), undefined, () => ({ status: 1, signal: null, error: undefined })).intent.condition;
 }
 
 const prompt = (text, sessionID = "ses_root") => ({ sessionID, messageID: "msg_1", prompt: { text }, delivery: "queue" });

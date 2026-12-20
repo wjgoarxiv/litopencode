@@ -86,7 +86,7 @@ export function currentPlanPath(projectRoot: string, plan: string): string {
  * has an open row, so its goal is false now; no project check runs before the user's yes.
  */
 function askAbout(projectRoot: string, sessionID: string, draft: string, planText: string): string {
-  const asked = proposeGoal({ projectRoot, plan: runPathOf(draft), planText, sessionID, run: () => ({ status: 1, signal: null }) });
+  const asked = proposeGoal({ projectRoot, plan: runPathOf(draft), planText, sessionID });
   if (asked.consent === undefined || asked.kind === "plan-start") return "";
   return `\n\`${asked.kind === "plan-goal" ? "yes" : "yes goal"}\` also sets the goal: /goal ${asked.consent.condition}`;
 }

@@ -1017,7 +1017,7 @@ test("S-A5-01 / S-A5-02 / S-A5-03: the native goal is opt-in, self-ending, and t
   const { proposeGoal, goalStopSuffix } = await import("../src/goal-pipeline.ts");
   const run = await start({ plan: { extra: "goal: native" } });
   try {
-    const asked = proposeGoal({ projectRoot: run.root, plan: "PLAN.md", planText: fs.readFileSync(path.join(run.root, "PLAN.md"), "utf8"), sessionID, run: () => ({ status: 1, signal: null }) });
+    const asked = proposeGoal({ projectRoot: run.root, plan: "PLAN.md", planText: fs.readFileSync(path.join(run.root, "PLAN.md"), "utf8"), sessionID });
     assert.equal(asked.kind, "plan-goal");
     assert.ok(asked.consent.condition.endsWith(goalStopSuffix), asked.consent.condition);
     assert.equal(goalStopSuffix, ", or the latest reply starts with WAITING-ON-USER:, or after 30 turns");
@@ -1029,7 +1029,7 @@ test("S-A5-01 / S-A5-02 / S-A5-03: the native goal is opt-in, self-ending, and t
   }
   const plain = await start();
   try {
-    const asked = proposeGoal({ projectRoot: plain.root, plan: "PLAN.md", planText: fs.readFileSync(path.join(plain.root, "PLAN.md"), "utf8"), sessionID, run: () => ({ status: 1, signal: null }) });
+    const asked = proposeGoal({ projectRoot: plain.root, plan: "PLAN.md", planText: fs.readFileSync(path.join(plain.root, "PLAN.md"), "utf8"), sessionID });
     assert.equal(asked.kind, "plan-offer", "no goal: native line, so the goal is only offered and yes only starts the work");
     assert.equal(asked.consent.offer, true);
     assert.ok(asked.consent.condition.endsWith(goalStopSuffix), "an offered goal ends by itself too");
