@@ -23,7 +23,7 @@ You need Node.js with npm, and OpenCode with a model provider set up: OpenCode 1
 npm exec --package @litfamily/litopencode@latest -- litopencode install
 ```
 
-The installer asks which models to use and how much freedom the agents get. Add `--dry-run` to see what would change before anything is written, or `--yes` to take the defaults. Restart OpenCode, press **Tab**, pick **lit-loop**, and put `lit` at the start or the end of your next request:
+The installer asks which models to use, how much freedom the agents get, and at what share of the context window it writes a handoff note (40% unless you choose another). Add `--dry-run` to see what would change before anything is written, or `--yes` to take the defaults. Restart OpenCode, press **Tab**, pick **lit-loop**, and put `lit` at the start or the end of your next request:
 
 ```text
 lit fix the date parsing bug in src/dates.js, with a test
@@ -36,7 +36,7 @@ A toast reads `🔥 LIT IGNITED`, then the agent fixes the bug, runs the tests a
 | You enter | What happens |
 | --- | --- |
 | `lit <task>` | The change, the tests it ran, and a short report. |
-| `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | Plan, check the plan, approve, build and review. The planner cannot edit files. `start-work` runs without asking: it saves a restore point first, refuses a push, a publish, a tag, a version bump, secrets and writes outside the project, and reports at the end. `litopencode start-work restore <work-id>` puts your files back, and `litopencode autonomy ask` makes the run ask. |
+| `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | Plan, check the plan, approve, build and review. The planner cannot edit files. `start-work` runs without asking: it saves a restore point first, refuses a push, a publish, a tag, a version bump, secrets and writes outside the project, and reports at the end. `litopencode start-work restore <work-id>` puts your files back, and `litopencode autonomy ask` makes the run ask. `lit crucible` tests a plan for weak spots before or during its run. |
 | `handoff` · `lit adhd` | Leave a note for the next session, and come back to a short card with the one thing to do. `lit adhd recap` draws the whole project: finished plans, what is running, what waits for you and one next step (`--en` for English). |
 | `/litresearch` | Research in rounds with a source for each claim. |
 | `/lit-humanizer` | Rewrite stiff English or Korean prose and keep the facts. |

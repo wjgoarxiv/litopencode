@@ -29,7 +29,7 @@ You need Node.js with npm, and [OpenCode](https://opencode.ai) with a model prov
 npm exec --package @litfamily/litopencode@latest -- litopencode install
 ```
 
-The installer finds `opencode` and `opencode2` and sets up each one it finds. It asks which models to use, how much freedom the agents get (it starts at `safe`, where OpenCode asks you before acting), how replies should look, at what share of the context window it writes a handoff note (`--auto-handoff <10-95|off>` answers it in advance), and whether to add a short LitFamily block to OpenCode's global `AGENTS.md`. Arrow keys and Enter answer every question. At the end it offers the extension pack once, and Enter means no.
+The installer finds `opencode` and `opencode2` and sets up each one it finds; `--host v1`, `--host v2` or `--host both` picks for it. It asks which models to use, how much freedom the agents get (it starts at `safe`, where OpenCode asks you before acting), how replies should look, at what share of the context window it writes a handoff note (`--auto-handoff <10-95|off>` answers it in advance), and whether to add a short LitFamily block to OpenCode's global `AGENTS.md`. Arrow keys and Enter answer every question. At the end it offers the extension pack once, and Enter means no.
 
 Want to look first? Add `--dry-run` to see every change before anything is written. After the install, restart OpenCode so the plugin loads. The guide covers [every install option](./docs/guide.md#install-options), [choosing models](./docs/guide.md#choosing-models) and [the plugin without the installer](./docs/guide.md#plugin-only-without-the-installer).
 
@@ -93,7 +93,7 @@ Most days `lit <task>` is all you need. For a bigger job, go step by step; each 
 | Have work reviewed | `/review-work` | A review from five angles, worst findings first |
 | Research a question | `/litresearch <question>` | An answer with a source next to each claim |
 | Stop for now | A bare `handoff`, or `/lit-handoff` | Decisions and the next step, saved to `HANDOFF.md` |
-| Come back | `lit adhd`, `lit adhd recap` | The one thing to do now, or the whole map. Korean by default; add `--en` for English |
+| Come back | `lit adhd`, `lit adhd recap` | The one thing to do now, or the whole map. Korean by default; add `en` or `--en` for English |
 
 [All skills and commands, with pictures](./docs/skills.md) · [the full workflow, step by step](./docs/guide.md#the-full-workflow-step-by-step)
 
@@ -117,7 +117,7 @@ Every picture here is LitOpenCode's own output, drawn from made-up projects.
 
 ## Let it run while you are away
 
-Write a plan with `lit plan <task>` and answer `yes`. LitOpenCode first saves a restore point of your project files, then the agent works through the plan without asking you anything. It will not push, publish, tag, bump a version, read secrets or write outside the project. Those steps are skipped and listed in the report, ready for you to run yourself.
+Write a plan with `lit plan <task>` and answer `yes`. LitOpenCode first saves a restore point of your project files, then the agent works through the plan without asking you anything. It will not push, publish, tag, bump a version, read secrets or write outside the project. Those steps are skipped and listed in the report, ready for you to run yourself. To test the plan first, type `lit crucible`: before the run it tells you how the plan could break and where it will need you, and once the run is going it answers `CONTINUE`, `FIX` or `STOP`.
 
 If you don't like the result, run `litopencode start-work restore <work-id>` from the report, and the saved files come back. When no restore point can be made, for example without git, the run asks you instead. The guard reads commands as text, so it is a careful helper and not a sandbox. [How a run works, and how to make it ask](./docs/guide.md#leaving-a-run-to-finish-by-itself)
 

@@ -23,7 +23,7 @@ Node.js와 npm, 그리고 모델 제공자를 설정해 둔 OpenCode가 있으�
 npm exec --package @litfamily/litopencode@latest -- litopencode install
 ```
 
-어떤 모델을 쓸지, 에이전트에게 권한을 얼마나 줄지 묻습니다. 바뀔 내용을 먼저 보려면 `--dry-run`을, 질문 없이 기본값으로 설치하려면 `--yes`를 붙이세요. OpenCode를 다시 시작하고 **Tab** 키로 **lit-loop**를 고른 뒤, 요청의 앞이나 끝에 `lit`을 붙입니다.
+어떤 모델을 쓸지, 에이전트에게 권한을 얼마나 줄지, 컨텍스트 창이 몇 %까지 찼을 때 인수인계 메모를 쓸지(따로 고르지 않으면 40%) 묻습니다. 바뀔 내용을 먼저 보려면 `--dry-run`을, 질문 없이 기본값으로 설치하려면 `--yes`를 붙이세요. OpenCode를 다시 시작하고 **Tab** 키로 **lit-loop**를 고른 뒤, 요청의 앞이나 끝에 `lit`을 붙입니다.
 
 ```text
 lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
@@ -36,8 +36,8 @@ lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
 | 입력 | 하는 일 |
 | --- | --- |
 | `lit <할 일>` | 고치고, 테스트를 돌리고, 짧게 보고합니다. |
-| `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | 계획하고, 검토하고, 승인하고, 실행합니다. 계획 에이전트는 파일을 고칠 수 없습니다. `start-work`는 복원 지점을 먼저 저장하고 묻지 않고 실행합니다. push, 배포, 태그, 버전 올리기, 비밀 파일, 프로젝트 밖에 쓰기는 거절하고 끝에 보고합니다. `litopencode start-work restore <work-id>`는 파일을 되돌리고, `litopencode autonomy ask`는 실행이 묻게 합니다. |
-| `handoff` · `lit adhd` | 다음 세션에 기록을 남기고, 돌아오면 할 일 하나를 짧은 카드로 봅니다. `lit adhd recap`은 끝낸 계획, 돌아가는 것, 나를 기다리는 것, 다음 한 걸음을 한 장으로 그려 줍니다. |
+| `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | 계획하고, 검토하고, 승인하고, 실행합니다. 계획 에이전트는 파일을 고칠 수 없습니다. `start-work`는 복원 지점을 먼저 저장하고 묻지 않고 실행합니다. push, 배포, 태그, 버전 올리기, 비밀 파일, 프로젝트 밖에 쓰기는 거절하고 끝에 보고합니다. `litopencode start-work restore <work-id>`는 파일을 되돌리고, `litopencode autonomy ask`는 실행이 묻게 합니다. `lit crucible`은 실행 전이나 실행 중에 계획의 약한 곳을 찾습니다. |
+| `handoff` · `lit adhd` | 다음 세션에 기록을 남기고, 돌아오면 할 일 하나를 짧은 카드로 봅니다. `lit adhd recap`은 끝낸 계획, 돌아가는 것, 나를 기다리는 것, 다음 한 걸음을 한 장으로 그려 줍니다(영어는 `--en`). |
 | `/litresearch` | 여러 차례 조사하며 주장마다 출처를 남깁니다. |
 | `/lit-humanizer` | 딱딱한 영어나 한국어 문장을 사실은 그대로 두고 다시 씁니다. |
 
