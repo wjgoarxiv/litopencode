@@ -26,7 +26,7 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install --dry-ru
 npm exec --package @litfamily/litopencode@latest -- litopencode install --yes     # 기본값 사용, 저장된 선택 유지
 ```
 
-`--dry-run`은 무엇이 바뀔지만 보여 주고 아무것도 쓰지 않습니다. `--yes`는 질문을 건너뛰고 기본값으로 설치하되, 예전에 저장해 둔 선택은 그대로 둡니다.
+`--dry-run`은 무엇이 바뀔지만 보여 주고 아무것도 쓰지 않습니다. `--yes`는 질문을 건너뛰고 기본값으로 설치하되, 예전에 저장해 둔 선택은 그대로 둡니다. 설치와 업데이트는 아이콘 글꼴이 없을 때 둥근 알약 끝을 위한 Symbols Nerd Font Mono를 질문 없이 알아서 넣습니다.
 
 설치는 한 가지를 더 제안합니다. OpenCode의 전역 지침 파일, 즉 설정 폴더의 `AGENTS.md`(`~/.config/opencode/AGENTS.md`, 또는 `$XDG_CONFIG_HOME/opencode/AGENTS.md`)에 짧은 블록을 넣는 것입니다. OpenCode는 세션을 시작할 때마다 이 파일을 읽으므로, 새 세션은 여기서 `lit`이 활성화 단어라는 것, 계획·인수인계·실행 상태가 어디에 있는지, 그리고 당신의 명시적인 허락 없이는 push, 배포, 태그, 버전 올리기를 하지 않는다는 것을 알게 됩니다. 블록은 1,200바이트 안쪽이고 자기 `litfamily:litopencode` 표시 사이의 줄만 차지합니다. 당신이 쓴 글은 건드리지 않고, 처음 바꿀 때 파일 옆에 백업을 한 번 남기며, 다시 설치해도 바뀌는 것이 없고, 새 릴리스는 블록을 제자리에서 갱신합니다.
 
@@ -59,9 +59,7 @@ OpenCode 웹이나 데스크톱 앱용 LitOpenCode 별도 판은 없습니다. �
 | `--dry-run` | 아무것도 쓰기 전에 무엇이 바뀔지 보고 싶을 때 |
 | `--yes` | 기본값으로 충분해서 질문을 건너뛰고 싶을 때. 블록에도 예로 답합니다 |
 | `--no-agent-file` | 이번 실행에서만 `AGENTS.md` 블록을 건너뛸 때 |
-| `--round` | 알약 끝을 둥글게 보고 싶은데 아이콘 글꼴이 없을 때. 글꼴 폴더에 Symbols Nerd Font Mono를 넣습니다 |
 | `--auto-handoff <10-95\|off>` | 자동 인수인계의 컨텍스트 퍼센트를 이미 알고 있어서 다이얼을 건너뛰고 싶을 때. 모든 프로젝트에 저장됩니다 |
-| `--glyphs round`, `square`, `auto` | 화면에서 알약 끝이 어떻게 보이는지 확인하고 그 선택을 저장할 때 |
 | `litopencode install --agent` | 코딩 에이전트가 설치 순서를 직접 읽게 할 때 |
 | `litopencode agent-file remove` | 블록을 빼고 싶을 때. 당신이 쓴 글은 그대로 둡니다 |
 
@@ -277,7 +275,7 @@ LitOpenCode를 설치하면 OpenCode 세션 화면 맨 아래에 작은 카드�
 | `{ "band": { "card": true } }` | 목표, 다음 할 일, 경고를 담은 카드를 하나 더 아래에 붙입니다 |
 | `{ "notify": true }` | 미션이 끝나면 데스크톱 알림과 소리로 알려 줍니다 |
 
-노을은 두고 움직임만 멈추려면 `{ "motion": false }`를 넣으세요. 둥근 끝이 네모난 상자로 깨져 보이면 `litopencode install --yes --glyphs square`를 실행하거나, 한 터미널에서만 바꾸려면 `LITOPENCODE_GLYPHS=basic`을 설정하세요. `notify`는 직접 넣기 전에는 꺼져 있고, OpenCode 자체 설정 `"attention": { "enabled": true }`도 켜져 있어야 동작합니다. 카드의 각 부분은 [레퍼런스](./reference-Ko-KR.md#tui-미션-패널)에 자세히 있습니다. 배지를 그릴 수 없을 때 사이드바 패널은 원래 제목을 그대로 씁니다.
+노을은 두고 움직임만 멈추려면 `{ "motion": false }`를 넣으세요. 둥근 끝이 네모난 상자로 깨져 보이면 그 터미널에서 `LITOPENCODE_HUD_GLYPHS=square`를 설정하세요. 알약 끝이 각지게 그려집니다. `notify`는 직접 넣기 전에는 꺼져 있고, OpenCode 자체 설정 `"attention": { "enabled": true }`도 켜져 있어야 동작합니다. 카드의 각 부분은 [레퍼런스](./reference-Ko-KR.md#tui-미션-패널)에 자세히 있습니다. 배지를 그릴 수 없을 때 사이드바 패널은 원래 제목을 그대로 씁니다.
 
 ### 지도와 칩이 세는 방식
 
@@ -289,7 +287,7 @@ LitOpenCode를 설치하면 OpenCode 세션 화면 맨 아래에 작은 카드�
 
 ### 색, 둥근 끝, 다른 터미널
 
-설치 프로그램, `doctor`, `--help`는 신스웨이브 LIT 마크로 시작합니다. 어두운 테마에 트루컬러 터미널(`COLORTERM=truecolor`)이나 256색 터미널(`TERM=…256color`)이고 `NO_COLOR`가 없으면 사이드바 패널에 같은 색의 그라데이션 ` 🔥 LIT ` 배지가 붙고, 카드에는 노을이 깔립니다. 배지는 Tokyo Night 그라데이션(청록에서 파랑과 보라를 거쳐 장밋빛)에 같은 톤의 글자를 입고 테두리가 빛나며, 글자 뒤로 해가 바다에 잠깁니다. 바다는 차례가 도는 동안 흐르다가 끝나면 멈추고, 글자가 있는 칸에는 아무것도 그리지 않습니다. 폭이 74칸 이상이면 이 카드는 일하는 동안 최대 아홉 줄까지 늘어났다가 쉴 때 대여섯 줄로 줄어듭니다. 알약과 막대의 둥근 끝은 Windows Terminal, VS Code, WezTerm, Ghostty, kitty에서, 또는 이 컴퓨터에 아이콘 글꼴(Nerd Font)이 있을 때 그려집니다. `litopencode install --glyphs round`(또는 `square`, `auto`)는 선택을 `litopencode.json`에 저장하고, `LITOPENCODE_GLYPHS`(`auto`, `round`, `square`, 예전 이름 `nerd`와 `basic`)는 그 터미널에서 저장된 선택보다 앞섭니다. 기호 글꼴을 설치해도 터미널이 그 글꼴을 써야 둥글게 보입니다. 상자로 깨지면 `square`를 고른 뒤 터미널 글꼴을 Nerd Font 전체판으로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로 넣으세요(iTerm2 Non-ASCII Font, VS Code `fontFamily`, kitty `symbol_map`. Terminal.app에는 대체 글꼴 설정이 없어 전체판이 필요합니다). 지금 상태는 `install`과 `doctor`의 `ROUND_ENDS:` 한 줄에 나옵니다. 256색 터미널은 같은 카드를 256색 팔레트의 정확한 색으로 받습니다. 기본 프로필이 밝은 Apple Terminal은 `COLORFGBG`가 배경이 어둡다고 알려 주지 않으면(예: `COLORFGBG=15;0`) 장식 없는 카드를 유지하고, 창이 42칸보다 좁으면 깔끔한 한 줄이 됩니다. `doctor`의 `HUD:` 한 줄이 내 터미널이 어느 모습을 받는지와 그 이유를 알려 줍니다. 그 밖의 환경에서는 둘 다 원래 모습입니다. 마크는 폭이 24칸 이상이고 UTF-8을 쓰는 터미널에서 그려집니다. 색을 끄면 한 가지 색으로 그려지고, 파이프나 CI 로그, UTF-8을 쓰지 않는 터미널에는 `LIT · opencode` 한 줄만 나옵니다.
+설치 프로그램, `doctor`, `--help`는 신스웨이브 LIT 마크로 시작합니다. 어두운 테마에 트루컬러 터미널(`COLORTERM=truecolor`)이나 256색 터미널(`TERM=…256color`)이고 `NO_COLOR`가 없으면 사이드바 패널에 같은 색의 그라데이션 ` 🔥 LIT ` 배지가 붙고, 카드에는 노을이 깔립니다. 배지는 Tokyo Night 그라데이션(청록에서 파랑과 보라를 거쳐 장밋빛)에 같은 톤의 글자를 입고 테두리가 빛나며, 글자 뒤로 해가 바다에 잠깁니다. 바다는 차례가 도는 동안 흐르다가 끝나면 멈추고, 글자가 있는 칸에는 아무것도 그리지 않습니다. 폭이 74칸 이상이면 이 카드는 일하는 동안 최대 아홉 줄까지 늘어났다가 쉴 때 대여섯 줄로 줄어듭니다. 알약과 막대의 둥근 끝은 Windows Terminal, VS Code, WezTerm, Ghostty, kitty에서, 또는 이 컴퓨터에 아이콘 글꼴(Nerd Font)이 있을 때 그려집니다. 고를 것은 없고, 설치와 업데이트가 아이콘 글꼴이 없을 때 기호 글꼴을 알아서 넣습니다. 기호 글꼴을 설치해도 터미널이 그 글꼴을 써야 둥글게 보입니다. 상자로 깨지면 터미널 글꼴을 Nerd Font 전체판으로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로 넣으세요(iTerm2 Non-ASCII Font, VS Code `fontFamily`, kitty `symbol_map`. Terminal.app에는 대체 글꼴 설정이 없어 전체판이 필요합니다). 지금 상태는 `install`과 `doctor`의 `ROUND_ENDS:` 한 줄에 나옵니다. 256색 터미널은 같은 카드를 256색 팔레트의 정확한 색으로 받습니다. 기본 프로필이 밝은 Apple Terminal은 `COLORFGBG`가 배경이 어둡다고 알려 주지 않으면(예: `COLORFGBG=15;0`) 장식 없는 카드를 유지하고, 창이 42칸보다 좁으면 깔끔한 한 줄이 됩니다. `doctor`의 `HUD:` 한 줄이 내 터미널이 어느 모습을 받는지와 그 이유를 알려 줍니다. 그 밖의 환경에서는 둘 다 원래 모습입니다. 마크는 폭이 24칸 이상이고 UTF-8을 쓰는 터미널에서 그려집니다. 색을 끄면 한 가지 색으로 그려지고, 파이프나 CI 로그, UTF-8을 쓰지 않는 터미널에는 `LIT · opencode` 한 줄만 나옵니다.
 
 ## 안전과 업데이트
 
@@ -340,7 +338,6 @@ npm exec --package @litfamily/litopencode@latest -- litopencode doctor
 | `mark` | `on`, `meta`, `off` | 파일을 만드는 확장 스킬이 결과물에 붙이는 LIT 표시 |
 | `look` | `on`, `still`, `off` | 앱에서 `on`은 카드의 테마와 움직임을, `still`은 테마만, `off`는 둘 다 요청하지 않습니다. 터미널은 둘 다 요청하지 않습니다 |
 | `motion` | `full`, `subtle`, `off` | 카드가 얼마나 움직이는지 |
-| `glyphs` | `auto`, `round`, `square` | 알약과 막대의 끝 모양 |
 | `accent` | `flame`, `lime`, `ivory`, `cyan` | 카드의 강조색 |
 | `appearance` | `dark`, `light`, `auto` | 카드의 밝은 형태와 어두운 형태 |
 | `band` | `always`, `auto`, `off` | 카드를 프롬프트 아래에 둘지 |
@@ -374,7 +371,7 @@ litopencode uninstall --dry-run   # 제거 대상 미리 보기
 litopencode uninstall             # LitOpenCode 항목만 제거하고 사용자 설정 유지
 ```
 
-`uninstall`은 `opencode.json`/`opencode.jsonc`, `tui.json`/`tui.jsonc`/`cli.json`, 전역 `AGENTS.md`의 LitFamily 블록, 변경되지 않은 `--round` 아이콘 글꼴, LitOpenCode가 생성한 스킬 폴더만 제거하며, 사용자의 플러그인·스킬·`litopencode.json` 설정은 그대로 유지합니다. 전역으로 설치했다면 `npm uninstall -g @litfamily/litopencode`도 실행한 뒤 OpenCode를 다시 시작하세요. 자세한 내용은 [제거 상세 안내](./reference-Ko-KR.md#제거)에 있습니다.
+`uninstall`은 `opencode.json`/`opencode.jsonc`, `tui.json`/`tui.jsonc`/`cli.json`, 전역 `AGENTS.md`의 LitFamily 블록, 설치가 넣은 아이콘 글꼴(바뀌지 않았을 때만), LitOpenCode가 생성한 스킬 폴더만 제거하며, 사용자의 플러그인·스킬·`litopencode.json` 설정은 그대로 유지합니다. 전역으로 설치했다면 `npm uninstall -g @litfamily/litopencode`도 실행한 뒤 OpenCode를 다시 시작하세요. 자세한 내용은 [제거 상세 안내](./reference-Ko-KR.md#제거)에 있습니다.
 
 ## 라이선스와 함께 들어 있는 원본
 

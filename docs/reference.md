@@ -154,7 +154,7 @@ default (or the saved choice, marked `current`) and Enter takes whatever is high
 
 The tag on each card counts the questions this run asks (`LIT 3/10`). In truecolor, on a dark background and in UTF-8 the
 pills, the highlighted row and the buttons end in round caps by the same rule as the status card
-(`LITOPENCODE_GLYPHS`, see below); otherwise they are square in the same cells. A failed step leaves the work card on
+(see below); otherwise they are square in the same cells. A failed step leaves the work card on
 screen and adds an `INSTALL STOPPED` card with the stage, the reason and the next action.
 
 Each answered card folds to one line, and warnings stay on screen. Ctrl+C or Ctrl+D stops with exit 1; before the
@@ -162,19 +162,18 @@ install steps start nothing is written apart from the `ultra` rewrite above. `NO
 them in ASCII. Everything else gets the numbered prompts and the same output as before: pipes, CI, `--yes`,
 `TERM=dumb`, a terminal without raw mode, a smaller window, and any run with a `LITOPENCODE_*_PROMPT` variable set.
 
-**Rounded ends.** `install --round` adds the pinned symbols-only Nerd Font v3.5.1 (`SymbolsNerdFontMono-Regular.ttf` and
+**Rounded ends.** `install` and `update` add the pinned symbols-only Nerd Font v3.5.1 (`SymbolsNerdFontMono-Regular.ttf` and
 its licence) when no icon font is on the machine: in `~/Library/Fonts` on macOS, in `${XDG_DATA_HOME:-~/.local/share}/fonts`
 on Linux, and nothing on Windows. The archive and both files are checked against their SHA-256, an existing file is never
 replaced, no link is followed, and the files it added are listed in `~/.litopencode/icon-font.json`. The download stops after
 60 seconds or 8 MiB. Whatever fails, the install goes on and an `ICON_FONT:` line says why.
 `LITOPENCODE_ICON_FONT_ARCHIVE` names a local copy of the archive. `litopencode icon-font remove [--dry-run]` takes back the
-files that are still unchanged. A plain install and the background update never add a font and keep the saved choice.
+files that are still unchanged. The automatic update at session start never downloads: it is unseen and on a short clock. A session start with no icon font hands one detached `icon-font add` to a child at most once a day (60 seconds, a throttle file `icon-font-check.json` in `~/.litopencode`) and does not wait for it. `LITOPENCODE_NO_ICON_FONT=1` and `CI` keep every automatic download away; `litopencode icon-font add` adds the font by hand.
 
 The last line of `install`, and `roundEnds.line` in `doctor`, is one of these:
 
 | Line | Meaning |
 | --- | --- |
-| `ROUND_ENDS: shown` | The card is on and you saved `--glyphs round` |
 | `ROUND_ENDS: ready` | The card is on and this terminal is known to draw the ends itself |
 | `ROUND_ENDS: check (...)` | An icon font is here; look at the pill in step 8 of `install --agent` to see whether your terminal uses it |
 | `ROUND_ENDS: square (...)` | The ends are square; the brackets hold the reason and one fix |
@@ -511,7 +510,7 @@ npm uninstall -g @litfamily/litopencode
 ```
 
 Run `litopencode agent-file remove` before that if install added the LitFamily block to the global
-`AGENTS.md`, and `litopencode icon-font remove` if you installed with `--round`. Then remove the `@litfamily/litopencode` or `@litfamily/litopencode@<version>` entry from the `plugin` array in
+`AGENTS.md`, and `litopencode icon-font remove` if install added the icon font. Then remove the `@litfamily/litopencode` or `@litfamily/litopencode@<version>` entry from the `plugin` array in
 OpenCode's managed `opencode.jsonc` (or the custom root's `opencode.json`). Remove
 `~/.config/opencode/litopencode.json` only when you no longer need its user-owned routes.
 Project `.litopencode/` state is separate; preserve it for later resume or remove it only
@@ -730,7 +729,7 @@ What it draws:
     calls and other sessions in the workspace whose stack moved in the last 15 minutes), four at
     most and `+N more` for the rest. Each row has the lane name, a status word (`working`,
     `paused`, `done`, `failed`, `idle`) and a gauge only when the lane has a real total
-    (`[▉▉░░░░░░] 3/10`); otherwise it says what is known (the stage, how long it has run) and a
+    (`▉▉░░░░░░ 3/10`); otherwise it says what is known (the stage, how long it has run) and a
     working lane shows a small pulse, never a question mark. The card keeps its tallest height while
     lanes are live and drops back to four rows once everything has settled. This session's own lanes
     come first, working ones at the top, so a running lane never hides behind `+N more`. Other sessions follow
@@ -775,9 +774,8 @@ What it draws:
     sidebar panel, the prompt chip and the installer, where the terminal draws them: Windows Terminal (`WT_SESSION`), VS Code, WezTerm
     and Ghostty (`TERM_PROGRAM`), kitty (`TERM=xterm-kitty` or `KITTY_WINDOW_ID`), or any other terminal, except over
     SSH, on a machine with an icon font (a file named Nerd Font, found by name in the font folders; no font file is opened).
-    `LITOPENCODE_GLYPHS=round` (or `nerd`) forces the caps, `square` (or `basic`) forbids them and `auto` keeps this rule. Without it the
-    choice saved by `install --glyphs auto|round|square` (key `glyphs` in `litopencode.json`) counts; a saved `round` holds over SSH too. It is
-    read once when OpenCode starts;
+    There is nothing to choose: `LITOPENCODE_HUD_GLYPHS=square` is the one escape that forbids the caps, and a `glyphs` value saved
+    by an older install is read as `auto`. It is read once when OpenCode starts;
 
   A subagent session shows its parent's card with `· in lane`; the home screen has no band. When the
   card is narrow each row drops its own low-priority parts: the track drops the live step and

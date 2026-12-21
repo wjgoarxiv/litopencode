@@ -453,7 +453,7 @@ function pty(env, argv, steps, { cols = 110, rows = 40 } = {}) {
 const outputStyleCard = ["Output style[\\s\\S]*?Ctrl\\+C stop", "\r"];
 // Then the auto-handoff dial; Enter keeps its value.
 const handoffDialCard = ["Auto handoff[\\s\\S]*?Ctrl\\+C stop", "\r"];
-const ptyEnv = (env) => ({ ...env, TERM: "xterm-256color", LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8", LITOPENCODE_GLYPHS: "basic" });
+const ptyEnv = (env) => ({ ...env, TERM: "xterm-256color", LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8", LITOPENCODE_HUD_GLYPHS: "square" });
 
 test("PTY: one y at the terminal installs one extension and no second command is needed", { skip: skipPty, timeout: 200_000 }, () => {
   sandbox(({ env, clone, target }) => {

@@ -1,7 +1,6 @@
 import os from "node:os";
 import path from "node:path";
 import { hostChoices, isHostChoice, type HostChoice } from "./host-detect.ts";
-import { glyphChoices, isGlyphChoice, type GlyphChoice } from "../round-glyphs.ts";
 import { dialMax, dialMin, parseDialValue } from "./handoff-dial.ts";
 import { installModelEfforts, isInstallModelEffort, resolveModelRoute } from "./model-catalog.ts";
 import type { InstallModelEffort, InstallModelRoute, InstallModelSelection, InstallPermissionMode, LoopArgs, ModelPromptMode, ParsedArgs, PermissionPromptMode } from "./types.ts";
@@ -82,8 +81,6 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   let host: HostChoice = "auto";
   let agentFile: ParsedArgs["agentFile"] = "auto";
   let agentFileDir: string | undefined;
-  let round = false;
-  let glyphs: GlyphChoice | undefined;
   let autoHandoff: ParsedArgs["autoHandoff"];
 
   if (command === "--help" || command === "-h") {
@@ -101,7 +98,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   const tuiAction = command === "tui" ? argv[1] : undefined;
   if (command === "tui" && tuiAction !== "remove") throw new Error("tui requires an action: remove");
   const iconFontAction = command === "icon-font" ? argv[1] : undefined;
-  if (command === "icon-font" && iconFontAction !== "remove") throw new Error("icon-font requires an action: remove");
+  if (command === "icon-font" && iconFontAction !== "add" && iconFontAction !== "remove") throw new Error("icon-font requires an action: add, remove");
   const agentFileAction = command === "agent-file" ? argv[1] : undefined;
   if (command === "agent-file" && !agentFileActions.some((action) => action === agentFileAction)) {
     throw new Error(`agent-file requires an action: ${agentFileActions.join(", ")}`);
@@ -135,15 +132,14 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
       continue;
     }
     if (arg === "--round") {
+      // Older install lines still carry it. The font comes with every install now, so it does nothing.
       if (command !== "install") throw new Error(`Unknown argument: ${arg}`);
-      round = true;
       continue;
     }
     if (arg === "--glyphs") {
       if (command !== "install") throw new Error(`Unknown argument: ${arg}`);
       const value = cleanOption(argv[index + 1], arg);
-      if (!isGlyphChoice(value)) throw new Error("--glyphs must be one of " + glyphChoices.join(", "));
-      glyphs = value;
+      if (value !== "auto") throw new Error("--glyphs takes only auto: the terminal and the fonts here decide the ends");
       index += 1;
       continue;
     }
@@ -416,8 +412,6 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     ...(agentFileDir === undefined ? {} : { agentFileDir }),
     agentFile,
     assumeYes: yes,
-    round,
-    ...(glyphs === undefined ? {} : { glyphs }),
     ...(autoHandoff === undefined ? {} : { autoHandoff }),
     host,
     loop: {

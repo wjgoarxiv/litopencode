@@ -82,10 +82,10 @@ test("in the round form every fill has both caps; a filled cell never touches a 
 });
 
 test("caps need truecolor, UTF-8 and a dark terminal, whatever the fonts", async () => {
-  for (const options of [{ depth: 8 }, { depth: 4 }, { env: { ...utf8, NO_COLOR: "1" } }, { env: { LC_ALL: "C", TERM: "xterm" } }, { env: { ...utf8, COLORFGBG: "0;15" } }, { env: { ...utf8, LITOPENCODE_GLYPHS: "basic" }, caps: null }]) {
+  for (const options of [{ depth: 8 }, { depth: 4 }, { env: { ...utf8, NO_COLOR: "1" } }, { env: { LC_ALL: "C", TERM: "xterm" } }, { env: { ...utf8, COLORFGBG: "0;15" } }, { env: { ...utf8, LITOPENCODE_HUD_GLYPHS: "square" }, caps: null }]) {
     for (const make of Object.values(makers)) assert.doesNotMatch((await shown(make, { caps: true, ...options })).written, caps, JSON.stringify(options));
   }
-  for (const options of [{ env: { ...utf8, COLORFGBG: "15;0" } }, { env: { ...utf8, LITOPENCODE_GLYPHS: "round" }, caps: null }]) assert.match((await shown(makers.list, { caps: true, ...options })).written, caps);
+  for (const options of [{ env: { ...utf8, COLORFGBG: "15;0" } }, { env: { ...utf8, WT_SESSION: "1" }, caps: null }]) assert.match((await shown(makers.list, { caps: true, ...options })).written, caps);
 });
 
 test("the title edge, the list row, the buttons and the facts stand in their columns", async () => {

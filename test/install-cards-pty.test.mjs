@@ -23,7 +23,7 @@ async function withRoot(run) {
     await fs.mkdir(root);
     await fs.writeFile(path.join(root, "opencode.json"), JSON.stringify(gateway));
     const env = { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, "xdg"), XDG_DATA_HOME: path.join(home, "data"), XDG_CACHE_HOME: path.join(home, "cache"),
-      LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8", TERM: "xterm-256color", COLORTERM: "truecolor", NO_UPDATE_NOTIFIER: "1", LITOPENCODE_GLYPHS: "basic" };
+      LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8", TERM: "xterm-256color", COLORTERM: "truecolor", NO_UPDATE_NOTIFIER: "1", LITOPENCODE_HUD_GLYPHS: "square" };
     for (const key of ["CI", "NO_COLOR", "FORCE_COLOR", "LC_CTYPE", "OPENAI_API_KEY", "XAI_API_KEY", "LITOPENCODE_AGENT_FILE_PROMPT", "LITOPENCODE_AGENT_FILE", "COLORFGBG"]) delete env[key];
     return await run({ root, env, home });
   } finally {

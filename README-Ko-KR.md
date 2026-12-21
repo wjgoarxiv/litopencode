@@ -41,7 +41,7 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install
 ```text
 이 컴퓨터에 OpenCode용 lit 워크플로 플러그인 LitOpenCode를 설치해줘.
 1. node --version, npm --version, opencode --version(또는 opencode2 --version)으로 Node.js, npm, OpenCode가 설치돼 있는지 확인해. 하나라도 없으면 멈추고 알려줘.
-2. 미리 보기. 이 명령을 실행해: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --dry-run --round
+2. 미리 보기. 이 명령을 실행해: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --dry-run
    무엇이 바뀌는지 보여줘. JSON만 출력하고 아무것도 쓰지 않아.
 3. 기본값을 모두 그대로 쓸지, 바꿀 것이 있는지 나한테 물어봐:
    리드 모델: OpenAI의 gpt-6.3-astra (--provider <openai|xai> --model <id> 또는 --model <provider/id>), 추론 강도 xhigh (--effort <e>).
@@ -49,18 +49,18 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install
    권한: Safe (--permission-mode <safe|balanced|yolo>). AGENTS.md의 LitFamily 블록: 예 (--no-agent-file).
    자동 인수인계: 컨텍스트 창의 40%에서 인수인계 메모를 씀 (--auto-handoff <10-95|off>).
    플래그가 없어서 나중에 내가 고르는 것: 모델 경로는 채팅의 /lit-model, 출력 스타일(None)은 내 터미널에서 실행하는 install.
-   아이콘 글꼴: --round는 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf를 ~/Library/Fonts(macOS)나 ~/.local/share/fonts(Linux)에 넣어.
+   아이콘 글꼴: 설치와 업데이트가 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf를 ~/Library/Fonts(macOS)나 ~/.local/share/fonts(Linux)에 알아서 넣어.
    눈에 보이는 화면: 입력창 아래 LIT 카드와 사이드바의 LIT 패널. 둘 다 기본으로 켜져 있어.
 4. 내가 좋다고 할 때까지 기다려. npm 패키지 @litfamily/litopencode만 쓰고, 다른 출처를 더하지 말고, OpenCode 설정을 손으로 고치지 말고, 훅, 신뢰, 로그인 승인은 나한테 맡겨.
-5. 설치. 내가 바꾼 답의 플래그를 끝에 붙여서 실행해: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --yes --round
+5. 설치. 내가 바꾼 답의 플래그를 끝에 붙여서 실행해: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --yes
    나중에 업데이트할 때도 같은 줄을 다시 실행하면 돼.
 6. 점검. 이 명령을 실행해: npm exec --yes --package @litfamily/litopencode@latest -- litopencode doctor
    install.ok, install.plugin.ok, install.nativeSkills.ok가 true이고 설치가 ROUND_ENDS: 줄을 출력했으면 통과야. 경고가 있으면 그대로 옮겨줘.
    실패한 단계가 있으면 그 줄을 보여 주고 멈춰.
 7. 이것을 보여 주고 양쪽 끝이 둥근지 물어봐:  LIT 
-   둥글면 실행해: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --yes --glyphs round
-   네모로 깨지면 같은 줄에 --glyphs square를 써. 그리고 터미널 글꼴을 Nerd Font 전체판으로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로 넣어야 한다고 알려줘(iTerm2 Non-ASCII Font, VS Code fontFamily, kitty symbol_map. Terminal.app에는 대체 글꼴 설정이 없어).
-   SSH나 휴대폰이면 그대로 둬. --glyphs auto로 되돌릴 수 있어.
+   둥글면 할 일이 없어.
+   네모로 깨지면 터미널 글꼴을 Nerd Font 전체판으로 바꾸거나 Symbols Nerd Font Mono를 대체 글꼴로 넣어야 한다고 알려주고(iTerm2 Non-ASCII Font, VS Code fontFamily, kitty symbol_map. Terminal.app에는 대체 글꼴 설정이 없어) 다시 물어봐.
+   SSH나 휴대폰이면 그대로 둬.
 8. 나만 할 수 있는 일을 알려줘: OpenCode를 다시 시작하기(1과 2 모두 끄고 켜기), Tab을 눌러 lit-loop 고르기, 모델 제공자 로그인, OpenCode가 묻는 승인.
 ```
 

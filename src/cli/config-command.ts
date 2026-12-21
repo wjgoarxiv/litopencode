@@ -4,7 +4,6 @@ import { autonomyModes } from "../autopilot-zero-touch.ts";
 import { defaultAutoHandoff } from "../auto-handoff.ts";
 import { defaultOutputMarkMode, outputMarkModes } from "../output-mark.ts";
 import { defaultReceiptGate, defaultVerifyNudge, receiptGateModes, verifyNudgeModes } from "../receipt-gate.ts";
-import { glyphChoices } from "../round-glyphs.ts";
 import { defaultOpenCodeConfigRoot, litOpenCodeConfigFileForOpenCodeRoot } from "../state.ts";
 import {
   agentFileBody,
@@ -37,7 +36,6 @@ const choiceKeys: Readonly<Record<LitSettingKey, ChoiceSpec>> = Object.freeze({
   mark: { choices: outputMarkModes, unset: defaultOutputMarkMode },
   look: { choices: lookChoices, unset: "on" },
   motion: { choices: motionChoices, unset: "full" },
-  glyphs: { choices: glyphChoices, unset: "auto" },
   accent: { choices: accentChoices, unset: "cyan" },
   appearance: { choices: appearanceChoices, unset: "auto" },
   band: { choices: bandChoices, unset: "always" },
@@ -57,7 +55,6 @@ export const allConfigKeys = Object.freeze([
   "mark",
   "look",
   "motion",
-  "glyphs",
   "accent",
   "appearance",
   "band",

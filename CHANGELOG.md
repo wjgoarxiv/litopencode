@@ -3,6 +3,12 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- Round ends are the default, and nothing is left to choose. `install` and `litopencode update` add the pinned symbols font on macOS and Linux when no icon font is here, with no question and no `--round`; a failed or offline download prints one `ICON_FONT:` line and the install still exits 0, and Windows is unchanged. A session start with no icon font hands one detached `icon-font add` (60 s, at most once a day, throttle file `icon-font-check.json` in `~/.litopencode`) to a child and does not wait for it; the automatic update never downloads. `litopencode icon-font add` adds the font by hand, and `LITOPENCODE_NO_ICON_FONT=1` keeps every automatic download away.
+- `install --glyphs round|square` is gone and the `glyphs` setting with it: `--glyphs auto` is accepted and does nothing, `--round` is accepted and does nothing, and a `glyphs` value saved by an older install is read as `auto`. The only escape for a terminal that shows boxes is `LITOPENCODE_HUD_GLYPHS=square`; `LITOPENCODE_GLYPHS` is no longer read. `ROUND_ENDS: shown` is gone; `install` and `doctor` print `ready`, `check` or `square` with the reason.
+- The lane gauge in the card is drawn without brackets: `▉▉░░░░░░ 3/10` where the caps are not drawn, and the same cells with a round end on each side where they are.
+
 ## 1.1.11 - 2026-12-20
 
 - A route word such as `recap`, `review-work` or `comprehend` counts only as a word of its own. Inside a path, a file name, a URL or a joined name (`lit continue .../2026-12-19-recap-readme/RESUME.md`, `recap-oc2닫아줘`, `lit fix docs/review-notes.md`) it no longer picks a route (a dot joins a name only before a letter, digit, `_` or `-`; hyphen compounds such as `plan-only` and `review-and-fix` keep their route); `recap해줘`, `recap을 보여줘` and `recap.` still open the recap, `recap컴포넌트` does not.

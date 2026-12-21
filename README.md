@@ -41,7 +41,7 @@ Paste this into the agent you already use. It checks first, shows you the plan a
 ```text
 Please install LitOpenCode, the lit workflow plugin for OpenCode, on this machine.
 1. Check that Node.js, npm and OpenCode are installed (node --version, npm --version, opencode --version or opencode2 --version). If one is missing, stop and tell me.
-2. Preview. Run: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --dry-run --round
+2. Preview. Run: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --dry-run
    Show me what it would change. It prints JSON and writes nothing.
 3. Then ask me whether to go ahead with every default or change some:
    Lead model: gpt-6.3-astra on OpenAI (--provider <openai|xai> --model <id>, or --model <provider/id>), effort xhigh (--effort <e>).
@@ -49,18 +49,18 @@ Please install LitOpenCode, the lit workflow plugin for OpenCode, on this machin
    Permissions: Safe (--permission-mode <safe|balanced|yolo>). LitFamily block in AGENTS.md: Yes (--no-agent-file).
    Auto handoff: a handoff note at 40% of the context window (--auto-handoff <10-95|off>).
    No flag, so I can choose them later: the model route with /lit-model in a chat, the output style (None) with install in my own terminal.
-   Icon font: --round adds SymbolsNerdFontMono-Regular.ttf to ~/Library/Fonts (macOS) or ~/.local/share/fonts (Linux), only when no icon font is here.
+   Icon font: install and update add SymbolsNerdFontMono-Regular.ttf to ~/Library/Fonts (macOS) or ~/.local/share/fonts (Linux) by themselves, only when no icon font is here.
    Visible surface: the LIT card under the prompt and the LIT panel in the sidebar, both on by default.
 4. Wait for my yes. Use only the npm package @litfamily/litopencode: add no other source, edit no OpenCode config by hand, and leave hooks, trust and sign-in to me.
-5. Install, with the flags for any answer I changed at the end. Run: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --yes --round
+5. Install, with the flags for any answer I changed at the end. Run: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --yes
    To update later, run the same line again.
 6. Check. Run: npm exec --yes --package @litfamily/litopencode@latest -- litopencode doctor
    It passes when install.ok, install.plugin.ok and install.nativeSkills.ok are true, and the install printed a ROUND_ENDS: line. Quote any warning.
    If a step fails, show me the lines and stop.
 7. Show me this and ask if both ends are round:  LIT 
-   Round: run npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --yes --glyphs round
-   Boxes: the same line with --glyphs square, and tell me that my terminal's own font has to be a full Nerd Font or have Symbols Nerd Font Mono as its fallback font (iTerm2 Non-ASCII Font, VS Code fontFamily, kitty symbol_map; Terminal.app has no fallback setting).
-   Over SSH or on a phone: leave it as it is. --glyphs auto undoes either choice.
+   Round: nothing to do.
+   Boxes: tell me that my terminal's own font has to be a full Nerd Font or have Symbols Nerd Font Mono as its fallback font (iTerm2 Non-ASCII Font, VS Code fontFamily, kitty symbol_map; Terminal.app has no fallback setting), then ask again.
+   Over SSH or on a phone: leave it as it is.
 8. Tell me what only I can do: restart OpenCode (quit and start OpenCode 1 and 2 again), press Tab and choose lit-loop, sign in to a model provider, and approve what OpenCode asks.
 ```
 

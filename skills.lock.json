@@ -452,8 +452,8 @@
         "sha256": "cfff1ede4c1d0a87c5051a38de5dc61245caca48a6fbde54c9f2c620366d834a"
       },
       "files": 8,
-      "bytes": 231721,
-      "sha256": "6883508d92c960d2505400979b3723d7dcaca9f0a6c61c15aafb39e19c717b62"
+      "bytes": 232907,
+      "sha256": "40db519b9d2490ffe34d7331dd9771c1ed4d9bf06adc66f581b3a461a37474ad"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -946,6 +946,8 @@
     "dist/cli/host-models.js",
     "dist/cli/hud-line.d.ts",
     "dist/cli/hud-line.js",
+    "dist/cli/icon-font-session.d.ts",
+    "dist/cli/icon-font-session.js",
     "dist/cli/icon-font.d.ts",
     "dist/cli/icon-font.js",
     "dist/cli/install-cards.d.ts",

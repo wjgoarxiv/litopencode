@@ -10,7 +10,7 @@ import { announcedDepth, chipLine, homeLine, hudLook, lineWidth, missionPanel, n
 import { footerBudget, footerStatus } from "../src/v2/tui-footer.ts";
 
 // The HUD on a terminal that is not truecolor, and below the card's size limits.
-process.env.LITOPENCODE_GLYPHS = "basic";
+process.env.LITOPENCODE_HUD_GLYPHS = "square";
 const now = Date.parse("2026-11-30T09:00:00.000Z");
 const base = paletteFromTheme({ background: "#0a0a0a", backgroundPanel: "#141414", backgroundElement: "#1e1e1e" }, "dark");
 const truecolor = { ...base, synthwave: true };

@@ -33,6 +33,7 @@ import { defaultOpenCodeConfigRoot, insideInstallFolder } from "./state.ts";
 import { createOutputMarkShellEnvHook } from "./output-mark.ts";
 import { litOpenCodeTools } from "./tools.ts";
 import { autoUpdateDiagnostic, canContinueAfterAutoUpdate, runPluginAutoUpdate } from "./cli/auto-update.ts";
+import { fontAtSessionStart, startFontInBackground } from "./cli/icon-font-session.ts";
 
 function trustedCommandSkillId(part: unknown): string | undefined {
   if (typeof part !== "object" || part === null || !("metadata" in part)) return undefined;
@@ -53,7 +54,7 @@ export function resolvePluginProjectRoot(input?: Pick<PluginInput, "directory" |
   return ".";
 }
 
-export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUpdate = runPluginAutoUpdate) {
+export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUpdate = runPluginAutoUpdate, fontStart: () => Promise<unknown> = fontAtSessionStart) {
   return async (input?: PluginInput): Promise<Hooks> => {
     // Await the foreground barrier before exposing hooks. A packaged plugin may
     // update its registration before the host proceeds. If the transaction
@@ -63,6 +64,8 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
     const root = resolvePluginProjectRoot(input);
     // A session inside LitOpenCode's own install folder runs without it: any state written there would stop the next install.
     if (insideInstallFolder(root) || insideInstallFolder(input?.directory?.trim() || root)) return {};
+    // No icon font here: a detached child fetches it, at most once a day. The session waits for nothing.
+    startFontInBackground(fontStart);
     const loaded = await loadConfig(root);
     const logger = createLogger(loaded.paths);
     const getSession = createSessionLookup(input?.client);

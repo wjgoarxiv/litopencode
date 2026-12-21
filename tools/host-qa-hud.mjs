@@ -126,7 +126,8 @@ function sampleSession(b) {
 function paletteFor(b, mode) {
   const base = b.paletteFromTheme({ background: "#0a0a0a", backgroundPanel: "#141414", backgroundElement: "#1e1e1e" }, "dark");
   const env = mode === "256color" ? { TERM: "xterm-256color" } : { COLORTERM: "truecolor", TERM: "xterm-256color" };
-  const glyphs = mode === "no-icon-font" ? { LITOPENCODE_GLYPHS: "square" } : { LITOPENCODE_GLYPHS: "round" };
+  // A terminal that draws the ends itself stands for "with a font"; the escape stands for "without one".
+  const glyphs = mode === "no-icon-font" ? { LITOPENCODE_HUD_GLYPHS: "square" } : { WT_SESSION: "qa" };
   const round = b.roundCaps(glyphs, () => false);
   const look = b.hudLook(env, "dark");
   const depth = look.palette256 ? { palette256: true, ...(base.panel === undefined ? {} : { panel: b.nearest256Hex(base.panel) }) } : {};

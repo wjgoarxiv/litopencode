@@ -1,13 +1,13 @@
-// `install --round`: one pinned, symbols-only icon font in the user's own font folder, for the round ends of the
-// pills. It is added only when no icon font is here, under names nothing else holds, and `icon-font remove` takes
-// back exactly the files it added. Whatever goes wrong comes back as a short reason; the install itself goes on.
+// `install` and `icon-font add`: one pinned, symbols-only icon font in the user's own font folder, for the round ends
+// of the pills. It is added only when no icon font is here, under names nothing else holds, and `icon-font remove`
+// takes back exactly the files it added. Whatever goes wrong comes back as a short reason; the install itself goes on.
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { fontFolders, iconFontInstalled } from "../round-glyphs.ts";
-import { ensurePrivateStateRoot } from "./auto-update.ts";
+import { autoUpdateRecursionEnv, ensurePrivateStateRoot } from "./auto-update.ts";
 import { execCommand } from "./command-plan.ts";
 import { homePath } from "./install-cards.ts";
 import { isRecord } from "./json.ts";
@@ -227,6 +227,19 @@ export async function addIconFont(input: IconFontInput = {}): Promise<IconFontRe
   }
   if (platform !== "darwin") await (input.refresh ?? rebuildFontCache)(folder);
   return { state: "added", folder, files: pins.files.map(({ name }) => name) };
+}
+
+/** Set to anything to keep every automatic font download away: the install, the update and the session start. */
+export const noIconFontEnv = "LITOPENCODE_NO_ICON_FONT";
+
+/** True where nothing may fetch a font on its own: the opt-out, CI, and the automatic update's own install (unseen, on a short clock). */
+export function iconFontOptedOut(env: Env): boolean {
+  return [noIconFontEnv, autoUpdateRecursionEnv, "CI"].some((name) => env[name] !== undefined && env[name] !== "");
+}
+
+/** What `install` does about the font: add it when none is here, and say nothing at all when it is not asked. */
+export async function installIconFont(input: IconFontInput = {}): Promise<IconFontResult | undefined> {
+  return iconFontOptedOut(input.env ?? process.env) ? undefined : addIconFont(input);
 }
 
 export function iconFontLine(result: IconFontResult): string {

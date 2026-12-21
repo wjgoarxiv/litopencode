@@ -24,18 +24,27 @@ export async function withTempDir(fn) {
   }
 }
 
+/**
+ * A run with its own environment would not inherit the suite's opt-out from the real icon font download, so it gets
+ * the opt-out here unless it says something about it. A test of the font names the key itself, even as undefined.
+ */
+function withoutFontDownload(options) {
+  if (options.env === undefined || "LITOPENCODE_NO_ICON_FONT" in options.env) return options;
+  return { ...options, env: { ...options.env, LITOPENCODE_NO_ICON_FONT: "1" } };
+}
+
 export function runCli(args, options = {}) {
   return spawnSync(process.execPath, [binPath, ...args], {
     cwd: process.cwd(),
     encoding: "utf8",
-    ...options
+    ...withoutFontDownload(options)
   });
 }
 
 export async function runCliAsync(args, options = {}) {
   const child = spawn(process.execPath, [binPath, ...args], {
     cwd: process.cwd(),
-    ...options
+    ...withoutFontDownload(options)
   });
   let stdout = "";
   let stderr = "";

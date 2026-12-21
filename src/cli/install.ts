@@ -47,10 +47,10 @@ import { inspectExtensions } from "./extensions.ts";
 import type { ExtensionsIo } from "./extensions-consent.ts";
 import { offerExtensionsPack, plainOfferIo, willOfferExtensions, type OfferIo } from "./extensions-offer.ts";
 import { agentPointer } from "./agent-guide.ts";
-import { globalAgentFilePath, storeLitSetting } from "./agent-file.ts";
-import { addIconFont, iconFontLine, planIconFont, type IconFontResult } from "./icon-font.ts";
+import { globalAgentFilePath } from "./agent-file.ts";
+import { iconFontLine, installIconFont, planIconFont, type IconFontInput, type IconFontResult } from "./icon-font.ts";
 import { roundEndsLine } from "./round-ends.ts";
-import { fontFolders, iconFontInstalled, savedGlyphChoice, type GlyphChoice } from "../round-glyphs.ts";
+import { fontFolders, iconFontInstalled } from "../round-glyphs.ts";
 import { askAgentFileCard, installAgentFile, planAgentFile, shouldAskAgentFile } from "./agent-file-command.ts";
 import { applyPluginMutation, describePluginMutation, isLitOpenCodeEntry } from "./plugin-mutation.ts";
 import { applyCliJsonCleanup, applyTuiWrites, backupTuiFiles, inspectTuiPlugin, planCliJsonCleanup, planTuiInstall, skippedTuiPlan } from "./tui-config.ts";
@@ -429,7 +429,7 @@ export async function install(
   outputStylePrompt: PermissionPromptMode = "auto",
   host: HostChoice = "auto",
   agentFileChoice: { readonly assumeYes: boolean; readonly skip: boolean } = { assumeYes: false, skip: false },
-  ends: { readonly round: boolean; readonly glyphs?: GlyphChoice } = { round: false },
+  iconFontInput: IconFontInput = {},
   extensions?: ExtensionsIo,
   autoHandoffFlag?: DialValue
 ): Promise<CliResult> {
@@ -574,7 +574,7 @@ export async function install(
     dryRun,
     path: configFile,
     litopencodeConfig,
-    ...(dryRun ? { agentFile: await planAgentFile(agentFileInput), roundEnds: { choice: ends.glyphs ?? savedGlyphChoice(root), ...(ends.round ? { iconFont: planIconFont() } : {}) } } : {}),
+    ...(dryRun ? { agentFile: await planAgentFile(agentFileInput), roundEnds: { iconFont: planIconFont(iconFontInput) } } : {}),
     plugin: mutation.plugin,
     commandAliases,
     nativeSkills,
@@ -619,7 +619,6 @@ export async function install(
   await withProgress(activeProgress, "Write litopencode.json", async () => {
     await ensureLitConfig(root, selectedModel, selectedPermissionMode, selectedPermissionExplicit, selectedOutputStyle);
     if (handoffChoice !== undefined) await storeAutoHandoffDefault(root, handoffChoice);
-    if (ends.glyphs !== undefined) await storeLitSetting(root, "glyphs", ends.glyphs);
     await ensureCommandAliases(root);
   });
 
@@ -680,7 +679,7 @@ export async function install(
       selectedOutputStyle,
       resolved.detection
     );
-    return ends.round ? addIconFont() : undefined;
+    return installIconFont(iconFontInput);
   });
   await activeProgress?.complete();
   // The block is the last step: it asks a question, and a refusal here never undoes a finished install.
@@ -711,12 +710,11 @@ export async function install(
         `Kept ${skillBackup.files.length} ${skillBackup.files.length === 1 ? "file" : "files"} you added or changed in skill folders LitOpenCode replaced. ` +
         "They are in:"
       ) + `\n  ${skillBackup.directory}\n`;
-  const fontLine = iconFont === undefined ? undefined : iconFontLine(iconFont);
+  const fontLine = iconFont === undefined || iconFont.state === "present" || iconFont.state === "unsupported" ? undefined : iconFontLine(iconFont);
   const endsLine = roundEndsLine({
     surface: true,
     env: process.env,
     platform: process.platform,
-    saved: savedGlyphChoice(root),
     iconFont: () => iconFontInstalled(fontFolders(process.env, process.platform)),
     ...(iconFont?.state === "failed" ? { failure: iconFont.reason } : {}),
     stream: process.stdout

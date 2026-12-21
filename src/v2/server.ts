@@ -17,6 +17,7 @@ import { createSkillPlanCheck } from "../skill-plan-check.ts";
 import { loadConfig } from "../config.ts";
 import { createDeliverableHedgeGuard } from "../deliverable-hedge-guard.ts";
 import { liveConsent } from "../goal-pipeline.ts";
+import { fontAtSessionStart, startFontInBackground } from "../cli/icon-font-session.ts";
 import { createLogger } from "../logger.ts";
 import { outputMarkNote, readOutputMark } from "../output-mark.ts";
 import { defaultOpenCodeConfigRoot, insideInstallFolder } from "../state.ts";
@@ -31,10 +32,12 @@ import { createV2SessionHooks, unwrapRunArgument } from "./session-hooks.ts";
 import { addLitTools, litToolsForProject } from "./tools.ts";
 import { createSessionArchiveSweep } from "../session-archive.ts";
 
-export async function setupLitOpenCodeServer(context: ServerContextLike): Promise<() => Promise<void>> {
+export async function setupLitOpenCodeServer(context: ServerContextLike, fontStart: () => Promise<unknown> = fontAtSessionStart): Promise<() => Promise<void>> {
   const root = projectRootFromLocation(context.location);
   // A session inside LitOpenCode's own install folder runs without it: any state written there would stop the next install.
   if (insideInstallFolder(root) || insideInstallFolder(context.location.directory.trim() || root)) return async () => undefined;
+  // No icon font here: a detached child fetches it, at most once a day. The session waits for nothing.
+  startFontInBackground(fontStart);
   const loaded = await loadConfig(root);
   const logger = createLogger(loaded.paths);
   const getSession = createSessionLookupV2(context.session);

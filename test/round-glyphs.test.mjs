@@ -7,11 +7,10 @@ import { fontFolders, iconFontInstalled, isIconFontFile, roundCaps } from "../sr
 
 const never = () => assert.fail("the fonts are not looked at");
 
-test("the explicit setting wins over everything", () => {
-  for (const value of ["round", "nerd", "ROUND"]) assert.equal(roundCaps({ LITOPENCODE_GLYPHS: value, SSH_CONNECTION: "a b c d" }, never), true, value);
-  for (const env of [{}, { WT_SESSION: "x" }, { TERM_PROGRAM: "vscode" }, { TERM: "xterm-kitty" }]) assert.equal(roundCaps({ ...env, LITOPENCODE_GLYPHS: "basic" }, never), false);
-  assert.equal(roundCaps({ LITOPENCODE_GLYPHS: "unknown" }, () => true), true, "an unknown value is no setting");
-  assert.equal(roundCaps({ LITOPENCODE_GLYPHS: "" }, () => false), false);
+test("the square escape wins over everything; no other value is a setting", () => {
+  for (const env of [{}, { WT_SESSION: "x" }, { TERM_PROGRAM: "vscode" }, { TERM: "xterm-kitty" }]) assert.equal(roundCaps({ ...env, LITOPENCODE_HUD_GLYPHS: "square" }, never), false);
+  for (const value of ["round", "nerd", "basic", "unknown", ""]) assert.equal(roundCaps({ LITOPENCODE_HUD_GLYPHS: value, WT_SESSION: "x" }, never), true, value);
+  assert.equal(roundCaps({ LITOPENCODE_HUD_GLYPHS: "unknown" }, () => false), false, "an unknown value is no setting");
 });
 
 test("a terminal that draws the caps itself says yes, over SSH too", () => {

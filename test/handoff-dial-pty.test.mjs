@@ -42,7 +42,7 @@ async function withHome(run) {
     ].join("\n"));
     await fs.writeFile(path.join(bins, "opencode"), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(home, "fake-opencode.mjs"))} "$@"\n`, { mode: 0o755 });
     const env = { ...process.env, PATH: `${bins}${path.delimiter}${process.env.PATH}`, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: xdg, XDG_DATA_HOME: path.join(home, "data"), XDG_CACHE_HOME: path.join(home, "cache"),
-      LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8", TERM: "xterm-256color", COLORTERM: "truecolor", NO_UPDATE_NOTIFIER: "1", LITOPENCODE_GLYPHS: "basic" };
+      LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8", TERM: "xterm-256color", COLORTERM: "truecolor", NO_UPDATE_NOTIFIER: "1", LITOPENCODE_HUD_GLYPHS: "square" };
     for (const key of ["CI", "NO_COLOR", "FORCE_COLOR", "LC_CTYPE", "OPENAI_API_KEY", "XAI_API_KEY", "LITOPENCODE_AGENT_FILE_PROMPT", "LITOPENCODE_AGENT_FILE", "COLORFGBG", "LITOPENCODE_AUTO_HANDOFF", "LITOPENCODE_AUTO_HANDOFF_PERCENT"]) delete env[key];
     return await run({ root, env, home, project });
   } finally {

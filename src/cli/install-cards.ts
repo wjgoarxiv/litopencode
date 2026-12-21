@@ -8,7 +8,7 @@ import path from "node:path";
 import { emitKeypressEvents } from "node:readline";
 import { agentPointer } from "./agent-guide.ts";
 import { wrapValue } from "./install-report.ts";
-import { fontFolders, iconFontInstalled, roundCaps, type GlyphChoice } from "../round-glyphs.ts";
+import { fontFolders, iconFontInstalled, roundCaps } from "../round-glyphs.ts";
 import { cubeIndex } from "../synthwave-mark.ts";
 import { cellWidth, gradientAt, lightAppearance, stripControls, truncateCells } from "../tui/mission-text.ts";
 
@@ -161,7 +161,7 @@ function ramp(text: string, stops: readonly string[], style: (hex: string) => In
   return runs.map((run): Span => [run.text, style(gradientAt(stops, run.step / 24))]);
 }
 
-export function createInstallCards(terminal: CardTerminal, glyphs: GlyphChoice = "auto") {
+export function createInstallCards(terminal: CardTerminal) {
   const { stdin, stdout, env, animate = true, settleMs = settleDelayMs, now = Date.now } = terminal;
   const proc: CardProcess = terminal.proc ?? process;
   const depth = colourDepth(terminal);
@@ -169,7 +169,7 @@ export function createInstallCards(terminal: CardTerminal, glyphs: GlyphChoice =
   const ascii = asciiLocale(env);
   const glyph = ascii ? asciiGlyphs : unicodeGlyphs;
   const round = depth >= 24 && !ascii && !lightAppearance(env) &&
-    (terminal.caps ?? roundCaps(env, () => iconFontInstalled(fontFolders(env, process.platform)), glyphs));
+    (terminal.caps ?? roundCaps(env, () => iconFontInstalled(fontFolders(env, process.platform))));
   const capLeft = "\ue0b6";
   const capRight = "\ue0b4";
   let letterAt = Number.NEGATIVE_INFINITY;

@@ -30,7 +30,7 @@ import { agentFileState, globalAgentFilePath, readAgentFileMode } from "./agent-
 import { hudLine, hudOpenCode2Note } from "./hud-line.ts";
 import { officialBuildLines, readOwnManifest } from "./official-build.ts";
 import { roundEndsLine } from "./round-ends.ts";
-import { fontFolders, iconFontInstalled, savedGlyphChoice } from "../round-glyphs.ts";
+import { fontFolders, iconFontInstalled } from "../round-glyphs.ts";
 import { extensionsSummaryLine, inspectExtensions } from "./extensions.ts";
 import { isLitOpenCodeEntry } from "./plugin-mutation.ts";
 import { inspectTuiPlugin, planCliJsonCleanup } from "./tui-config.ts";
@@ -341,13 +341,11 @@ export async function doctor(root: string, hostChoice: HostChoice = "auto"): Pro
 
   const iconFont = iconFontInstalled(fontFolders(process.env, process.platform));
   const roundEnds = {
-    choice: savedGlyphChoice(root),
     iconFont,
     line: roundEndsLine({
       surface: installPlugin.ok && (forV2 || tui.ok),
       env: process.env,
       platform: process.platform,
-      saved: savedGlyphChoice(root),
       iconFont: () => iconFont,
       stream: process.stdout
     })

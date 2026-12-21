@@ -14,7 +14,6 @@ export type PackageMetadata = {
   readonly packageRoot: string;
 };
 
-import type { GlyphChoice } from "../round-glyphs.ts";
 import type { IconFontPlan } from "./icon-font.ts";
 import type { HostBinary, HostChoice, HostDetection, HostMode } from "./host-detect.ts";
 
@@ -41,8 +40,6 @@ export type ParsedArgs = {
   // "skip" is the per-run --no-agent-file; the stored setting lives in litopencode.json.
   readonly agentFile: "auto" | "skip";
   readonly assumeYes: boolean;
-  readonly round: boolean;
-  readonly glyphs?: GlyphChoice;
   /** `--auto-handoff`: the percent of context at which the automatic handoff runs, or "off". */
   readonly autoHandoff?: number | "off";
   readonly host: HostChoice;
@@ -225,8 +222,8 @@ export type InstallReport = {
     readonly mode: string;
     readonly action: string;
   };
-  /** Dry run only: the choice this install would leave saved, and what `--round` would add. */
-  readonly roundEnds?: { readonly choice: GlyphChoice; readonly iconFont?: IconFontPlan };
+  /** Dry run only: what install would do about the icon font. */
+  readonly roundEnds?: { readonly iconFont: IconFontPlan };
   readonly plugin: PluginMutation["plugin"];
   readonly commandAliases: {
     readonly path: string;

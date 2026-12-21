@@ -36,7 +36,7 @@ users need a patch release to stop receiving the old behavior.
 
 ## 1.0.56 Release Scope
 
-- `install --agent` prints the install steps for a coding agent; `install --round` adds the Symbols Nerd Font Mono font when no icon font is here, and `icon-font remove` takes it back; `install --glyphs auto|round|square` saves the ends; `install`, `update` and `doctor` end with one `ROUND_ENDS:` line.
+- `install --agent` prints the install steps for a coding agent; `install` and `update` add the Symbols Nerd Font Mono font when no icon font is here, with no question, and `icon-font remove` takes it back; a session start with no icon font starts one detached `icon-font add` a day; `install`, `update` and `doctor` end with one `ROUND_ENDS:` line.
 
 ## 1.0.55 Release Scope
 

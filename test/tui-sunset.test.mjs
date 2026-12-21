@@ -186,7 +186,7 @@ test("few cells change between two frames, so the terminal gets a light stream",
 });
 
 // The OpenCode 2 host, with a stand-in runtime and recorded intervals.
-process.env.LITOPENCODE_GLYPHS = "basic";
+process.env.LITOPENCODE_HUD_GLYPHS = "square";
 async function host({ env = {}, status = "idle", options = {}, themeMode = "dark", motion = true }, run) {
   const saved = { COLORTERM: process.env.COLORTERM, NO_COLOR: process.env.NO_COLOR, TERM: process.env.TERM, TERM_PROGRAM: process.env.TERM_PROGRAM, COLORFGBG: process.env.COLORFGBG };
   const apply = (values) => { for (const [key, value] of Object.entries(values)) if (value === undefined) delete process.env[key]; else process.env[key] = value; };

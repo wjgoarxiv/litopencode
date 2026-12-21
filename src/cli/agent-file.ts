@@ -213,7 +213,6 @@ export async function readAgentFileMode(root: string, env: NodeJS.ProcessEnv = p
 
 export type LitSettingKey =
   | "agentFile"
-  | "glyphs"
   | "autonomy"
   | "receiptGate"
   | "verifyNudge"

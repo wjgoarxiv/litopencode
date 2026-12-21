@@ -25,7 +25,6 @@ test("C15 case 1: bare config on a fresh root lists every key with defaults and 
       "mark",
       "look",
       "motion",
-      "glyphs",
       "band",
       "notify",
       "club",
@@ -64,14 +63,13 @@ test("C15 case 2 & 3: config autonomy ask stores it; invalid value exits 64 and 
   }
 });
 
-test("C15 case 4: config notify/look/motion/glyphs/band/club/autoUpdate/autoHandoff/outputStyle round-trip and parse cleanly", async () => {
+test("C15 case 4: config notify/look/motion/band/club/autoUpdate/autoHandoff/outputStyle round-trip and parse cleanly", async () => {
   const t = tempRoot();
   try {
     const pairs = [
       ["notify", "finish", "NOTIFY: finish"],
       ["look", "still", "LOOK: still"],
       ["motion", "subtle", "MOTION: subtle"],
-      ["glyphs", "round", "GLYPHS: round"],
       ["band", "auto", "BAND: auto"],
       ["club", "off", "CLUB: off"],
       ["autoUpdate", "off", "AUTOUPDATE: off"],

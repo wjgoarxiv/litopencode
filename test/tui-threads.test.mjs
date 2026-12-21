@@ -42,8 +42,8 @@ test("a paused parent keeps its real gauge while the side lane works", () => {
     { kind: "stack", name: "lit-research", status: "working", touchedAt: now - 20_000, startedAt: now - 2 * 60_000 }
   ], now);
   const lines = card(working, { threads: rows }).map(text);
-  assert.match(lines[5], /start-work\s+paused\s+\[▉▉░░░░░░\] 3\/10/u);
-  assert.equal(threadGauge(3, 10, 8), "[▉▉░░░░░░] 3/10");
+  assert.match(lines[5], /start-work\s+paused\s+▉▉░░░░░░ 3\/10/u);
+  assert.equal(threadGauge(3, 10, 8), "▉▉░░░░░░ 3/10");
   assert.match(lines[4], /lit-research\s+working\s+2m ░|lit-research\s+working\s+2m [▓▒░]/u, "the working lane comes first");
 });
 
@@ -89,7 +89,7 @@ test("unknown totals never draw a question-mark gauge: facts in words plus a pul
   const lines = card(working, { threads: rows, motion: true }, 110).map(text);
   for (const line of lines) assert.doesNotMatch(line, unknownMarks, line);
   assert.match(lines[4], /no counts\s+working\s+3m [░▒▓]{5}/u);
-  assert.match(lines[6], /half\s+working\s+\[▉▉▉▉░░░░\] 2\/4/u);
+  assert.match(lines[6], /half\s+working\s+▉▉▉▉░░░░ 2\/4/u);
   assert.match(lines[7], /lit-plan\s+paused\s+step 4/u);
   for (const state of [idle, working]) for (const width of [60, 80, 120]) assert.doesNotMatch(card(state, { threads: rows }, width).map(text).join("\n"), unknownMarks);
 });

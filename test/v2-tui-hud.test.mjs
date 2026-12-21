@@ -10,7 +10,7 @@ import { v2StageNotices } from "../src/v2/tui-notices.ts";
 // The OpenCode 2 HUD, driven with a stand-in context and UI runtime. The slots are the ones OpenCode 2
 // publishes (@opencode/plugin SlotMap): the card goes in the app slot under the session, the stage chip next to
 // the ignition line in prompt.footer.status, the home line in home.footer, the panel in sidebar.content.
-process.env.LITOPENCODE_GLYPHS = "basic";
+process.env.LITOPENCODE_HUD_GLYPHS = "square";
 function runtime(effects = [], columns = 120) {
   return {
     jsx: (type, props) => ({ type, props }),

@@ -9,7 +9,7 @@ import { threadsOf } from "../src/tui/mission-threads.ts";
 import { footerStatus } from "../src/v2/tui-footer.ts";
 
 // The full card, in both forms: round where the caps are drawn, square elsewhere.
-process.env.LITOPENCODE_GLYPHS = "basic";
+process.env.LITOPENCODE_HUD_GLYPHS = "square";
 const now = Date.parse("2026-11-25T09:00:00.000Z");
 const square = { ...paletteFromTheme({ background: "#0a0a0a", backgroundPanel: "#141414", backgroundElement: "#1e1e1e" }, "dark"), synthwave: true };
 const round = { ...square, round: true };

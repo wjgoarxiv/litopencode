@@ -26,7 +26,7 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install --dry-ru
 npm exec --package @litfamily/litopencode@latest -- litopencode install --yes     # use defaults; preserve saved choices
 ```
 
-`--dry-run` prints what it would change and writes nothing. `--round` adds the Symbols Nerd Font Mono font for round pill ends when no icon font is here; `install --agent` prints the install steps for a coding agent. `--yes` skips the questions, takes the defaults, and keeps any choices you saved on an earlier install.
+`--dry-run` prints what it would change and writes nothing. Install and update add the Symbols Nerd Font Mono font for round pill ends by themselves when no icon font is here; `install --agent` prints the install steps for a coding agent. `--yes` skips the questions, takes the defaults, and keeps any choices you saved on an earlier install.
 
 One more thing install offers is a short block in OpenCode's global instruction file, `AGENTS.md` in the config folder (`~/.config/opencode/AGENTS.md`, or `$XDG_CONFIG_HOME/opencode/AGENTS.md`). OpenCode reads that file at the start of every session, so the block is where a fresh session learns that `lit` is an activation word, where plans, the handoff and run state live, and that nothing is pushed, published, tagged or version-bumped without your explicit yes. It stays under 1,200 bytes and only ever occupies the lines between its own `litfamily:litopencode` markers. Your own text is not touched, the first change keeps one backup copy beside the file, a repeat install changes nothing, and a newer release refreshes the block in place.
 
@@ -59,9 +59,7 @@ This checkout is `@litfamily/litopencode@1.1.11`. The registry's `@latest` can b
 | `--dry-run` | You want to see what would change before anything is written |
 | `--yes` | The defaults are fine and you'd rather skip the questions; it also says yes to the block |
 | `--no-agent-file` | You want to skip the `AGENTS.md` block for one run |
-| `--round` | You want the pills to end round and have no icon font yet: it adds Symbols Nerd Font Mono to your font folder |
 | `--auto-handoff <10-95\|off>` | You know the context percent for the automatic handoff and want to skip the dial; it is saved for every project |
-| `--glyphs round`, `square` or `auto` | You have seen how the pills end on your screen and want to keep that choice |
 | `litopencode install --agent` | You want a coding agent to read the install steps itself |
 | `litopencode agent-file remove` | You want the block back out, with your own text untouched |
 
@@ -279,7 +277,7 @@ The card is on by default, and the LitOpenCode entry in OpenCode's `tui.json` ta
 | `{ "band": { "card": true } }` | Adds a second card underneath with the goal, the next task and any warnings |
 | `{ "notify": true }` | Sends a desktop notification and a sound when the mission finishes |
 
-To keep the sunset but stop all movement, add `{ "motion": false }`. If the round ends show as boxes in your font, run `litopencode install --yes --glyphs square`, or set `LITOPENCODE_GLYPHS=basic` for one terminal. `notify` stays off until you add it, and works only once OpenCode's own `"attention": { "enabled": true }` is on as well. The [reference](./reference.md#tui-mission-panel) explains every part of the card. When the pill can't be drawn, the sidebar panel keeps its usual title.
+To keep the sunset but stop all movement, add `{ "motion": false }`. If the round ends show as boxes in your font, set `LITOPENCODE_HUD_GLYPHS=square` for that terminal; the pills then end square. `notify` stays off until you add it, and works only once OpenCode's own `"attention": { "enabled": true }` is on as well. The [reference](./reference.md#tui-mission-panel) explains every part of the card. When the pill can't be drawn, the sidebar panel keeps its usual title.
 
 ### How the map and the chips count
 
@@ -291,7 +289,7 @@ The card also reports facts when it has them. Its bottom border shows the model,
 
 ### Colours, round ends and other terminals
 
-The installer, `doctor` and `--help` open with the synthwave LIT mark. On a dark theme in a truecolor terminal (`COLORTERM=truecolor`) or a 256-colour one (`TERM=…256color`), with no `NO_COLOR`, the sidebar panel carries the same chrome as a gradient ` 🔥 LIT ` pill, and the card wears a sunset: its pill takes the Tokyo Night gradient, cyan through blue and violet to rose, with tone-on-tone letters, its border glows, and behind the words a sun sinks into a sea that moves while a turn runs and rests when it ends. It stays out of every cell the words use. At 74 columns or wider this card grows while work runs, up to nine rows, and shrinks to five or six at rest. Pills and bars end in round caps in Windows Terminal, VS Code, WezTerm, Ghostty and kitty, or when an icon font (a Nerd Font) is installed on this machine; `litopencode install --glyphs round`, `square` or `auto` saves your choice in `litopencode.json`, and `LITOPENCODE_GLYPHS` (`auto`, `round` or `square`; `nerd` and `basic` still work) wins over it for one terminal. Installing a symbols font is sometimes half the work: a terminal also has to use it. If you see boxes, choose `square`, then set the terminal's font to a full Nerd Font or add Symbols Nerd Font Mono as its fallback font (iTerm2 Non-ASCII Font, VS Code `fontFamily`, kitty `symbol_map`; Terminal.app has no fallback setting, so it needs a full Nerd Font). `install` and `doctor` say where you stand in one `ROUND_ENDS:` line. A 256-colour terminal gets the same card in colours that are exact entries of the 256-colour palette; Apple Terminal, whose default profile is light, keeps the plain card unless `COLORFGBG` says the background is dark (for example `COLORFGBG=15;0`); a window under 42 columns gets one clean line. `doctor` prints a `HUD:` line saying which form your terminal gets and why. Anywhere else both keep their usual look. The mark itself needs a terminal of at least 24 columns with UTF-8; with colour off it is drawn in one tone, and a pipe, a CI log or a terminal without UTF-8 gets the plain line `LIT · opencode`.
+The installer, `doctor` and `--help` open with the synthwave LIT mark. On a dark theme in a truecolor terminal (`COLORTERM=truecolor`) or a 256-colour one (`TERM=…256color`), with no `NO_COLOR`, the sidebar panel carries the same chrome as a gradient ` 🔥 LIT ` pill, and the card wears a sunset: its pill takes the Tokyo Night gradient, cyan through blue and violet to rose, with tone-on-tone letters, its border glows, and behind the words a sun sinks into a sea that moves while a turn runs and rests when it ends. It stays out of every cell the words use. At 74 columns or wider this card grows while work runs, up to nine rows, and shrinks to five or six at rest. Pills and bars end in round caps in Windows Terminal, VS Code, WezTerm, Ghostty and kitty, or when an icon font (a Nerd Font) is installed on this machine; there is nothing to choose, and install and update add a symbols font when none is here. Installing a symbols font is sometimes half the work: a terminal also has to use it. If you see boxes, set the terminal's font to a full Nerd Font or add Symbols Nerd Font Mono as its fallback font (iTerm2 Non-ASCII Font, VS Code `fontFamily`, kitty `symbol_map`; Terminal.app has no fallback setting, so it needs a full Nerd Font). `install` and `doctor` say where you stand in one `ROUND_ENDS:` line. A 256-colour terminal gets the same card in colours that are exact entries of the 256-colour palette; Apple Terminal, whose default profile is light, keeps the plain card unless `COLORFGBG` says the background is dark (for example `COLORFGBG=15;0`); a window under 42 columns gets one clean line. `doctor` prints a `HUD:` line saying which form your terminal gets and why. Anywhere else both keep their usual look. The mark itself needs a terminal of at least 24 columns with UTF-8; with colour off it is drawn in one tone, and a pipe, a CI log or a terminal without UTF-8 gets the plain line `LIT · opencode`.
 
 ## Safety and updates
 
@@ -342,7 +340,6 @@ When one still blocks, the error names its path and holder, such as `(held by pi
 | `mark` | `on`, `meta`, `off` | The LIT mark that file-making extensions put on what they make |
 | `look` | `on`, `still`, `off` | In an app, `on` asks for the card's theme and its motion, `still` for the theme alone, `off` for neither; a terminal asks for neither |
 | `motion` | `full`, `subtle`, `off` | How much the card moves |
-| `glyphs` | `auto`, `round`, `square` | How pills and bars end |
 | `accent` | `flame`, `lime`, `ivory`, `cyan` | The card's accent colour |
 | `appearance` | `dark`, `light`, `auto` | The card's light or dark form |
 | `band` | `always`, `auto`, `off` | Whether the card sits under the prompt |
@@ -376,7 +373,7 @@ litopencode uninstall --dry-run   # preview what will be removed
 litopencode uninstall             # remove LitOpenCode entries and keep your settings
 ```
 
-`uninstall` removes only LitOpenCode's entries from `opencode.json`/`opencode.jsonc`, `tui.json`/`tui.jsonc`/`cli.json`, the LitFamily block in global `AGENTS.md`, unchanged `--round` icon fonts, and LitOpenCode-generated skill folders, leaving your own plugins, skills, and `litopencode.json` preferences intact. If you installed globally, also run `npm uninstall -g @litfamily/litopencode` and restart OpenCode. The [removal reference](./reference.md#remove) has the details.
+`uninstall` removes only LitOpenCode's entries from `opencode.json`/`opencode.jsonc`, `tui.json`/`tui.jsonc`/`cli.json`, the LitFamily block in global `AGENTS.md`, the icon font install added, if unchanged, and LitOpenCode-generated skill folders, leaving your own plugins, skills, and `litopencode.json` preferences intact. If you installed globally, also run `npm uninstall -g @litfamily/litopencode` and restart OpenCode. The [removal reference](./reference.md#remove) has the details.
 
 ## License and bundled sources
 

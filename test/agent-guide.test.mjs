@@ -22,7 +22,7 @@ function throwaway(dir) {
   const home = path.join(dir, "home");
   fs.mkdirSync(path.join(home, "work"), { recursive: true });
   // A PATH with node's own folder only when it holds no host command; the CLI itself is started by path.
-  const env = { PATH: "/usr/bin:/bin", HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, ".config"), XDG_DATA_HOME: path.join(home, "data"), XDG_CACHE_HOME: path.join(home, "cache"), LANG: "en_US.UTF-8", TERM: "xterm-256color", NO_UPDATE_NOTIFIER: "1" };
+  const env = { PATH: "/usr/bin:/bin", HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, ".config"), XDG_DATA_HOME: path.join(home, "data"), XDG_CACHE_HOME: path.join(home, "cache"), LITOPENCODE_NO_ICON_FONT: "1", LANG: "en_US.UTF-8", TERM: "xterm-256color", NO_UPDATE_NOTIFIER: "1" };
   return { home, env, run: (args, extra = {}) => runCli(args, { cwd: path.join(home, "work"), env: { ...env, ...extra } }) };
 }
 
@@ -60,7 +60,7 @@ test("in a real terminal the guide is the same text and no file appears", { skip
 
 test("the guide has its steps in order and asks for nothing it may not", () => {
   const guide = agentGuide();
-  const order = ["LitOpenCode install guide for coding agents", "If you are a coding agent and your user asked you to install LitOpenCode, follow these steps. They are written for your user to read too.", agentCommands.preview, "Show your user what it would change.", "Keep every default", "Wait for your user's yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user.", agentCommands.install, "Update", agentCommands.doctor, "ROUND_ENDS:", "If a step fails, show your user the lines and stop.", pill, "--glyphs round", "--glyphs auto", "Only your user can"];
+  const order = ["LitOpenCode install guide for coding agents", "If you are a coding agent and your user asked you to install LitOpenCode, follow these steps. They are written for your user to read too.", agentCommands.preview, "Show your user what it would change.", "Keep every default", "Wait for your user's yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user.", agentCommands.install, "Update", agentCommands.doctor, "ROUND_ENDS:", "If a step fails, show your user the lines and stop.", pill, "Round: nothing to do.", "Only your user can"];
   let at = 0;
   for (const text of order) {
     const found = guide.indexOf(text, at);
@@ -68,7 +68,7 @@ test("the guide has its steps in order and asks for nothing it may not", () => {
     at = found + text.length;
   }
   assert.equal(pill, " LIT ");
-  assert.match(agentCommands.install, /--yes --round$/u);
+  assert.match(agentCommands.install, /--yes$/u);
   for (const command of Object.values(agentCommands)) assert.match(command, /^npm exec --yes --package @litfamily\/litopencode@latest -- litopencode /u);
   assert.doesNotMatch(guide, /\bstar\b|sponsor|do not ask|don't ask|--yolo|curl /iu);
   assert.doesNotMatch(guide, /macOS (?:finds|picks|uses|falls back)/iu);
@@ -111,12 +111,12 @@ test("drift: the guide lists exactly the questions the installer asks, with thei
 test("drift: every flag in the guide is a flag the parser takes", () => {
   const argvOf = (command) => command.split(" -- litopencode ")[1].split(" ");
   for (const command of Object.values(agentCommands)) assert.doesNotThrow(() => parseArgs(argvOf(command)), command);
-  const sample = { "--provider": ["--provider", "openai", "--model", "gpt-6-astra"], "--model": ["--provider", "openai", "--model", "gpt-6-astra"], "--effort": ["--model", "openai/gpt-6-astra", "--effort", "high"], "--subagent-model": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna"], "--subagent-effort": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna", "--subagent-effort", "max"], "--permission-mode": ["--permission-mode", "balanced"], "--auto-handoff": ["--auto-handoff", "80"], "--glyphs": ["--glyphs", "round"], "--host": ["--host", "both"], "--package": [] };
+  const sample = { "--provider": ["--provider", "openai", "--model", "gpt-6-astra"], "--model": ["--provider", "openai", "--model", "gpt-6-astra"], "--effort": ["--model", "openai/gpt-6-astra", "--effort", "high"], "--subagent-model": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna"], "--subagent-effort": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna", "--subagent-effort", "max"], "--permission-mode": ["--permission-mode", "balanced"], "--auto-handoff": ["--auto-handoff", "80"], "--glyphs": ["--glyphs", "auto"], "--host": ["--host", "both"], "--package": [] };
   const flags = new Set(agentGuide().match(/--[a-z][a-z-]+/gu));
   for (const flag of flags) if (flag !== "--agent") assert.doesNotThrow(() => parseArgs(["install", ...(sample[flag] ?? [flag])]), flag);
   const install = parseArgs(argvOf(agentCommands.install));
-  assert.deepEqual([install.assumeYes, install.round, install.modelPrompt, install.permissionPrompt, install.outputStylePrompt], [true, true, "never", "never", "never"]);
-  assert.deepEqual([parseArgs(argvOf(agentCommands.preview)).dryRun, parseArgs(argvOf(agentCommands.preview)).round], [true, true], "the preview names the font");
+  assert.deepEqual([install.assumeYes, install.modelPrompt, install.permissionPrompt, install.outputStylePrompt], [true, "never", "never", "never"]);
+  assert.equal(parseArgs(argvOf(agentCommands.preview)).dryRun, true);
 });
 
 test("drift: the README prompts give the same steps in full, in English and Korean", () => {
@@ -130,7 +130,7 @@ test("drift: the README prompts give the same steps in full, in English and Kore
       at = prompt.indexOf(command);
     }
     for (const { title, flag } of installQuestions) if (flag !== undefined) for (const part of flag.match(/--[a-z-]+/gu)) assert.ok(prompt.includes(part), `${file}: ${title} ${part}`);
-    for (const text of [iconFontPins.files[0].name, "~/Library/Fonts", "~/.local/share/fonts", "ROUND_ENDS:", "--glyphs round", "--glyphs square", "--glyphs auto", pill, "install.ok", "install.plugin.ok", "install.nativeSkills.ok", "@litfamily/litopencode", "/lit-model"]) assert.ok(prompt.includes(text), `${file}: ${text}`);
+    for (const text of [iconFontPins.files[0].name, "~/Library/Fonts", "~/.local/share/fonts", "ROUND_ENDS:", pill, "install.ok", "install.plugin.ok", "install.nativeSkills.ok", "@litfamily/litopencode", "/lit-model"]) assert.ok(prompt.includes(text), `${file}: ${text}`);
     assert.match(prompt, yes, file);
     assert.match(prompt, /lit-loop/u, file);
     assert.doesNotMatch(prompt, /--agent|\bstar\b|--yolo/iu, `${file}: it stands alone for versions without --agent`);
@@ -226,13 +226,13 @@ test("the first card carries the hint, the second does not, and no card grows or
 
 test("without a host the install stops before it writes a file", { skip: process.platform === "win32" }, () => withTempDir(async (dir) => {
   const place = throwaway(dir);
-  for (const args of [["install", "--yes"], ["install", "--yes", "--round"], ["install", "--yes", "--host", "v1"], ["install", "--yes", "--host", "both"], ["install"]]) {
+  for (const args of [["install", "--yes"], ["install", "--yes", "--host", "v1"], ["install", "--yes", "--host", "both"], ["install"]]) {
     const result = place.run(args);
     assert.equal(result.status, 1, args.join(" "));
     assert.match(result.stderr, /Found no OpenCode[\s\S]*nothing was written/iu, args.join(" "));
     assert.deepEqual(filesIn(dir), [], args.join(" "));
   }
-  const dry = place.run(["install", "--dry-run", "--round"]);
+  const dry = place.run(["install", "--dry-run"]);
   assert.equal(dry.status, 0, "a preview needs no host");
   assert.deepEqual(filesIn(dir), []);
   const saved = path.join(place.home, ".config", "opencode", "litopencode.json");
@@ -263,8 +263,8 @@ test("OpenCode 2 alone and OpenCode 1 alone still install on the default root", 
   };
   for (const [command, version] of [["opencode2", 2], ["opencode", 1]]) {
     const place = throwaway(path.join(dir, command));
-    const result = place.run(["install", "--yes", "--glyphs", "round"], { PATH: `${host(command, version)}:/usr/bin:/bin` });
+    const result = place.run(["install", "--yes"], { PATH: `${host(command, version)}:/usr/bin:/bin` });
     assert.equal(result.status, 0, `${command}: ${result.stderr}`);
-    assert.match(result.stdout, /\nROUND_ENDS: shown\n$/u, command);
+    assert.match(result.stdout, /\nROUND_ENDS: [^\n]+\n$/u, command);
   }
 }));

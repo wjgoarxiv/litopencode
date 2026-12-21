@@ -17,7 +17,7 @@ import { runPathCommand, runHostCommand } from "./cli/path-run.ts";
 import { defaultOpenCodeConfigRoot as defaultPathRunRoot } from "./state.ts";
 import { explainRoute } from "./route-why.ts";
 import { runStartWorkCommand } from "./cli/start-work-restore.ts";
-import { removeIconFont } from "./cli/icon-font.ts";
+import { addIconFont, iconFontLine, removeIconFont, type IconFontInput } from "./cli/icon-font.ts";
 import { install } from "./cli/install.ts";
 import { createCardInstallTui, createInstallTui, renderLitOpenCodeWordmark, shouldDrawInstallCards, shouldRenderInstallTui } from "./cli/install-tui.ts";
 import type { CliResult, InstallProgress, ParsedArgs } from "./cli/types.ts";
@@ -28,7 +28,6 @@ import { defaultOpenAiRoutes, legacyFastAliasHelp, modelEffortHelp, openaiModelH
 import { fetchPublicSource } from "./lit-fetch.ts";
 import { readPackageMetadata } from "./cli/json.ts";
 import { removeTuiEntries } from "./cli/tui-config.ts";
-import { savedGlyphChoice, type GlyphChoice } from "./round-glyphs.ts";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -36,6 +35,8 @@ type RunCliOptions = {
   readonly installProgress?: InstallProgress;
   /** Set by `main` for a person at a terminal. Absent, every extensions question is skipped. */
   readonly extensionsIo?: ExtensionsIo;
+  /** Where the font installer looks and what it fetches; the tests point it at a fixture archive. */
+  readonly iconFont?: IconFontInput;
 };
 
 function helpText(): string {
@@ -59,7 +60,7 @@ function helpText(): string {
     "  litopencode install [--dry-run] [--root <dir>] --provider <openai|xai> --model <id> [--effort <e>] [--subagent-model <provider/id>] [--subagent-effort <e>] [--yolo]",
     "  litopencode install [--model-prompt | --no-model-prompt | --yes]",
     "  litopencode install [--permission-prompt | --no-permission-prompt] [--permission-mode <safe|balanced|yolo>]",
-    "  litopencode install [--no-agent-file] [--round] [--glyphs <auto|round|square>]",
+    "  litopencode install [--no-agent-file]",
     "  litopencode install [--auto-handoff <10-95|off>]",
     "  litopencode install --agent",
     "  litopencode install|doctor [--no-auto-update]",
@@ -67,7 +68,7 @@ function helpText(): string {
     "  litopencode agent-file project [--dir <path>] [--dry-run]",
     "  litopencode doctor [--json] [--root <dir>]",
     "  litopencode tui remove [--dry-run] [--root <dir>]",
-    "  litopencode icon-font remove [--dry-run]",
+    "  litopencode icon-font add | litopencode icon-font remove [--dry-run]",
     "  litopencode extensions list [--json] | litopencode extensions check [--json]",
     "  litopencode extensions install <skill...> | --family <name> | --all [--from <clone>] [--allow-shadow] [--yes]",
     "  litopencode extensions update [<skill...> | --all] [--from <clone>] [--yes]",
@@ -80,7 +81,7 @@ function helpText(): string {
     "  litopencode start-work restore <work-id> [--exact] [--root <dir>]  # zero-touch runs: put the project back as it was at the start",
     "  litopencode autonomy [zero-touch|ask] [--dry-run] [--root <dir>]  # show or set how a start-work run treats calls it would stop",
     "  litopencode why \"<prompt>\"  # which route a prompt takes and why (reads and writes nothing)",
-    "  litopencode config [<key> <value>] [--root <dir>]  # list or set every setting (autonomy, mark, look, motion, glyphs, accent, appearance, band, notify, club, agentFile, autoHandoff, receiptGate, verifyNudge, autoUpdate, outputStyle)",
+    "  litopencode config [<key> <value>] [--root <dir>]  # list or set every setting (autonomy, mark, look, motion, accent, appearance, band, notify, club, agentFile, autoHandoff, receiptGate, verifyNudge, autoUpdate, outputStyle)",
     "  litopencode evidence [--project <dir>]  # read-only criteria, lanes and gates",
     "  litopencode prune [--json] [--root <dir>]  # read-only report on always-loaded text (changes no file)",
     "  litopencode sessions [--project <dir>] [--json]  # list live sessions of this project, newest first",
@@ -110,7 +111,7 @@ function helpText(): string {
     "  doctor        Report package, config, and runtime path status without writing files.",
     "  agent-file    Add, remove or switch off the short LitFamily block in OpenCode's global AGENTS.md; project writes it into a repo's AGENTS.md.",
     "  tui remove    Remove only LitOpenCode's TUI panel entry from tui.json/tui.jsonc (backed up first).",
-    "  icon-font     Remove the icon font files install --round added, as long as they are unchanged.",
+    "  icon-font     Add the pinned icon font when none is here, or remove the files install added, as long as they are unchanged.",
     "  autonomy      zero-touch runs every local call and refuses only the denylist; ask parks calls for lit approve.",
     "  extensions    Install, update, check and remove the ten LitFamily extensions from wjgoarxiv-skills. Writing verbs",
     "                are dry runs until --yes; a replaced folder moves whole into extension-backups, never deleted.",
@@ -178,10 +179,11 @@ function helpText(): string {
     "  lit-handoff auto typed in a project and LITOPENCODE_AUTO_HANDOFF_PERCENT still win over it.",
     "",
     "Rounded ends:",
-    "  --round adds one pinned symbols font (Symbols Nerd Font Mono) to your font folder when no icon font is here; it never replaces a file.",
-    "  --glyphs auto|round|square saves how pills end, in litopencode.json; LITOPENCODE_GLYPHS wins over it and a plain install keeps it.",
-    "  install and doctor print ROUND_ENDS: shown, ready, check or square, with the reason and one fix.",
-    "  LITOPENCODE_ICON_FONT_ARCHIVE names a local copy of the pinned archive for a machine without a network.",
+    "  install and update add one pinned symbols font (Symbols Nerd Font Mono) to your font folder when no icon font is here; it never replaces a file.",
+    "  A failed or offline download prints one line and the install goes on. Windows gets no font.",
+    "  install and doctor print ROUND_ENDS: ready, check or square, with the reason and one fix.",
+    "  LITOPENCODE_ICON_FONT_ARCHIVE names a local copy of the pinned archive for a machine without a network;",
+    "  LITOPENCODE_NO_ICON_FONT=1 keeps every automatic font download away.",
     "",
     "Automatic updates:",
     "  Packaged plugin startup and successful interactive install/doctor use a bounded exact-version foreground update barrier.",
@@ -296,7 +298,7 @@ export async function runCli(rawArgv: readonly string[] = process.argv.slice(2),
   if (argv[0] === "invite") return runInviteCommand(argv.slice(1));
   if (argv[0] === "workflow-check") return await runWorkflowCheckCommand(argv.slice(1));
   if (argv[0] === "workflow-stage") return await runWorkflowStageCommand(argv.slice(1));
-  if (argv[0] === "update") return await runUpdateCommand(argv.slice(1), options.extensionsIo === undefined ? {} : { extensionsIo: options.extensionsIo });
+  if (argv[0] === "update") return await runUpdateCommand(argv.slice(1), { ...(options.extensionsIo === undefined ? {} : { extensionsIo: options.extensionsIo }), ...(options.iconFont === undefined ? {} : { iconFont: options.iconFont }) });
   if (argv[0] === "uninstall") return await runUninstallCommand(argv.slice(1));
   if (argv[0] === "why") {
     const prompt = argv.slice(1).join(" ");
@@ -322,7 +324,8 @@ export async function runCli(rawArgv: readonly string[] = process.argv.slice(2),
       const removed = await removeTuiEntries(parsed.root, parsed.dryRun, { cliJson: parsed.host !== "v1" });
       return { exitCode: 0, stdout: JSON.stringify(removed, null, 2) };
     }
-    if (parsed.command === "icon-font") return { exitCode: 0, stdout: (await removeIconFont({ dryRun: parsed.dryRun })).line };
+    if (parsed.command === "icon-font" && parsed.iconFontAction === "add") return { exitCode: 0, stdout: iconFontLine(await addIconFont(options.iconFont)) };
+    if (parsed.command === "icon-font") return { exitCode: 0, stdout: (await removeIconFont({ ...options.iconFont, dryRun: parsed.dryRun })).line };
     if (parsed.command === "fetch-public") {
       if (!parsed.fetchPublicUrl) return { exitCode: 2, stderr: "fetch-public requires a URL" };
       const output = await fetchPublicSource(parsed.fetchPublicUrl, {
@@ -346,7 +349,7 @@ export async function runCli(rawArgv: readonly string[] = process.argv.slice(2),
         parsed.outputStylePrompt,
         parsed.host,
         { assumeYes: parsed.assumeYes, skip: parsed.agentFile === "skip" },
-        { round: parsed.round, ...(parsed.glyphs === undefined ? {} : { glyphs: parsed.glyphs }) },
+        options.iconFont,
         options.extensionsIo,
         parsed.autoHandoff
       );
@@ -383,16 +386,6 @@ function shouldPrintCommandWordmark(argv: readonly string[]): boolean {
   }
 }
 
-/** The choice the installer's own cards follow: this run's flag, else the saved one. */
-function cardGlyphs(argv: readonly string[]): GlyphChoice {
-  try {
-    const parsed = parseArgs(argv);
-    return parsed.glyphs ?? savedGlyphChoice(parsed.root);
-  } catch {
-    return "auto";
-  }
-}
-
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
   // The guide comes before anything that could draw, ask, start a program or write.
   if (asksForAgentGuide(argv)) {
@@ -403,7 +396,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     process.stdout.write(`${(await readPackageMetadata()).version}\n`);
     return;
   }
-  const installProgress = shouldDrawInstallCards(argv) ? createCardInstallTui(process, cardGlyphs(argv)) : shouldRenderInstallTui(argv) ? createInstallTui() : undefined;
+  const installProgress = shouldDrawInstallCards(argv) ? createCardInstallTui(process) : shouldRenderInstallTui(argv) ? createInstallTui() : undefined;
   const result = await runCli(argv, { installProgress, extensionsIo: terminalExtensionsIo() });
   if (shouldPrintCommandWordmark(argv)) {
     const metadata = await readPackageMetadata();

@@ -6,12 +6,9 @@ import { iconFontPins } from "./icon-font.ts";
 export const run = "npm exec --yes --package @litfamily/litopencode@latest -- litopencode";
 
 export const agentCommands = {
-  preview: `${run} install --dry-run --round`,
-  install: `${run} install --yes --round`,
-  doctor: `${run} doctor`,
-  round: `${run} install --yes --glyphs round`,
-  square: `${run} install --yes --glyphs square`,
-  auto: `${run} install --yes --glyphs auto`
+  preview: `${run} install --dry-run`,
+  install: `${run} install --yes`,
+  doctor: `${run} doctor`
 } as const;
 
 /** The round ends themselves, for the user to look at. */
@@ -62,7 +59,8 @@ export function agentGuide(): string {
     "   Keep every default, or change some? A saved answer from an earlier install stays as it is.",
     ...installQuestions.map(questionLine),
     `   Icon font: ${iconFontPins.files[0].name} with its licence, in ~/Library/Fonts on macOS or \${XDG_DATA_HOME:-~/.local/share}/fonts on`,
-    "   Linux. --round adds it only when no icon font is here, so the pills can end round. Windows gets no font.",
+    "   Linux. Install and update add it by themselves, only when no icon font is here, so the pills can end round. Windows gets no",
+    "   font. A failed or offline download prints one line and the install goes on.",
     "   Visible surface: the LIT card under the prompt and the LIT panel in the sidebar. Both are on by default.",
     "",
     "3. Wait",
@@ -82,12 +80,11 @@ export function agentGuide(): string {
     "",
     "8. Rounded ends",
     `   Show your user this and ask if both ends are round: ${pill}`,
-    `   Round: ${agentCommands.round}`,
-    `   Boxes: ${agentCommands.square}`,
-    "   Then your user can set the terminal's own font to a full Nerd Font, or add Symbols Nerd Font Mono as its fallback font:",
+    "   Round: nothing to do.",
+    "   Boxes: your user can set the terminal's own font to a full Nerd Font, or add Symbols Nerd Font Mono as its fallback font:",
     "   iTerm2 Non-ASCII Font, VS Code fontFamily, kitty symbol_map. Terminal.app has no fallback setting, so it needs a full",
     "   Nerd Font as its font. After that, ask again.",
-    `   Over SSH or on a phone: leave it as it is. Undo either choice: ${agentCommands.auto}`,
+    "   Over SSH or on a phone: leave it as it is.",
     "",
     "9. Only your user can",
     "   OpenCode 1 and OpenCode 2: quit and start OpenCode again (restart), press Tab and choose lit-loop.",

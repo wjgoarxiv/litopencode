@@ -9,7 +9,7 @@ import { agentFileBody, agentFileLine, applyAgentFile, globalAgentFilePath } fro
 import { autoUpdatePackageName, runAutoUpdate } from "./auto-update.ts";
 import type { ExtensionsIo } from "./extensions-consent.ts";
 import { offerExtensionsPack, plainOfferIo } from "./extensions-offer.ts";
-import { removeIconFont } from "./icon-font.ts";
+import { iconFontLine, installIconFont, removeIconFont, type IconFontInput } from "./icon-font.ts";
 import { renderOpenCodeConfig, writeTextAtomically } from "./install-config.ts";
 import { isRecord, readPackageMetadata, readTextIfPresent } from "./json.ts";
 import { parseJsonc } from "./jsonc.ts";
@@ -24,6 +24,8 @@ export type UpdateCommandDeps = {
   readonly runUpdate?: typeof runAutoUpdate;
   /** A person at a terminal: after a finished update the extension pack is offered with one y/N. Absent, nothing is asked. */
   readonly extensionsIo?: ExtensionsIo;
+  /** Where the font installer looks and what it fetches; the tests point it at a fixture archive. */
+  readonly iconFont?: IconFontInput;
 };
 
 type ConfigPin = { readonly file: string; readonly version: string };
@@ -124,7 +126,10 @@ export async function runUpdateCommand(argv: readonly string[], deps: UpdateComm
     const updated = `UPDATED: ${autoUpdatePackageName} ${from} -> ${latestVersion}${pinNote === "" ? "" : ` (${pinNote})`}. Restart OpenCode to load it.`;
     // The product's own --yes is not consent to the pack and never waits for an answer, so it asks nobody.
     const offer = await offerExtensionsPack({ root, env: process.env, assumeYes: false, dryRun: false, ...(deps.extensionsIo === undefined || yes ? {} : { io: plainOfferIo(deps.extensionsIo) }) });
-    return { exitCode: 0, stdout: [updated, ...(offer.state === "none" ? [] : offer.lines)].join("\n") };
+    // An update adds the icon font as an install does: no question, only when none is here, one line if it fails.
+    const font = await installIconFont(deps.iconFont);
+    const fontLine = font === undefined || font.state === "present" || font.state === "unsupported" ? [] : [iconFontLine(font)];
+    return { exitCode: 0, stdout: [updated, ...fontLine, ...(offer.state === "none" ? [] : offer.lines)].join("\n") };
   }
   return {
     exitCode: 1,

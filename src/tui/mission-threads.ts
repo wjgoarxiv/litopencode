@@ -108,11 +108,11 @@ export function threadLineCount(rows: readonly ThreadRow[] | undefined): number 
   return 1 + Math.min(rows.length, threadRowCap) + (rows.length > threadRowCap ? 1 : 0);
 }
 
-/** `[▉▉▉░░░░░] 3/10` for a real total, an empty string otherwise. */
+/** `▉▉▉░░░░░ 3/10` for a real total, an empty string otherwise. The cells carry no brackets. */
 export function threadGauge(done: number | undefined, total: number | undefined, cells: number): string {
   if (!isRealCount(done, total) || cells < 1) return "";
   const full = Math.round((done / (total as number)) * cells);
-  return `[${"▉".repeat(full)}${"░".repeat(cells - full)}] ${done}/${total}`;
+  return `${"▉".repeat(full)}${"░".repeat(cells - full)} ${done}/${total}`;
 }
 
 /** An indeterminate pulse: five cells that scan while motion is on, one steady frame otherwise. */
@@ -158,12 +158,13 @@ function rowLine(row: ThreadRow, index: number, last: boolean, palette: MissionP
   const gaugeColor = options.gaugeColor?.(index) ?? palette.accent;
   const real = threadGauge(row.done, row.total, 8);
   const trailing = (room: number): Segment[] => {
-    if (real !== "" && cellWidth(real) <= room) {
+    // The round form adds the two cap cells to the cells and the count.
+    if (real !== "" && cellWidth(real) + (palette.round === true ? 2 : 0) <= room) {
       if (palette.round !== true) return [{ text: real, fg: gaugeColor }];
-      const bar = real.slice(0, real.indexOf("]") + 1);
+      const bar = real.slice(0, real.indexOf(" "));
       const full = bar.split("▉").length - 1;
-      // The brackets' cells become the round ends.
-      return [...roundGauge([...bar].map((_, cell) => ((full > 0 && cell <= full) || full === bar.length - 2 ? gaugeColor : gaugeTrack))), { text: real.slice(bar.length), fg: gaugeColor }];
+      // The round form is the cells with an end on each side: the cap cells are the two beyond the bar.
+      return [...roundGauge(Array.from({ length: bar.length + 2 }, (_, cell) => ((full > 0 && cell <= full) || full === bar.length ? gaugeColor : gaugeTrack))), { text: real.slice(bar.length), fg: gaugeColor }];
     }
     const facts = truncateCells(row.facts, Math.max(0, room - (row.status === "working" ? 6 : 0)));
     const pulse: Segment[] = row.status !== "working" ? [] : palette.round === true ? [{ text: " ", fg: gaugeColor }, ...rail(row, 5, options, gaugeColor, palette)] : [{ text: ` ${pulseText(options.now, options.motion)}`, fg: gaugeColor }];
