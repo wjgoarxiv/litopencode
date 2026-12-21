@@ -96,7 +96,7 @@
         },
         {
           "path": "scripts/rewind.mjs",
-          "sha256": "dc0f9dc69285bd3c113f2ad18732f3214cea4947f8200dd9e19a2115cb72d436"
+          "sha256": "86c7d58def1eb8d0015a87ae259dabfef9f85c11d79d651af62a1516482a0ab5"
         },
         {
           "path": "scripts/verdict.mjs",

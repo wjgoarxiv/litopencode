@@ -479,7 +479,19 @@ export async function openSqlite(file) {
   } catch {
     return { error: "the session store could not be opened read-only" };
   }
-  const all = (sql, ...params) => db.prepare(guardSql(sql)).all(...params);
+  // A store of another OpenCode layout (only session_v2, or an empty file) lacks the tables read below; the legacy
+  // storage folder is tried instead of failing with "no such table".
+  try {
+    const names = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => str(row.name)));
+    const missing = ["session", "message", "part", "todo"].filter((name) => !names.has(name));
+    if (missing.length > 0) {
+      db.close();
+      return { error: `the session store has another layout (no ${missing.join(", ")} table)` };
+    }
+  } catch {
+    return { error: "the session store could not be read" };
+  }
+  const all =(sql, ...params) => db.prepare(guardSql(sql)).all(...params);
   const json = (text) => {
     try {
       return JSON.parse(text);
@@ -1019,10 +1031,29 @@ export async function collect(options = {}) {
   }
   const herdr = readHerdrLanes(dirs.length > 0 ? dirs : [root], options.env ?? process.env);
   const report = { schema: REWIND_SCHEMA, generatedAt: new Date(now).toISOString(), root: clean(root, 200), source: { store: store.kind ?? "none", ...(store.error ? { note: store.error } : {}), ...(herdr.state === "off" ? {} : { herdr: herdr.state }) }, groups: [] };
-  const rows = store.kind ? store.sessions(dirs, limit) : [];
-  const lanes = store.kind ? store.lanes(rows.map((row) => row.id)) : new Map();
+  // A store that fails mid-read leaves a note and an empty list; the plans and the card still come out.
+  const unread = (error) => {
+    report.source.note = `the session store could not be read (${clean(error instanceof Error ? error.message : String(error), 120)})`;
+  };
+  let rows = [];
+  let lanes = new Map();
+  try {
+    rows = store.kind ? store.sessions(dirs, limit) : [];
+    lanes = store.kind ? store.lanes(rows.map((row) => row.id)) : new Map();
+  } catch (error) {
+    unread(error);
+    rows = [];
+  }
+  const detailOf = (row) => {
+    try {
+      return store.detail(row);
+    } catch (error) {
+      unread(error);
+      return summarize(row, [], "", [], 0);
+    }
+  };
   for (const { entry, dir, local } of locals) {
-    const sessions = rows.filter((row) => resolve(row.directory) === dir).map((row) => buildCard({ row, detail: store.detail(row), local, lanes: lanes.get(row.id) ?? 0, now, self: row.id === options.session }));
+    const sessions = rows.filter((row) => resolve(row.directory) === dir).map((row) => buildCard({ row, detail: detailOf(row), local, lanes: lanes.get(row.id) ?? 0, now, self: row.id === options.session }));
     if (sessions.length === 0 && local.plans.length === 0 && local.work === undefined && local.handoffNext === undefined) continue;
     const run = local.work?.status === "completed" && local.work.plan !== "" && now - local.work.updatedMs <= PLAN_WINDOW_MS ? local.work.plan : undefined;
     report.groups.push({
