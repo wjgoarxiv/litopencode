@@ -280,7 +280,7 @@ test("S-A1-04: a failing check keeps the run open with one block naming the chec
   }
 });
 
-test("S-A1-05 / S-A1-06: a timed-out check blocks once, is not rerun in the same prompt, and reruns on a new prompt", async () => {
+test("S-A1-05 / S-A1-06: a timed-out check blocks once and reruns on a new prompt", async () => {
   const run = await start({
     checkSource: "import fs from 'node:fs'; fs.appendFileSync('runs.txt', 'x'); setTimeout(() => process.exit(0), fs.existsSync('fast.txt') ? 0 : 3000);\n",
     autopilot: { checkTimeoutMs: 300 }
@@ -291,12 +291,39 @@ test("S-A1-05 / S-A1-06: a timed-out check blocks once, is not rerun in the same
     const first = await run.end();
     assert.equal(first.kind, "continue");
     assert.match(first.text, /timed out, so the run is not proven done/u);
-    const second = await run.end();
-    assert.equal(second.kind, "wrap-up");
-    assert.equal(fs.readFileSync(path.join(run.root, "runs.txt"), "utf8"), "x", "the stored timeout result is reused");
+    assert.equal(fs.readFileSync(path.join(run.root, "runs.txt"), "utf8"), "x");
     fs.writeFileSync(path.join(run.root, "fast.txt"), "");
     assert.equal((await run.say("keep going")).handled, false);
-    assert.equal((await run.end()).kind, "done");
+    const done = await run.end();
+    assert.equal(done.kind, "done");
+    assert.match(done.text, /`node check\.mjs` passed/u);
+    assert.equal(fs.readFileSync(path.join(run.root, "runs.txt"), "utf8"), "xx", "a new prompt runs the check again");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("S-A1-06: a check that timed out once in a plan state is handed to the user at the next stop, and the run closes", async () => {
+  const run = await start({
+    checkSource: "import fs from 'node:fs'; fs.appendFileSync('runs.txt', 'x'); setTimeout(() => process.exit(0), 20000);\n",
+    autopilot: { checkTimeoutMs: 300 }
+  });
+  try {
+    assert.equal((await run.park("touch later.txt")).kind, "deny");
+    run.tick(1);
+    run.tick(2);
+    const first = await run.end();
+    assert.equal(first.kind, "continue");
+    assert.match(first.text, /timed out, so the run is not proven done/u);
+    assert.equal((await run.lifecycle.read()).status, "active");
+    const second = await run.end();
+    assert.equal(second.kind, "done", second.text);
+    assert.match(second.text, /is complete: every row is ticked\. The Done-when check `node check\.mjs` timed out in the stop, so it is not proven here; run it yourself/u);
+    assert.match(second.text, /1 set-aside step was not run: `touch later\.txt`/u);
+    assert.equal(fs.readFileSync(path.join(run.root, "runs.txt"), "utf8"), "x", "the stored timeout result is reused, not run again");
+    assert.equal((await run.lifecycle.read()).status, "completed");
+    assert.equal(run.state().parked.length, 0);
+    assert.equal((await run.end()).kind, "silent");
   } finally {
     run.cleanup();
   }
@@ -887,6 +914,38 @@ test("S-A3-14: a replay that reaches its budget is killed and the step stays par
     await new Promise((resolve) => setTimeout(resolve, 3500));
     assert.equal(fs.existsSync(path.join(run.root, "after-sleep.txt")), false, "the killed command's follow-on part never ran");
     assert.equal(run.state().parked[0].lastResult, "timed out");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("S-A3-14: a step that timed out on an earlier answer is held, not run again, and the steps behind it run", async () => {
+  const run = await start({
+    plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] },
+    autopilot: { replayBudgetMs: 400 },
+    setup: (root) => {
+      fs.writeFileSync(path.join(root, "slow.mjs"), "setTimeout(() => {}, 20000);\n");
+      fs.writeFileSync(path.join(root, "fast.mjs"), "process.exit(0);\n");
+    }
+  });
+  try {
+    await run.park("touch slow.txt && node slow.mjs");
+    await run.end();
+    const first = await run.say("lit approve x");
+    assert.match(first.reply, /timed out and killed, it stays parked/u);
+    assert.equal(run.state().parked[0].lastResult, "timed out");
+    await run.park("touch quick.txt && node fast.mjs");
+    let reply = "";
+    for (let answer = 0; answer < 2 && !fs.existsSync(path.join(run.root, "quick.txt")); answer += 1) {
+      await run.end();
+      reply = (await run.say("lit approve x")).reply;
+    }
+    assert.equal(fs.existsSync(path.join(run.root, "quick.txt")), true, reply);
+    assert.match(reply, /not run, kept parked and held: `touch slow\.txt && node slow\.mjs` \(it timed out on an earlier answer; run it yourself\)/u);
+    const left = run.state().parked;
+    assert.equal(left.length, 1);
+    assert.equal(left[0].command, "touch slow.txt && node slow.mjs");
+    assert.match(left[0].hold, /timed out on an earlier answer/u);
   } finally {
     run.cleanup();
   }

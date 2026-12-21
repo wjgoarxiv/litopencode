@@ -918,10 +918,13 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
             if (stored !== null && stored.status === "timeout" && stored.command === command && stored.promptSeq === state.promptSeq) check = stored;
             else check = { command, promptSeq: state.promptSeq, ...(await runCheck(run, command)) };
           }
+          const timedOutBefore = check?.status === "timeout" && check === state.check;
           state = { ...state, check };
-          // A check LitOpenCode does not run is handed to the model once; on the next turn end of the same plan state
-          // the run closes and says the check was not run, instead of waiting for a pass that can never come.
-          const handedOver = check?.status === "refused" && state.budget.stateKey === key && state.budget.blocks >= 1;
+          // A check LitOpenCode does not run is handed to the model once, and a check that timed out is said once; on
+          // the next turn end of the same plan state the run closes and hands the check to the user, instead of
+          // waiting for a pass that can never come in a stop.
+          const saidOnce = state.budget.stateKey === key && state.budget.blocks >= 1;
+          const handedOver = saidOnce && (check?.status === "refused" || timedOutBefore);
           if (check === null || check.status === "pass" || handedOver) {
             const outward = state.parked.filter((step) => step.outward);
             if (outward.length > 0) {
@@ -947,7 +950,9 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
                 return { kind: "silent", reason: "the lifecycle refused completion" };
               }
               const reason = command === undefined ? " and it has no Done-when check"
-                : handedOver ? `. The Done-when check ${codeSpan(command)} is not one LitOpenCode runs, so it was not run`
+                : handedOver ? (check?.status === "timeout"
+                  ? `. The Done-when check ${codeSpan(command)} timed out in the stop, so it is not proven here; run it yourself`
+                  : `. The Done-when check ${codeSpan(command)} is not one LitOpenCode runs, so it was not run`)
                 : ` and ${codeSpan(command)} passed`;
               const aside = setAside.length === 0 ? "" : `, and ${plural(setAside.length, "set-aside step")} ${setAside.length === 1 ? "was" : "were"} not run: ${someCommands(setAside.map((step) => step.command))}`;
               state = record({ ...state, parked: [], snapshot: null }, "autopilot.completed", setAside.length === 0 ? "no set-aside steps" : `set aside: ${setAside.map((step) => step.id).join(",")}`);
@@ -1151,6 +1156,8 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         ?? (recheck?.kind === "refuse" ? `refused at replay: ${recheck.reason}`
         : recheck?.kind === "park" && recheck.hold !== undefined ? recheck.hold
         : recheck?.kind === "park" && tier === "B" && recheck.tier !== "B" ? "it is no longer tier B"
+        // A step that already used a whole budget would use the next one too and starve the steps behind it.
+        : step.lastResult === "timed out" ? "it timed out on an earlier answer; run it yourself"
         : undefined);
       if (hold !== undefined) {
         state = { ...state, parked: state.parked.map((entry) => entry.id === step.id ? { ...entry, hold } : entry) };
