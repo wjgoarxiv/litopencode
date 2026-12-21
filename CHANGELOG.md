@@ -3,6 +3,11 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## 1.1.13 - 2026-12-22
+
+- A parked step that timed out on an earlier answer is held with that reason instead of running again, and the steps after it still run.
+- A finished run whose `## Done when` check timed out at the stop says so once. At the next stop in the same state the run closes and asks you to run the check yourself, so it no longer stays open.
+
 ## 1.1.12 - 2026-12-21
 
 - Round ends are the default, and nothing is left to choose. `install` and `litopencode update` add the pinned symbols font on macOS and Linux when no icon font is here, with no question and no `--round`; a failed or offline download prints one `ICON_FONT:` line and the install still exits 0, and Windows is unchanged. A session start with no icon font hands one detached `icon-font add` (60 s, at most once a day, throttle file `icon-font-check.json` in `~/.litopencode`) to a child and does not wait for it; the automatic update never downloads. `litopencode icon-font add` adds the font by hand, and `LITOPENCODE_NO_ICON_FONT=1` keeps every automatic download away.
