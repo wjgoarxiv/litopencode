@@ -3,7 +3,7 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## Unreleased
+## 1.1.12 - 2026-12-21
 
 - Round ends are the default, and nothing is left to choose. `install` and `litopencode update` add the pinned symbols font on macOS and Linux when no icon font is here, with no question and no `--round`; a failed or offline download prints one `ICON_FONT:` line and the install still exits 0, and Windows is unchanged. A session start with no icon font hands one detached `icon-font add` (60 s, at most once a day, throttle file `icon-font-check.json` in `~/.litopencode`) to a child and does not wait for it; the automatic update never downloads. `litopencode icon-font add` adds the font by hand, and `LITOPENCODE_NO_ICON_FONT=1` keeps every automatic download away.
 - `install --glyphs round|square` is gone and the `glyphs` setting with it: `--glyphs auto` is accepted and does nothing, `--round` is accepted and does nothing, and a `glyphs` value saved by an older install is read as `auto`. The only escape for a terminal that shows boxes is `LITOPENCODE_HUD_GLYPHS=square`; `LITOPENCODE_GLYPHS` is no longer read. `ROUND_ENDS: shown` is gone; `install` and `doctor` print `ready`, `check` or `square` with the reason.
