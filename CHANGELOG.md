@@ -3,7 +3,7 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## Unreleased
+## 1.1.15 - 2026-12-23
 
 - Knowledge captures at the same moment no longer make one another fail, also the first ones in a project: each waits while another writes or frees the lock, and notes added in between are kept.
 
