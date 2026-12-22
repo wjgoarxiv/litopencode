@@ -13,6 +13,8 @@ if (!process.env.LITOPENCODE_TEST_TMPDIR) {
   process.env.TEMP = suiteTmp;
   process.env.TMP = suiteTmp;
   process.env.LITOPENCODE_TEST_TMPDIR = suiteTmp;
+  // Never the user's own OpenCode config folder: the plugin takes an install's one-time notice out of it.
+  process.env.XDG_CONFIG_HOME = path.join(suiteTmp, "config");
   // The suite never downloads the icon font: install, update and the session start all honour this opt-out.
   // The tests of the font itself pass a fixture archive and clear it for their own run.
   process.env.LITOPENCODE_NO_ICON_FONT = "1";

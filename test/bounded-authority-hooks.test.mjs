@@ -2,13 +2,19 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import {
   createBoundedAuthorityLifecycle,
   createBoundedAuthorityEventHook,
   parseStartWorkLifecycleDirective,
   pluginModule
 } from "../src/index.ts";
+
+// The plugin reads the user's OpenCode config folder and takes an install's one-time notice from it into the first
+// message, so these tests get an empty folder of their own.
+const configHome = await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-authority-config-"));
+process.env.XDG_CONFIG_HOME = configHome;
+after(() => fs.rm(configHome, { recursive: true, force: true }));
 
 async function withProject(fn) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-authority-hooks-"));
