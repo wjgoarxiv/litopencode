@@ -736,6 +736,47 @@ test("B9 (f): decisionMessage heads a finished run as done", () => {
   assert.equal(decisionMessage({ kind: "done", text: "body" }), "LitOpenCode start-work is done\nbody");
 });
 
+test("an approved step runs once at most, also when the run state cannot be saved", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
+  const marks = path.join(run.root, "runs.txt");
+  const runs = () => (fs.existsSync(marks) ? fs.readFileSync(marks, "utf8") : "");
+  // The store saves by a rename onto the state file. Only that call fails, as on a disk with an error.
+  const rename = fs.promises.rename;
+  let failing = () => false;
+  fs.promises.rename = async (from, to) => {
+    if (to === run.autopilot.stateFile && failing()) throw Object.assign(new Error("EIO: i/o error, rename"), { code: "EIO" });
+    return rename(from, to);
+  };
+  try {
+    fs.writeFileSync(path.join(run.root, "go.mjs"), "import fs from 'node:fs'; fs.appendFileSync('runs.txt', 'x');\n");
+    await run.park("node go.mjs");
+    await run.end();
+    assert.equal(run.state().snapshot.steps.length, 1);
+    failing = () => true;
+    const refused = await run.say("lit approve x");
+    assert.equal(refused.handled, true);
+    assert.match(refused.reply, /nothing ran/u);
+    assert.equal(runs(), "", "no step runs while its state cannot be saved");
+    // The list drawn for the refused answer was not saved either, so the next answer draws a fresh one and runs nothing.
+    failing = () => false;
+    assert.match((await run.say("lit approve x")).reply, /nothing ran/u);
+    assert.equal(runs(), "");
+    failing = () => runs() !== "";
+    const answered = await run.say("lit approve x");
+    assert.match(answered.reply, /could not save this answer/u);
+    assert.equal(runs(), "x");
+    failing = () => false;
+    assert.deepEqual(run.state().parked, []);
+    await run.say("lit approve x");
+    await run.end();
+    await run.say("lit approve x");
+    assert.equal(runs(), "x", "neither the used list nor one drawn again runs the step again");
+  } finally {
+    fs.promises.rename = rename;
+    run.cleanup();
+  }
+});
+
 test("B9 (g): after lit approve x the reply opens with ran N of M and names what did not run", async () => {
   const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
   try {

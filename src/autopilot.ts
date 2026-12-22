@@ -1126,6 +1126,14 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       const changed = step === undefined ? [] : changedTargets(step);
       if (changed.length > 0) staleFiles.set(shown.id, changed);
     }
+    // On disk the listed steps go before any of them runs, so a save that fails later can never run one a second time.
+    const listedIds = new Set(listed.map((step) => step.id));
+    try {
+      await saveState({ ...state, parked: state.parked.filter((step) => !listedIds.has(step.id)), snapshot: null });
+    } catch { // no-excuse-ok: catch -- without that save nothing runs, and the reply says so.
+      lines.push("- nothing ran: the run state could not be saved, so every step stays parked. The user can answer again; the first answer may only show a fresh list.");
+      return { state, lines, outcome };
+    }
     // A spent budget or a timeout stops the rest. A failure stops only the later steps parked under the same prompt
     // (a sequence such as `git add`, then `git commit`), which stay parked; steps parked under other prompts still run.
     let stopped = false;
@@ -1238,8 +1246,13 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       const verb = words[1]?.toLowerCase();
       const plan = await readPlan(run);
       const finish = async (word: string, reply: string): Promise<PromptAnswer> => {
-        await saveState(state);
-        return { handled: true, word, reply: `<litopencode-autopilot-answer work="${run.workId}">\n${reply}\n</litopencode-autopilot-answer>` };
+        let unsaved = "";
+        try {
+          await saveState(state);
+        } catch { // no-excuse-ok: catch -- the reply opens with it, so nothing reads as done that is not.
+          unsaved = "LitOpenCode start-work could not save this answer. A step shown as ran did run and does not run again; a listed step that was tried but is not shown so is off the list and parks again when it is needed. The rest of this answer may not be in effect: tell the user, who can type `lit approve` to see where the run stands.\n";
+        }
+        return { handled: true, word, reply: `<litopencode-autopilot-answer work="${run.workId}">\n${unsaved}${reply}\n</litopencode-autopilot-answer>` };
       };
       // A step parked after the list the user answered: nothing ran, and the list as it is now is drawn for the next answer.
       const newerReply = (current: BoundedAuthorityState, tier: "B" | "X", newer: readonly string[], facts: PlanFacts | undefined): string => {
