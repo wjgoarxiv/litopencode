@@ -3,6 +3,10 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- Two knowledge captures at the same moment no longer make one of them fail: it waits while the other writes or frees the lock.
+
 ## 1.1.14 - 2026-12-22
 
 - An abandoned lock is taken over by one waiting process only, so two sessions no longer write the run record, the plan or the knowledge store at the same time.

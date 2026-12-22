@@ -73,6 +73,9 @@ class KnowledgeFileDisappearedError extends KnowledgeStoreError {
   readonly code = "ENOENT";
 }
 
+// A regular file that another writer rewrote or replaced while it was being read.
+class KnowledgeFileChangedError extends KnowledgeStoreError {}
+
 type DirectoryIdentity = {
   readonly dev: number | bigint;
   readonly ino: number | bigint;
@@ -449,6 +452,8 @@ async function readRegularFileIfPresent(filePath: string, paths: KnowledgePaths,
   if (pathStat.isSymbolicLink() || !pathStat.isFile()) {
     throw new KnowledgeStoreError(`Unsafe knowledge file type at ${filePath}.`);
   }
+  // lstat can still answer for a file another writer has just removed: no links left means gone, not hardlinked.
+  if (pathStat.nlink === 0) throw new KnowledgeFileDisappearedError(`Knowledge file disappeared during observation at ${filePath}.`);
   if (!allowHardlinks && pathStat.nlink !== 1) throw new KnowledgeStoreError(`Unsafe hardlinked knowledge file at ${filePath}: multiple links are not allowed.`);
   if (pathStat.size > maximumAuthorityBytes) throw new KnowledgeStoreError("Knowledge authority exceeds its local byte limit.");
 
@@ -468,7 +473,10 @@ async function readRegularFileIfPresent(filePath: string, paths: KnowledgePaths,
     if (descriptorStat.isFile() && descriptorStat.nlink === 0) {
       throw new KnowledgeFileDisappearedError(`Knowledge file disappeared after descriptor open at ${filePath}.`);
     }
-    if (!descriptorStat.isFile() || !sameFileIdentity(fileIdentityOf(descriptorStat), fileIdentityOf(pathStat))) {
+    if (descriptorStat.isFile() && !sameFileIdentity(fileIdentityOf(descriptorStat), fileIdentityOf(pathStat))) {
+      throw new KnowledgeFileChangedError(`Unsafe knowledge file replacement at ${filePath}.`);
+    }
+    if (!descriptorStat.isFile()) {
       throw new KnowledgeStoreError(`Unsafe knowledge file replacement at ${filePath}.`);
     }
     if (!allowHardlinks && descriptorStat.nlink !== 1) throw new KnowledgeStoreError(`Unsafe hardlinked knowledge file at ${filePath}: multiple links are not allowed.`);
@@ -484,7 +492,11 @@ async function readRegularFileIfPresent(filePath: string, paths: KnowledgePaths,
       if (hasErrorCode(error, "ENOENT")) throw new KnowledgeFileDisappearedError(`Knowledge authority disappeared after descriptor read at ${filePath}.`);
       throw error;
     }
-    if (finalStat.isSymbolicLink() || !finalStat.isFile() || !sameFileIdentity(fileIdentityOf(finalStat), fileIdentityOf(descriptorStat))) {
+    if (finalStat.isFile() && finalStat.nlink === 0) throw new KnowledgeFileDisappearedError(`Knowledge authority disappeared after descriptor read at ${filePath}.`);
+    if (finalStat.isFile() && !sameFileIdentity(fileIdentityOf(finalStat), fileIdentityOf(descriptorStat))) {
+      throw new KnowledgeFileChangedError(`Knowledge file changed after descriptor read at ${filePath}.`);
+    }
+    if (!finalStat.isFile()) {
       throw new KnowledgeStoreError(`Knowledge file changed after descriptor read at ${filePath}.`);
     }
     if (!allowHardlinks && finalStat.nlink !== 1) throw new KnowledgeStoreError(`Unsafe hardlinked knowledge file at ${filePath}: multiple links are not allowed.`);
@@ -879,7 +891,8 @@ async function acquireLock(paths: KnowledgePaths): Promise<{
           continue;
         }
       } catch (ownerError) {
-        if (ownerError instanceof KnowledgeFileDisappearedError) {
+        // The owner is writing its record, or the lock changed hands: wait and look again, nothing is taken over here.
+        if (ownerError instanceof KnowledgeFileDisappearedError || ownerError instanceof KnowledgeFileChangedError) {
           await new Promise((resolve) => setTimeout(resolve, 5));
           continue;
         }

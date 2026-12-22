@@ -1083,6 +1083,72 @@ test("concurrent duplicate captures return captured and duplicate without STORE_
     });
 });
 
+// A file another writer has just removed can still answer lstat, with no links left. That is a file that is gone,
+// not a hardlinked one, so the capture tries again.
+for (const [label, vanishingRead] of [["on the first look", 1], ["after its text was read", 2]]) {
+  test(`a lock owner removed ${label} is gone, not hardlinked`, async () => {
+    await withTempDir("litopencode-wikify-owner-unlinked-", async (root) => {
+      await captureAccepted(root);
+      const paths = knowledgePaths(root);
+      const ownerPath = path.join(paths.lockDirectory, "owner.json");
+      await fs.mkdir(paths.lockDirectory);
+      await fs.writeFile(ownerPath, JSON.stringify({ pid: process.pid, nonce: "11111111-1111-4111-8111-111111111111" }), { mode: 0o600 });
+      const originalLstat = fs.lstat;
+      let looks = 0;
+      fs.lstat = async (...args) => {
+        const stat = await originalLstat(...args);
+        if (path.resolve(String(args[0])) !== ownerPath) return stat;
+        looks += 1;
+        if (looks !== vanishingRead) return stat;
+        await fs.rm(paths.lockDirectory, { recursive: true });
+        stat.nlink = 0;
+        return stat;
+      };
+      try {
+        const result = await captureKnowledgeEvent(root, event({ text: "A removed lock owner is not a hardlink.", evidenceRef: "docs/unlinked-owner.md:1" }), { surface: "tool.wikify" });
+        assert.equal(result.status, "captured");
+        assert.ok(looks >= vanishingRead);
+      } finally {
+        fs.lstat = originalLstat;
+      }
+    });
+  });
+}
+
+// The lock owner writes its record after it made the lock folder, so a waiting writer can read it half-way. It waits on.
+for (const [label, changingRead] of [["before it is opened", 1], ["after its text was read", 2]]) {
+  test(`a lock owner record that changes ${label} makes the next writer wait, not fail`, async () => {
+    await withTempDir("litopencode-wikify-owner-changing-", async (root) => {
+      await captureAccepted(root);
+      const paths = knowledgePaths(root);
+      const ownerPath = path.join(paths.lockDirectory, "owner.json");
+      await fs.mkdir(paths.lockDirectory);
+      await fs.writeFile(ownerPath, "", { mode: 0o600 });
+      const originalLstat = fs.lstat;
+      let looks = 0;
+      const write = () => fs.writeFile(ownerPath, JSON.stringify({ pid: process.pid, nonce: "11111111-1111-4111-8111-111111111111" }));
+      fs.lstat = async (...args) => {
+        const owner = path.resolve(String(args[0])) === ownerPath;
+        if (owner) looks += 1;
+        if (owner && looks === changingRead && changingRead === 2) await write();
+        const stat = await originalLstat(...args);
+        if (owner && looks === changingRead) {
+          if (changingRead === 1) await write();
+          setTimeout(() => fs.rm(paths.lockDirectory, { recursive: true, force: true }), 30);
+        }
+        return stat;
+      };
+      try {
+        const result = await captureKnowledgeEvent(root, event({ text: "A changing lock owner is waited for.", evidenceRef: "docs/changing-owner.md:1" }), { surface: "tool.wikify" });
+        assert.equal(result.status, "captured");
+        assert.ok(looks > changingRead);
+      } finally {
+        fs.lstat = originalLstat;
+      }
+    });
+  });
+}
+
 test("concurrent capture retries when an observed lock owner disappears before open", async () => {
   await withTempDir("litopencode-wikify-owner-disappearance-retry-", async (root) => {
     await captureAccepted(root);
