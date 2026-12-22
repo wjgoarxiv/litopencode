@@ -1262,7 +1262,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
           await saveState(state);
         } catch { // no-excuse-ok: catch -- the reply opens with it, so nothing reads as done that is not.
           unsaved = untaken
-            ? "LitOpenCode start-work could not save this answer. No step ran and every step is still parked: tell the user, who can type `lit approve` to see where the run stands.\n"
+            ? "LitOpenCode start-work could not save this answer. No step ran and every step is still parked. The next `lit approve` runs the [B] steps of the list or draws a fresh one. Tell the user this.\n"
             : "LitOpenCode start-work could not save this answer. A step shown as ran did run and does not run again; every other listed step is off the list, also where a line below says it stays parked, and parks again when it is needed. The rest of this answer may not be in effect: tell the user, who can type `lit approve` to see where the run stands.\n";
         }
         return { handled: true, word, reply: `<litopencode-autopilot-answer work="${run.workId}">\n${unsaved}${reply}\n</litopencode-autopilot-answer>` };

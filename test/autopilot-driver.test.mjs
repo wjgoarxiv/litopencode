@@ -757,6 +757,7 @@ test("an approved step runs once at most, also when the run state cannot be save
     assert.equal(refused.handled, true);
     assert.match(refused.reply, /nothing ran/u);
     assert.match(refused.reply, /every step is still parked/u);
+    assert.match(refused.reply, /runs the \[B\] steps/u);
     assert.doesNotMatch(refused.reply, /off the list/u);
     assert.equal(runs(), "", "no step runs while its state cannot be saved");
     // The list drawn for the refused answer was not saved either, so the next answer draws a fresh one and runs nothing.
