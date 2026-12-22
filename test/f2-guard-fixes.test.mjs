@@ -39,9 +39,14 @@ describe("F2 finding 7: a project-local preload in the project's own scripts", (
 describe("F2 finding 8: repeated wrapper words", () => {
   for (const [label, command] of [["env x1000 + ls", `${"env ".repeat(1000)}ls`], ["env x60 + ls", `${"env ".repeat(60)}ls`], ["nice timeout x200 + forbidden verb", `${"nice timeout 5 ".repeat(200)}${G}`], ["5 KB command", `ls ${"a".repeat(5000)}`]]) {
     it(`${label}: a verdict in under 50 ms`, () => {
-      const started = process.hrtime.bigint();
-      const rule = zeroTouchShellRule(command, ctx());
-      const ms = Number(process.hrtime.bigint() - started) / 1e6;
+      // The fastest of three: a busy machine can hold up one run, a scan that freezes is slow every time.
+      let rule;
+      let ms = Infinity;
+      for (let run = 0; run < 3; run += 1) {
+        const started = process.hrtime.bigint();
+        rule = zeroTouchShellRule(command, ctx());
+        ms = Math.min(ms, Number(process.hrtime.bigint() - started) / 1e6);
+      }
       assert.ok(ms < 50, `${label} took ${ms.toFixed(1)} ms`);
       if (label.includes("forbidden") || label.includes("KB")) assert.notEqual(rule, null, label);
     });
