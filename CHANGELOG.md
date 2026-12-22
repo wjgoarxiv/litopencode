@@ -3,6 +3,10 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- An abandoned lock is taken over by one waiting process only, so two sessions no longer write the run record, the plan or the knowledge store at the same time.
+
 ## 1.1.13 - 2026-12-22
 
 - A parked step that timed out on an earlier answer is held with that reason instead of running again, and the steps after it still run.

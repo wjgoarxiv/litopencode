@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { decodeStrictUtf8, parseStrictJson } from "./strict-json.ts";
 import { containsSecret } from "./secret-shapes.ts";
-import { lockHolder, lockIsStale } from "./state-lock.ts";
+import { lockHolder, lockIsStale, removeStaleLock } from "./state-lock.ts";
 import { sameStableDirectoryIdentity, sameStableStatIdentity, stableStatIdentity } from "./stable-identity.ts";
 
 export const knowledgeKinds = ["fact", "decision", "failure", "risk", "rule", "checkpoint"] as const;
@@ -875,7 +875,7 @@ async function acquireLock(paths: KnowledgePaths): Promise<{
         if ((pid !== undefined && !(await processExists(pid))) || lockIsStale(ageMs, knowledgeStaleLockMs, pid)) {
           const staleParent = await pinParent(currentPaths.lockDirectory, currentPaths);
           await assertParentStable(staleParent, currentPaths);
-          await fs.rm(currentPaths.lockDirectory, { recursive: true, force: true });
+          await removeStaleLock(currentPaths.lockDirectory, lockStat);
           continue;
         }
       } catch (ownerError) {

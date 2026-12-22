@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { checkPlanOrchestration, describeOrchestrationFindings } from "./plan-orchestration.ts";
 import { describeUncoveredScopePaths, uncoveredScopePaths } from "./plan-scope-roots.ts";
-import { lockHolder, lockIsStale } from "./state-lock.ts";
+import { lockHolder, lockIsStale, removeStaleLock } from "./state-lock.ts";
 
 /**
  * The plan reaches a folder outside the project that no `Scope roots:` line names, or its declared
@@ -113,13 +113,7 @@ async function acquirePlanLock(lockPath: string): Promise<() => Promise<void>> {
       const ageMs = Date.now() - stat.mtimeMs;
       const pid = await readPlanLockOwnerPid(path.join(lockPath, PLAN_LOCK_OWNER));
       if (lockIsStale(ageMs, planStaleLockMs, pid)) {
-        const abandoned = `${lockPath}.abandoned-${randomUUID()}`;
-        try {
-          await fs.rename(lockPath, abandoned);
-        } catch (renameError) {
-          if (!hasErrorCode(renameError, "ENOENT")) throw renameError;
-        }
-        await fs.rm(abandoned, { recursive: true, force: true });
+        await removeStaleLock(lockPath, stat);
         continue;
       }
       throw new PlanSaveError(`Another save of this plan is running: the plan persistence lock is held. ${lockPath} ${lockHolder(pid, ageMs)}. Wait half a minute, then save again.`);

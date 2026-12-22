@@ -2,6 +2,8 @@
 // lock, and a pid can come back as another live process (common on WSL), so liveness alone can keep a lock
 // forever. No state update holds a lock for ten minutes, so a lock older than that is stale whatever its pid.
 
+import fs from "node:fs/promises";
+
 /** The hard ceiling: a lock older than this is stale even when its recorded pid is alive. */
 export const lockCeilingMs = 10 * 60_000;
 
@@ -31,6 +33,34 @@ export function lockIsStale(ageMs: number, staleMs: number, pid: number | undefi
   if (pid === undefined) return ageMs > Math.max(staleMs, ownerlessGraceMs);
   if (ageMs <= staleMs) return false;
   return !processIsAlive(pid);
+}
+
+/** A takeover takes a moment; a claim older than this was left by a caller that died during one. */
+const takeoverStaleMs = 10_000;
+
+/**
+ * Removes the lock folder that was judged stale when `judged` was read. Another caller may have taken it over since,
+ * and a new holder's lock may stand at the same path. So one caller at a time holds the claim beside the lock, and
+ * under it only the folder that was judged, and that nobody wrote to since, is removed. A caller that finds the claim
+ * taken returns, and judges the lock again on its next pass.
+ */
+export async function removeStaleLock(lockDir: string, judged: { readonly ino: number; readonly mtimeMs: number }): Promise<void> {
+  const claim = `${lockDir}.takeover`;
+  try {
+    await fs.writeFile(claim, `${process.pid}\n`, { flag: "wx", mode: 0o600 });
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+    const held = await fs.lstat(claim).catch(() => undefined);
+    if (held !== undefined && Date.now() - held.mtimeMs > takeoverStaleMs) await fs.rm(claim, { force: true });
+    else await new Promise((resolve) => setTimeout(resolve, 5));
+    return;
+  }
+  try {
+    const current = await fs.lstat(lockDir).catch(() => undefined);
+    if (current?.ino === judged.ino && current.mtimeMs === judged.mtimeMs) await fs.rm(lockDir, { recursive: true, force: true });
+  } finally {
+    await fs.rm(claim, { force: true });
+  }
 }
 
 /** `(held by pid 123, age 42s)` or `(no owner record, age 42s)`, for a timeout message. */

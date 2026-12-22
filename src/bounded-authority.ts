@@ -5,7 +5,7 @@ import path from "node:path";
 import { classifyRunPath, defaultRunPathContext } from "./run-paths.ts";
 import { recordRunEnd, runOutcome } from "./shown-record.ts";
 import { createRuntimePaths, type RuntimePaths } from "./state.ts";
-import { lockHolder, lockIsStale } from "./state-lock.ts";
+import { lockHolder, lockIsStale, removeStaleLock } from "./state-lock.ts";
 
 export const boundedAuthoritySchemaVersion = 3 as const;
 
@@ -799,15 +799,8 @@ export function createBoundedAuthorityLifecycle(
         if (ageMs > options.staleLockMs) {
           const owner = await readLockOwner();
           if (lockIsStale(ageMs, options.staleLockMs, owner?.pid)) {
-            const abandoned = `${paths.lifecycleLockDir}.abandoned-${randomUUID()}`;
-            try {
-              await fs.rename(paths.lifecycleLockDir, abandoned);
-              await fs.rm(abandoned, { recursive: true, force: true });
-              continue;
-            } catch (renameError) {
-              if (!hasErrorCode(renameError, "ENOENT")) throw renameError;
-              continue;
-            }
+            await removeStaleLock(paths.lifecycleLockDir, stat);
+            continue;
           }
         }
         if (Date.now() - started >= options.lockTimeoutMs) {

@@ -251,3 +251,66 @@ test("plan save: an ownerless, dead or ceiling-old plan lock is reclaimed; a fre
     });
   });
 });
+
+// Two callers can judge the same abandoned lock. The quicker one removes it and a new holder makes its own lock; the
+// slower one still acts on the old judgement. `handOver` forces that moment: just before the slower one claims, moves or removes
+// the lock folder, the abandoned one is already gone and a live holder's new one stands in its place.
+async function handOver(lockDir, fn) {
+  const { rename, rm, writeFile } = fs;
+  let handed = false;
+  const before = async (target) => {
+    if (handed || ![lockDir, `${lockDir}.takeover`].includes(String(target))) return;
+    handed = true;
+    await rm(lockDir, { recursive: true });
+    await fs.mkdir(lockDir);
+    await writeFile(path.join(lockDir, "owner.json"), JSON.stringify({ token: "new-holder", nonce: "new-holder", pid: process.pid }));
+  };
+  fs.rename = async (from, to) => {
+    await before(from);
+    return rename(from, to);
+  };
+  fs.writeFile = async (target, ...rest) => {
+    await before(target);
+    return writeFile(target, ...rest);
+  };
+  fs.rm = async (target, options) => {
+    await before(target);
+    return rm(target, options);
+  };
+  try {
+    await fn();
+  } finally {
+    Object.assign(fs, { rename, rm, writeFile });
+  }
+  assert.equal(handed, true, "the hand-over happened");
+  assert.match(await fs.readFile(path.join(lockDir, "owner.json"), "utf8"), /new-holder/u, "the new holder keeps its lock");
+  const litter = (await fs.readdir(path.dirname(lockDir))).filter((name) => /\.abandoned-|\.takeover$/u.test(name));
+  assert.deepEqual(litter, []);
+}
+
+test("lifecycle: a waiter that judged an abandoned lock never removes the new holder's lock", async () => {
+  await withProject(async (dir) => {
+    const lifecycle = createBoundedAuthorityLifecycle(dir, { lockTimeoutMs: 200 });
+    await lifecycle.init(initRequest);
+    const lockDir = await plantLifecycleLock(dir, { token: "dead", pid: 999_999_999 }, 1);
+    await handOver(lockDir, () => assert.rejects(lifecycle.read(), /Lifecycle lock timed out\./u));
+  });
+});
+
+test("plan save: a waiter that judged an abandoned lock never removes the new holder's lock", async () => {
+  await withProject(async (dir) => {
+    const lockPath = path.join(dir, ".litopencode", "plans", "raced.md.lock");
+    await fs.mkdir(lockPath, { recursive: true });
+    await fs.writeFile(path.join(lockPath, "owner.json"), JSON.stringify({ token: "dead", pid: 999_999_999 }));
+    await age(lockPath, 1);
+    await handOver(lockPath, () => assert.rejects(persistApprovedPlan(dir, approvedPlan("raced")), /plan persistence lock is held/u));
+  });
+});
+
+test("knowledge: a waiter that judged an abandoned lock never removes the new holder's lock", async () => {
+  await withProject(async (dir) => {
+    await recoverKnowledge(dir);
+    const lockDir = await plantKnowledgeLock(dir, JSON.stringify({ pid: 999_999_999, nonce: "dead" }), 1);
+    await handOver(lockDir, () => assert.rejects(recoverKnowledge(dir), /Knowledge mutation lock timed out/u));
+  });
+});
