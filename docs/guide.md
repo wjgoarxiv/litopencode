@@ -50,7 +50,7 @@ You can also use the plugin without the installer: add `"@litfamily/litopencode"
 
 There is no separate edition of LitOpenCode for the OpenCode web or desktop app. The same plugin is what an app loads, the terminal is the supported surface, and the apps are untested. `doctor` prints an `app surfaces:` line that says so. Change the card and the other options with `litopencode config` in a terminal. `config look off` asks an app for no theme and no motion, and `config look still` asks for the theme without motion.
 
-This checkout is `@litfamily/litopencode@1.1.13`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
+This checkout is `@litfamily/litopencode@1.1.14`. The registry's `@latest` can be different, so run `npm view @litfamily/litopencode version` when the exact version matters.
 
 ### Install options
 

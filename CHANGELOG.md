@@ -3,7 +3,7 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## Unreleased
+## 1.1.14 - 2026-12-22
 
 - An abandoned lock is taken over by one waiting process only, so two sessions no longer write the run record, the plan or the knowledge store at the same time.
 - A step you approve with `lit approve` or `lit approve x` runs once at most: it leaves the list before it runs, and nothing runs when the run state cannot be saved. An answer that could not be saved says so.
