@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { createBoundedAuthorityLifecycle } from "../src/bounded-authority.ts";
 import { applyTrustedStartWorkDirective } from "../src/bounded-authority-hooks.ts";
-import { codeSpan, createAutopilot } from "../src/autopilot.ts";
+import { clearParkedForCancel, codeSpan, createAutopilot } from "../src/autopilot.ts";
 import { createAutopilotDeliveryV1, createAutopilotDeliveryV2, createAutopilotRuntime, decisionMessage } from "../src/autopilot-hooks.ts";
 
 const sessionID = "ses_owner";
@@ -773,6 +773,30 @@ test("an approved step runs once at most, also when the run state cannot be save
     assert.equal(runs(), "x", "neither the used list nor one drawn again runs the step again");
   } finally {
     fs.promises.rename = rename;
+    run.cleanup();
+  }
+});
+
+test("a cancel typed in another window while a step runs stops the next step and brings none back", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
+  try {
+    fs.writeFileSync(path.join(run.root, "wait.mjs"), "import fs from 'node:fs'; fs.writeFileSync('started.txt', 'x'); while (!fs.existsSync('go.txt')) await new Promise((next) => setTimeout(next, 20));\n");
+    await run.park("node wait.mjs");
+    await run.park("node mark.mjs second.txt");
+    await run.end();
+    assert.equal(run.state().snapshot.steps.length, 2);
+    const answering = run.say("lit approve x");
+    while (!fs.existsSync(path.join(run.root, "started.txt"))) await new Promise((next) => setTimeout(next, 20));
+    const cancelled = await run.lifecycle.userCancel({ schemaVersion: 3, requestId: "cancel-1", sessionID: "ses_other", trustedUser: true });
+    assert.equal(cancelled.outcome, "applied");
+    await clearParkedForCancel(run.root, cancelled.state.workId);
+    fs.writeFileSync(path.join(run.root, "go.txt"), "x");
+    const answered = await answering;
+    assert.match(answered.reply, /this run was ended while the approved steps ran/u);
+    assert.match(answered.reply, /ran: `node wait\.mjs`/u);
+    assert.equal(fs.existsSync(path.join(run.root, "second.txt")), false, "no later step starts");
+    assert.deepEqual(run.state().parked, []);
+  } finally {
     run.cleanup();
   }
 });
