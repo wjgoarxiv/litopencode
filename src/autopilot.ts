@@ -365,6 +365,8 @@ type ReplayOutcome = {
   readonly dropped: string[];
   /** The run was ended while the steps ran, for example from another window; no later step started. */
   readonly closed: boolean;
+  /** The listed steps could not be taken off the saved list, so none ran and all are still parked. */
+  readonly untaken: boolean;
 };
 
 /** Up to three commands in code spans, each cut to 160 characters, then how many more. */
@@ -1097,7 +1099,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
   async function replay(run: BoundedAuthorityState, state: AutopilotState, tier: "B" | "X", facts: PlanFacts | undefined): Promise<{ readonly state: AutopilotState; readonly lines: readonly string[]; readonly outcome: ReplayOutcome }> {
     const snapshot = state.snapshot;
     const lines: string[] = [];
-    const outcome: ReplayOutcome = { listed: [], ran: [], held: [], timedOut: [], failed: [], notRun: [], stale: false, newer: [], dropped: [], closed: false };
+    const outcome: ReplayOutcome = { listed: [], ran: [], held: [], timedOut: [], failed: [], notRun: [], stale: false, newer: [], dropped: [], closed: false, untaken: false };
     if (snapshot === null) return { state, lines, outcome };
     let recorded = "";
     try {
@@ -1134,7 +1136,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       await saveState({ ...state, parked: state.parked.filter((step) => !listedIds.has(step.id)), snapshot: null });
     } catch { // no-excuse-ok: catch -- without that save nothing runs, and the reply says so.
       lines.push("- nothing ran: the run state could not be saved, so every step stays parked. The user can answer again; the first answer may only show a fresh list.");
-      return { state, lines, outcome };
+      return { state, lines, outcome: { ...outcome, untaken: true } };
     }
     // A spent budget or a timeout stops the rest. A failure stops only the later steps parked under the same prompt
     // (a sequence such as `git add`, then `git commit`), which stay parked; steps parked under other prompts still run.
@@ -1253,12 +1255,15 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       const isLit = words[0]?.toLowerCase() === "lit";
       const verb = words[1]?.toLowerCase();
       const plan = await readPlan(run);
+      let untaken = false;
       const finish = async (word: string, reply: string): Promise<PromptAnswer> => {
         let unsaved = "";
         try {
           await saveState(state);
         } catch { // no-excuse-ok: catch -- the reply opens with it, so nothing reads as done that is not.
-          unsaved = "LitOpenCode start-work could not save this answer. A step shown as ran did run and does not run again; every other listed step is off the list, also where a line below says it stays parked, and parks again when it is needed. The rest of this answer may not be in effect: tell the user, who can type `lit approve` to see where the run stands.\n";
+          unsaved = untaken
+            ? "LitOpenCode start-work could not save this answer. No step ran and every step is still parked: tell the user, who can type `lit approve` to see where the run stands.\n"
+            : "LitOpenCode start-work could not save this answer. A step shown as ran did run and does not run again; every other listed step is off the list, also where a line below says it stays parked, and parks again when it is needed. The rest of this answer may not be in effect: tell the user, who can type `lit approve` to see where the run stands.\n";
         }
         return { handled: true, word, reply: `<litopencode-autopilot-answer work="${run.workId}">\n${unsaved}${reply}\n</litopencode-autopilot-answer>` };
       };
@@ -1266,7 +1271,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       const endedReply = (word: string, lines: readonly string[]): PromptAnswer => ({
         handled: true,
         word,
-        reply: `<litopencode-autopilot-answer work="${run.workId}">\nLitOpenCode start-work: this run was ended while the approved steps ran, or its record can no longer be read. No later step was started and none is parked any more. Tell the user, and do no further row of its plan.\n${lines.map((line) => clip(line, replayLineClip)).join("\n")}\n</litopencode-autopilot-answer>`
+        reply: `<litopencode-autopilot-answer work="${run.workId}">\nLitOpenCode start-work: this run was ended while the approved steps ran, or its record can no longer be read. No later step was started and none is parked any more, also where a line below says it stays parked. Tell the user, and do no further row of its plan.\n${lines.map((line) => clip(line, replayLineClip)).join("\n")}\n</litopencode-autopilot-answer>`
       });
       // A step parked after the list the user answered: nothing ran, and the list as it is now is drawn for the next answer.
       const newerReply = (current: BoundedAuthorityState, tier: "B" | "X", newer: readonly string[], facts: PlanFacts | undefined): string => {
@@ -1309,6 +1314,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         const listedIds = new Set(state.snapshot.steps.filter((step) => step.tier === "X").map((step) => step.id));
         const replayed = await replay(run, state, "X", plan?.facts);
         state = replayed.state;
+        untaken = replayed.outcome.untaken;
         if (replayed.outcome.closed) return endedReply("approve-x", replayed.lines);
         if (replayed.outcome.newer.length > 0) return finish("approve-x", newerReply(run, "X", replayed.outcome.newer, plan?.facts));
         const unlisted = state.parked.filter((step) => step.tier === "X" && step.hold === undefined && !listedIds.has(step.id)).map((step) => step.command);
@@ -1344,6 +1350,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         }
         const replayed = await replay(fresh, state, "B", plan?.facts);
         state = replayed.state;
+        untaken = replayed.outcome.untaken;
         if (replayed.outcome.closed) return endedReply("approve", replayed.lines);
         if (replayed.outcome.newer.length > 0) return finish("approve", [granted, newerReply(fresh, "B", replayed.outcome.newer, plan?.facts)].filter((line) => line !== "").join("\n"));
         // The [B] reply names what it dropped as stale; the rest of its summary stays in the replay lines.
