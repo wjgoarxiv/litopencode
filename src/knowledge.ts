@@ -402,7 +402,8 @@ async function assertPinnedDirectory(filePath: string, expected: DirectoryIdenti
     throw error;
   }
   assertDirectoryStat(stat, filePath);
-  if (expected === undefined || !sameIdentity(identityOf(stat), expected)) {
+  // Not there at the first look and a real directory now: another writer made it. It is pinned before any write.
+  if (expected !== undefined && !sameIdentity(identityOf(stat), expected)) {
     throw new KnowledgeStoreError(`Knowledge ancestor identity changed before I/O: ${filePath}.`);
   }
 }
@@ -836,7 +837,8 @@ async function acquireLock(paths: KnowledgePaths): Promise<{
   const currentPaths = await ensureKnowledgeDirectory(paths);
   const nonce = randomUUID();
   let lastHolder: { readonly pid: number | undefined; readonly ageMs: number } = { pid: undefined, ageMs: 0 };
-  for (let attempt = 0; attempt < 80; attempt += 1) {
+  // 5 ms apart: about five seconds, so several lanes that save at the same moment go one after another.
+  for (let attempt = 0; attempt < 1000; attempt += 1) {
     try {
       const lockParent = await pinParent(currentPaths.lockDirectory, currentPaths);
       await assertParentStable(lockParent, currentPaths);
@@ -930,13 +932,15 @@ async function acquireLock(paths: KnowledgePaths): Promise<{
 async function appendRecord(
   paths: KnowledgePaths,
   record: KnowledgeRecord,
-  expectedAuthority?: AuthoritySnapshot
+  observed: AuthoritySnapshot,
+  reviewed?: KnowledgeRecord
 ): Promise<boolean> {
   const lock = await acquireLock(paths);
   try {
     const currentPaths = lock.paths;
     let authoritySnapshot = await readAuthoritySnapshot(currentPaths);
-    const authorityChangedAfterObservation = expectedAuthority !== undefined && !sameAuthoritySnapshot(expectedAuthority, authoritySnapshot);
+    // The ledger only grows: what was read before the lock must still open it. Other writers may have added after that.
+    const observedStillThere = authoritySnapshot.raw.startsWith(observed.raw);
     const recovery = await recoverUnlocked(currentPaths);
     if (recovery.recoveryRequired) {
       throw new KnowledgeStoreError("Knowledge recovery is required before the next mutation.");
@@ -945,7 +949,10 @@ async function appendRecord(
     const authority = authoritySnapshot.raw;
     const current = latestRecords(parseClaims(authority)).get(record.id);
     if (current !== undefined && (record.state === "review-needed" || current.state === record.state)) return false;
-    if (authorityChangedAfterObservation) throw new KnowledgeStoreError("Knowledge authority changed after the initial observation.");
+    if (!observedStillThere) throw new KnowledgeStoreError("Knowledge authority changed after the initial observation.");
+    if (reviewed !== undefined && JSON.stringify(current) !== JSON.stringify(reviewed)) {
+      throw new KnowledgeStoreError("The reviewed record changed after it was read.");
+    }
     const line = `${authority !== "" && !authority.endsWith("\n") ? "\n" : ""}${JSON.stringify(record)}\n`;
     const stage = `${currentPaths.claimsFile}.tmp-${createHash("sha256").update(line).digest("hex").slice(0, 16)}`;
     await writePrivateFile(stage, `${authority}${line}`, currentPaths);
@@ -1025,7 +1032,7 @@ export async function reviewKnowledgeRecord(
     timestamp: (input.now?.() ?? new Date()).toISOString(),
     provenance: Object.freeze({ ...existing.provenance, surface: input.surface })
   });
-  if (await appendRecord(paths, record, authoritySnapshot)) return { status: "updated", record };
+  if (await appendRecord(paths, record, authoritySnapshot, existing)) return { status: "updated", record };
   const duplicate = latestRecords(parseClaims(await readAuthority(paths))).get(input.id);
   return duplicate === undefined ? { status: "blocked", reason: "STORE_RACE" } : { status: "duplicate", record: duplicate };
 }

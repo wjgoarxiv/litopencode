@@ -5,7 +5,7 @@ are tracked separately from this product history.
 
 ## Unreleased
 
-- Two knowledge captures at the same moment no longer make one of them fail: it waits while the other writes or frees the lock.
+- Knowledge captures at the same moment no longer make one another fail, also the first ones in a project: each waits while another writes or frees the lock, and notes added in between are kept.
 
 ## 1.1.14 - 2026-12-22
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -1000,6 +1000,35 @@ test("a retry after rename EIO recovers the stage and returns duplicate", async 
     }
     assert.equal(renameFailures, 1);
   });
+});
+
+const parallelSaver = `
+const { captureKnowledgeEvent } = await import(${JSON.stringify(new URL("../src/knowledge.ts", import.meta.url).href)});
+const [root, id, at, count] = process.argv.slice(1);
+while (Date.now() < Number(at)) { /* start together */ }
+for (let n = 0; n < Number(count); n += 1) {
+  const result = await captureKnowledgeEvent(root, { kind: "fact", text: "note " + id + "-" + n, evidenceRef: "docs/a.md:1", source: "wikify-tool" }, { surface: "tool.wikify" });
+  if (result.status !== "captured") throw new Error(JSON.stringify(result));
+}`;
+
+test("four processes that capture different notes together all succeed and lose nothing", async () => {
+  for (const count of [1, 1, 1, 1, 10]) {
+    await withTempDir("litopencode-wikify-parallel-", async (created) => {
+      const root = await fs.realpath(created);
+      const at = Date.now() + 500;
+      const results = await Promise.all([0, 1, 2, 3].map((id) => new Promise((resolve) => {
+        const child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", parallelSaver, root, String(id), String(at), String(count)], { stdio: ["ignore", "ignore", "pipe"] });
+        let stderr = "";
+        child.stderr.on("data", (chunk) => { stderr += chunk; });
+        child.on("close", (status) => resolve({ status, stderr }));
+      })));
+      for (const result of results) assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(
+        (await readKnowledgeClaims(root)).map((claim) => claim.text).sort(),
+        [0, 1, 2, 3].flatMap((id) => Array.from({ length: count }, (_, n) => `note ${id}-${n}`)).sort()
+      );
+    });
+  }
 });
 
 test("concurrent duplicate captures return captured and duplicate without STORE_ERROR", async () => {
