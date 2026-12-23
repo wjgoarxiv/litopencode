@@ -50,7 +50,7 @@ OpenCode 1과 OpenCode 2는 한 컴퓨터에 같이 있을 수 있고, 플러그
 
 OpenCode 웹이나 데스크톱 앱용 LitOpenCode 별도 판은 없습니다. 앱이 불러오는 것도 같은 플러그인이고, 지원하는 화면은 터미널이며, 앱에서는 테스트하지 않았습니다. `doctor`가 `app surfaces:` 줄로 그렇게 알려 줍니다. 카드와 나머지 옵션은 터미널의 `litopencode config`로 바꾸세요. `config look off`는 앱에 테마도 움직임도 요청하지 않고, `config look still`은 움직임 없이 테마만 요청합니다.
 
-이 체크아웃의 패키지 버전은 `@litfamily/litopencode@1.1.15`입니다. registry의 `@latest`와 다를 수 있으니, 정확한 버전이 중요하면 `npm view @litfamily/litopencode version`으로 확인하세요.
+이 체크아웃의 패키지 버전은 `@litfamily/litopencode@1.1.16`입니다. registry의 `@latest`와 다를 수 있으니, 정확한 버전이 중요하면 `npm view @litfamily/litopencode version`으로 확인하세요.
 
 ### 설치 옵션
 
