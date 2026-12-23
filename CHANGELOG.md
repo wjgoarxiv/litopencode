@@ -3,6 +3,12 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## 1.1.17 - 2026-12-23
+
+- The extension pack now carries the 3D scenes family: `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review` and `3d-plant`, 17 skills in all. They have no pointer folder, so they install, update and remove without one, and the install question names them (rendering needs Blender, which the pack does not install). Someone who has the ten and never said no is asked only about the seven; a No stays a No.
+- `install --agent` lists the pack as a question for the user: default No, no answer means No, and only an explicit yes, after the install, runs `npm exec --yes --package @litfamily/litopencode@latest -- litopencode extensions install --all --yes`.
+- `extensions install --yes` now fetches the shelf first, so a cached copy older than the newest editions cannot hide them; it goes on with the cache only when it cannot fetch and the cache already holds every skill asked for. A dry run with an old cache no longer fails on a skill the cache lacks. `update --all` means every installed extension and no longer stops on one that is not installed.
+
 ## 1.1.16 - 2026-12-23
 
 - `install` stops when the copy that runs is older than the installed LitOpenCode, says so and changes nothing. Before, `npx` could pick an old global copy and put it over a newer install. `--allow-downgrade` installs the older one on purpose.
