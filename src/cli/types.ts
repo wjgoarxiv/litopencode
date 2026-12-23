@@ -39,6 +39,8 @@ export type ParsedArgs = {
   readonly agentFileDir?: string;
   // "skip" is the per-run --no-agent-file; the stored setting lives in litopencode.json.
   readonly agentFile: "auto" | "skip";
+  /** `install --allow-downgrade`: replace a newer registered version with this copy. */
+  readonly allowDowngrade: boolean;
   readonly assumeYes: boolean;
   /** `--auto-handoff`: the percent of context at which the automatic handoff runs, or "off". */
   readonly autoHandoff?: number | "off";

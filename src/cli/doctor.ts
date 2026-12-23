@@ -208,7 +208,7 @@ async function inspectPlugin(root: string, metadata: { readonly name: string; re
   };
 }
 
-function isNewerVersion(candidate: string, running: string): boolean {
+export function isNewerVersion(candidate: string, running: string): boolean {
   const parts = (value: string): number[] | undefined => {
     const match = /^(\d+)\.(\d+)\.(\d+)/u.exec(value);
     return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])];

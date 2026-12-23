@@ -52,7 +52,8 @@ import { iconFontLine, installIconFont, planIconFont, type IconFontInput, type I
 import { roundEndsLine } from "./round-ends.ts";
 import { fontFolders, iconFontInstalled } from "../round-glyphs.ts";
 import { askAgentFileCard, installAgentFile, planAgentFile, shouldAskAgentFile } from "./agent-file-command.ts";
-import { applyPluginMutation, describePluginMutation, isLitOpenCodeEntry } from "./plugin-mutation.ts";
+import { isNewerVersion } from "./doctor.ts";
+import { applyPluginMutation, describePluginMutation, isLitOpenCodeEntry, pluginEntryId } from "./plugin-mutation.ts";
 import { applyCliJsonCleanup, applyTuiWrites, backupTuiFiles, inspectTuiPlugin, planCliJsonCleanup, planTuiInstall, skippedTuiPlan } from "./tui-config.ts";
 import { confirmUnplacedOpenCode, detectOpenCodeHosts, targetsV1, targetsV2, type HostChoice, type HostDetection } from "./host-detect.ts";
 
@@ -417,6 +418,19 @@ function summarySections(report: InstallReport, target: OpenCodeInstallTarget, a
   ];
 }
 
+/** The version OpenCode is set to load, when it is newer than this copy: `npx` without a version can run an old global one. */
+async function newerRegisteredVersion(root: string, version: string): Promise<string | undefined> {
+  for (const file of openCodeConfigCandidates(root)) {
+    const entries = (await readJsonObjectIfPresent(file))?.plugin;
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      if (!isLitOpenCodeEntry(entry)) continue;
+      const pinned = pluginEntryId(entry).split("@").at(-1) ?? "";
+      if (isNewerVersion(pinned, version)) return pinned;
+    }
+  }
+  return undefined;
+}
+
 export async function install(
   root: string,
   dryRun: boolean,
@@ -431,9 +445,18 @@ export async function install(
   agentFileChoice: { readonly assumeYes: boolean; readonly skip: boolean } = { assumeYes: false, skip: false },
   iconFontInput: IconFontInput = {},
   extensions?: ExtensionsIo,
-  autoHandoffFlag?: DialValue
+  autoHandoffFlag?: DialValue,
+  allowDowngrade = false
 ): Promise<CliResult> {
   const metadata = await readPackageMetadata();
+  const newer = allowDowngrade ? undefined : await newerRegisteredVersion(root, metadata.version);
+  if (newer !== undefined) {
+    throw new Error(
+      `this copy is LitOpenCode ${metadata.version}, older than the installed ${newer}. Nothing was changed.\n` +
+      "Get the newest with: npx --yes @litfamily/litopencode@latest install\n" +
+      `To go back to ${metadata.version} on purpose, add --allow-downgrade.`
+    );
+  }
   // Asked before anything is drawn, asked or written: an install that cannot register its plugin leaves no trace.
   if (!dryRun && shouldUseOpenCodeInstaller(root)) {
     const missing = missingHost(await detectOpenCodeHosts({ root, override: host }));

@@ -80,6 +80,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   let execute = false;
   let host: HostChoice = "auto";
   let agentFile: ParsedArgs["agentFile"] = "auto";
+  let allowDowngrade = false;
   let agentFileDir: string | undefined;
   let autoHandoff: ParsedArgs["autoHandoff"];
 
@@ -129,6 +130,11 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     if (arg === "--no-agent-file") {
       if (command !== "install") throw new Error(`Unknown argument: ${arg}`);
       agentFile = "skip";
+      continue;
+    }
+    if (arg === "--allow-downgrade") {
+      if (command !== "install") throw new Error(`Unknown argument: ${arg}`);
+      allowDowngrade = true;
       continue;
     }
     if (arg === "--round") {
@@ -411,6 +417,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     ...(agentFileAction === undefined ? {} : { agentFileAction }),
     ...(agentFileDir === undefined ? {} : { agentFileDir }),
     agentFile,
+    allowDowngrade,
     assumeYes: yes,
     ...(autoHandoff === undefined ? {} : { autoHandoff }),
     host,

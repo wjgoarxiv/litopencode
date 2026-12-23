@@ -151,3 +151,22 @@ test(`default install migrates ${registration} tuples after OpenCode succeeds`, 
 });
 
 }
+
+test("an older copy does not replace a newer registered version unless --allow-downgrade says so", async () => {
+  await withTempDir(async (dir) => {
+    const file = path.join(dir, "opencode.json");
+    const before = JSON.stringify({ plugin: [["@litfamily/litopencode@99.0.0", { enabled: true }]] }, null, 2);
+    await fs.writeFile(file, before);
+    for (const extra of [[], ["--dry-run"]]) {
+      const refused = runCli(["install", "--root", dir, ...extra]);
+      assert.equal(refused.status, 1);
+      assert.match(refused.stderr, /older than the installed 99\.0\.0/);
+      assert.match(refused.stderr, /@litfamily\/litopencode@latest install/);
+    }
+    assert.equal(await fs.readFile(file, "utf8"), before);
+    assert.deepEqual(await fs.readdir(dir), ["opencode.json"]);
+    const allowed = runCli(["install", "--root", dir, "--allow-downgrade"]);
+    assert.equal(allowed.status, 0, allowed.stderr);
+    assert.deepEqual(JSON.parse(await fs.readFile(file, "utf8")).plugin, [[packageId, { enabled: true }]]);
+  });
+});

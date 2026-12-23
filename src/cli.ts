@@ -61,6 +61,7 @@ function helpText(): string {
     "  litopencode install [--model-prompt | --no-model-prompt | --yes]",
     "  litopencode install [--permission-prompt | --no-permission-prompt] [--permission-mode <safe|balanced|yolo>]",
     "  litopencode install [--no-agent-file]",
+    "  litopencode install [--allow-downgrade]  # put this copy in place even when a newer one is installed",
     "  litopencode install [--auto-handoff <10-95|off>]",
     "  litopencode install --agent",
     "  litopencode install|doctor [--no-auto-update]",
@@ -351,7 +352,8 @@ export async function runCli(rawArgv: readonly string[] = process.argv.slice(2),
         { assumeYes: parsed.assumeYes, skip: parsed.agentFile === "skip" },
         options.iconFont,
         options.extensionsIo,
-        parsed.autoHandoff
+        parsed.autoHandoff,
+        parsed.allowDowngrade
       );
     }
     return { exitCode: 2, stderr: `Unknown command: ${parsed.command}` };
