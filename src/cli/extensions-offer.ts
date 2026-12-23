@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { extensionsLaterCommand, extensionsOneLine, extensionsShelfUrl, packWhat, pendingExtensionsNoticeName } from "../extensions-notice.ts";
+import { extensionsLaterCommand, extensionsOneLineFor, extensionsShelfUrl, packWhatFor, pendingExtensionsNoticeName } from "../extensions-notice.ts";
+import { extensionFamilies } from "../moved-skills.ts";
 import { litOpenCodeConfigFileForOpenCodeRoot } from "../state.ts";
 import { storeLitRawSetting } from "./agent-file.ts";
 import { inspectExtensions, runExtensionsCommand } from "./extensions.ts";
@@ -63,8 +64,9 @@ function packQuestion(pack: Pack): OfferQuestion {
   return {
     title: "Install the LitFamily extension pack now?",
     note:
-      `It adds ${pack.ids.length} skills (${packWhat}), ` +
-      `copied from ${extensionsShelfUrl} into ${pack.skillsRoot}. Your own same-name folders stay as they are; nothing is deleted.`
+      `It adds ${pack.ids.length} skills (${packWhatFor(pack.ids)}), ` +
+      `copied from ${extensionsShelfUrl} into ${pack.skillsRoot}. Your own same-name folders stay as they are; nothing is deleted.` +
+      (pack.ids.some((id) => extensionFamilies[id as keyof typeof extensionFamilies] === "3dscenes") ? " Rendering the 3D scenes needs Blender, which the pack does not install." : "")
   };
 }
 
@@ -87,7 +89,7 @@ export async function offerExtensionsPack(input: {
   }
   if (pack.ids.length === 0) return { state: "none", lines: [] };
   // The product's own --yes answers nothing about the pack, and a run without a terminal has nobody to ask.
-  if (input.assumeYes || input.io === undefined || !input.io.interactive) return { state: "not-asked", lines: [extensionsOneLine] };
+  if (input.assumeYes || input.io === undefined || !input.io.interactive) return { state: "not-asked", lines: [extensionsOneLineFor(pack.ids)] };
 
   const answered = await input.io.ask(packQuestion(pack));
   await dropPendingExtensionsNotice(input.root);

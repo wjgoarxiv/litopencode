@@ -17,9 +17,11 @@ const bin = path.join(repo, "bin", "litopencode.cjs");
 const python = spawnSync("python3", ["-c", "import pty, termios"], { encoding: "utf8" });
 const skipPty = process.platform === "win32" || python.status !== 0 ? "requires POSIX PTY and python3" : false;
 const ids = ["lit-pptx", "lit-docx", "lit-xlsx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization", "frontend-ui-ux", "visual-qa", "lit-typographic-motion", "readme-studio"];
+const threeD = ["3d-director", "3d-build", "3d-lookdev", "3d-assets", "3d-web", "3d-review", "3d-plant"];
+const pack = [...ids, ...threeD];
 const installFlags = ["--no-model-prompt", "--no-permission-prompt", "--no-agent-file", "--no-auto-update"];
 
-function sandbox(fn, { shelf = ids } = {}) {
+function sandbox(fn, { shelf = pack } = {}) {
   const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "litopencode-yesno-")));
   try {
     const home = path.join(dir, "home");
@@ -34,13 +36,21 @@ function sandbox(fn, { shelf = ids } = {}) {
       writeFileSync(path.join(variant, "SKILL.md"), `---\nname: ${id}\ndescription: Shelf copy of ${id}.\n---\n\n# ${id}\n`);
       writeFileSync(path.join(variant, "scripts", "run.py"), "print('run')\n");
     }
-    // The shelf as the installer finds it once fetched: a cache folder with a .git entry and the variants inside.
+    // The shelf as the installer finds it: a cache that is a real clone of a local shelf repository, so a real
+    // `--yes` run fetches from it the way it fetches from GitHub.
     const cache = path.join(dir, "cache");
     const cached = path.join(cache, "litopencode", "extensions-src");
-    mkdirSync(path.join(cached, ".git"), { recursive: true });
-    mkdirSync(path.join(cached, "variants"), { recursive: true });
-    writeFileSync(path.join(cached, ".git", "HEAD"), "ref: refs/heads/main\n");
-    cpSync(path.join(clone, "variants", "litopencode"), path.join(cached, "variants", "litopencode"), { recursive: true });
+    const shelfRepo = path.join(dir, "shelf");
+    cpSync(clone, shelfRepo, { recursive: true });
+    const git = (cwd, ...args) => {
+      const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8", env: { PATH: process.env.PATH, HOME: dir } });
+      assert.equal(result.status, 0, result.stderr);
+    };
+    git(shelfRepo, "init", "-q", "-b", "main");
+    git(shelfRepo, "add", "-A");
+    git(shelfRepo, "commit", "-q", "-m", "shelf");
+    mkdirSync(path.dirname(cached), { recursive: true });
+    git(dir, "clone", "-q", shelfRepo, cached);
     // A stand-in `opencode` on PATH, so the end-of-install tests run on a machine without OpenCode (CI).
     const fakeBin = path.join(dir, "bin");
     const fakeJs = path.join(dir, "fake-opencode.mjs");
@@ -149,7 +159,7 @@ test("B --json never asks: list and check print JSON alone, and install --json s
       const result = run(["extensions", verb, "--json"], { input: "y\n", extra: asked });
       assert.equal(result.status, 0, result.stderr);
       assert.doesNotMatch(result.stdout, /\[y\/N\]/u);
-      assert.equal(JSON.parse(result.stdout).extensions.length, 10);
+      assert.equal(JSON.parse(result.stdout).extensions.length, 17);
     }
     const install = run(["extensions", "install", "lit-docx", "--from", clone, "--json"], { input: "y\n", extra: asked });
     assert.equal(install.status, 2);
@@ -262,7 +272,7 @@ test("C yes: the end of install offers the pack once and a single y installs eve
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Install the LitFamily extension pack now\?/u);
     assert.match(result.stdout, /\[y\/N\] /u);
-    for (const id of ids) assert.ok(receipt(target(id)), id);
+    for (const id of pack) assert.ok(receipt(target(id)), id);
     assert.match(result.stdout, /Extensions installed/u);
     assert.equal(existsSync(path.join(root, ".litopencode-extensions-notice")), false, "an answered offer leaves no relay for the next session");
   });
@@ -272,10 +282,43 @@ test("C question says what it adds, what is installed and from where, and that y
   sandbox(({ run, asked, root }) => {
     const result = run(installArgs(root), { input: "\n", extra: asked });
     const out = result.stdout.replace(/\s+/gu, " ");
-    assert.match(out, /decks, documents, sheets, figures, design and video covers/u);
+    assert.match(out, /17 skills \(decks, documents, sheets, figures, design, video covers and 3D scenes\)/u);
+    assert.match(out, /rendering the 3D scenes needs Blender, which the pack does not install/iu);
     assert.match(out, /https:\/\/github\.com\/wjgoarxiv\/wjgoarxiv-skills/u);
     assert.match(out, /skills\b/u);
     assert.match(out, /your own same-name folders? stay/iu);
+  });
+});
+
+test("C someone who has the ten and never said no is offered only the missing seven", () => {
+  sandbox(({ run, asked, root, clone, target }) => {
+    assert.equal(run(["extensions", "install", ...ids, "--from", clone, "--yes"]).status, 0);
+    const result = run(installArgs(root), { input: "y\n", extra: asked });
+    assert.equal(result.status, 0, result.stderr);
+    const out = result.stdout.replace(/\s+/gu, " ");
+    assert.match(out, /It adds 7 skills \(3D scenes\)/u);
+    assert.doesNotMatch(out, /decks, documents/u);
+    assert.match(out, /Extensions installed: 3d-director, 3d-build, 3d-lookdev, 3d-assets, 3d-web, 3d-review, 3d-plant\./u);
+    for (const id of pack) assert.ok(receipt(target(id)), id);
+  });
+});
+
+test("C someone who said No before is not asked about the 3D family either", () => {
+  sandbox(({ run, asked, root, clone, target }) => {
+    assert.equal(run(["extensions", "install", ...ids, "--from", clone, "--yes"]).status, 0);
+    mkdirSync(root, { recursive: true });
+    writeFileSync(path.join(root, "litopencode.json"), `${JSON.stringify({ extensionsOffer: "declined" })}\n`);
+    const result = run(installArgs(root), { input: "y\n", extra: asked });
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /\[y\/N\]|3D scenes/u);
+    for (const id of threeD) assert.equal(receipt(target(id)), false, id);
+  });
+});
+
+test("C the line for someone not asked names the 3D scenes and the one command", () => {
+  sandbox(({ run, root }) => {
+    const result = run(installArgs(root), { input: "y\n" });
+    assert.match(result.stdout.replace(/\s+/gu, " "), /optional skills for decks, documents, sheets, figures, design, video covers and 3D scenes\. Add them: litopencode extensions install --all/u);
   });
 });
 
@@ -283,7 +326,7 @@ test("C no: Enter skips, leaves one line on how to add it later and remembers th
   sandbox(({ run, asked, root, target, settings }) => {
     const first = run(installArgs(root), { input: "\n", extra: asked });
     assert.equal(first.status, 0, first.stderr);
-    for (const id of ids) assert.equal(receipt(target(id)), false, id);
+    for (const id of pack) assert.equal(receipt(target(id)), false, id);
     assert.match(first.stdout, /litopencode extensions install --all/u);
     assert.equal(settings().extensionsOffer, "declined");
     assert.equal(existsSync(path.join(root, ".litopencode-extensions-notice")), false, "a No is not relayed as a question next session");
@@ -318,7 +361,7 @@ test("C the product's --yes is not consent to the pack: one line, nothing asked,
     assert.equal(result.status, 0, result.stderr);
     assert.doesNotMatch(result.stdout, /\[y\/N\]/u);
     assert.match(result.stdout, /litopencode extensions install --all/u);
-    for (const id of ids) assert.equal(receipt(target(id)), false, id);
+    for (const id of pack) assert.equal(receipt(target(id)), false, id);
     assert.ok(existsSync(path.join(root, ".litopencode-extensions-notice")), "the next session relays it as a question for the agent");
   });
 });
@@ -332,7 +375,7 @@ test("C non-interactive install prints one extensions line, asks nothing and ins
     assert.equal(lines.length, 1, result.stdout);
     assert.match(result.stdout, /litopencode extensions install --all/u);
     assert.doesNotMatch(result.stdout, /cp -R|mkdir -p ~/u, "the manual lines are no longer the first thing printed");
-    for (const id of ids) assert.equal(receipt(target(id)), false, id);
+    for (const id of pack) assert.equal(receipt(target(id)), false, id);
   });
 });
 
@@ -340,7 +383,7 @@ test("C dry run neither asks nor remembers", () => {
   sandbox(({ run, asked, root, target }) => {
     const result = run(installArgs(root, "--dry-run"), { input: "y\n", extra: asked });
     assert.doesNotMatch(result.stdout, /\[y\/N\]/u);
-    for (const id of ids) assert.equal(receipt(target(id)), false, id);
+    for (const id of pack) assert.equal(receipt(target(id)), false, id);
     assert.equal(existsSync(path.join(root, "litopencode.json")), false);
   });
 });
@@ -353,9 +396,9 @@ test("C failed offer: the real error is shown, nothing is reported installed and
     assert.match(result.stdout.replace(/\s+/gu, " "), /the shelf has no variants\/litopencode\/lit-pptx/u);
     assert.match(result.stdout, /Extensions not installed/u);
     assert.doesNotMatch(result.stdout, /Extensions installed/u);
-    for (const id of ids) assert.equal(receipt(target(id)), false, id);
+    for (const id of pack) assert.equal(receipt(target(id)), false, id);
     assert.equal(settings().extensionsOffer, undefined, "a failure is not a No");
-  }, { shelf: ids.filter((id) => id !== "lit-pptx") });
+  }, { shelf: pack.filter((id) => id !== "lit-pptx") });
 });
 
 test("C a user's own same-name folder is left alone and the rest of the pack installs", () => {
@@ -405,7 +448,7 @@ test("C update: a finished update at a terminal offers the pack once; y installs
       mkdirSync(home, { recursive: true });
       const cached = path.join(dir, "cache", "litopencode", "extensions-src");
       mkdirSync(path.join(cached, ".git"), { recursive: true });
-      for (const id of ids) {
+      for (const id of pack) {
         mkdirSync(path.join(cached, "variants", "litopencode", id), { recursive: true });
         writeFileSync(path.join(cached, "variants", "litopencode", id, "SKILL.md"), `---\nname: ${id}\ndescription: Shelf copy of ${id}.\n---\n`);
       }
@@ -415,11 +458,11 @@ test("C update: a finished update at a terminal offers the pack once; y installs
       const result = await withProcessHome(dir, () => runUpdateCommand(["--root", root], deps(mode === "none" ? undefined : answer(mode === "yes", log))));
       assert.equal(result.exitCode, 0, result.stderr);
       assert.match(result.stdout, /^UPDATED: /u);
-      const installed = ids.filter((id) => receipt(path.join(root, "skills", id)));
+      const installed = pack.filter((id) => receipt(path.join(root, "skills", id)));
       if (mode === "yes") {
         assert.equal(log.length, 1);
         assert.match(log[0][1], /Install the LitFamily extension pack now\? \[y\/N\] $/u);
-        assert.deepEqual(installed, ids);
+        assert.deepEqual(installed, pack);
         assert.match(result.stdout, /Extensions installed/u);
       } else if (mode === "no") {
         assert.equal(log.length, 1);
@@ -490,7 +533,7 @@ test("PTY: the install cards end with one yes/no card for the pack and a y insta
     assert.equal(run.exit, 0, run.text);
     assert.equal(run.stepsSent, 3, run.text);
     assert.match(run.text, /LIT 3\/3/u, "the pack question is counted with the other cards");
-    for (const id of ids) assert.ok(receipt(target(id)), id);
+    for (const id of pack) assert.ok(receipt(target(id)), id);
   });
 });
 

@@ -225,7 +225,7 @@ function assertLandingLength(content, file) {
   assert.ok(promptLines <= 30, `${file}: the install prompt stays short (${promptLines} lines)`);
   const lines = content.replace(prompt[0], "").split("\n").length;
   // The short landing page: details live in docs/, so the cap sits at the page's own length.
-  assert.ok(lines <= 181, `${file} stays a short landing page (${lines} lines)`);
+  assert.ok(lines <= 182, `${file} stays a short landing page (${lines} lines)`);
 }
 
 test("README places one cover, then the title, one-sentence pitch, install command and a first task", async () => {

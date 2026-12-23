@@ -275,7 +275,7 @@ OpenCode 1과 OpenCode 2는 한 컴퓨터에 같이 있을 수 있고, 플러그
 
 ## wjgoarxiv-skills로 옮긴 스킬
 
-파일과 그림을 만들던 스킬은 wjgoarxiv-skills라는 별도 모음으로 옮겼습니다. 모음은 계열별로 나뉘어 있어 쓰는 스킬만 설치하면 되고, 그만큼 LitOpenCode는 가볍게 유지됩니다. 예전 이름은 짧은 안내 스킬로 남아 있습니다. OpenCode 스킬 선택기, 발표자료·보고서·다이어그램·P&ID·영상을 부탁하는 `lit` 요청, 채팅의 화면 요청, `/lit-scientific-visualization`은 모두 여전히 이 안내로 이어지고, 안내는 스킬이 옮겨 간 곳과 다시 설치하는 방법을 알려 줍니다.
+파일과 그림을 만들던 스킬은 wjgoarxiv-skills라는 별도 모음으로 옮겼습니다. 모음은 계열별로 나뉘어 있어 쓰는 스킬만 설치하면 되고, 그만큼 LitOpenCode는 가볍게 유지됩니다. 예전 이름은 짧은 안내 스킬로 남아 있습니다. 3D 장면 스킬 일곱 개는 새로 들어온 것이라 안내 폴더가 없으며(렌더링에는 모음이 설치하지 않는 Blender가 필요합니다), 설치 마지막 질문이나 `--family 3dscenes`로 `litopencode extensions`가 설치합니다. OpenCode 스킬 선택기, 발표자료·보고서·다이어그램·P&ID·영상을 부탁하는 `lit` 요청, 채팅의 화면 요청, `/lit-scientific-visualization`은 모두 여전히 이 안내로 이어지고, 안내는 스킬이 옮겨 간 곳과 다시 설치하는 방법을 알려 줍니다.
 
 | 스킬 | wjgoarxiv-skills의 계열 |
 | --- | --- |
@@ -289,12 +289,13 @@ OpenCode 1과 OpenCode 2는 한 컴퓨터에 같이 있을 수 있고, 플러그
 | `visual-qa` | `design` |
 | `lit-typographic-motion` | `video-covers` |
 | `readme-studio` | `video-covers` |
+| `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant` | `3dscenes` |
 
 복사본 설치는 LitOpenCode에 맡길 수 있습니다. `litopencode extensions install lit-docx`는 OpenCode가 읽는 다른 폴더에 같은 이름의 스킬이 있는지 먼저 보고, 있으면 멈춘 다음 할 일을 출력합니다. 터미널에서는 `Install now? [y/N]`을 묻고(Enter는 아니오), 예라고 하거나 `--yes`를 붙이면 안내 폴더를 옮겨 두고, 모음의 OpenCode용 복사본을 넣고, 설치 기록을 남깁니다. 모음은 git으로 자기 캐시에 받아 오거나 `--from <clone>`으로 받은 폴더를 씁니다. `--dry-run`, CI, 파이프로 받은 실행은 묻지 않습니다. 세션에서 안내 폴더가 불리면 에이전트가 예/아니오를 한 번 묻고, 예라고 하면 이 명령을 직접 실행합니다. 아래 단계는 같은 일을 손으로 하는 방법이며 대체 수단으로 남아 있습니다. `update`와 `remove`도 같은 방식으로 묻고, `prune-backups`는 `--yes`가 있을 때만 지웁니다.
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `litopencode extensions list` | 열 스킬이 설치됐는지, 아직 안내 폴더인지, 직접 넣은 폴더인지 보여 줍니다 |
+| `litopencode extensions list` | 열일곱 스킬이 설치됐는지, 아직 안내 폴더인지, 직접 넣은 폴더인지 보여 줍니다 |
 | `litopencode extensions install lit-docx` | 할 일을 출력하고 터미널에서 물은 뒤 설치합니다. OpenCode의 다른 스킬 폴더에 같은 이름이 있으면 그 경로를 알리고 멈춥니다 |
 | `litopencode extensions check` | 살펴볼 것이 있는 복사본을 알려 주고, 아무것도 쓰지 않습니다 |
 | `litopencode extensions update` | 원본이 바뀐 스킬을 다시 설치하며, 같은 방식으로 묻습니다 |

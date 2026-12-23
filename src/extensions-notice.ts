@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { compareStableVersions } from "./cli/update-notifier.ts";
-import { movedSkillFamilies } from "./moved-skills.ts";
+import { extensionFamilies, familyLabel } from "./moved-skills.ts";
 
 // The file-making skills became LitFamily extensions, kept in wjgoarxiv-skills. The installer prints this notice
 // as it runs and leaves the same text in the OpenCode config root; the first root session after that takes the
@@ -16,6 +16,12 @@ const pendingCapBytes = 8192;
 
 // Prose wraps at 78 columns to fit an 80-column terminal; command lines are written to fit on their own.
 function wrap(text: string, width: number): string[] {
+  // The command stays whole on one line: its spaces are held as no-break spaces while the words are counted.
+  const held = (command: string): string => command.replaceAll(" ", "\u00a0");
+  return wrapWords(text.replaceAll(extensionsLaterCommand, held(extensionsLaterCommand)), width).map((line) => line.replaceAll("\u00a0", " "));
+}
+
+function wrapWords(text: string, width: number): string[] {
   const lines: string[] = [];
   let current = "";
   for (const word of text.split(" ")) {
@@ -30,12 +36,18 @@ function wrap(text: string, width: number): string[] {
   return lines;
 }
 
-const familyNames = [...new Set(Object.values(movedSkillFamilies))].map((family) => family.replace("-", " "));
-/** What the pack adds, in the words the one-line notice and the question share. */
-export const packWhat = `${familyNames.slice(0, -1).join(", ")} and ${familyNames.at(-1) ?? ""}`;
+/** What the given extensions make, in the words the one-line notice and the question share. */
+export function packWhatFor(ids: readonly string[]): string {
+  const families = new Map<string, string>(Object.entries(extensionFamilies));
+  const names = [...new Set(ids.map((id) => families.get(id)).filter((family): family is string => family !== undefined))].map(familyLabel);
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+}
+/** What the whole pack adds. */
+export const packWhat = packWhatFor(Object.keys(extensionFamilies));
 export const extensionsLaterCommand = "litopencode extensions install --all";
 /** The one line a run without a person at a terminal prints; the first session relays it as a y/N question. */
-export const extensionsOneLine = `LitFamily extensions: optional skills for ${packWhat}. Add them: ${extensionsLaterCommand}`;
+export const extensionsOneLineFor = (ids: readonly string[]): string => `LitFamily extensions: optional skills for ${packWhatFor(ids)}. Add them: ${extensionsLaterCommand}`;
+export const extensionsOneLine = extensionsOneLineFor(Object.keys(extensionFamilies));
 
 /**
  * The install notice. `offer` is what the end of install said about the pack: the one line by default (nobody was

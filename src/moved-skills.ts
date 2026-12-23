@@ -16,6 +16,25 @@ export const movedSkillFamilies = Object.freeze({
 
 export type MovedSkillId = keyof typeof movedSkillFamilies;
 
+// Every id `litopencode extensions` handles: the ten above, which keep a same-name pointer, and the 3D family, which
+// has no pointer, no route word and no suggestion rule. Code that reads the pointers keeps using movedSkillFamilies.
+export const extensionFamilies = Object.freeze({
+  ...movedSkillFamilies,
+  "3d-director": "3dscenes",
+  "3d-build": "3dscenes",
+  "3d-lookdev": "3dscenes",
+  "3d-assets": "3dscenes",
+  "3d-web": "3dscenes",
+  "3d-review": "3dscenes",
+  "3d-plant": "3dscenes"
+} as const);
+
+export type ExtensionId = keyof typeof extensionFamilies;
+
+const familyLabels: Readonly<Record<string, string>> = { "3dscenes": "3D scenes" };
+/** A family as a reader sees it: "video covers", "3D scenes". */
+export const familyLabel = (family: string): string => familyLabels[family] ?? family.replace("-", " ");
+
 export const wjgoarxivSkillsClonePlaceholder = "<path to your wjgoarxiv-skills clone>";
 
 const skillsDir = "~/.config/opencode/skills";

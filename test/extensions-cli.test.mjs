@@ -12,6 +12,8 @@ import { runCli as runBin } from "../test-support/cli-fixture.ts";
 // `litopencode extensions` does the pointer's four lines in code: it checks for same-name skills OpenCode also reads,
 // moves an existing folder whole into a dated backup, copies the shelf's OpenCode edition in and writes the receipt.
 // Every verb that writes is a dry run until --yes. Each test runs the built CLI in a throwaway home.
+const threeD = ["3d-director", "3d-build", "3d-lookdev", "3d-assets", "3d-web", "3d-review", "3d-plant"];
+
 function sandbox(fn) {
   const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "litopencode-extensions-cli-")));
   try {
@@ -22,7 +24,7 @@ function sandbox(fn) {
     const root = path.join(home, ".config", "opencode");
     const clone = path.join(dir, "clone");
     const variant = (id) => path.join(clone, "variants", "litopencode", id);
-    for (const id of ["lit-docx", "lit-pptx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization"]) {
+    for (const id of ["lit-docx", "lit-pptx", "lit-diagram-drawer", "lit-schematic", "lit-scientific-visualization", ...threeD]) {
       mkdirSync(path.join(variant(id), "scripts"), { recursive: true });
       writeFileSync(path.join(variant(id), "SKILL.md"), `---\nname: ${id}\ndescription: Shelf copy of ${id}.\n---\n\n# ${id}\n`);
       writeFileSync(path.join(variant(id), "scripts", "run.py"), "print('run')\n");
@@ -56,12 +58,66 @@ test("install is a dry run until --yes, then copies one clean extension with a r
     assert.equal(existsSync(backups), false, "nothing was there, so nothing moved aside");
 
     const list = JSON.parse(cli(["extensions", "list", "--json"]).stdout);
-    assert.equal(list.extensions.length, 10);
+    assert.equal(list.extensions.length, 17);
     const docx = list.extensions.find((entry) => entry.id === "lit-docx");
     assert.equal(docx.state, "installed");
     assert.equal(docx.receipt.source, variant("lit-docx"));
     assert.equal(list.extensions.find((entry) => entry.id === "lit-pptx").state, "not-installed");
     assert.equal(cli(["extensions", "check"]).status, 0, "a fresh install leaves nothing to fix");
+  });
+});
+
+test("the 3D family has seven ids, no pointer, and installs, updates and removes without a stub", () => {
+  sandbox(({ cli, clone, target, backups, root }) => {
+    const list = JSON.parse(cli(["extensions", "list", "--json"]).stdout).extensions;
+    assert.deepEqual(list.filter((entry) => entry.family === "3dscenes").map((entry) => entry.id), threeD);
+    assert.deepEqual(list.filter((entry) => entry.family === "3dscenes").map((entry) => entry.pointer), threeD.map(() => false));
+    const dry = cli(["extensions", "install", "--family", "3dscenes", "--from", clone]);
+    assert.equal(dry.status, 0, dry.stderr);
+    for (const id of threeD) assert.match(dry.stdout, new RegExp(`${id}: would install: copy`, "u"));
+    assert.doesNotMatch(dry.stdout, /move .* whole/u, "no folder is there, so nothing moves aside");
+
+    assert.equal(cli(["install", "--root", root], { XDG_CONFIG_HOME: path.join(root, "..", "elsewhere") }).status, 0);
+    for (const id of threeD) assert.equal(existsSync(target(id)), false, `${id} has no stub, so the installer leaves nothing for it`);
+    const done = cli(["extensions", "install", "3d-build", "--from", clone, "--yes"]);
+    assert.equal(done.status, 0, done.stderr);
+    assert.equal(receiptOf(target("3d-build")).id, "3d-build");
+    assert.equal(existsSync(backups), false);
+    const after = JSON.parse(cli(["extensions", "list", "--json"]).stdout).extensions;
+    assert.equal(after.find((entry) => entry.id === "3d-build").state, "installed");
+    assert.equal(cli(["extensions", "check"]).status, 0);
+    assert.match(cli(["extensions", "update", "3d-build", "--from", clone]).stdout, /3d-build: current/u);
+    const before = readFileSync(path.join(target("3d-build"), ".litfamily-extension.json"), "utf8");
+    assert.equal(cli(["install", "--root", root], { XDG_CONFIG_HOME: path.join(root, "..", "elsewhere") }).status, 0);
+    assert.equal(readFileSync(path.join(target("3d-build"), ".litfamily-extension.json"), "utf8"), before, "a later install leaves the 3D skill alone");
+    const doctor = JSON.parse(cli(["doctor", "--root", root]).stdout);
+    assert.ok(doctor.extensions.installed.includes("3d-build"));
+
+    const removed = cli(["extensions", "remove", "3d-build", "--yes"]);
+    assert.equal(removed.status, 0, removed.stderr);
+    assert.equal(existsSync(target("3d-build")), false);
+    assert.equal(existsSync(path.join(backups, readdirSync(backups)[0], "3d-build", "SKILL.md")), true);
+    assert.doesNotMatch(removed.stdout, /pointer/iu, "there is no pointer to bring back");
+    assert.equal(cli(["extensions", "check"]).status, 0);
+  });
+});
+
+test("update --all means every installed extension, so uninstalled ones do not stop it", () => {
+  sandbox(({ cli, clone }) => {
+    assert.equal(cli(["extensions", "install", "lit-docx", "3d-web", "--from", clone, "--yes"]).status, 0);
+    const result = cli(["extensions", "update", "--all", "--from", clone]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /lit-docx: current/u);
+    assert.match(result.stdout, /3d-web: current/u);
+    assert.doesNotMatch(result.stdout, /lit-pptx/u);
+  });
+});
+
+test("remove of a stub-backed id still says the pointers come back with install", () => {
+  sandbox(({ cli, clone, root }) => {
+    assert.equal(cli(["install", "--root", root], { XDG_CONFIG_HOME: path.join(root, "..", "elsewhere") }).status, 0);
+    assert.equal(cli(["extensions", "install", "lit-docx", "--from", clone, "--yes"]).status, 0);
+    assert.match(cli(["extensions", "remove", "lit-docx", "--yes"]).stdout, /litopencode install to bring the pointers back/u);
   });
 });
 
@@ -424,6 +480,73 @@ test("an update dry run fetches nothing: it says it compared with the cache, or 
     assert.equal(cached.status, 0, cached.stderr);
     assert.match(cached.stdout, /Compared with the cached copy in .+--yes fetches the shelf first, so the result may differ\./u);
     assert.equal(existsSync(path.join(cache, ".git", "FETCH_HEAD")), false, "a dry run fetches nothing");
+  });
+});
+
+// A shelf whose cached clone is older than its 3D editions: the clone was made before the seven were added.
+function withStaleCache({ dir, clone, env }) {
+  const shelf = path.join(dir, "shelf");
+  cpSync(clone, shelf, { recursive: true });
+  for (const id of threeD) rmSync(path.join(shelf, "variants", "litopencode", id), { recursive: true, force: true });
+  gitIn(shelf, "init", "-q", "-b", "main");
+  gitIn(shelf, "add", "-A");
+  gitIn(shelf, "commit", "-q", "-m", "ten");
+  const cache = path.join(env.XDG_CACHE_HOME, "litopencode", "extensions-src");
+  mkdirSync(path.dirname(cache), { recursive: true });
+  gitIn(dir, "clone", "-q", shelf, cache);
+  cpSync(path.join(clone, "variants", "litopencode"), path.join(shelf, "variants", "litopencode"), { recursive: true });
+  gitIn(shelf, "add", "-A");
+  gitIn(shelf, "commit", "-q", "-m", "seventeen");
+  return { shelf, cache };
+}
+
+test("a real install --yes fetches the shelf first, so an old cache never hides the 3D skills", () => {
+  sandbox(({ cli, dir, clone, env, target }) => {
+    const { cache } = withStaleCache({ dir, clone, env });
+    assert.equal(existsSync(path.join(cache, "variants", "litopencode", "3d-build")), false, "the cache is old");
+    const done = cli(["extensions", "install", "--family", "3dscenes", "--yes"]);
+    assert.equal(done.status, 0, done.stderr);
+    for (const id of threeD) assert.equal(receiptOf(target(id)).id, id);
+  });
+});
+
+test("a dry run with an old cache exits 0 and says the skills wait for the fetch", () => {
+  sandbox(({ cli, dir, clone, env, target }) => {
+    withStaleCache({ dir, clone, env });
+    const install = cli(["extensions", "install", "3d-build", "lit-docx"]);
+    assert.equal(install.status, 0, install.stderr);
+    assert.match(install.stdout, /Compared with the cached copy .+--yes fetches the shelf first/u);
+    assert.match(install.stdout, /lit-docx: would install/u);
+    assert.match(install.stdout, /3d-build: not in the cached copy; --yes fetches the shelf first/u);
+    assert.equal(existsSync(target("3d-build")), false);
+    assert.equal(cli(["extensions", "install", "3d-build", "--yes"]).status, 0);
+    assert.equal(cli(["extensions", "install", "lit-docx", "--from", clone, "--yes"]).status, 0);
+    // An installed skill the cached copy lacks is the shape of the old failure: update --all --dry-run exited 1.
+    rmSync(path.join(env.XDG_CACHE_HOME, "litopencode", "extensions-src", "variants", "litopencode", "lit-docx"), { recursive: true, force: true });
+    const update = cli(["extensions", "update", "--all", "--dry-run"]);
+    assert.equal(update.status, 0, update.stderr);
+    assert.match(update.stdout, /lit-docx: installed; not in the cached copy; --yes fetches the shelf first/u);
+    const real = cli(["extensions", "update", "--all", "--yes"]);
+    assert.equal(real.status, 0, real.stderr);
+    assert.match(real.stdout, /lit-docx: current/u);
+  });
+});
+
+test("install --yes with no way to fetch still installs from a cache that has every id, and says so", () => {
+  sandbox(({ cli, dir, clone, env, target }) => {
+    const { shelf } = withCachedShelf({ dir, clone, env });
+    rmSync(shelf, { recursive: true, force: true });
+    const done = cli(["extensions", "install", "lit-docx", "--yes"]);
+    assert.equal(done.status, 0, done.stderr);
+    assert.match(done.stdout, /Could not fetch the shelf; used the cached copy/u);
+    assert.equal(receiptOf(target("lit-docx")).id, "lit-docx");
+    const missing = cli(["extensions", "install", "lit-pptx", "3d-build", "--yes"]);
+    assert.equal(missing.status, 0, missing.stderr);
+    rmSync(path.join(env.XDG_CACHE_HOME, "litopencode", "extensions-src", "variants", "litopencode", "3d-web"), { recursive: true, force: true });
+    const stuck = cli(["extensions", "install", "3d-web", "--yes"]);
+    assert.equal(stuck.status, 1);
+    assert.match(stuck.stderr, /git fetch failed/u);
+    assert.match(stuck.stderr, /Nothing was installed/u);
   });
 });
 

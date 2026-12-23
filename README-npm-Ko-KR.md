@@ -45,7 +45,7 @@ lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
 
 ## 확장 스킬
 
-파일을 만드는 스킬 열 개(발표자료, 문서, 시트, 그림, 디자인, 영상·커버)는 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. `lit`으로 발표자료를 부탁하면 에이전트가 설치할지 한 번 묻고, 예라고 하면 설치한 뒤 이어서 만듭니다. 터미널에서는 `litopencode extensions install <skill>`이 할 일을 보여 주고 `Install now? [y/N]`을 묻습니다. 손으로 하려면 모음을 한 번 내려받고 스킬마다 네 줄을 실행하세요. 지우는 것은 없고, 다시 실행하면 업데이트됩니다.
+파일을 만드는 스킬 열일곱 개(발표자료, 문서, 시트, 그림, 디자인, 영상·커버, 3D 장면)는 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있습니다. `lit`으로 발표자료를 부탁하면 에이전트가 설치할지 한 번 묻고, 예라고 하면 설치한 뒤 이어서 만듭니다. 3D 스킬에는 이런 질문이 없어서 설치 마지막 질문이나 `litopencode extensions install --family 3dscenes`로 넣고, 렌더링에는 모음이 설치하지 않는 Blender가 필요합니다. 터미널에서는 `litopencode extensions install <skill>`이 할 일을 보여 주고 `Install now? [y/N]`을 묻습니다. 손으로 하려면 모음을 한 번 내려받고 스킬마다 네 줄을 실행하세요. 지우는 것은 없고, 다시 실행하면 업데이트됩니다.
 
 ```sh
 ls -d ~/.config/opencode/skills/<skill> ~/.agents/skills/<skill> ~/.claude/skills/<skill> 2>/dev/null

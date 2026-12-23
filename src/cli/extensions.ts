@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { movedSkillFamilies, type MovedSkillId } from "../moved-skills.ts";
+import { extensionFamilies, movedSkillFamilies, type ExtensionId } from "../moved-skills.ts";
 import { pendingExtensionsNoticeName, extensionsShelfUrl } from "../extensions-notice.ts";
 import { litOpenCodeRuntimeSkills } from "../skills.ts";
 import { hasLitOpenCodeGeneratedFileMarker } from "../user-facing-markdown.ts";
@@ -14,7 +14,7 @@ import { type ExtensionsIo } from "./extensions-consent.ts";
 import type { CliResult } from "./types.ts";
 
 // `litopencode extensions` does the pointer's four lines in code (check, move aside, copy, receipt) for the ten
-// skills that moved to wjgoarxiv-skills. It writes only to <root>/skills/<id>, <root>/extension-backups and its own
+// skills that moved to wjgoarxiv-skills and for the 3D family, which never had a pointer. It writes only to <root>/skills/<id>, <root>/extension-backups and its own
 // source clone under the LitOpenCode cache. Same-name skills in folders OpenCode also reads (~/.agents/skills,
 // ~/.claude/skills, a project's skill folders) are read, never written.
 
@@ -36,7 +36,7 @@ export type ExtensionReceipt = {
 };
 
 export type ExtensionEntry = {
-  readonly id: MovedSkillId;
+  readonly id: ExtensionId;
   readonly family: string;
   readonly path: string;
   readonly state: "not-installed" | "installed" | "user-managed" | "unsafe";
@@ -58,7 +58,7 @@ export type ExtensionsReport = {
 
 type ExtensionsArgs = {
   readonly verb: ExtensionVerb;
-  readonly ids: readonly MovedSkillId[];
+  readonly ids: readonly ExtensionId[];
   readonly root: string;
   readonly yes: boolean;
   readonly dryRun: boolean;
@@ -68,9 +68,9 @@ type ExtensionsArgs = {
   readonly olderThanDays?: number;
 };
 
-const ids = Object.keys(movedSkillFamilies) as MovedSkillId[];
-const families: readonly string[] = [...new Set(Object.values(movedSkillFamilies))];
-const isMovedSkillId = (value: string): value is MovedSkillId => ids.some((id) => id === value);
+const ids = Object.keys(extensionFamilies) as ExtensionId[];
+const families: readonly string[] = [...new Set(Object.values(extensionFamilies))];
+const isExtensionId = (value: string): value is ExtensionId => ids.some((id) => id === value);
 
 class UsageError extends Error {}
 
@@ -85,7 +85,7 @@ function cacheSourceDirectory(env: NodeJS.ProcessEnv): string {
 
 export function extensionsUsage(): string {
   return [
-    "litopencode extensions: install and manage the ten LitFamily extensions from wjgoarxiv-skills.",
+    `litopencode extensions: install and manage the ${ids.length} LitFamily extensions from wjgoarxiv-skills.`,
     "",
     "  litopencode extensions list [--json]",
     "  litopencode extensions check [--json]",
@@ -109,7 +109,7 @@ function parseExtensionsArgs(argv: readonly string[], env: NodeJS.ProcessEnv): E
   if (!extensionVerbs.some((candidate) => candidate === verb)) {
     throw new UsageError(`extensions requires a verb: ${extensionVerbs.join(", ")}`);
   }
-  const selected: MovedSkillId[] = [];
+  const selected: ExtensionId[] = [];
   let root = defaultRoot(env);
   let yes = false;
   let dryRun = false;
@@ -135,17 +135,19 @@ function parseExtensionsArgs(argv: readonly string[], env: NodeJS.ProcessEnv): E
     else if (arg === "--family" && verb === "install") {
       const name = value(index++, arg);
       if (!families.includes(name)) throw new UsageError(`Unknown family: ${name}. Families: ${families.join(", ")}`);
-      selected.push(...ids.filter((id) => movedSkillFamilies[id] === name));
+      selected.push(...ids.filter((id) => extensionFamilies[id] === name));
     } else if (arg === "--older-than" && verb === "prune-backups") {
       const days = Number(value(index++, arg));
       if (!Number.isFinite(days) || days < 0) throw new UsageError("--older-than requires a number of days");
       olderThanDays = days;
     } else if (!arg.startsWith("-") && (verb === "install" || verb === "update" || verb === "remove")) {
-      if (!isMovedSkillId(arg)) throw new UsageError(`Unknown extension: ${arg}. Extensions: ${ids.join(", ")}`);
+      if (!isExtensionId(arg)) throw new UsageError(`Unknown extension: ${arg}. Extensions: ${ids.join(", ")}`);
       selected.push(arg);
     } else throw new UsageError(`Unknown argument for extensions ${verb}: ${arg}`);
   }
-  if (all) selected.push(...ids);
+  // update --all means every installed extension, which is what an update with no names does.
+  if (all && verb === "install") selected.push(...ids);
+  else if (all) selected.length = 0;
   if ((verb === "install" || verb === "remove") && selected.length === 0) {
     throw new UsageError(`extensions ${verb} needs at least one skill${verb === "install" ? ", --family <name> or --all" : ""}`);
   }
@@ -176,9 +178,9 @@ async function readReceipt(folder: string, id: string): Promise<ExtensionReceipt
   }
 }
 
-async function classify(skillsRoot: string, id: MovedSkillId, competing: readonly string[]): Promise<ExtensionEntry> {
+async function classify(skillsRoot: string, id: ExtensionId, competing: readonly string[]): Promise<ExtensionEntry> {
   const folder = path.join(skillsRoot, id);
-  const base = { id, family: movedSkillFamilies[id], path: folder, competing };
+  const base = { id, family: extensionFamilies[id], path: folder, competing };
   const stat = await lstatIfPresent(folder);
   if (stat === null) return { ...base, state: "not-installed", pointer: false };
   if (stat.isSymbolicLink()) return { ...base, state: "unsafe", pointer: false, reason: `${folder} is a symbolic link` };
@@ -239,7 +241,7 @@ async function leftoverStages(skillsRoot: string): Promise<string[]> {
   const stat = await lstatIfPresent(skillsRoot);
   if (stat === null || !stat.isDirectory()) return [];
   const pattern = /^\.([a-z0-9-]+)\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.stage$/u;
-  return (await fs.readdir(skillsRoot)).filter((name) => pattern.test(name) && isMovedSkillId(pattern.exec(name)?.[1] ?? "")).sort().map((name) => path.join(skillsRoot, name));
+  return (await fs.readdir(skillsRoot)).filter((name) => pattern.test(name) && isExtensionId(pattern.exec(name)?.[1] ?? "")).sort().map((name) => path.join(skillsRoot, name));
 }
 
 /** Read only. What `extensions list` and `check` show, and what doctor and the install notice summarize. */
@@ -310,7 +312,7 @@ export function extensionsSummaryLine(report: ExtensionsReport): string {
 
 // ---------------------------------------------------------------- source
 
-type Source = { readonly variants: string; readonly fetched: boolean; readonly pending?: string };
+type Source = { readonly variants: string; readonly fetched: boolean; readonly pending?: string; readonly warning?: string };
 
 // The variables `git rev-parse --local-env-vars` lists. Inherited from a git hook or an IDE task they would point
 // `git -C <cache>` at the user's own repository, so `reset --hard` would land there.
@@ -333,7 +335,13 @@ function git(args: readonly string[], env: NodeJS.ProcessEnv): void {
   }
 }
 
-async function resolveSource(args: ExtensionsArgs, env: NodeJS.ProcessEnv, refresh: boolean): Promise<Source> {
+/** Whether the cached shelf already holds every wanted id; an install may go on with it when a fetch is not possible. */
+async function holdsAll(variants: string, wanted: readonly string[]): Promise<boolean> {
+  for (const id of wanted) if ((await lstatIfPresent(path.join(variants, id, "SKILL.md")))?.isFile() !== true) return false;
+  return true;
+}
+
+async function resolveSource(args: ExtensionsArgs, env: NodeJS.ProcessEnv, wanted: readonly string[]): Promise<Source> {
   if (args.from !== undefined) {
     const variants = path.join(args.from, ...variantPath);
     const stat = await lstatIfPresent(variants);
@@ -346,7 +354,7 @@ async function resolveSource(args: ExtensionsArgs, env: NodeJS.ProcessEnv, refre
   // A dry run never fetches: it compares with the cached copy, or says the comparison waits for the fetch.
   if (!args.yes) {
     return present
-      ? { variants, fetched: false, ...(refresh ? { pending: `Compared with the cached copy in ${cache}. --yes fetches the shelf first, so the result may differ.` } : {}) }
+      ? { variants, fetched: false, pending: `Compared with the cached copy in ${cache}. --yes fetches the shelf first, so the result may differ.` }
       : { variants, fetched: false, pending: `No cached copy yet. --yes fetches the shelf with git from ${extensionsShelfUrl} into ${cache} (only variants/litopencode) and compares after the fetch.` };
   }
   if (!present) {
@@ -359,9 +367,16 @@ async function resolveSource(args: ExtensionsArgs, env: NodeJS.ProcessEnv, refre
     } finally {
       await fs.rm(temp, { recursive: true, force: true });
     }
-  } else if (refresh) {
-    git(["-C", cache, "fetch", "--depth", "1", "origin", "HEAD"], env);
-    git(["-C", cache, "reset", "--hard", "FETCH_HEAD"], env);
+  } else {
+    // A real run fetches first, so a cache from before the newest editions never hides them. An install that cannot
+    // fetch goes on with the cache only when the cache already holds every id asked for.
+    try {
+      git(["-C", cache, "fetch", "--depth", "1", "origin", "HEAD"], env);
+      git(["-C", cache, "reset", "--hard", "FETCH_HEAD"], env);
+    } catch (error) {
+      if (args.verb !== "install" || !(await holdsAll(variants, wanted))) throw error;
+      return { variants, fetched: false, warning: "Could not fetch the shelf; used the cached copy, which has every skill asked for." };
+    }
   }
   const stat = await lstatIfPresent(variants);
   if (stat === null || !stat.isDirectory()) throw new Error(`The fetched shelf in ${cache} has no variants/litopencode folder. Nothing was installed.`);
@@ -538,15 +553,20 @@ async function runInstallOrUpdate(args: ExtensionsArgs, env: NodeJS.ProcessEnv, 
     }
   }
   if (errors.length > 0) return { exitCode: 1, stderr: [...errors, "Nothing was installed."].join("\n") };
-  const source = await resolveSource(args, env, update);
+  const source = await resolveSource(args, env, chosen.map((entry) => entry.id));
 
-  type Plan = { entry: ExtensionEntry; from: string; hash?: string; action: "install" | "current" | "update" | "after-fetch" };
+  type Plan = { entry: ExtensionEntry; from: string; hash?: string; action: "install" | "current" | "update" | "after-fetch" | "not-cached" };
   const plans: Plan[] = [];
   if (source.pending === undefined || (await lstatIfPresent(source.variants)) !== null) {
     for (const entry of chosen) {
       const from = path.join(source.variants, entry.id);
       const stat = await lstatIfPresent(from);
       if (stat === null || !stat.isDirectory() || (await lstatIfPresent(path.join(from, "SKILL.md")))?.isFile() !== true) {
+        // A dry run compares with a cache that may be older than the shelf; what it lacks is the fetch's to find.
+        if (source.pending !== undefined) {
+          plans.push({ entry, from, action: "not-cached" });
+          continue;
+        }
         errors.push(`${entry.id}: the shelf has no ${path.join(...variantPath, entry.id)}/SKILL.md under ${path.dirname(path.dirname(source.variants))}.`);
         continue;
       }
@@ -562,7 +582,7 @@ async function runInstallOrUpdate(args: ExtensionsArgs, env: NodeJS.ProcessEnv, 
   if (errors.length > 0) return { exitCode: 1, stderr: [...errors, "Nothing was installed."].join("\n") };
 
   const backup = backupFolderFor(args.root);
-  const lines = [header(args.verb, args.yes, consent.asking), `Source: ${source.variants}`, ...(source.pending === undefined ? [] : [source.pending]), ...warnings, ""];
+  const lines = [header(args.verb, args.yes, consent.asking), `Source: ${source.variants}`, ...(source.pending === undefined ? [] : [source.pending]), ...(source.warning === undefined ? [] : [source.warning]), ...warnings, ""];
   if (plans.length === 0) lines.push(update ? "No extension is installed with a receipt, so there is nothing to update." : "Nothing selected.");
   let changed = 0;
   const placed: string[] = [];
@@ -577,6 +597,10 @@ async function runInstallOrUpdate(args: ExtensionsArgs, env: NodeJS.ProcessEnv, 
         await rewriteReceiptSource(entry.path, plan.from);
         lines.push(`${entry.id}: current (the receipt now names ${plan.from} as the source)`);
       }
+      continue;
+    }
+    if (plan.action === "not-cached") {
+      lines.push(`${entry.id}: ${entry.state === "installed" ? "installed; " : ""}not in the cached copy; --yes fetches the shelf first and ${entry.state === "installed" ? "compares" : "installs"} then`);
       continue;
     }
     if (plan.action === "after-fetch") {
@@ -633,7 +657,8 @@ async function runRemove(args: ExtensionsArgs, workDir: string, consent: Consent
     removed += 1;
     lines.push(`${entry.id}: moved to ${movedTo}`);
   }
-  if (removed > 0) lines.push("", "Run litopencode install to bring the pointers back, then start a new OpenCode session.");
+  const pointed = chosen.some((entry) => entry.state === "installed" && Object.hasOwn(movedSkillFamilies, entry.id));
+  if (removed > 0) lines.push("", pointed ? "Run litopencode install to bring the pointers back, then start a new OpenCode session." : "Start a new OpenCode session so it no longer loads.");
   consent.actionable = !args.yes && chosen.some((entry) => entry.state === "installed");
   if (consent.actionable && !consent.asking) lines.push("", "Run again with --yes to do it.");
   return { exitCode: 0, stdout: lines.join("\n") };

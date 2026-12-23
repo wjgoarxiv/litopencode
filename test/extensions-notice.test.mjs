@@ -14,7 +14,7 @@ import { createFakeV2Context } from "../test-support/opencode-v2-fake.mjs";
 test("the notice is one line that names the pack and the one command, not the four manual lines", () => {
   const lines = extensionsNoticeLines();
   const text = lines.join("\n");
-  assert.equal(text.replace(/\s+/gu, " "), "LitFamily extensions: optional skills for decks, documents, sheets, figures, design and video covers. Add them: litopencode extensions install --all");
+  assert.equal(text.replace(/\s+/gu, " "), "LitFamily extensions: optional skills for decks, documents, sheets, figures, design, video covers and 3D scenes. Add them: litopencode extensions install --all");
   assert.doesNotMatch(text, /\brm\b|cp -R|mkdir -p|printf/u);
   for (const line of lines) assert.ok(line.length <= 80, `${line.length}: ${line}`);
 });
@@ -46,7 +46,7 @@ test("install tells the user about the LitFamily extensions and leaves the notic
     const result = runCli(["install", "--root", root], { env });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /LitFamily extensions/u);
-    assert.match(result.stdout.replace(/\s+/gu, " "), /optional skills for decks, documents, sheets, figures, design and video covers\. Add them: litopencode extensions install --all/u);
+    assert.match(result.stdout.replace(/\s+/gu, " "), /optional skills for decks, documents, sheets, figures, design, video covers and 3D scenes\. Add them: litopencode extensions install --all/u);
     assert.doesNotMatch(result.stdout, /cp -R|mkdir -p ~|git clone/u, "no command list is printed first");
     assert.doesNotMatch(result.stdout, /left these behind/u, "a fresh install has nothing to clean up");
     assert.doesNotMatch(result.stdout, /\u001b\[/u, "a non-TTY run stays plain");

@@ -1,6 +1,7 @@
 // `litopencode install --agent`: the install, step by step, for a coding agent whose user asked for it and for that
 // user. Plain text only; test/agent-guide.test.mjs ties it to the parser's flags, the installer's own questions and
 // the prompts in both READMEs.
+import { extensionFamilies } from "../moved-skills.ts";
 import { iconFontPins } from "./icon-font.ts";
 
 export const run = "npm exec --yes --package @litfamily/litopencode@latest -- litopencode";
@@ -8,8 +9,12 @@ export const run = "npm exec --yes --package @litfamily/litopencode@latest -- li
 export const agentCommands = {
   preview: `${run} install --dry-run`,
   install: `${run} install --yes`,
-  doctor: `${run} doctor`
+  doctor: `${run} doctor`,
+  pack: `${run} extensions install --all --yes`
 } as const;
+
+/** The pack is a question of its own, not one of the installer's cards; its default is No. */
+export const packQuestion = { title: "Extension pack", default: "No" } as const;
 
 /** The round ends themselves, for the user to look at. */
 export const pill = " LIT ";
@@ -62,12 +67,18 @@ export function agentGuide(): string {
     "   Linux. Install and update add it by themselves, only when no icon font is here, so the pills can end round. Windows gets no",
     "   font. A failed or offline download prints one line and the install goes on.",
     "   Visible surface: the LIT card under the prompt and the LIT panel in the sidebar. Both are on by default.",
+    `   ${packQuestion.title}: ${packQuestion.default}. It adds ${Object.keys(extensionFamilies).length} skills that make decks, documents, workbooks, figures, web interfaces, covers and films, and 3D scenes, from`,
+    "   github.com/wjgoarxiv/wjgoarxiv-skills. Rendering 3D scenes needs Blender, which the pack does not install. No answer, or",
+    "   \"keep every default\", means No: install nothing and say nothing more about it. Only an explicit yes adds it, and",
+    "   install's own --yes is never a yes to the pack.",
     "",
     "3. Wait",
-    "   Wait for your user's yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user.",
+    "   Wait for your user's yes. Use only this package; add no other source, except the extension pack after your user's explicit yes, and do not approve hooks, trust or sign-in for your user.",
     "",
     "4. Install, with the flags for any answer your user changed at the end",
     `   ${agentCommands.install}`,
+    "   Only if your user said yes to the extension pack, and only after the install above finished, run this once:",
+    `   ${agentCommands.pack}`,
     "",
     "5. Update later: run the install line of step 4 again. Saved answers stay.",
     "",

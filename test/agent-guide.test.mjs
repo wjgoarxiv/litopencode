@@ -3,7 +3,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { agentCommands, agentGuide, agentPointer, installQuestions, pill } from "../src/cli/agent-guide.ts";
+import { agentCommands, agentGuide, agentPointer, installQuestions, packQuestion, pill } from "../src/cli/agent-guide.ts";
+import { extensionFamilies } from "../src/moved-skills.ts";
 import { askAgentFileCard } from "../src/cli/agent-file-command.ts";
 import { parseArgs } from "../src/cli/args.ts";
 import { iconFontPins } from "../src/cli/icon-font.ts";
@@ -60,7 +61,7 @@ test("in a real terminal the guide is the same text and no file appears", { skip
 
 test("the guide has its steps in order and asks for nothing it may not", () => {
   const guide = agentGuide();
-  const order = ["LitOpenCode install guide for coding agents", "If you are a coding agent and your user asked you to install LitOpenCode, follow these steps. They are written for your user to read too.", agentCommands.preview, "Show your user what it would change.", "Keep every default", "Wait for your user's yes. Use only this package; add no other source, and do not approve hooks, trust or sign-in for your user.", agentCommands.install, "Update", agentCommands.doctor, "ROUND_ENDS:", "If a step fails, show your user the lines and stop.", pill, "Round: nothing to do.", "Only your user can"];
+  const order = ["LitOpenCode install guide for coding agents", "If you are a coding agent and your user asked you to install LitOpenCode, follow these steps. They are written for your user to read too.", agentCommands.preview, "Show your user what it would change.", "Keep every default", "Wait for your user's yes. Use only this package; add no other source, except the extension pack after your user's explicit yes, and do not approve hooks, trust or sign-in for your user.", agentCommands.install, agentCommands.pack, "Update", agentCommands.doctor, "ROUND_ENDS:", "If a step fails, show your user the lines and stop.", pill, "Round: nothing to do.", "Only your user can"];
   let at = 0;
   for (const text of order) {
     const found = guide.indexOf(text, at);
@@ -74,6 +75,45 @@ test("the guide has its steps in order and asks for nothing it may not", () => {
   assert.doesNotMatch(guide, /macOS (?:finds|picks|uses|falls back)/iu);
   for (const word of ["Terminal.app", "Non-ASCII Font", "fontFamily", "symbol_map"]) assert.ok(guide.includes(word), word);
 });
+
+test("the guide asks the pack as a question: what it adds, where from, default No, and the exact command after the install", () => {
+  const guide = agentGuide();
+  const count = Object.keys(extensionFamilies).length;
+  assert.equal(count, 17);
+  assert.equal(packQuestion.default, "No");
+  const text = guide.replace(/\s+/gu, " ");
+  assert.ok(text.includes(`Extension pack: No. It adds ${count} skills that make decks, documents, workbooks, figures, web interfaces, covers and films, and 3D scenes, from github.com/wjgoarxiv/wjgoarxiv-skills.`), text);
+  assert.match(text, /Rendering 3D scenes needs Blender, which the pack does not install\./u);
+  assert.match(text, /No answer, or "keep every default", means No: install nothing and say nothing more about it\./u);
+  assert.match(text, /install's own --yes is never a yes to the pack/u);
+  assert.equal(agentCommands.pack, "npm exec --yes --package @litfamily/litopencode@latest -- litopencode extensions install --all --yes");
+  const step = guide.slice(guide.indexOf("4. Install"), guide.indexOf("5. Update"));
+  assert.ok(step.indexOf(agentCommands.install) < step.indexOf(agentCommands.pack), "the pack comes after the install");
+  assert.match(step, /Only if your user said yes to the extension pack, and only after the install above finished/u);
+  assert.equal(guide.split(agentCommands.pack).length, 2, "the line is given once");
+  assert.ok(guide.indexOf("Extension pack: No.") < guide.indexOf("3. Wait"), "it is a question for the user, asked before the wait");
+});
+
+test("the pack command is a line the product really runs: it takes the same argv, reads the whole catalogue and writes only with --yes", () => withTempDir(async (dir) => {
+  const argvOf = (command) => command.split(" -- litopencode ")[1].split(" ");
+  const argv = argvOf(agentCommands.pack);
+  assert.deepEqual(argv, ["extensions", "install", "--all", "--yes"]);
+  assert.match(agentCommands.pack, /^npm exec --yes --package @litfamily\/litopencode@latest -- litopencode /u);
+  const place = throwaway(dir);
+  const clone = path.join(dir, "clone");
+  for (const id of Object.keys(extensionFamilies)) {
+    fs.mkdirSync(path.join(clone, "variants", "litopencode", id), { recursive: true });
+    fs.writeFileSync(path.join(clone, "variants", "litopencode", id, "SKILL.md"), `---\nname: ${id}\ndescription: copy\n---\n`);
+  }
+  const skills = path.join(place.home, ".config", "opencode", "skills");
+  const dry = place.run([...argv.filter((arg) => arg !== "--yes"), "--from", clone]);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.equal(fs.existsSync(skills), false, "without --yes nothing is written");
+  const done = place.run([...argv, "--from", clone]);
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(fs.readdirSync(skills).length, 17);
+  assert.doesNotMatch(done.stdout, /\[y\/N\]/u);
+}));
 
 // One record of what the installer really asks, through the same prompts it uses.
 async function askedCards() {
@@ -110,9 +150,11 @@ test("drift: the guide lists exactly the questions the installer asks, with thei
 
 test("drift: every flag in the guide is a flag the parser takes", () => {
   const argvOf = (command) => command.split(" -- litopencode ")[1].split(" ");
-  for (const command of Object.values(agentCommands)) assert.doesNotThrow(() => parseArgs(argvOf(command)), command);
+  for (const command of Object.values(agentCommands).filter((line) => line !== agentCommands.pack)) assert.doesNotThrow(() => parseArgs(argvOf(command)), command);
   const sample = { "--provider": ["--provider", "openai", "--model", "gpt-6-astra"], "--model": ["--provider", "openai", "--model", "gpt-6-astra"], "--effort": ["--model", "openai/gpt-6-astra", "--effort", "high"], "--subagent-model": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna"], "--subagent-effort": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna", "--subagent-effort", "max"], "--permission-mode": ["--permission-mode", "balanced"], "--auto-handoff": ["--auto-handoff", "80"], "--glyphs": ["--glyphs", "auto"], "--host": ["--host", "both"], "--package": [] };
+  // The pack line has the extensions verbs' own flags; the next test runs it.
   const flags = new Set(agentGuide().match(/--[a-z][a-z-]+/gu));
+  for (const flag of agentCommands.pack.match(/--[a-z][a-z-]+/gu)) if (flag !== "--yes") flags.delete(flag);
   for (const flag of flags) if (flag !== "--agent") assert.doesNotThrow(() => parseArgs(["install", ...(sample[flag] ?? [flag])]), flag);
   const install = parseArgs(argvOf(agentCommands.install));
   assert.deepEqual([install.assumeYes, install.modelPrompt, install.permissionPrompt, install.outputStylePrompt], [true, "never", "never", "never"]);
@@ -130,6 +172,10 @@ test("drift: the README prompts give the same steps in full, in English and Kore
       at = prompt.indexOf(command);
     }
     for (const { title, flag } of installQuestions) if (flag !== undefined) for (const part of flag.match(/--[a-z-]+/gu)) assert.ok(prompt.includes(part), `${file}: ${title} ${part}`);
+    assert.ok(prompt.includes(agentCommands.pack), `${file}: the pack command`);
+    assert.ok(prompt.includes("github.com/wjgoarxiv/wjgoarxiv-skills"), `${file}: where the pack comes from`);
+    assert.match(prompt, new RegExp(`\\b${Object.keys(extensionFamilies).length}\\b`, "u"), `${file}: the count`);
+    assert.ok(prompt.indexOf(agentCommands.pack) > prompt.indexOf(agentCommands.install), `${file}: after the install`);
     for (const text of [iconFontPins.files[0].name, "~/Library/Fonts", "~/.local/share/fonts", "ROUND_ENDS:", pill, "install.ok", "install.plugin.ok", "install.nativeSkills.ok", "@litfamily/litopencode", "/lit-model"]) assert.ok(prompt.includes(text), `${file}: ${text}`);
     assert.match(prompt, yes, file);
     assert.match(prompt, /lit-loop/u, file);

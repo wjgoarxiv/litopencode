@@ -51,9 +51,11 @@ Please install LitOpenCode, the lit workflow plugin for OpenCode, on this machin
    No flag, so I can choose them later: the model route with /lit-model in a chat, the output style (None) with install in my own terminal.
    Icon font: install and update add SymbolsNerdFontMono-Regular.ttf to ~/Library/Fonts (macOS) or ~/.local/share/fonts (Linux) by themselves, only when no icon font is here.
    Visible surface: the LIT card under the prompt and the LIT panel in the sidebar, both on by default.
-4. Wait for my yes. Use only the npm package @litfamily/litopencode: add no other source, edit no OpenCode config by hand, and leave hooks, trust and sign-in to me.
+   Extension pack: No. It adds 17 skills that make decks, documents, workbooks, figures, web interfaces, covers and films, and 3D scenes, from github.com/wjgoarxiv/wjgoarxiv-skills (rendering 3D scenes needs Blender, which the pack does not install). No answer, or keeping every default, means No: install nothing and say nothing more about it. The install's own --yes is never a yes to the pack.
+4. Wait for my yes. Use only the npm package @litfamily/litopencode: add no other source (the extension pack, after my explicit yes, is the one exception), edit no OpenCode config by hand, and leave hooks, trust and sign-in to me.
 5. Install, with the flags for any answer I changed at the end. Run: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --yes
    To update later, run the same line again.
+   Only if I said yes to the extension pack, and only after that install finished, run once: npm exec --yes --package @litfamily/litopencode@latest -- litopencode extensions install --all --yes
 6. Check. Run: npm exec --yes --package @litfamily/litopencode@latest -- litopencode doctor
    It passes when install.ok, install.plugin.ok and install.nativeSkills.ok are true, and the install printed a ROUND_ENDS: line. Quote any warning.
    If a step fails, show me the lines and stop.
@@ -125,7 +127,7 @@ Long conversations are covered too. At 40% of the context window LitOpenCode sav
 
 ## Extensions
 
-Slides, Word reports, Excel sheets, figures, web pages and short films come from ten extra skills on the [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) shelf. You don't have to set anything up. Ask for a deck with `lit`, and the agent asks once whether to install the skill. After your yes it installs the skill itself and carries on with the deck.
+Slides, Word reports, Excel sheets, figures, web pages, short films and 3D scenes come from seventeen extra skills on the [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) shelf. You don't have to set anything up. Ask for a deck with `lit`, and the agent asks once whether to install the skill. After your yes it installs the skill itself and carries on with the deck. The 3D skills have no such prompt: you add them with the install question or `litopencode extensions install --family 3dscenes`.
 
 <table>
 <tr><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-deck.webp" width="260" alt="Contact sheet of a nine-slide computational-brutalism deck on a hydrate rig: a dark cover, a KPI row, a native line chart of pressure drop for three runs, a results table, a two-column comparison, four numbered steps, a dark statement slide, an approval box and an appendix." /><br /><b>lit-pptx</b> · nine slides, computational brutalism</td><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-ui.webp" width="260" alt="A run monitor page for a hydrate rig: a side menu, four figure cards for reactor pressure, liquid temperature, gas uptake and induction time, a line chart of pressure drop with an induction marker at 30 minutes, an alarms list with coloured status dots and a control loop panel." /><br /><b>frontend-ui-ux</b> · a run monitor page</td><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-pid.webp" width="260" alt="An A3 P&amp;ID of a CO2 hydrate formation rig: a gas cylinder through a regulator, filter, mass flow controller and valves into a jacketed stirred reactor, a water tank and feed pump, a glycol chiller loop with a temperature controller, a back-pressure vent and relief valve to the hood stack, ISA instrument bubbles, a legend and a title block." /><br /><b>lit-schematic</b> · a P&amp;ID on one A3 sheet</td></tr>
@@ -139,6 +141,7 @@ Slides, Word reports, Excel sheets, figures, web pages and short films come from
 | `figures` | `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization` | Diagrams, P&IDs and cutaways, journal figures |
 | `design` | `frontend-ui-ux`, `visual-qa` | Web pages, and a visual check of a finished one |
 | `video-covers` | `lit-typographic-motion`, `readme-studio` | Short films and README covers |
+| `3dscenes` | `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant` | 3D scenes, from the plan to the render. Rendering needs Blender, which the pack does not install |
 
 [Installing from a terminal or by hand, updating and removing them](./docs/skills.md#moved-to-wjgoarxiv-skills)
 

@@ -51,9 +51,11 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install
    플래그가 없어서 나중에 내가 고르는 것: 모델 경로는 채팅의 /lit-model, 출력 스타일(None)은 내 터미널에서 실행하는 install.
    아이콘 글꼴: 설치와 업데이트가 아이콘 글꼴이 없을 때만 SymbolsNerdFontMono-Regular.ttf를 ~/Library/Fonts(macOS)나 ~/.local/share/fonts(Linux)에 알아서 넣어.
    눈에 보이는 화면: 입력창 아래 LIT 카드와 사이드바의 LIT 패널. 둘 다 기본으로 켜져 있어.
-4. 내가 좋다고 할 때까지 기다려. npm 패키지 @litfamily/litopencode만 쓰고, 다른 출처를 더하지 말고, OpenCode 설정을 손으로 고치지 말고, 훅, 신뢰, 로그인 승인은 나한테 맡겨.
+   확장 모음: 아니오. 발표자료, 문서, 통합 문서, 그림, 웹 화면, 커버와 영상, 3D 장면을 만드는 스킬 17개를 github.com/wjgoarxiv/wjgoarxiv-skills에서 가져와(3D 장면을 렌더링하려면 모음이 설치하지 않는 Blender가 필요해). 대답이 없거나 기본값을 모두 그대로 쓰겠다고 하면 아니오야. 아무것도 설치하지 말고 더는 말하지 마. 설치의 --yes는 모음에 대한 예가 아니야.
+4. 내가 좋다고 할 때까지 기다려. npm 패키지 @litfamily/litopencode만 쓰고, 다른 출처를 더하지 말고(내가 분명히 예라고 한 확장 모음만 예외야), OpenCode 설정을 손으로 고치지 말고, 훅, 신뢰, 로그인 승인은 나한테 맡겨.
 5. 설치. 내가 바꾼 답의 플래그를 끝에 붙여서 실행해: npm exec --yes --package @litfamily/litopencode@latest -- litopencode install --yes
    나중에 업데이트할 때도 같은 줄을 다시 실행하면 돼.
+   확장 모음에 내가 예라고 했을 때만, 그리고 위 설치가 끝난 뒤에만 한 번 실행해: npm exec --yes --package @litfamily/litopencode@latest -- litopencode extensions install --all --yes
 6. 점검. 이 명령을 실행해: npm exec --yes --package @litfamily/litopencode@latest -- litopencode doctor
    install.ok, install.plugin.ok, install.nativeSkills.ok가 true이고 설치가 ROUND_ENDS: 줄을 출력했으면 통과야. 경고가 있으면 그대로 옮겨줘.
    실패한 단계가 있으면 그 줄을 보여 주고 멈춰.
@@ -125,7 +127,7 @@ lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
 
 ## 확장 스킬
 
-발표자료, 워드 보고서, 엑셀, 그림, 웹 화면, 짧은 영상은 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는 스킬 열 개가 만듭니다. 미리 준비할 것은 없습니다. `lit`으로 발표자료를 부탁하면 에이전트가 스킬을 설치할지 한 번 묻고, 예라고 답하면 직접 설치한 뒤 바로 만듭니다.
+발표자료, 워드 보고서, 엑셀, 그림, 웹 화면, 짧은 영상은 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에 있는 스킬 열일곱 개가 만듭니다. 3D 장면도 여기에 들어 있습니다. 미리 준비할 것은 없습니다. `lit`으로 발표자료를 부탁하면 에이전트가 스킬을 설치할지 한 번 묻고, 예라고 답하면 직접 설치한 뒤 바로 만듭니다. 3D 스킬에는 이런 질문이 없어서, 설치 마지막 질문이나 `litopencode extensions install --family 3dscenes`로 넣습니다.
 
 <table>
 <tr><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-deck.webp" width="260" alt="하이드레이트 장치를 다룬 computational-brutalism 스타일 9장 발표자료의 모음 그림. 어두운 표지, KPI 행, 세 번의 실험의 압력 강하를 그린 네이티브 선 그래프, 결과 표, 두 단 비교, 번호 붙은 네 단계, 어두운 질문 슬라이드, 승인 상자, 부록이 보입니다." /><br /><b>lit-pptx</b> · 9장, computational brutalism</td><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-ui.webp" width="260" alt="하이드레이트 장치의 실험 모니터 화면. 옆 메뉴, 반응기 압력과 액체 온도, 기체 흡수량, 유도 시간을 보여 주는 숫자 카드 네 장, 30분에 유도 표시가 있는 압력 강하 선 그래프, 색 점으로 상태를 나타낸 경보 목록, 제어 루프 패널이 있습니다." /><br /><b>frontend-ui-ux</b> · 실험 모니터 화면</td><td width="33%" valign="top"><img src="./docs/assets/readme/showcase-pid.webp" width="260" alt="CO2 하이드레이트 생성 장치의 A3 P&amp;ID. 가스 실린더에서 레귤레이터, 필터, 질량 유량 제어기, 밸브를 거쳐 재킷 교반 반응기로 들어가는 라인, 물 탱크와 공급 펌프, 온도 제어기가 붙은 글리콜 칠러 루프, 후드 배기로 가는 배압 벤트와 안전밸브, ISA 계기 기호, 범례, 표제란이 있습니다." /><br /><b>lit-schematic</b> · A3 한 장짜리 P&amp;ID</td></tr>
@@ -139,6 +141,7 @@ lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
 | `figures` | `lit-diagram-drawer`, `lit-schematic`, `lit-scientific-visualization` | 다이어그램, P&ID와 단면도, 논문용 그림 |
 | `design` | `frontend-ui-ux`, `visual-qa` | 웹 화면, 다 만든 화면의 시각 검사 |
 | `video-covers` | `lit-typographic-motion`, `readme-studio` | 짧은 영상과 README 커버 |
+| `3dscenes` | `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant` | 3D 장면(계획부터 렌더링까지). 렌더링에는 Blender가 필요하며 모음이 설치하지 않습니다 |
 
 [터미널이나 손으로 설치하기, 업데이트, 제거](./docs/skills-Ko-KR.md#wjgoarxiv-skills로-옮긴-스킬)
 

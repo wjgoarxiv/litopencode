@@ -45,7 +45,7 @@ A small LIT card under the prompt shows the step, the progress and the tool that
 
 ## Extensions
 
-Ten skills that make files (decks, documents, sheets, figures, design and video covers) live on the [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) shelf. Ask for a deck with `lit`, and the agent asks once whether to install the skill; after your yes it installs it and carries on. From a terminal, `litopencode extensions install <skill>` prints its plan and asks `Install now? [y/N]`. By hand, clone the shelf once and run these four lines for each skill; nothing is deleted, and running them again updates it.
+Seventeen skills that make files (decks, documents, sheets, figures, design, video covers and 3D scenes) live on the [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills) shelf. Ask for a deck with `lit`, and the agent asks once whether to install the skill; after your yes it installs it and carries on; the 3D skills have no such prompt, so add them with the install question or `litopencode extensions install --family 3dscenes`. Rendering them needs Blender, which the pack does not install. From a terminal, `litopencode extensions install <skill>` prints its plan and asks `Install now? [y/N]`. By hand, clone the shelf once and run these four lines for each skill; nothing is deleted, and running them again updates it.
 
 ```sh
 ls -d ~/.config/opencode/skills/<skill> ~/.agents/skills/<skill> ~/.claude/skills/<skill> 2>/dev/null

@@ -275,7 +275,7 @@ If you think in process flow sheets, here is the loop drawn as one. Requests ent
 
 ## Moved to wjgoarxiv-skills
 
-The skills that made files and pictures moved to wjgoarxiv-skills, a separate collection grouped into families, so you install only the ones you use and LitOpenCode stays light. Each old name stays behind as a short pointer. OpenCode's skill picker, a `lit` request for a deck, report, diagram, P&ID or film, interface requests in chat and `/lit-scientific-visualization` all still land on it, and it tells you where the skill went and how to put it back.
+The skills that made files and pictures moved to wjgoarxiv-skills, a separate collection grouped into families, so you install only the ones you use and LitOpenCode stays light. Each old name stays behind as a short pointer; the seven 3D scenes skills (rendering needs Blender, which the pack does not install) are new and have no pointer, so `litopencode extensions` installs them from the pack question or `--family 3dscenes`. OpenCode's skill picker, a `lit` request for a deck, report, diagram, P&ID or film, interface requests in chat and `/lit-scientific-visualization` all still land on it, and it tells you where the skill went and how to put it back.
 
 | Skill | Family in wjgoarxiv-skills |
 | --- | --- |
@@ -289,12 +289,13 @@ The skills that made files and pictures moved to wjgoarxiv-skills, a separate co
 | `visual-qa` | `design` |
 | `lit-typographic-motion` | `video-covers` |
 | `readme-studio` | `video-covers` |
+| `3d-director`, `3d-build`, `3d-lookdev`, `3d-assets`, `3d-web`, `3d-review`, `3d-plant` | `3dscenes` |
 
 LitOpenCode can install a copy for you. `litopencode extensions install lit-docx` checks for a same-name skill in the other folders OpenCode reads and stops if it finds one, then prints what it would do. In a terminal it asks `Install now? [y/N]` (Enter is No); a yes, or `--yes`, moves the pointer aside, copies the shelf's OpenCode edition in and writes the receipt. It fetches the shelf with git into its own cache, or uses `--from <clone>`. `update` and `remove` ask the same way, `prune-backups` writes only with `--yes`, and `--dry-run`, CI and piped runs never ask. When a pointer loads in a session, the agent asks one yes or no and runs this command itself on a yes. The steps below are the same work done by hand, and stay as the fallback.
 
 | Command | What it does |
 | --- | --- |
-| `litopencode extensions list` | Shows each of the ten: installed, still a pointer, or your own folder |
+| `litopencode extensions list` | Shows each of the seventeen: installed, still a pointer, or your own folder |
 | `litopencode extensions install lit-docx` | Prints its plan, asks in a terminal, then installs. Stops first when OpenCode's other skill folders hold a same-name skill, and names it |
 | `litopencode extensions check` | Reports copies that need a look; writes nothing |
 | `litopencode extensions update` | Reinstalls the ones whose source changed, and asks the same way |
