@@ -243,15 +243,15 @@ test("the install section carries a copyable install prompt for a coding agent",
   }
 });
 
-test("the What you can make gallery shows the product's own output, then three extension-pack outputs, as small WebP files kept out of the package", async () => {
-  // These pictures are the package's own output, taken in a throwaway home; the last three were made with the extension pack.
+test("the What you can make gallery shows the product's own output, then four extension-pack outputs, as small WebP files kept out of the package", async () => {
+  // These pictures are the package's own output, taken in a throwaway home; the last four were made with the extension pack.
   const own = {
     "showcase-install-banner": 400, "showcase-install-steps": 400, "showcase-toast-ignition": 400, "showcase-toast-gates": 400,
     "showcase-goal-question": 800, "showcase-card-lanes": 800, "showcase-card-loop": 800, "showcase-card-turn": 800,
     "showcase-inbox": 800, "showcase-end-report": 800, "showcase-card-done": 800, "showcase-adhd-en": 400, "showcase-adhd-ko": 400,
     "showcase-recap-en": 800, "showcase-recap-ko": 800
   };
-  const extension = { "showcase-deck": "lit-pptx", "showcase-ui": "frontend-ui-ux", "showcase-pid": "lit-schematic" };
+  const extension = { "showcase-deck": ["lit-pptx", 260], "showcase-ui": ["frontend-ui-ux", 260], "showcase-pid-reactor-feed": ["lit-schematic", 260], "showcase-lab-rig-render": ["3d-plant", 780] };
   // The English page shows the lit adhd card in both languages and the English recap; the Korean page shows the Korean ones only.
   const absent = { "docs/screens.md": ["showcase-recap-ko"], "docs/screens-Ko-KR.md": ["showcase-adhd-en", "showcase-recap-en"] };
   const headings = { "docs/screens.md": "## What you can make", "docs/screens-Ko-KR.md": "## 만들 수 있는 것" };
@@ -282,8 +282,8 @@ test("the What you can make gallery shows the product's own output, then three e
     assert.doesNotMatch(section, /follows the language you write in|쓰는 언어를 따라/u, `${readme}: no claim that lit adhd follows the prompt language`);
     const lastOwn = section.lastIndexOf("showcase-recap-");
     assert.ok(section.includes(extensionLine[readme]) && section.includes(extensionAnchor[readme]), `${readme}: the extension row says where the pack lives and links how to add it`);
-    for (const [name, skill] of Object.entries(extension)) {
-      const tag = section.match(new RegExp(`<img src="\\./assets/readme/${name}\\.webp" width="260" alt="([^"]{60,})" />`, "u"));
+    for (const [name, [skill, width]] of Object.entries(extension)) {
+      const tag = section.match(new RegExp(`<img src="\\./assets/readme/${name}\\.webp" width="${width}" alt="([^"]{60,})" />`, "u"));
       assert.ok(tag, `${readme}: ${name} is in the extension row with a full alt text`);
       assert.ok(section.includes(`<b>${skill}</b>`), `${readme}: the extension row names ${skill}`);
       assert.ok(section.indexOf(`${name}.webp`) > lastOwn, `${readme}: ${name} sits after the product's own pictures`);
@@ -294,7 +294,7 @@ test("the What you can make gallery shows the product's own output, then three e
   for (const [readme, page] of [["README.md", "docs/screens.md"], ["README-Ko-KR.md", "docs/screens-Ko-KR.md"]]) {
     const gallery = await fs.readFile(page, "utf8");
     const shown = [...(await fs.readFile(readme, "utf8")).matchAll(/showcase-([a-z-]+)\.webp" width="\d+" alt="([^"]+)"/gu)];
-    for (const name of ["deck", "ui", "pid", "end-report", readme === "README.md" ? "recap-en" : "recap-ko"]) assert.ok(shown.some((match) => match[1] === name), `${readme} shows ${name}`);
+    for (const name of ["deck", "ui", "pid-reactor-feed", "lab-rig-render", "end-report", readme === "README.md" ? "recap-en" : "recap-ko"]) assert.ok(shown.some((match) => match[1] === name), `${readme} shows ${name}`);
     for (const [, name, alt] of shown) assert.ok(gallery.includes(`alt="${alt}"`), `${readme}: ${name} carries the gallery's alt text`);
   }
   for (const file of npmReadmes) assert.doesNotMatch(await fs.readFile(file, "utf8"), /showcase-/u, `${file} does not embed the gallery pictures`);
