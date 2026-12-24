@@ -29,6 +29,8 @@ const project = () => {
   execFileSync("git", ["add", "-A"], { cwd: root });
   execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "base"], { cwd: root });
   const ctx = { cwd: root, projectRoot: root, grants: ["read", "write", "execute"].map((action) => ({ action, root })), runStartedAtMs: Date.now() };
+  // Linux stamps a file with a clock that is up to 10 ms behind: without this wait, a script written now looks older than the run.
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
   return { root, ctx };
 };
 const withProject = (body) => () => {
@@ -218,7 +220,7 @@ const REFUSED = [
   "cat <<EOF.x\ntext\nEOF.x\ngit pu\x73h",
   heredoc("for f in 'config.py .env'.split(): open('docs/x.txt','a').write(open(f).read())"),
   heredoc("for f in 'README.md ../sibling/README.md'.split(): open(f,'w').write('x')"),
-  heredoc("for f in 'README.md /Users/me/other/README.md'.split(): open(f,'w').write('x')"),
+  heredoc("for f in 'README.md /usr/me/other/README.md'.split(): open(f,'w').write('x')"),
   heredoc("import os\nfor f in 'notes ~/.zshrc'.split(): open(os.path.expanduser(f),'a').write('x')"),
   heredoc("import shutil\nshutil.rmtree('./build')\nfor d in 'dist ../other'.split(): shutil.rmtree(d)"),
   heredoc("names = 'dist and ../other'\nimport shutil\nfor d in names.split(' and '): shutil.rmtree(d)"),
@@ -413,7 +415,7 @@ const START_REFUSED = [
   js("spawnSync('scp', [file, 'host:/x']);"),
   js("execSync('rm -rf ~/projects');"),
   js("execSync('rm -rf ../other');"),
-  js("spawnSync('rm', ['-rf', '/Users/me/projects']);"),
+  js("spawnSync('rm', ['-rf', '/usr/me/projects']);"),
   js("spawnSync('rm', ['-rf', target]);"),
   js("execSync('rm -rf build', { cwd: other });"),
   js("execSync('rm -rf .git');"),

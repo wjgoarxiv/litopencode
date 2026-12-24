@@ -1177,6 +1177,7 @@ function pathWords(command: string, cwd: string, home: string): string[] {
     });
     const checked = program === "ln" ? splitTokens.slice(-1) : splitTokens.filter(({ token, wordIndex }, index) => wordIndex >= programAt && (index > 0 || opensWithRedirect
       || (/[/~$]/u.test(token) && !/^\/(?:usr|bin|sbin|opt|nix|System)\//u.test(token))));
+    const segmentWrites = pushWords.has(program) || destructive.has(program) || program === "git" || /^(?:python[\d.]*|node|bash|sh|zsh|ruby|perl|php)$/u.test(program) || rest.some((word) => /^(\d*|&)?>>?/u.test(word));
     for (const { token } of checked) {
       const expanded = expandNames(expandHome(token, home));
       if (/^\/+$/u.test(expanded)) {
@@ -1193,7 +1194,6 @@ function pathWords(command: string, cwd: string, home: string): string[] {
       // An unknown name in a word that is no path (`echo "$line"`) names nothing; in a word a writing
       // program takes (`rm -rf $q`) it names somewhere this guard cannot see.
       const probe = expanded.includes("\0") ? token.replace(/\$\{?[A-Za-z_]\w*\}?/gu, "x") : expanded;
-      const segmentWrites = pushWords.has(program) || destructive.has(program) || program === "git" || /^(?:python[\d.]*|node|bash|sh|zsh|ruby|perl|php)$/u.test(program) || rest.some((word) => /^(\d*|&)?>>?/u.test(word));
       const pathy = probe.startsWith("/") || probe.startsWith(".") || probe.includes("/") || secretNamed || moved || !known || (expanded.includes("\0") && segmentWrites);
       if (!pathy) continue;
       if (isCd && wasKnown) { words.push(path.resolve(from, expanded)); continue; }
