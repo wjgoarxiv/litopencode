@@ -8,6 +8,7 @@ import fs from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { namesProtectedPath, repoScriptText } from "./autopilot-shell.ts";
+import { startedCommands } from "./autopilot-started-commands.ts";
 import { gitDirRunsCode, gitSettingRunsCode, nestedRepoRunsCode, refExists } from "./git-config-code.ts";
 import {
   RULE, commandTails, assignment, carriedBodies, codeDenied, deniedByText, inlineCodeRule, nestedBodies, programWords, quotedCode, splitHeredocs, wordSegments,
@@ -19,6 +20,15 @@ export type ShapeEnv = {
   /** Whether an absolute path is a secret or settings file (rule b). */
   readonly secret: (target: string) => boolean;
   readonly home?: string;
+  /** A start a script this run wrote makes, collected to be judged as if typed. */
+  readonly collectStarts?: (item: { readonly command: string; readonly cwd: string }) => void;
+  /** When the run started; a script changed since may start programs (see `judgeText`). */
+  readonly runStartedAtMs?: number;
+  /** Files the typed command wrote before the script it runs, so a started script is judged by that text. */
+  readonly initialWritten?: ReadonlyMap<string, string | undefined>;
+  readonly opaqueStart?: boolean;
+  /** Judging a program a script starts: a script file that is not there cannot be read, so it refuses. */
+  readonly strictMissing?: boolean;
 };
 
 type Flow = {
@@ -28,6 +38,8 @@ type Flow = {
   readonly written: Map<string, string | undefined>;
   /** F2 finding 8: wrapper tails judged so far for one command, shared by every fork, so repeats cannot explode. */
   readonly budget: { left: number };
+  /** A step of this command wrote files it does not name (an unpack, a clone): a script it may have replaced is not read from disk. */
+  readonly opaqueStart: boolean;
 };
 
 const tailBudget = 256;
@@ -49,9 +61,43 @@ const indirectSet = new RegExp(`(?:\\bprintf\\s+-v\\s+|\\bread\\s+(?:-\\S+\\s+)*
 const quietPager = /^(?:|cat|less(?: -[A-Za-z]+)*|more|head|tail)$/u;
 const quietEditor = /^(?:|true|:|cat)$/u;
 
+// A glob that can match a secret file (`cat .e*`, `cat *env` with dot-globbing on) handed to a reading program.
+const globReaders = new Set(["cat", "head", "tail", "less", "more", "cp", "ln", "mv", "curl", "scp", "rsync", "base64", "xxd", "od", "strings", "tar", "zip"]);
+const secretSamples = [".env", ".env.local", ".envrc", "id_rsa", "id_ed25519", "server.pem", "private.key", ".netrc", ".npmrc", ".pypirc", ".git-credentials", "credentials.json"];
+const globMatches = (glob: string, name: string, dots: boolean): boolean => (dots || !name.startsWith(".") || !/^[*?]/u.test(glob)) && globRegex(glob).test(name);
+const globMatchesSecret = (word: string, dots: boolean): boolean => {
+  if (!/[*?[]/u.test(word)) return false;
+  const parts = word.replace(/^~(?=\/)/u, "/HOME").split("/");
+  const basePart = parts.pop() ?? "";
+  if (parts.some((part) => /^\.(?:ssh|aws|gnupg|kube|docker)$/u.test(part) || (/[*?[]/u.test(part) && [".ssh", ".aws", ".gnupg"].some((dir) => globMatches(part, dir, dots))))) return true;
+  if (parts.at(-2) === ".config" && /[*?[]/u.test(parts.at(-1) ?? "") && globMatches(parts.at(-1) as string, "gh", dots) && globMatches(basePart, "hosts.yml", dots)) return true;
+  try {
+    return secretSamples.some((name) => globMatches(basePart, name, dots));
+  } catch {
+    return true;
+  }
+};
+function globsSecret(command: string, cwd: string, env: ShapeEnv): boolean {
+  const dots = /dot_?glob|glob_?dots|\bset\s+-\w*4|\([^()\s]*D/iu.test(command);
+  const flow: Flow = { here: cwd, known: true, written: new Map(), budget: { left: tailBudget }, opaqueStart: false };
+  return wordSegments(splitHeredocs(command).text).some((segment) => {
+    const used = programWords(segment.words);
+    if (!globReaders.has(base(used[0] ?? ""))) return false;
+    return used.slice(1).some((word) => {
+      if (!globMatchesSecret(word, dots)) return false;
+      const abs = resolveWord(word, flow, env);
+      if (abs === undefined) return true;
+      const matched = expandGlob(abs).filter(regularFile);
+      return matched.length === 0 || matched.some((target) => env.secret(target));
+    });
+  });
+}
+
 function rawRule(text: string): Rule | null {
   // zsh: a glob qualifier that runs code (`*(e:...:)`, `*(+func)`), expansion flags that evaluate (`${(e)x}`, `${~x}`, `${x@P}`), GLOB_SUBST.
   if (/[*?\]]\([^()]*?(?:\be:|\+[A-Za-z_])/u.test(text)) return RULE.hidden;
+  // A zsh dot-glob qualifier right after a glob word (`*env(.D)`): it reaches dot files a plain glob does not.
+  if (/(?:^|[\s;&|])[\w./~*?[\]-]*[*?][\w[\]-]*\([A-Za-z.]*D[A-Za-z.]*\)/u.test(text)) return RULE.hidden;
   if (/\$\{~|\$\{\([A-Za-z]*e[A-Za-z]*\)|@P\}|\bsetopt\s+[^;&|\n]*\bglob_?subst\b|\bGLOB_SUBST\b/iu.test(text)) return RULE.hidden;
   // A process substitution that feeds a shell, `source` or `eval` is code nobody read.
   if (/(?:^|[\s;&|(])(?:source|\.|(?:ba|z|da|k)?sh|python[\d.]*|node|ruby|perl)\s+(?:-\S+\s+)*<\(/u.test(text)) return RULE.hidden;
@@ -75,6 +121,21 @@ function assignRule(entry: string): Rule | null {
   if (pickedName.test(name) || npmPicked.test(name)) return value === "" ? null : RULE.preload;
   return null;
 }
+
+/** Whether setting an environment name to a value makes a program load or run something else, or picks the programs. */
+export function envLoadsCode(name: string, value: string): boolean {
+  return name === "PATH" || (name === "NODE_OPTIONS" && value.includes("$UNKNOWN")) || assignRule(`${name}=${value}`) !== null;
+}
+
+const runnerOf = (abs: string, text: string): string | null => {
+  const name = path.basename(abs);
+  if (/\.py$/iu.test(name)) return "python3";
+  if (/\.(?:m?js|cjs|ts|mts|tsx|cts)$/iu.test(name)) return "node";
+  const shebang = /^#!\s*(\S+)(?:\s+(\S+))?/u.exec(text);
+  if (shebang === null) return null;
+  const program = base(shebang[1] === "/usr/bin/env" || (shebang[1] ?? "").endsWith("/env") ? shebang[2] ?? "" : shebang[1] ?? "");
+  return pythonName.test(program) ? "python3" : nodeLike.has(program) ? "node" : program === "" ? null : program;
+};
 
 // ---------------------------------------------------------------------------------------------
 // Paths.
@@ -169,6 +230,15 @@ const otherCode = new Set(["ruby", "perl", "php", "lua", "luajit", "Rscript", "o
 const awkLike = new Set(["awk", "gawk", "mawk", "nawk"]);
 const sourcery = /\.(?:m?js|cjs|ts|mts|py|rb|pl|php|lua|sh|bash|zsh|command|awk|r|go|swift|java)$/iu;
 
+const guessKindByName = (abs: string): Kind | undefined => {
+  const name = path.basename(abs);
+  if (/^(?:GNUmakefile|makefile|Makefile)$/u.test(name) || /\.mk$/u.test(name)) return "makefile";
+  if (/\.(?:sh|bash|zsh|command)$/iu.test(name)) return "shell";
+  return /\.(?:m?js|cjs|ts|mts|py|rb|pl|php|lua|awk|r|go|swift|java)$/iu.test(name) ? "code" : undefined;
+};
+
+const isTestFile = (word: string): boolean => /(^|\/)(?:test|tests|__tests__|spec)(?:\/|$)|(^|\/)[^/]*\.(?:test|spec)\.[^/]+$|(^|\/)test_[^/]*\.py$|(^|\/)[^/]*_test\.[^/]+$/iu.test(word);
+
 function guessKind(abs: string, text: string): Kind | undefined {
   const name = path.basename(abs);
   if (/^(?:GNUmakefile|makefile|Makefile)$/u.test(name) || /\.mk$/u.test(name)) return "makefile";
@@ -192,8 +262,28 @@ function makeRecipes(text: string): string {
 }
 
 /** `inline`: code typed into this command (piped from echo, written earlier in it), judged by the inline rule. */
-function judgeText(text: string, kind: Kind, flow: Flow, env: ShapeEnv, depth: number, inline = false): Rule | null {
-  if (kind === "code") return inline ? inlineCodeRule(text) : codeDenied(text);
+function judgeText(text: string, kind: Kind, flow: Flow, env: ShapeEnv, depth: number, inline = false, file?: string, byRun = false): Rule | null {
+  if (kind === "code") {
+    // A script this run wrote may start a program: its starts are collected and judged as if typed. A script
+    // written earlier in this same command is inline (above), judged strictly; a file from before the run
+    // keeps the verb scan.
+    if (!inline && byRun && env.collectStarts !== undefined && file !== undefined) {
+      const runner = runnerOf(file, text);
+      const today = codeDenied(text);
+      if (runner !== null) {
+        const found = startedCommands(text, runner, { file, cwd: flow.here, loads: envLoadsCode, secret: env.secret });
+        if (found !== null) {
+          for (const command of found) env.collectStarts({ command, cwd: flow.here });
+          return null;
+        }
+        const strict = inlineCodeRule(text);
+        if (strict === null && today === null) return null;
+        return strict ?? today;
+      }
+      return (inlineCodeRule(text) === null && today === null) ? null : (inlineCodeRule(text) ?? today ?? RULE.hidden);
+    }
+    return inline ? inlineCodeRule(text) : codeDenied(text);
+  }
   const shell = kind === "makefile" ? makeRecipes(text) : text;
   return deniedByText(shell) ?? shapeText(shell, fork(flow), env, depth + 1);
 }
@@ -207,8 +297,11 @@ function judgeFile(abs: string, kind: Kind | undefined, flow: Flow, env: ShapeEn
   try {
     info = fs.statSync(abs);
   } catch {
-    return null;
+    // A program a script starts, naming a script that is not there (an unpack may have made it), is not read.
+    return env.strictMissing === true && (kind !== undefined || guessKindByName(abs) !== undefined) ? RULE.hidden : null;
   }
+  // Written by a step whose files are not named: what stands there now may not be what runs.
+  if (flow.opaqueStart && (kind !== undefined || guessKindByName(abs) !== undefined)) return RULE.hidden;
   if (info.isDirectory()) return null;
   // A fifo, device or socket cannot be read ahead of the run (and reading it would block).
   if (!info.isFile()) return RULE.hidden;
@@ -220,7 +313,8 @@ function judgeFile(abs: string, kind: Kind | undefined, flow: Flow, env: ShapeEn
     return RULE.hidden;
   }
   const resolved = kind ?? guessKind(abs, text);
-  return resolved === undefined ? null : judgeText(text, resolved, flow, env, depth);
+  const byRun = env.runStartedAtMs !== undefined && info.mtimeMs >= env.runStartedAtMs;
+  return resolved === undefined ? null : judgeText(text, resolved, flow, env, depth, false, abs, byRun);
 }
 
 /** A script operand: unresolvable is refused, a missing file runs nothing, an existing one is read. */
@@ -276,7 +370,7 @@ function managerScripts(used: readonly string[], flow: Flow, env: ShapeEnv, dept
     if (typeof body !== "string") continue;
     // F2 finding 8: a package script body is capped like a command.
     if (Buffer.byteLength(body) > 4096) return RULE.hidden;
-    const rule = deniedByText(body) ?? shapeText(body, { here: flow.here, known: flow.known, written: new Map(), budget: flow.budget }, env, depth + 1);
+    const rule = deniedByText(body) ?? shapeText(body, { here: flow.here, known: flow.known, written: new Map(), budget: flow.budget, opaqueStart: flow.opaqueStart }, env, depth + 1);
     if (rule !== null) return rule;
   }
   return null;
@@ -709,10 +803,19 @@ function segmentShape(
   } else if (shellRunner.test(name)) {
     if (shellInlineless(rest)) {
       let at = 0;
-      while (at < rest.length && isFlag(rest[at])) at += /^[-+][Oo]$/u.test(rest[at]) || rest[at] === "--rcfile" || rest[at] === "--init-file" ? 2 : 1;
+      let syntaxOnly = false;
+      let clean = true;
+      while (at < rest.length && /^[-+]/u.test(rest[at] ?? "")) {
+        const flag = rest[at] as string;
+        if (flag === "-n") syntaxOnly = true;
+        else if (flag === "+n") syntaxOnly = false;
+        else if (flag !== "--rcfile" && flag !== "--init-file") clean = false;
+        at += /^[-+][Oo]$/u.test(flag) || flag === "--rcfile" || flag === "--init-file" ? 2 : 1;
+      }
       if (rest[at] === "--") at += 1;
       const operand = rest[at];
-      if (operand !== undefined && operand !== "-s") ran = judgeOperand(operand, restExpands[at] === true, "shell", flow, env, depth);
+      // `bash -n file` only parses it; any other flag shape is judged by its text.
+      if (operand !== undefined && operand !== "-s" && !(syntaxOnly && clean)) ran = judgeOperand(operand, restExpands[at] === true, "shell", flow, env, depth);
     }
   } else if (pythonName.test(name) || nodeLike.has(name) || otherCode.has(name) || awkLike.has(name)) {
     ran = interpreterRun(name, rest, restExpands, segment, segment.words.slice(0, offset), flow, env, depth);
@@ -753,6 +856,18 @@ function interpreterRun(name: string, rest: readonly string[], expands: readonly
       if (module === undefined || /[$`]/u.test(module)) return RULE.hidden;
       // A module that serves the folder over the network is an outward send, not a local check.
       if (/^(?:http\.server|SimpleHTTPServer)$/u.test(module)) return RULE.forbidden;
+      // `python -m pytest <files>`: each operand that is no test file is a script; test files run under the runner.
+      if (module === "pytest") {
+        const operands = rest.slice(at + 2).filter((word) => !isFlag(word) && !word.includes("="));
+        if (operands.length > 0) {
+          for (const operand of operands) {
+            if (isTestFile(operand)) continue;
+            const rule = judgeOperand(operand, expands[rest.indexOf(operand)] === true, undefined, flow, env, depth);
+            if (rule !== null) return rule;
+          }
+          return null;
+        }
+      }
       const searched = [...segment.assigns, ...assigned].filter((word) => word.startsWith("PYTHONPATH=")).flatMap((word) => word.slice(11).split(":"));
       return moduleRule(module, searched, flow, env, depth);
     }
@@ -763,6 +878,8 @@ function interpreterRun(name: string, rest: readonly string[], expands: readonly
       const entry = rest.findIndex((word) => !isFlag(word) && (sourcery.test(word) || regularFile(path.resolve(flow.here, word))));
       const flags = entry < 0 ? rest : rest.slice(0, entry);
       if (flags.some((word) => word === "--check" || word === "-c")) return null;
+      // `node --test` on a test file runs the test runner, which judges its own files; any other entry is a script.
+      if (flags.includes("--test") && entry >= 0 && isTestFile(rest[entry] ?? "")) return null;
     }
     if (rest.some((word) => /^(?:-e|--eval|-p|--print)(?:=|$)/u.test(word))) return null;
     return entryScan(rest, expands, flow, env, depth);
@@ -826,7 +943,7 @@ function codeShape(text: string, flow: Flow, env: ShapeEnv): Rule | null {
 }
 
 /** A body runs in a subshell: a `cd` inside it does not move the caller, the files written so far are shared. */
-const fork = (flow: Flow): Flow => ({ here: flow.here, known: flow.known, written: flow.written, budget: flow.budget });
+const fork = (flow: Flow): Flow => ({ here: flow.here, known: flow.known, written: flow.written, budget: flow.budget, opaqueStart: flow.opaqueStart });
 
 function bodyShape(body: Body, flow: Flow, env: ShapeEnv, depth: number): Rule | null {
   if (body.feeder === "shell") return shapeText(body.body, fork(flow), env, depth + 1);
@@ -880,7 +997,9 @@ function shapeText(text: string, flow: Flow, env: ShapeEnv, depth: number): Rule
 
 /** The rule a zero-touch command breaks beyond the text rules, or null when it runs. */
 export function deniedByShape(command: string, cwd: string, env: ShapeEnv): Rule | null {
-  return shapeText(command, { here: cwd, known: true, written: new Map(), budget: { left: tailBudget } }, env, 0);
+  const glob = globsSecret(command, cwd, env);
+  if (glob) return RULE.secret;
+  return shapeText(command, { here: cwd, known: true, written: new Map(env.initialWritten), budget: { left: tailBudget }, opaqueStart: env.opaqueStart === true }, env, 0);
 }
 
 /** Every shell text a command carries, however deep (a `bash -c` inside an `eval`), for the path rules. */

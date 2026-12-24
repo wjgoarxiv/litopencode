@@ -8,9 +8,10 @@
 //     `lit pause`, `lit resume`), read from the owner's typed prompt only.
 // Hosts reach it through autopilot-hooks.ts; nothing here talks to OpenCode directly.
 import { createHash, randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
-import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {
   createBoundedAuthorityLifecycle,
@@ -19,11 +20,12 @@ import {
   type BoundedAuthorityState,
   type ParkedBoundary
 } from "./bounded-authority.ts";
-import { classifyShellCommand, commandSteps, isAllowlistedCheck, protectedWriteReason, repoScriptText, type ShellContext, type ShellVerdict } from "./autopilot-shell.ts";
+import { classifyShellCommand, commandSteps, isAllowlistedCheck, protectedWriteReason, repoScriptText, secretPathReason, type ShellContext, type ShellVerdict } from "./autopilot-shell.ts";
 import { parsePlanFacts, tickRowsAsSkipped, type PlanFacts, type PlanRow } from "./autopilot-plan.ts";
 import { takeSnapshot, type SnapshotResult } from "./autopilot-snapshot.ts";
-import { endReport, restoreLine, skippedText, withSkipped, zeroTouchShellRule, zeroTouchWriteRule, type SkippedStep } from "./autopilot-zero-touch-guard.ts";
-import { readAutonomyMode, type Rule } from "./autopilot-zero-touch.ts";
+import { endReport, leftOutText, restoreLine, skippedText, withSkipped, zeroTouchShellRule, zeroTouchWriteRule, type SkippedStep } from "./autopilot-zero-touch-guard.ts";
+import { plainForms } from "./autopilot-plain-forms.ts";
+import { programWords, readAutonomyMode, type Rule } from "./autopilot-zero-touch.ts";
 import type { AutonomyMode } from "./config.ts";
 import { checkedScript, closingCheckAllowed } from "./goal-pipeline.ts";
 import { defaultRunPathContext } from "./run-paths.ts";
@@ -84,7 +86,7 @@ export type ParkedStep = {
 
 type ParkedTarget = { readonly path: string; readonly size?: number; readonly mtimeMs?: number; readonly absent?: true };
 
-type SnapshotStep = { readonly id: string; readonly command: string; readonly cwd: string; readonly tier: "B" | "X" };
+type SnapshotStep = { readonly id: string; readonly command: string; readonly cwd: string; readonly tier: "B" | "X"; readonly refs?: string };
 
 const maxTargets = 8;
 
@@ -135,6 +137,128 @@ function changedTargets(step: ParkedStep): readonly ParkedTarget[] {
   });
 }
 
+// What a parked push or tag would send or mark, as a digest of the branches, tags and HEAD it
+// reads; null for any other step, whose code or files may have changed since the list was shown.
+const refsStepArg = /^[\w./@:^~=+"',-]+$/u;
+function refsOf(command: string, cwd: string): string | null {
+  const steps = commandSteps(command);
+  if (steps === undefined || steps.length === 0) return null;
+  let dir = cwd;
+  const read: string[] = [];
+  for (const step of steps) {
+    const words = programWords(step.words);
+    if (words[0] === "cd") {
+      const to = words[1];
+      if (to === undefined || words.length !== 2 || !/^[\w./@~+-]+$/u.test(to)) return null;
+      dir = path.resolve(dir, to.replace(/^~(?=\/|$)/u, os.homedir()));
+      continue;
+    }
+    if (words[0] !== "git") return null;
+    let at = 1;
+    let subCwd = dir;
+    while (words[at] === "-C") {
+      const to = words[at + 1];
+      if (to === undefined) return null;
+      subCwd = path.resolve(subCwd, to);
+      at += 2;
+    }
+    const sub = words[at];
+    if (sub !== "push" && sub !== "tag") return null;
+    if (words.slice(at + 1).some((word) => !refsStepArg.test(word))) return null;
+    for (const args of [["for-each-ref", "refs/heads", "refs/tags"], ["config", "--get-regexp", "^(remote|url|branch|push)\\."], ["rev-parse", "HEAD"], ["rev-parse", "--symbolic-full-name", "HEAD"]] as const) {
+      const result = spawnSync("git", [...args], { cwd: subCwd, encoding: "utf8", timeout: 5_000 });
+      // `git config` ends with 1 when nothing is set.
+      if (result.error !== undefined || (result.status !== 0 && !(args[0] === "config" && result.status === 1))) return null;
+      read.push(result.stdout);
+    }
+  }
+  return read.length > 0 ? sha(read.join("\0")).slice(0, 12) : null;
+}
+
+// A plain remote read changes nothing there, so a parked one does not hold a finished run open.
+const remoteReadArg = /^[\w./@^~=-]+$/u;
+function isRemoteRead(command: string): boolean {
+  const steps = commandSteps(command);
+  if (steps === undefined || steps.length === 0) return false;
+  return steps.every((step) => {
+    const words = programWords(step.words);
+    if (words[0] === "cd") return words.length === 2 && /^[\w./@~+-]+$/u.test(words[1] ?? "");
+    if (words[0] === "git") {
+      let at = 1;
+      while (words[at] === "-C") at += 2;
+      if (words[at] !== "fetch") return false;
+      return words.slice(at + 1).every((word) => remoteReadArg.test(word) && !word.includes(":") && !word.startsWith("--upload-pack"));
+    }
+    if (words[0] === "npm" || words[0] === "pnpm" || words[0] === "yarn") {
+      return ["view", "info", "show"].includes(words[1] ?? "") && words.slice(2).every((word) => /^[\w./@:^~=-]+$/u.test(word));
+    }
+    return false;
+  });
+}
+
+// A file outside the project that the user names by its full path in a typed prompt is one the run may read:
+// that exact file, never a folder or a secret (by its name or through a link), not from a paste or a host
+// notice. A prompt that forbids or leaves out something opens nothing at all.
+const namedPathPattern = /(?<![^\s("'`=:,])(?:(["'`])((?:~\/|\/)[^"'`\n]+)\1|((?:~\/|\/)(?:\\.|[^\s\\"'`<>|])+))/gu;
+const notToReadPattern = /\b(?:do|can|ca|may|must|should|need|wo)\s?n(?:o|['’])?t\b|\b(?:never|without|except|ignor\w*|avoid\w*|skip\w*|exclud\w*|omit\w*)\b|\b(?:all|every\w*|any\w*) but\b|지\s*(?:마|말)|(?:보|읽|열|건드리|쓰|하)지\s*않|안\s?(?:봐|보|읽|열)|말고|금지|빼고|제외|무시/iu;
+const mayBeSecretName = /token|secret|passw|credential|cookie|history|wallet|vault|private|service[-_]?account|(?:^|[-_.])auth(?:[-_.]|$)|\.(?:gpg|asc|kdbx?|ovpn|sqlite3?|db)$/iu;
+const particlePattern = /[)\]}>.,;:!?"'`]*(?:을|를|은|는|이|가|의|와|과|도|만|로|으로|에|에서|에는|에도|부터|까지|랑|이랑|하고|이나|나|처럼|보고|읽고)[.,!?]*$/u;
+const hostHomeNames = [".config/opencode", ".local/share/opencode", ".local/state/opencode", ".cache/opencode", ".ssh", ".aws", ".gnupg", ".claude", ".codex", ".hermes", ".grok"];
+const maxNamedReads = 8;
+
+function coversPath(root: string, target: string): boolean {
+  const rel = path.relative(root, target);
+  return rel === "" || (!/^\.\.(?:[\\/]|$)/u.test(rel) && !path.isAbsolute(rel));
+}
+
+function realHomesOf(): readonly string[] {
+  const homes = new Set<string>([os.homedir()]);
+  if (process.env.HOME) homes.add(process.env.HOME);
+  try {
+    homes.add(os.userInfo().homedir);
+  } catch { // no-excuse-ok: catch -- an account without a passwd entry still has HOME above.
+  }
+  return [...homes].filter((home) => home !== "" && home !== "/" && existsSync(home)).map((home) => {
+    try {
+      return realpathSync.native(home);
+    } catch {
+      return home;
+    }
+  });
+}
+
+function namedPathOf(written: string, projectRoot: string): string | null {
+  const typed = written.replace(/^~(?=\/)/u, os.homedir());
+  const plain = typed.replace(/[)\]}>.,;:!?]+$/u, "");
+  for (const candidate of [typed, plain, plain.replace(/(?::\d+){1,2}$/u, ""), plain.replace(particlePattern, "")]) {
+    if (candidate.length < 2 || !existsSync(candidate)) continue;
+    let target: string;
+    try {
+      target = realpathSync(candidate);
+    } catch {
+      return null;
+    }
+    if (!statSync(target).isFile()) return null;
+    if (secretPathReason(target, { cwd: projectRoot, projectRoot, grants: [] }) !== undefined) return null;
+    if ([candidate, target].some((file) => mayBeSecretName.test(path.basename(file)))) return null;
+    const homes = realHomesOf();
+    // Nothing under a hidden name of the home folder (the host's own config and data live there).
+    if (homes.some((home) => coversPath(home, target) && (path.relative(home, target).split(path.sep)[0] ?? "").startsWith("."))) return null;
+    // A link does not stand for a file in a host tool's own folder; that one counts only when named itself.
+    if (lstatSync(candidate).isSymbolicLink() && homes.some((home) => hostHomeNames.some((name) => coversPath(path.join(home, name), target)))) return null;
+    return target;
+  }
+  return null;
+}
+
+/** The full paths a typed prompt names to read: pastes and host notices are stripped, a forbidding word opens nothing. */
+function namedReadPaths(text: string, projectRoot: string): readonly string[] {
+  const typed = text.replace(/<pasted_content\b[^>]*>[\s\S]*?(?:<\/pasted_content\b[^>]*>|$)/gu, " ");
+  if (/<\/(?:pasted_content|system-reminder|task-notification|cross-session-message|teammate-message)\b/u.test(typed)) return [];
+  if (notToReadPattern.test(typed.replace(namedPathPattern, " "))) return [];
+  return [...new Set([...typed.matchAll(namedPathPattern)].slice(0, 64).map((match) => namedPathOf(match[2] ?? (match[3] ?? "").replace(/\\(.)/gu, "$1"), projectRoot)).filter((file): file is string => file !== null))];
+}
+
 type CheckResult = { readonly command: string; readonly promptSeq: number; readonly status: "pass" | "fail" | "timeout" | "refused" | "unpinned"; readonly exit?: number };
 
 export type AutopilotState = {
@@ -150,6 +274,8 @@ export type AutopilotState = {
    * `shownAt`: when it was drawn; an answer to a list without one, or older than 30 minutes, shows it again.
    */
   readonly snapshot: { readonly listId: string; readonly steps: readonly SnapshotStep[]; readonly digest?: string; readonly parkedIds?: readonly string[]; readonly shownAt?: string } | null;
+  /** Files outside the project the user named by full path in a typed prompt; this asking run may read exactly those. */
+  readonly namedReads?: readonly string[];
   /** How many parked steps expired unanswered after 12 hours. */
   readonly expired?: number;
   readonly budget: { readonly stateKey: string; readonly blocks: number; readonly inboxShown: boolean };
@@ -529,11 +655,12 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
     return {
       cwd,
       projectRoot: run.worktree,
-      grants: run.authority.grants,
+      grants: [...run.authority.grants, ...(state.namedReads ?? []).map((root) => ({ action: "read" as const, root }))],
       ...(facts?.doneCheck === undefined ? {} : { doneCheck: facts.doneCheck }),
       ...(charter === undefined ? {} : { charter }),
       ownFolders,
-      protectedRoots: [stateFile]
+      protectedRoots: [stateFile],
+      ...(state.runSnapshot?.ok === true ? { snapshotLeftOut: state.runSnapshot.left_out, snapshotLargeIn: state.runSnapshot.large_in, runStartedAtMs: Date.parse(state.runSnapshot.taken_at) } : {})
     };
   }
 
@@ -571,6 +698,8 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         ? [zeroTouchIntro, "The run closes itself once every row is ticked and the Done-when check passes, or ends by itself with one report when no row can be done."]
         : ["Autopilot is on for this run: refused shell steps are parked for one inbox at the end, and the run closes itself once every row is ticked and the Done-when check passes."];
       if (taken !== undefined && !taken.ok) lines.unshift(`Zero-touch is off for this run: no snapshot of the project could be taken (${taken.reason}), so refused shell steps are parked as in ask mode. Tell the user so in one line.`);
+      const leftOut = leftOutText(taken);
+      if (leftOut !== "") lines.push(`The project is too large for one restore point, so it ${leftOut}; a change or a delete in there cannot be undone. This run refuses to delete those folders whole.`);
       if (consentDigest !== undefined && current !== null && consentDigest !== current) {
         lines.push("The plan's `Scope roots:` or `Run charter:` lines changed after the approval question, so this run has the project grants only and no charter. Tell the user so in one line.");
       } else if (plan?.facts.charter !== undefined) {
@@ -617,7 +746,8 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       let { state } = live;
       if (typeof input.command !== "string") return { kind: "deny", message: stopped("This shell call has no readable command; nothing was run or stored.") };
       const command = input.command;
-      if (bytes(command) > maxCommandBytes) {
+      // A long command may judge plainly once its written text is data; the typed command is what a refusal lists.
+      if (bytes(command) > maxCommandBytes && !(state.autonomy === "zero-touch" && plainForms(command).some((form) => bytes(form) <= maxCommandBytes))) {
         return { kind: "deny", message: stopped(`It refused a shell command of ${bytes(command)} bytes; the limit is ${maxCommandBytes}. Nothing was stored. Write the work into a script file and run that instead. ${runItYourselfLine}`) };
       }
       const cwd = realCwd(input.cwd, run);
@@ -648,7 +778,14 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       const existing = state.parked.find((step) => step.command === command && step.cwd === cwd);
       if (existing !== undefined) {
         const asked = existing.asked + 1;
-        state = { ...state, parked: state.parked.map((step) => step.id === existing.id ? { ...step, asked, lastSeen: nowIso() } : step) };
+        // A step asked for again after a file it names changed is the new command the answer is for: it takes
+        // the new stamps and leaves the shown list, so the list is shown once more before it runs.
+        const changed = changedTargets(existing).length > 0;
+        state = {
+          ...state,
+          parked: state.parked.map((step) => step.id === existing.id ? { ...step, asked, lastSeen: nowIso(), ...(changed ? { targets: parkedTargets(command, cwd) } : {}) } : step),
+          ...(changed && state.snapshot !== null ? { snapshot: { ...state.snapshot, steps: state.snapshot.steps.filter((step) => step.id !== existing.id) } } : {})
+        };
         await saveState(state);
         return { kind: "deny", message: stopped(`${codeSpan(command)} is already parked for the user (asked ${asked} times). Do not retry it; continue with the next row.`) };
       }
@@ -788,7 +925,10 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
     const shown = [...listed.B, ...listed.X];
     // The list id and its digest stay in the state file only; the replay check reads them from there.
     const listId = sha(`${state.workId}\u0000${shown.map((step) => step.id).join(",")}\u0000${randomUUID()}`).slice(0, 8);
-    const steps = shown.map((step) => ({ id: step.id, command: step.command, cwd: step.cwd, tier: step.tier }));
+    const steps = shown.map((step) => {
+      const refs = refsOf(step.command, step.cwd);
+      return { id: step.id, command: step.command, cwd: step.cwd, tier: step.tier, ...(refs === null ? {} : { refs }) };
+    });
     const digest = snapshotDigest(listId, steps);
     // The digest is written once, now, to a state file the guard refuses; a list edited afterwards never replays.
     pendingDigest = digest;
@@ -930,7 +1070,8 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
           const saidOnce = state.budget.stateKey === key && state.budget.blocks >= 1;
           const handedOver = saidOnce && (check?.status === "refused" || timedOutBefore);
           if (check === null || check.status === "pass" || handedOver) {
-            const outward = state.parked.filter((step) => step.outward);
+            // A held step no answer can run, and a plain remote read, do not hold a finished run open.
+            const outward = state.parked.filter((step) => step.outward && step.hold === undefined && !isRemoteRead(step.command));
             if (outward.length > 0) {
               if (state.budget.inboxShown) {
                 outcome = { decision: { kind: "silent", reason: "the wrap-up inbox for this plan state was already shown" }, state };
@@ -960,7 +1101,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
                 : ` and ${codeSpan(command)} passed`;
               const aside = setAside.length === 0 ? "" : `, and ${plural(setAside.length, "set-aside step")} ${setAside.length === 1 ? "was" : "were"} not run: ${someCommands(setAside.map((step) => step.command))}`;
               state = record({ ...state, parked: [], snapshot: null }, "autopilot.completed", setAside.length === 0 ? "no set-aside steps" : `set aside: ${setAside.map((step) => step.id).join(",")}`);
-              const tail = zero ? `\n${[skippedText(state.skipped ?? [], run.worktree), restoreLine(run.workId, state.runSnapshot?.ok === true)].filter((line) => line !== "").join("\n")}` : "";
+              const tail = zero ? `\n${[skippedText(state.skipped ?? [], run.worktree), restoreLine(run.workId, state.runSnapshot?.ok === true, state.runSnapshot)].filter((line) => line !== "").join("\n")}` : "";
               outcome = { decision: { kind: "done", text: `${codeSpan(label)} is complete: every row is ticked${reason}${aside}.${tail}` }, state };
             }
           } else {
@@ -1022,6 +1163,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
           facts,
           steps: outcome.state.skipped ?? [],
           snapshotTaken: outcome.state.runSnapshot?.ok === true,
+          snapshot: outcome.state.runSnapshot,
           projectRoot: run.worktree,
           ...(failedCheckLine(outcome.state.check) === undefined ? {} : { failedCheck: failedCheckLine(outcome.state.check) }),
           boundaries: run.parkedBoundaries.map(boundaryText)
@@ -1251,6 +1393,11 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       const { run } = live;
       let state: AutopilotState = { ...live.state, promptSeq: live.state.promptSeq + 1 };
       const raw = input.text;
+      // A file this typed prompt names by its full path joins the asking run's reads (the newest eight).
+      if (state.autonomy !== "zero-touch") {
+        const named = namedReadPaths(raw, run.worktree);
+        if (named.length > 0) state = { ...state, namedReads: [...new Set([...named, ...(state.namedReads ?? [])])].slice(0, maxNamedReads) };
+      }
       const words = raw.trim().split(/[ \t]+/u);
       const isLit = words[0]?.toLowerCase() === "lit";
       const verb = words[1]?.toLowerCase();
@@ -1281,14 +1428,24 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         state = drawn.state;
         return drawn.text;
       };
-      // A list drawn more than 30 minutes ago (or before lists carried a time) is not what the user has in mind now:
-      // nothing runs, and the list as it is now is drawn for the next answer.
-      const listIsOld = (snapshot: NonNullable<AutopilotState["snapshot"]>): boolean => !(Date.now() - Date.parse(snapshot.shownAt ?? "") <= listFreshMs);
+      // A list drawn more than 30 minutes ago (or before lists carried a time) is shown again instead of
+      // running, unless it is still exactly the queue and every step in it is a push or a tag whose
+      // branches, tags, HEAD and remote settings are as they were when it was shown.
+      const listIsOld = (snapshot: NonNullable<AutopilotState["snapshot"]>, tier: "B" | "X"): boolean => {
+        if (Date.now() - Date.parse(snapshot.shownAt ?? "") <= listFreshMs) return false;
+        const shownSteps = snapshot.steps.filter((step) => step.tier === tier);
+        const queue = state.parked.filter((step) => step.tier === tier && step.hold === undefined);
+        const stillTheList = queue.length === shownSteps.length && queue.every((entry) => {
+          const shown = shownSteps.find((step) => step.id === entry.id);
+          return shown?.refs !== undefined && changedTargets(entry).length === 0 && shown.refs === refsOf(entry.command, entry.cwd);
+        });
+        return !stillTheList;
+      };
       const pause = (): Promise<PromptAnswer> => {
         state = record({ ...state, paused: true }, "autopilot.paused", "");
         return finish("pause", "Paused: turn ends no longer drive this run and no inbox is shown until `lit resume`.");
       };
-      const oldListLead = "the list you saw is more than 30 minutes old, so nothing ran. This is the list as it is now; answer it to run its steps:";
+      const oldListLead = "the list you saw is more than 30 minutes old and something in it changed, so nothing ran. This is the list as it is now; answer it to run its steps:";
       if (!state.paused && plainPause.test(raw.trim())) return pause();
       if (!isLit || verb === undefined) {
         await saveState(state);
@@ -1305,7 +1462,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
           state = drawn.state;
           return finish("approve-x", drawn.text);
         }
-        if (listIsOld(state.snapshot)) {
+        if (listIsOld(state.snapshot, "X")) {
           if (plan === undefined) return finish("approve-x", "The plan cannot be read, so no list was drawn.");
           const drawn = inboxText(run, state, plan.facts, `LitOpenCode start-work: ${oldListLead}`);
           state = drawn.state;
@@ -1342,7 +1499,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
           state = drawn.state;
           return finish("approve", drawn.text);
         }
-        if (listIsOld(state.snapshot)) {
+        if (listIsOld(state.snapshot, "B")) {
           if (plan === undefined) return finish("approve", `${granted} The plan cannot be read, so no list was drawn.`.trim());
           const drawn = inboxText(fresh, state, plan.facts, `${granted} LitOpenCode start-work: ${oldListLead}`.trim());
           state = drawn.state;

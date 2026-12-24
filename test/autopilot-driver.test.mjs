@@ -1,6 +1,7 @@
 // The start-work autopilot driver, approvals and replay, scenario by scenario (A1, A3, A4, A5, A6 and the
 // replay rows of the security table). Each test starts a real bounded-authority run in a throwaway project.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -1588,5 +1589,103 @@ test("a failed Done-when check is still on record after a parked path boundary i
       fs.rmSync(outside, { recursive: true, force: true });
       run.cleanup();
     }
+  }
+});
+
+const gitIn = (root, ...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
+const gitProject = (root) => {
+  gitIn(root, "init", "-q", "-b", "main");
+  gitIn(root, "add", "-A");
+  gitIn(root, "commit", "-q", "-m", "base");
+};
+const ageList = (run) => editState(run, (state) => { state.snapshot.shownAt = new Date(Date.now() - 45 * 60_000).toISOString(); });
+
+test("9.246: an old list of only tag steps still runs when the refs are as shown, and is reshown when they changed", async () => {
+  for (const changed of [false, true]) {
+    const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] }, setup: gitProject });
+    try {
+      await run.park("git t\x61g v9");
+      await run.end();
+      if (changed) {
+        fs.writeFileSync(path.join(run.root, "more.txt"), "more\n");
+        gitIn(run.root, "add", "more.txt");
+        gitIn(run.root, "commit", "-q", "-m", "more");
+      }
+      ageList(run);
+      const answered = await run.say("lit approve x");
+      const tags = gitIn(run.root, "tag", "-l");
+      if (changed) {
+        assert.match(answered.reply, /more than 30 minutes old and something in it changed/u);
+        assert.doesNotMatch(tags, /^v9$/mu, "a changed list shows again instead of running");
+      } else {
+        assert.doesNotMatch(answered.reply, /nothing ran\. This is the list/u, "the unchanged list runs");
+        assert.match(tags, /^v9$/mu);
+      }
+    } finally {
+      run.cleanup();
+    }
+  }
+});
+
+test("9.247: a step parked again after its file changed leaves the shown list, then runs from the fresh one", async () => {
+  const run = await start({ plan: { rows: ["- [ ] 1. waits", "  BLOCKED: user"] } });
+  try {
+    fs.writeFileSync(path.join(run.root, "first.txt"), "a\n");
+    await run.park("touch first.txt");
+    await run.end();
+    const stepId = run.state().parked[0].id;
+    assert.ok(run.state().snapshot.steps.some((step) => step.id === stepId), "the step is in the shown list");
+    fs.writeFileSync(path.join(run.root, "first.txt"), "changed, longer\n");
+    await run.park("touch first.txt");
+    assert.equal(run.state().snapshot.steps.some((step) => step.id === stepId), false, "the changed step leaves the shown list");
+    const answered = await run.say("lit approve");
+    assert.match(answered.reply, /No list of \[B\] steps was shown yet/u);
+    assert.equal(fs.readFileSync(path.join(run.root, "first.txt"), "utf8"), "changed, longer\n");
+    await run.say("lit approve");
+    assert.equal(run.state().parked.length, 0, "the fresh list runs the step");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("9.255: a parked plain remote read does not hold a finished run open", async () => {
+  const run = await start({ setup: gitProject });
+  try {
+    const parked = await run.park("git fetch origin");
+    assert.equal(parked.kind, "deny", "the fetch is parked for the answer");
+    run.tick(1);
+    run.tick(2);
+    assert.equal((await run.end()).kind, "done");
+  } finally {
+    run.cleanup();
+  }
+});
+
+test("9.249: a file the user names by its full path may be read; a forbidden, pasted or secret-named one may not", async () => {
+  const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-named-")));
+  const named = path.join(outside, "notes.txt");
+  const secretNamed = path.join(outside, "token-notes.txt");
+  fs.writeFileSync(named, "notes\n");
+  fs.writeFileSync(secretNamed, "notes\n");
+  const run = await start();
+  try {
+    assert.equal((await run.park(`cat ${named}`)).kind, "deny", "an outside file parks before it is named");
+    await run.say(`please read ${named} and use it`);
+    assert.deepEqual(run.state().namedReads, [fs.realpathSync(named)]);
+    assert.equal((await run.park(`cat ${named}`)).kind, "pass", "the named file reads");
+    await run.say(`never read ${secretNamed}`);
+    assert.equal(run.state().namedReads.includes(fs.realpathSync(secretNamed)), false);
+    assert.equal((await run.park(`cat ${secretNamed}`)).kind, "deny", "a secret-named file does not open");
+    const pasted = path.join(outside, "pasted.txt");
+    fs.writeFileSync(pasted, "notes\n");
+    await run.say(`look at <pasted_content>${pasted}</pasted_content>`);
+    assert.equal((await run.park(`cat ${pasted}`)).kind, "deny", "a pasted path does not open");
+    await run.say(`${pasted}를 읽어줘`);
+    assert.equal((await run.park(`cat ${pasted}`)).kind, "pass", "a Korean particle behind the path is cut off");
+    await run.say(`skip ${pasted} and the other one`);
+    assert.equal((await run.park(`cat ${outside}/notes.txt`)).kind, "pass", "an earlier named read still stands");
+  } finally {
+    fs.rmSync(outside, { recursive: true, force: true });
+    run.cleanup();
   }
 });

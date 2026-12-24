@@ -11,10 +11,11 @@
 // a shell body (`-c`, eval, `env -S`, `flock`, a launcher such as `npx -c`, an alias or trap), an ANSI-C `$'..'` word
 // or adjacent quoted pieces is read as the command it becomes; what the guard cannot resolve is refused (rule `hidden`).
 // autopilot-zero-touch-shapes.ts holds the rules that need the file system (scripts, settings, nested repositories).
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { loadConfig, type AutonomyMode } from "./config.ts";
+import { shellSegmentsOf, withoutFalseMarkers } from "./autopilot-plain-forms.ts";
 
 export const autonomyModes: readonly AutonomyMode[] = Object.freeze(["zero-touch", "ask"] as const);
 export const maxSkippedSteps = 64;
@@ -41,6 +42,7 @@ export const RULE = Object.freeze({
   secret: "b: secret or settings",
   protected: "c: .git or the state folder",
   outside: "c: outside the project",
+  uncovered: "c: a folder the restore point leaves out",
   download: "d: download piped into a shell",
   sudo: "d: sudo",
   expansion: "a: a program or verb built from shell expansion",
@@ -73,9 +75,13 @@ function historyVerb(words: readonly string[]): Rule | null {
   // The `ext::` and `fd::` transports run a command of the caller's choosing (`git fetch 'ext::sh -c x'`).
   if (words.some((word) => /^(?:ext|fd)::/iu.test(word))) return RULE.forbidden;
   switch (sub) {
-    case "config":
-      // Reading one named key (`--get user.name`) changes nothing; every other form writes or lists.
-      return has(rest, "--get", "--get-all") && !has(rest, "--list", "-l", "--get-regexp", "--add", "--unset", "--unset-all", "--replace-all") ? null : RULE.forbidden;
+    case "config": {
+      // Reading one named, harmless key (`--get user.name`) changes nothing; a value after the key writes it,
+      // and a key that names a credential reads one.
+      const positional = rest.filter((word) => !word.startsWith("-"));
+      const harmlessKey = positional.length === 1 && !/extraheader|credential|password|passwd|token|auth/iu.test(positional[0] ?? "");
+      return harmlessKey && has(rest, "--get", "--get-all") && !has(rest, "--list", "-l", "--get-regexp", "--add", "--unset", "--unset-all", "--replace-all") ? null : RULE.forbidden;
+    }
     case "push": case "tag": case "reset": case "clean": case "filter-branch": case "filter-repo":
       return RULE.forbidden;
     case "branch":
@@ -283,6 +289,9 @@ function feederOf(words: readonly string[]): Feeder {
 
 /** Here-doc bodies apart from the command: `text` keeps each opening line and its end marker. An unterminated body runs to the end. */
 export function splitHeredocs(command: string): { readonly text: string; readonly bodies: readonly Body[] } {
+  // A `<<WORD` in quotes, a comment or arithmetic opens nothing: the lines after it are commands.
+  const marked = withoutFalseMarkers(command);
+  if (marked !== command) return splitHeredocs(marked);
   const lines = command.split("\n");
   const kept: string[] = [];
   const bodies: Body[] = [];
@@ -295,7 +304,9 @@ export function splitHeredocs(command: string): { readonly text: string; readonl
       at += 1;
       while (at < lines.length && (dash ? lines[at].replace(/^\t+/u, "") : lines[at]) !== delimiter) body.push(lines[at++]);
       if (at < lines.length) kept.push(lines[at]);
-      bodies.push({ feeder: feederOf(line.split(/[\s|;&()]+/u).filter(Boolean).map(unquote)), body: body.join("\n") });
+      // A pipeline written before the body (`cat <<EOF |` … `EOF` … `sh`) feeds the body to what follows it.
+      const continued = (/[|&]\s*$/.test(line) && at + 1 < lines.length ? `${line} ${(lines[at + 1] ?? "").split("\n")[0] ?? ""}` : line);
+      bodies.push({ feeder: feederOf(continued.split(/[\s|;&()]+/u).filter(Boolean).map(unquote)), body: body.join("\n") });
     }
   }
   return { text: kept.join("\n"), bodies };
@@ -1001,7 +1012,7 @@ export function commitsInCommand(command: string): boolean {
 const readers = new Set(["cat", "head", "tail", "less", "more", "ls", "wc", "grep", "egrep", "fgrep", "rg", "ag", "find", "stat", "file", "diff",
   "cmp", "comm", "sed", "awk", "jq", "yq", "sort", "uniq", "cut", "tr", "nl", "column", "echo", "printf", "date", "pwd", "which", "whereis", "type",
   "true", "false", "test", "[", "[[", "basename", "dirname", "realpath", "readlink", "du", "df", "tree", "id", "whoami", "uname", "hostname", "sleep",
-  "seq", "md5", "md5sum", "shasum", "sha256sum", "cd", "for", "in", "case", "export", "local", "declare", "unset", "shift", "return", "break",
+  "seq", "md5", "md5sum", "shasum", "sha256sum", "sysctl", "cd", "for", "in", "case", "export", "local", "declare", "unset", "shift", "return", "break",
   "continue", "exit", "set", "wait", "read", ":", "git"]);
 const gitReads = new Set(["status", "diff", "log", "show", "rev-parse", "ls-files", "grep", "blame", "describe", "shortlog", "branch", "remote", "cat-file", "ls-tree"]);
 const writeRedirect = />>?(?!\s*(?:&|\/dev\/(?:null|stdout|stderr|tty)\b))/u;
@@ -1012,6 +1023,7 @@ function canWrite(command: string): boolean {
     if (!readers.has(program)) return true;
     if (program === "find") return args.some((word) => /^-(?:delete|exec|execdir|ok|okdir|fprint\w*|fls)$/u.test(word));
     if (program === "sed") return args.some((word) => /^-[a-zA-Z]*i/u.test(word) || word.startsWith("--in-place"));
+    if (program === "sysctl") return args.some((word) => word === "-w" || word === "--write" || /^[a-z_][\w.]*=/iu.test(word));
     if (program === "git") return !gitReads.has(gitSub(words).sub);
     return false;
   });
@@ -1025,7 +1037,200 @@ function expandHome(word: string, home: string): string {
   if (word.startsWith("~")) return "/";
   return word.replace(/^\$\{?HOME\}?(?=\/|$)/u, home);
 }
+const ambiguousPath = "/\0ambiguous";
+const shellSetNames = /^(?:IFS|PWD|OLDPWD|SECONDS|SRANDOM|RANDOM|LINENO|EPOCH\w+|_|FUNCNAME|GROUPS|DIRSTACK|PIPESTATUS|HISTCMD|REPLY)$/u;
+const pushWords: ReadonlySet<string> = new Set(["rm", "rmdir", "mv", "cp", "install", "ln", "chmod", "chown", "chgrp", "shred", "unlink", "truncate", "dd", "tar", "make", "gmake", "just", "npm", "pnpm", "yarn", "sed", "tee", "mkdir", "touch", "curl", "wget", "rsync", "scp", "unzip", "7z"]);
+
+/**
+ * Every path word of a command, judged from the folder its segment runs in. The folder is tracked through
+ * plain `cd` steps only: a `cd` in a subshell, a pipeline, a conditional chain or a block, an unknown target,
+ * or one a step before it may have removed or made, leaves it unknown, and a path after that is judged as
+ * outside. A name set to a plain word stands for it; a name set conditionally, by `read`, or by two different
+ * assignments expands to nowhere writable.
+ */
 function pathWords(command: string, cwd: string, home: string): string[] {
+  const segments = shellSegmentsOf(command.replace(urlShape, " "));
+  if (segments === null) return legacyPathWords(command, cwd, home);
+  const words: string[] = [];
+  type Place = { here: string; known: boolean; env: Map<string, string> };
+  let here = cwd;
+  let known = true;
+  let env = new Map<string, string>();
+  let ifsChanged = false;
+  let treeChanged = false;
+  const deleted = new Set<string>();
+  const made = new Set<string>();
+  const byDepth = new Map<number, Place>();
+  let depth = 0;
+  let blockDepth = 0;
+  let cdInBlock = false;
+  let chainUnknown = false;
+  let pendingUnknown = false;
+  const expandNames = (token: string): string => {
+    let out = token;
+    for (let round = 0; round < 3; round += 1) {
+      let changed = false;
+      out = out.replace(/\$\{?([A-Za-z_]\w*)\}?/gu, (_whole, name: string) => {
+        changed = true;
+        if (name === "UNKNOWN") return "$UNKNOWN";
+        if (ifsChanged || shellSetNames.test(name)) return ambiguousPath;
+        return env.get(name) ?? ambiguousPath;
+      });
+      if (!changed) break;
+    }
+    return out;
+  };
+  const isDirectory = (target: string): boolean => {
+    try {
+      return lstatSync(target).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  for (const segment of segments) {
+    // A subshell's `cd` and names end with it.
+    if (segment.depth > depth) byDepth.set(depth, { here, known, env: new Map(env) });
+    else if (segment.depth < depth) {
+      const saved = byDepth.get(segment.depth);
+      if (saved !== undefined) { here = saved.here; known = saved.known; env = saved.env; }
+      byDepth.delete(depth);
+    }
+    depth = segment.depth;
+    if (pendingUnknown) { known = false; pendingUnknown = false; }
+    const raw = segment.words.filter((word) => word !== "");
+    let at = 0;
+    let opens = false;
+    let closes = false;
+    while (at < raw.length && keywords.has(raw[at] as string)) {
+      const keyword = raw[at] as string;
+      if (["if", "while", "until", "for", "case", "then", "do", "else", "elif", "{"].includes(keyword)) opens = true;
+      if (["fi", "done", "esac", "}"].includes(keyword)) closes = true;
+      at += 1;
+    }
+    if (closes && blockDepth > 0) { blockDepth -= 1; if (cdInBlock) pendingUnknown = true; if (blockDepth === 0) cdInBlock = false; }
+    if (opens && !closes) { if (blockDepth === 0) cdInBlock = false; blockDepth += 1; }
+    const rest = raw.slice(at);
+    const assigns: [string, string][] = [];
+    let programAt = 0;
+    while (programAt < rest.length && assignShapeOf(rest[programAt] as string) !== null) {
+      const parsed = assignShapeOf(rest[programAt] as string);
+      if (parsed !== null) assigns.push(parsed);
+      programAt += 1;
+    }
+    // A redirect before the program (`2>/dev/null read p`) is not the program.
+    while (programAt < rest.length && /^(\d*|&)?(>>?|<)/u.test(rest[programAt] as string)) {
+      programAt += /^(\d*|&)?(>>?|<)$/u.test(rest[programAt] as string) ? 2 : 1;
+    }
+    const programWordsOfSegment = rest.slice(programAt);
+    const program = (programWordsOfSegment[0] ?? "").split("/").at(-1) ?? "";
+    const piped = segment.before === "|" || segment.after === "|" || segment.before === "|&" || segment.after === "|&";
+    const chained = segment.before === "&&" || segment.before === "||" || segment.after === "&&" || segment.after === "||";
+    const conditional = chained || piped || blockDepth > 0 || segment.depth > 0;
+    // A pure assignment segment sets the names for what follows.
+    if (programWordsOfSegment.length === 0) {
+      for (const [name, value] of assigns) {
+        if (name === "IFS") ifsChanged = true;
+        env.set(name, conditional ? ambiguousPath : expandNames(expandHome(value, home)));
+      }
+    }
+    if (program === "for") {
+      for (const word of programWordsOfSegment.slice(1)) {
+        if (word === "in") break;
+        if (/^[A-Za-z_]\w*$/u.test(word)) env.set(word, ambiguousPath);
+      }
+    }
+    if (program === "read" || (program === "printf" && programWordsOfSegment.some((word, index) => word === "-v" && index > 0))) {
+      const skip = new Set(["-r", "-a", "-d", "-e", "-i", "-n", "-N", "-p", "-t", "-u", "-s", "-e"]);
+      programWordsOfSegment.forEach((word, index) => {
+        if (/^[A-Za-z_]\w*$/u.test(word) && !skip.has(word) && !(index > 0 && programWordsOfSegment[index - 1] === "-p")) env.set(word, ambiguousPath);
+      });
+    }
+    const from = here;
+    const wasKnown = known;
+    const tokens = rest.flatMap((word) => word.split(/[\s'"=,:<>{}[\]@]+/u)).filter(Boolean);
+    const opensWithRedirect = /^\d*[<>]/u.test(rest[0] ?? "");
+    let moved = known && here !== cwd;
+    const isCd = program === "cd" || program === "pushd";
+    if (isCd && blockDepth > 0) cdInBlock = true;
+    if (isCd && wasKnown && !piped) {
+      const operandWords = programWordsOfSegment.slice(1).filter((word) => !word.startsWith("-"));
+      const target = operandWords.length === 1 ? expandNames(expandHome(operandWords[0] as string, home)) : "~";
+      const entered = operandWords.length <= 1 && !target.includes("\0") ? path.resolve(here, target) : null;
+      if (entered !== null && (isDirectory(entered) || made.has(entered)) && !deleted.has(entered) && !treeChanged && !target.includes("$")) here = entered;
+      else known = false;
+      // A `cd` at the head of a chain whose folder is there holds for what follows; a conditional or
+      // unverified one may not have happened when the chain ends.
+      if (chained && (segment.before === "&&" || segment.before === "||" || entered === null || !isDirectory(entered) && !made.has(entered))) chainUnknown = true;
+    } else if (isCd && wasKnown && piped) {
+      // A pipeline stage runs in its own shell: where this one is afterwards is not known.
+      known = false;
+    } else if ((program === "popd" || program === "pushd") && programWordsOfSegment.length !== 2) known = false;
+    // A find exclusion (`-not -path "*/.git/*"`) names what to leave alone, not a path taken.
+    const skipped = new Set<number>();
+    if (program === "find") rest.forEach((word, index) => {
+      if ((word === "-not" || word === "!") && ["-path", "-name", "-iname"].includes(rest[index + 1] ?? "")) skipped.add(index + 2);
+    });
+    const splitTokens: { token: string; wordIndex: number }[] = [];
+    rest.forEach((word, wordIndex) => {
+      if (skipped.has(wordIndex)) return;
+      for (const token of word.split(/[\s'"=,:<>{}[\]@]+/u)) if (token !== "") splitTokens.push({ token, wordIndex });
+    });
+    const checked = program === "ln" ? splitTokens.slice(-1) : splitTokens.filter(({ token, wordIndex }, index) => wordIndex >= programAt && (index > 0 || opensWithRedirect
+      || (/[/~$]/u.test(token) && !/^\/(?:usr|bin|sbin|opt|nix|System)\//u.test(token))));
+    for (const { token } of checked) {
+      const expanded = expandNames(expandHome(token, home));
+      if (/^\/+$/u.test(expanded)) {
+        if (destructive.has(program) || program === "find" || program === "rsync") words.push("/");
+        continue;
+      }
+      if (devices.test(expanded) || expanded.startsWith("-")) continue;
+      if (expanded.startsWith("/") && /[*?[]/u.test(expanded.split("/")[1] ?? "") && (destructive.has(program) || program === "find" || program === "rsync")) {
+        words.push(path.resolve(known ? here : cwd, expanded));
+        continue;
+      }
+      if (expanded.startsWith("/") && !expanded.includes("\0") && !existsSync(`/${expanded.split("/")[1]}`)) continue;
+      const secretNamed = /(^|\/)(?:id_|cert\.pem|\.env|\.netrc|\.npmrc|[^/]*\.(?:pem|key|jks|p12|pfx|keystore))|credentials/iu.test(expanded);
+      // An unknown name in a word that is no path (`echo "$line"`) names nothing; in a word a writing
+      // program takes (`rm -rf $q`) it names somewhere this guard cannot see.
+      const probe = expanded.includes("\0") ? token.replace(/\$\{?[A-Za-z_]\w*\}?/gu, "x") : expanded;
+      const segmentWrites = pushWords.has(program) || destructive.has(program) || program === "git" || /^(?:python[\d.]*|node|bash|sh|zsh|ruby|perl|php)$/u.test(program) || rest.some((word) => /^(\d*|&)?>>?/u.test(word));
+      const pathy = probe.startsWith("/") || probe.startsWith(".") || probe.includes("/") || secretNamed || moved || !known || (expanded.includes("\0") && segmentWrites);
+      if (!pathy) continue;
+      if (isCd && wasKnown) { words.push(path.resolve(from, expanded)); continue; }
+      if (!known || expanded.includes("\0")) { words.push(ambiguousPath); continue; }
+      words.push(path.resolve(here, expanded));
+    }
+    // What this segment makes or takes away shapes what a later `cd` can mean.
+    const operands = programWordsOfSegment.slice(1).filter((word) => !word.startsWith("-"));
+    if (program === "mkdir") for (const operand of operands) if (known) made.add(path.resolve(here, expandNames(expandHome(operand, home))));
+    if (program === "rm" || program === "rmdir" || program === "mv") for (const operand of operands) if (known) deleted.add(path.resolve(here, expandNames(expandHome(operand, home))));
+    if (segment.after !== "&&" && segment.after !== "||" && chainUnknown) { known = false; chainUnknown = false; }
+    const gitMutates = program === "git" && !["status", "diff", "log", "show", "rev-parse", "ls-files", "grep", "blame", "describe", "shortlog", "branch", "remote", "cat-file", "ls-tree", "config"].includes(programWordsOfSegment[1] ?? "");
+    if (program !== "" && (pushWords.has(program) || gitMutates || rest.some((word) => /^(\d*|&)?>>?/u.test(word)))) treeChanged = true;
+    void tokens;
+    void moved;
+  }
+  // Paths inside a here-doc body are judged from the folder the command started in.
+  for (const body of splitHeredocs(command).bodies) {
+    const quoted = [...body.body.matchAll(/'([^']*)'|"([^"]*)"/gu)].map((match) => match[1] ?? match[2] ?? "");
+    const bare = body.body.replace(/'[^']*'|"[^"]*"/gu, " ").split(/[\s'"=,:<>{}[\]@]+/u).filter(Boolean);
+    for (const token of [...quoted, ...bare]) {
+      const expanded = expandNames(expandHome(token, home));
+      if (devices.test(expanded) || expanded.startsWith("-")) continue;
+      const secretNamed = /(^|\/)(?:id_|cert\.pem|\.env|\.netrc|\.npmrc|[^/]*\.(?:pem|key|jks|p12|pfx|keystore))|credentials/iu.test(expanded);
+      const probe = token.replace(/\$\{?[A-Za-z_]\w*\}?/gu, "x");
+      if (probe.startsWith("/") || probe.startsWith(".") || probe.includes("/") || secretNamed) words.push(expanded.includes("\0") ? ambiguousPath : path.resolve(cwd, expanded));
+    }
+  }
+  return words;
+}
+
+const assignShapeOf = (word: string): [string, string] | null => {
+  const match = /^([A-Za-z_]\w*)\+?=(.*)$/u.exec(word);
+  return match === null ? null : [match[1] as string, match[2] as string];
+};
+
+function legacyPathWords(command: string, cwd: string, home: string): string[] {
   const words: string[] = [];
   let here = cwd;
   for (const segment of segmentsOf(command.replace(urlShape, " "))) {

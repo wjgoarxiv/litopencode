@@ -122,7 +122,7 @@ There are two kinds of run, and the `autonomy` setting picks one. The no-questio
 
 ### The no-question run
 
-When the run starts, LitOpenCode saves a restore point. It records the files of your project in `.litopencode/snapshots.git`, a private git store with its own index, so your own git (its index, refs and hooks) is never touched. Plans, handoffs and evidence files are saved too, even when git ignores them. Left out are `.git`, the state folder, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` and any file over 5 MB. The five newest runs are kept. When no restore point can be made (git is missing, the project is over 500 MB or 50,000 files, or saving takes over 20 seconds), the run asks instead, as described below, and says why in one line.
+When the run starts, LitOpenCode saves a restore point. It records the files of your project in `.litopencode/snapshots.git`, a private git store with its own index, so your own git (its index, refs and hooks) is never touched. Plans, handoffs and evidence files are saved too, even when git ignores them. Left out are `.git`, the state folder, `node_modules`, `.env*`, `*.pem`, `*.key`, `id_*` and any file over 5 MB. A folder that holds its own `.git` is not saved at all. Files are saved byte for byte, whatever your `.gitattributes` says. A project over 500 MB or 50,000 files leaves its largest folders out instead of giving up, and the run names what was left out; a change or a delete in there cannot be undone, so the run refuses to delete those folders whole. Too many files directly in the project folder still give no restore point, as do a missing git or saving over 60 seconds; then the run asks instead, as described below, and says why in one line. The five newest runs are kept.
 
 With a restore point, the run does every local step and refuses only these:
 
@@ -139,7 +139,7 @@ When the run ends, one report says how many rows are done, which rows are blocke
 litopencode start-work restore <work-id>
 ```
 
-Restore writes every saved file back. A file the run made stays, unless you add `--exact`, which removes it too. A folder that holds its own `.git` is recorded as a link, so restore never changes anything inside it, and `.env` files are neither saved nor removed. Restore brings files back. It cannot take back what a step already sent out of your machine. `lit pause` and `lit cancel` work in both kinds of run.
+Restore deletes nothing. It writes back the files that differ, and whatever it writes over (or, with `--exact`, the files made since) is first moved to `.litopencode/restored-over/<work-id>-<time>/`, where you can compare or take it back. A file older than the restore point stays where it is and is named. A folder that holds its own `.git` is never touched, and `.env` files are neither saved nor removed. Restore brings files back. It cannot take back what a step already sent out of your machine. `lit pause` and `lit cancel` work in both kinds of run.
 
 ### Switching between them
 

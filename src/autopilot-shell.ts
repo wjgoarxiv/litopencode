@@ -38,6 +38,12 @@ export type ShellContext = {
   readonly ownFolders?: readonly string[];
   /** Other protected roots (the run's own state), compared after links resolve. */
   readonly protectedRoots?: readonly string[];
+  /** Folders the run's restore point left out, by project-relative path; a recursive delete of one is refused. */
+  readonly snapshotLeftOut?: readonly string[];
+  /** Folders holding files over the snapshot size limit that the restore point left out. */
+  readonly snapshotLargeIn?: readonly string[];
+  /** When the run (and its snapshot) started, in milliseconds; a folder from before that is not the run's own. */
+  readonly runStartedAtMs?: number;
 };
 
 export type ShellVerdict =
@@ -136,7 +142,7 @@ const protectedMarkers: readonly RegExp[] = [
   /(?:^|[/=:])\.env(?:\.(?!example$|sample$|template$)[\w-]+)?$/iu,
   /(?:^|[/=:])\.(?:bashrc|bash_profile|zshrc|zprofile|zshenv|profile|bash_login|login)$/iu,
   /(?:^|[/=:])(?:id_rsa|id_ed25519|id_ecdsa|id_dsa)(?:\.pub)?$/iu,
-  /[^/]+\.(?:pem|p12|pfx|key)$/iu,
+  /[^/]+\.(?:pem|p12|pfx|key|jks|keystore|kdbx)$/iu,
   /(?:^|[/=:])\.config\/(?:opencode|gh|gcloud|git\/credentials)(?=$|\/)/iu,
   /(?:^|[/=:])\.local\/(?:share|state)\/opencode(?=$|\/)/iu,
   /(?:^|[/=:])\.(?:claude|codex|hermes|grok)(?=$|\/)/iu,
