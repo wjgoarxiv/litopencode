@@ -26,6 +26,7 @@ import { activationDiscipline } from "./activation-probe.ts";
 import { adhdSessionNote } from "./activation-workflow-prompts.ts";
 import { typedPromptReply } from "./adhd-next.ts";
 import { askedAfterCommandBody } from "./commands.ts";
+import { nowAskOfParts, nowContext, type EarlierPrompts } from "./lit-now.ts";
 import { loopGoalContext, offerLoopGoal } from "./loop-goal.ts";
 import { decideReentry, recordActivation, shownReentry, type ActivationMemory } from "./activation-reentry.ts";
 import { startTypedWork, takeCancelNotice, typedStartArgument } from "./start-work-typed.ts";
@@ -129,6 +130,8 @@ export type ChatMessageActivationOptions = {
   readonly onScientificVisualizationActivation?: (sessionID: string) => void;
   readonly onRootUserTurn?: (sessionID: string) => void | Promise<void>;
   readonly onSkillActivation?: (sessionID: string, skillId: string, appendedLit?: boolean) => void | Promise<void>;
+  /** What this session was asked before: decides whether a status question is about it or shows the cross-session card. */
+  readonly earlierPrompts?: EarlierPrompts;
   /** Which discipline each session already runs, so a repeated lit continues it instead of restarting it. */
   readonly activationMemory?: ActivationMemory;
   /** A repeated lit that continues an active discipline: keeps the completion mark state, shows no new toast. */
@@ -227,7 +230,7 @@ export function createChatMessageActivationHook(
           metadata: { litopencode: { mode: "start-work", source: "chat.message", operation: "save-plan" } }
         });
       }
-      if (trustedInjectedSkill !== undefined) {
+      if (trustedInjectedSkill !== undefined && trustedInjectedSkill !== "lit-now") {
         await options.onTrustedSkillResume?.(input.sessionID, trustedInjectedSkill);
         return;
       }
@@ -261,6 +264,31 @@ export function createChatMessageActivationHook(
     // A continuation or inbox the driver sent comes back here; it keeps the answer-word guard below but routes nothing.
     const ownText = options.isOwnText !== undefined && nonEmptyTextParts.length > 0 &&
       nonEmptyTextParts.every((part) => options.isOwnText?.(part.text) === true);
+    // "Where are we?" is answered beside whatever runs or waits, so it goes no further: no route, no plan, no record.
+    const nowAsk = childSession || ownText ? undefined : trustedInjectedSkill === "lit-now" ? "command" : nowAskOfParts(output.parts, options.hostArgv);
+    if (nowAsk !== undefined) {
+      const text = nonEmptyTextParts[0]?.text ?? "";
+      // Like every typed prompt it ends an earlier report-only turn; the driver takes it for no answer.
+      await options.autopilotAnswer?.(input.sessionID, text, true);
+      output.parts.push({
+        id: `prt_litopencode_now_${idSuffix(input.messageID ?? output.message.id)}`,
+        sessionID: input.sessionID,
+        messageID: input.messageID ?? output.message.id,
+        type: "text",
+        text: await nowContext({
+          ask: nowAsk,
+          text,
+          sessionID: input.sessionID,
+          messageID: input.messageID ?? output.message.id,
+          ...(agent === undefined ? {} : { agent }),
+          earlier: options.earlierPrompts ?? (async () => undefined)
+        }),
+        synthetic: true,
+        // No mode: the status card goes on showing the work the question is about.
+        metadata: { litopencode: { source: "chat.message", typed: "now" } }
+      });
+      return;
+    }
     // Only a part the user typed can activate: a host-made (synthetic) part that quotes or relays `lit` is not the user's words.
     const exactBareMode =
       !ownText &&

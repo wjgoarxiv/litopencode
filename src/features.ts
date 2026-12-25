@@ -715,8 +715,8 @@ export const litOpenCodeFeatures = Object.freeze([
       {
         kind: "command",
         id: "lit-adhd",
-        surface: "OpenCode commands /lit-adhd, /lit-rewind and /lit-recap",
-        description: "Makes the card directly invocable; chat routes lit adhd and lit rewind reach the same surface, /lit-recap, lit recap and litrecap open the recap view with a moved note, and a live go follows the armed step."
+        surface: "OpenCode commands /lit-now, /lit-adhd, /lit-rewind and /lit-recap",
+        description: "Makes the card directly invocable; lit now, /lit-now and a plain question about where things stand answer about a session with work and show the card in a new one; chat routes lit adhd and lit rewind reach the same surface, /lit-recap, lit recap and litrecap open the recap view with a moved note, and a live go follows the armed step."
       },
       {
         kind: "hook",
@@ -725,7 +725,7 @@ export const litOpenCodeFeatures = Object.freeze([
         description: "Routes go, lit approve, lit deny, lit cancel and start-work [plan] from the user's own root-session prompt into the existing re-entry and bounded-authority lifecycle."
       }
     ],
-    verification: ["node --test test/lit-adhd.test.mjs", "node --test test/lit-adhd-board.test.mjs", "node --test test/adhd-verdict.test.mjs", "node --test test/lit-recap-command.test.mjs", "node --test test/adhd-go.test.mjs", "node --test test/start-work-typed.test.mjs", "node --test test/runtime-skills.test.mjs", "node --test test/docs.test.mjs"]
+    verification: ["node --test test/lit-adhd.test.mjs", "node --test test/lit-adhd-board.test.mjs", "node --test test/adhd-verdict.test.mjs", "node --test test/lit-recap-command.test.mjs", "node --test test/lit-now.test.mjs", "node --test test/adhd-go.test.mjs", "node --test test/start-work-typed.test.mjs", "node --test test/runtime-skills.test.mjs", "node --test test/docs.test.mjs"]
   },
   {
     id: "workflow-stack",

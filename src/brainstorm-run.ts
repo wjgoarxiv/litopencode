@@ -7,6 +7,7 @@
 // clears it unless it is a continue word. The state is one small file per session, so a restart keeps it.
 import fs from "node:fs/promises";
 import path from "node:path";
+import { nowAskOf } from "./lit-now.ts";
 import type { SessionLookup } from "./session-lineage.ts";
 
 export const brainstormNudgePrefix = "LitOpenCode ultra-brainstorm guard:";
@@ -161,7 +162,8 @@ export function createBrainstormRun(options: BrainstormRunOptions) {
 
   async function userText(sessionID: string, text: string, route?: BrainstormRoute): Promise<void> {
     if (route !== undefined) routes.set(sessionID, route);
-    if (pluginText(text)) return;
+    // A question about where things stand ends no run.
+    if (pluginText(text) || nowAskOf(text) !== undefined) return;
     const run = await load(sessionID);
     if (run === undefined) return;
     const word = text.trim().toLowerCase().replace(/[.!?。]+$/u, "");

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createChatMessageActivationHook, showActivationToast } from "./activation.ts";
 import { createActivationMemory } from "./activation-reentry.ts";
 import { noteReplyText } from "./adhd-next.ts";
+import { earlierPromptsV1, nowAskOfParts } from "./lit-now.ts";
 import { registerLitOpenCodeAgents } from "./agents.ts";
 import { createAutoHandoff } from "./auto-handoff-hooks.ts";
 import { activeWorkFor, createAutopilotDeliveryV1, createAutopilotRuntime } from "./autopilot-hooks.ts";
@@ -112,7 +113,11 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
     const withBrainstormUserText = (hook: NonNullable<Hooks["chat.message"]>): NonNullable<Hooks["chat.message"]> => async (messageInput, messageOutput) => {
       archiveSweep(messageInput.sessionID);
       const typed = messageOutput.parts.flatMap((part) => (part.type === "text" && part.synthetic !== true ? [part.text] : [])).join("\n");
-      if (typed.trim() !== "" && !autopilot.isOwnText(typed)) {
+      if (nowAskOfParts(messageOutput.parts) !== undefined) {
+        // A question about the work changes none of its gates.
+        planDraft.statusAsk(messageInput.sessionID);
+        skillCheck.hold(messageInput.sessionID);
+      } else if (typed.trim() !== "" && !autopilot.isOwnText(typed)) {
         planDraft.prompt(messageInput.sessionID);
         receiptGate.userPrompt(messageInput.sessionID);
         interfaceGate.userPrompt(messageInput.sessionID);
@@ -367,6 +372,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       tool: litOpenCodeTools,
       "chat.message": withTurnRoute(withBrainstormUserText(createChatMessageActivationHook(root, {
         getSession,
+        earlierPrompts: earlierPromptsV1(input?.client === undefined ? undefined : async (sessionID, limit) => (await input.client.session.messages({ path: { id: sessionID }, query: { directory: root, limit } })).data),
         boundedAuthority: loaded.config.boundedAuthority,
         ...(input?.directory?.trim() ? { directory: input.directory.trim() } : {}),
         knowledgeCaptureEnabled: loaded.config.knowledge.capture,

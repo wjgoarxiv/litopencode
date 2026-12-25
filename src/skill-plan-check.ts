@@ -87,6 +87,9 @@ type PlanState = {
   writeReminded: boolean;
   /** The current turn ended in a provider or API error. */
   failed: boolean;
+  /** The last turn ended waiting on the user, and a status question since then answered nothing. */
+  waits: boolean;
+  held: boolean;
 };
 
 /** The note appended to the result of the first file change while a cored companion is undecided. */
@@ -110,13 +113,19 @@ export function createSkillPlanCheck() {
   /** A new lit plan for the session; an empty list clears the check. */
   function plan(sessionID: string, required: readonly string[], decide: readonly string[] = []): void {
     if (required.length === 0) plans.delete(sessionID);
-    else plans.set(sessionID, { required: [...new Set(required)], decide: [...new Set(decide)].filter((id) => required.includes(id)), done: new Set(), lastText: "", nudged: false, writeReminded: false, failed: false });
+    else plans.set(sessionID, { required: [...new Set(required)], decide: [...new Set(decide)].filter((id) => required.includes(id)), done: new Set(), lastText: "", nudged: false, writeReminded: false, failed: false, waits: false, held: false });
   }
 
   /** The session's turn is ending in a provider or API error (OpenCode 1 `session.error`, OpenCode 2 `session.execution.failed`). */
   function failed(sessionID: string): void {
     const state = plans.get(sessionID);
     if (state !== undefined) state.failed = true;
+  }
+
+  /** The user asked where things stand (lit-now.ts): a plan that waits on their answer waits through that reply too. */
+  function hold(sessionID: string): void {
+    const state = plans.get(sessionID);
+    if (state !== undefined) state.held = state.waits;
   }
 
   /**
@@ -159,6 +168,8 @@ export function createSkillPlanCheck() {
     }
     const turnFailed = state.failed;
     state.failed = false;
+    const { held } = state;
+    state.held = false;
     // A start-work run took the turn over (the user's yes attaches it outside any lit activation): the plan
     // from before the run is stale, and keeping it would fire on the idle where the run completes.
     if (context.runActive) {
@@ -173,7 +184,9 @@ export function createSkillPlanCheck() {
       return undefined;
     }
     // An errored turn: the follow-up would be one more failing call. The plan waits for the next turn.
-    if (turnFailed || context.waitingOnUser === true || endsOnQuestion(state.lastText)) return undefined;
+    if (turnFailed) return undefined;
+    state.waits = held || context.waitingOnUser === true || endsOnQuestion(state.lastText);
+    if (state.waits) return undefined;
     state.nudged = true;
     state.writeReminded = true;
     return reminderText(missing);
@@ -183,7 +196,7 @@ export function createSkillPlanCheck() {
     plans.delete(sessionID);
   }
 
-  return { plan, loaded, text, fileChange, turnEnd, failed, forget };
+  return { plan, hold, loaded, text, fileChange, turnEnd, failed, forget };
 }
 
 export type SkillPlanCheck = ReturnType<typeof createSkillPlanCheck>;

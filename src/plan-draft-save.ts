@@ -161,7 +161,7 @@ const planningWorkflows: ReadonlySet<string> = new Set(["lit-plan", "lit-crucibl
 const besidePlanning: ReadonlySet<string> = new Set(["review-work", "review-plan", "lit-adhd", "lit-rewind", "lit-recap", "lit-research", "litresearch"]);
 const fileTools: ReadonlySet<string> = new Set(["write", "edit", "multiedit", "patch", "apply_patch"]);
 
-type Turn = { startedAt: number; beside?: boolean; judging?: boolean; wasPlanning?: boolean; plan?: string; last?: string; readonly files: string[]; changedCode?: boolean };
+type Turn = { startedAt: number; beside?: boolean; judging?: boolean; statusAsk?: boolean; wasPlanning?: boolean; plan?: string; last?: string; readonly files: string[]; changedCode?: boolean };
 
 export function createPlanDraftSaver(options: { readonly projectRoot: string; readonly directory?: string; readonly now?: () => Date }) {
   const planning = new Set<string>();
@@ -177,6 +177,11 @@ export function createPlanDraftSaver(options: { readonly projectRoot: string; re
   function prompt(sessionID: string): void {
     turns.delete(sessionID);
     turnOf(sessionID);
+  }
+
+  /** A question about where things stand (lit-now.ts) opens no new turn: what the work before it left still counts. */
+  function statusAsk(sessionID: string): void {
+    turnOf(sessionID).statusAsk = true;
   }
 
   /** The workflow the user activated, by chat word or command. A follow-up without one keeps the session's workflow. */
@@ -262,9 +267,12 @@ export function createPlanDraftSaver(options: { readonly projectRoot: string; re
       files: [],
       ...(turn.beside === true ? { beside: true } : {}),
       ...(turn.judging === true ? { judging: true } : {}),
+      ...(turn.statusAsk === true ? { statusAsk: true } : {}),
       ...(turn.wasPlanning === undefined ? {} : { wasPlanning: turn.wasPlanning })
     });
     if (turn.judging === true) return { kind: "none" };
+    // The reply to a status question is no answer to talk about, so a plan that waits for approval goes on waiting.
+    if (turn.statusAsk === true && turn.plan === undefined && writtenPlan(turn) === undefined) return { kind: "none" };
     const earlier = readSessionDraft(options.projectRoot, sessionID);
     // A reply after the plan (an interview question, other talk) is what a `yes` answers now.
     if (earlier !== undefined) dropPlanConsent(options.projectRoot, sessionID, runPathOf(earlier.plan));
@@ -309,5 +317,5 @@ export function createPlanDraftSaver(options: { readonly projectRoot: string; re
     planning.delete(sessionID);
   }
 
-  return { prompt, activated, judging, afterTool, text, turnEnd, forget };
+  return { prompt, statusAsk, activated, judging, afterTool, text, turnEnd, forget };
 }

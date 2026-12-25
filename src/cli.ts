@@ -148,6 +148,7 @@ function helpText(): string {
     "Native offline skills:",
       "  lit-hijack ports the mechanism of someone else's published work into your skill or system with a",
     "             phase-gate script (hijack.mjs), a licence table, a source-overlap check and a parity proof.",
+    "  lit now says where this session stands and what you have to do; in a new session it shows the lit-adhd card.",
     "  lit-adhd (alias lit-rewind) shows a KPI board of this worktree family: the one step to take now, done and",
     "           left counts, milestones and reminders, real progress only; go follows the step, lit approve and",
     "           lit deny settle parked steps, lit cancel ends a run, and lit adhd detail adds the per-session cards.",

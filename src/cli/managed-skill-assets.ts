@@ -176,7 +176,7 @@ const skillDiscoveryDescriptions = Object.freeze({
   "lit-hijack":
     "Trigger when the user wants the technique in someone else's published work (an X post, repo, gist, blog post, PDF, transcript) ported into their own skill or system (\"hijack this\", \"port this technique\", `lit hijack`, `lit 하이재킹`): captured with provenance, licence-gated, rebuilt source-free and proven on the real surface. Not to find sources, brainstorm or copy text.",
   "lit-adhd":
-    "Trigger when the user lost the thread or comes back to earlier work — \"where was I\", \"pick up where we left off\", \"what is still open\", \"recap\", several half-finished sessions — via `lit adhd`, `lit rewind`, `lit adhd recap` or the old `lit recap`: a read-only verdict card with one next step that `go` follows, the KPI board on `detail`, the per-session recap on `recap`.",
+    "Trigger when the user asks where things stand or what they must do now (`lit now`, \"What should I do now?\", \"현재 상황은?\"), or lost the thread or comes back to earlier work (\"where was I\", \"recap\") — via `lit now`, `lit adhd`, `lit adhd recap`, `lit rewind` or the old `lit recap`: a read-only verdict card with one next step that `go` follows, the KPI board on `detail`, the project map on `recap`.",
   "lit-crucible":
     "Trigger before planning when the approach itself is uncertain, contested, or expensive to reverse — competing designs, hidden coupling, a request to pressure-test assumptions or find what will go wrong — so independent read-only lanes attack the idea and only surviving evidence-backed insights reach lit-plan.",
   refactor:

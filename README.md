@@ -78,7 +78,7 @@ lit fix the date parsing bug in src/dates.js, with a test
 
 A toast reads `🔥 LIT IGNITED`, so you know the request was picked up. When your project has a test command, LitOpenCode offers to make "this is done and the tests pass" the goal, and you answer `yes` or `no`. The agent then fixes the bug, runs the tests and tells you what it checked. What it did is recorded in `.litopencode/litgoal/`. The model can still be wrong, so open the result and look.
 
-When you stop for the day, type `handoff`. Next time, type `lit adhd recap --en` and you see where you were.
+When you stop for the day, type `handoff`. When you come back, or lose the thread, type `lit now`: it says where things stand and what you have to do.
 
 A request without `lit` starts no workflow. Only the short standing rules and the safety guards stay on.
 
@@ -95,7 +95,7 @@ Most days `lit <task>` is all you need. For a bigger job, go step by step; each 
 | Have work reviewed | `/review-work` | A review from five angles, worst findings first |
 | Research a question | `/litresearch <question>` | An answer with a source next to each claim |
 | Stop for now | A bare `handoff`, or `/lit-handoff` | Decisions and the next step, saved to `HANDOFF.md` |
-| Come back | `lit adhd`, `lit adhd recap` | The one thing to do now, or the whole map. Korean by default; add `en` or `--en` for English |
+| See where things stand | `lit now` | What is done, what is running and what you do now. In a new session, a card of your recent sessions |
 
 [All skills and commands, with pictures](./docs/skills.md) · [the full workflow, step by step](./docs/guide.md#the-full-workflow-step-by-step)
 
@@ -111,7 +111,7 @@ Every picture here is LitOpenCode's own output, drawn from made-up projects.
 
 <p align="center"><img src="./docs/assets/readme/showcase-end-report.webp" width="760" alt="The end report of a no-question run: three of four rows done, the publish row blocked, four steps skipped and not run (npm version patch, git tag, npm publish, git push), and the restore command litopencode start-work restore 2026-10-13-quoted-commas. Nothing waits for an answer." /></p>
 
-**When you come back,** `lit adhd recap` draws the road so far: the plans you finished, what is running, what waits for you, how far the goal still is, and one next step. This is how a terminal draws it; in the chat the same five parts arrive as Markdown.
+**When you want the whole map,** `lit adhd recap` (add `--en` for English) draws the road so far: the plans you finished, what is running, what waits for you, how far the goal still is, and one next step. This is how a terminal draws it; in the chat the same five parts arrive as Markdown.
 
 <p align="center"><img src="./docs/assets/readme/showcase-recap-en.webp" width="760" alt="lit adhd recap for a made-up csv-tools project: a one-line summary, a road with three finished plans and the next one before the north star, nothing running, one question waiting for you, two gauges (2 of 3 bars with a pass, 4 of 7 roadmap rows) and one next step, start-work plans/release-1-0.md." /></p>
 

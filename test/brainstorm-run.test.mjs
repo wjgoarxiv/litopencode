@@ -135,6 +135,8 @@ test("a continue word resumes a paused run; any other user message clears it", a
       assert.ok(await run.active("ses_root"), word);
     }
     await run.userText("ses_root", `${brainstormNudgePrefix} lanes 0..19 were sent`);
+    // Nor does a question about where things stand (lit-now.ts).
+    for (const text of ["현재 상황은?", "lit now"]) await run.userText("ses_root", text);
     assert.ok(await run.active("ses_root"), "the guard's own prompt is not a user message");
     await run.userText("ses_root", "make me a sandwich instead");
     assert.equal(await run.active("ses_root"), false);

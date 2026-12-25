@@ -35,6 +35,8 @@ type SessionHook = {
 
 export type SessionDomainLike = {
   readonly get: (input: { readonly sessionID: string }) => Promise<SessionInfoLike>;
+  /** The entries the model sees, oldest first. */
+  readonly context?: (input: { readonly sessionID: string }) => Promise<readonly { readonly id: string; readonly type: string; readonly text?: string }[]>;
 };
 
 export type ServerContextLike = {

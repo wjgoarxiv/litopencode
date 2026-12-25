@@ -123,6 +123,7 @@ test("exposes unique lit and litwork command activation metadata", () => {
     "lit-handoff",
     "lit-loop",
     "lit-model",
+    "lit-now",
     "lit-plan",
     "lit-recap",
     "lit-research",

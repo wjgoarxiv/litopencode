@@ -12,6 +12,7 @@ import { readIntent } from "./goal-pipeline.ts";
 import { autopilotContextBytes, createAutopilot, guardLead, type AutopilotOptions, type Lane, type ParkedStep, type PromptAnswer, type TurnEndDecision } from "./autopilot.ts";
 import { classifyShellCommand } from "./autopilot-shell.ts";
 import { checkBackReport, isCheckBack } from "./check-back.ts";
+import { nowAskOf } from "./lit-now.ts";
 import { laneEnded, laneStarted, lanesForgotten } from "./open-lanes.ts";
 import { isPrunePrompt, prunePromptReply } from "./prune.ts";
 import { inviteShareLine, isBareInvitePrompt, parseInvitePrompt, recordInvite } from "./invite.ts";
@@ -232,6 +233,8 @@ export function createAutopilotRuntime(options: AutopilotRuntimeOptions) {
     const typedByUser = typed && !isOwnText(text);
     // Any prompt the user types ends a report-only check-back turn; a typed `lit check-back` starts one.
     if (typedByUser) reportOnly.delete(sessionID);
+    // A question about where things stand answers nothing and leaves the run's record as it is.
+    if (typedByUser && nowAskOf(text) !== undefined) return { handled: false };
     if (typedByUser && isCheckBack(text)) {
       const report = await checkBackReport(options.projectRoot, sessionID, options.now?.() ?? Date.now());
       reportOnly.add(sessionID);

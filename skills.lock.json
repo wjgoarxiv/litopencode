@@ -448,12 +448,12 @@
     },
     "lit-adhd": {
       "skillMd": {
-        "bytes": 27085,
-        "sha256": "cfff1ede4c1d0a87c5051a38de5dc61245caca48a6fbde54c9f2c620366d834a"
+        "bytes": 27667,
+        "sha256": "28f7955b694f9341344f53a43b00d581c18d36df5471c2d6ef8eedd8559650de"
       },
       "files": 8,
-      "bytes": 232907,
-      "sha256": "40db519b9d2490ffe34d7331dd9771c1ed4d9bf06adc66f581b3a461a37474ad"
+      "bytes": 233489,
+      "sha256": "13dfb9334ddc2bb6a5d625f6793dc5503d21d9d1cb70a03fd7a1f4eaf1d0cfa4"
     },
     "lit-brainstorm": {
       "skillMd": {
@@ -1092,6 +1092,8 @@
     "dist/lit-loop-request.js",
     "dist/lit-mark.d.ts",
     "dist/lit-mark.js",
+    "dist/lit-now.d.ts",
+    "dist/lit-now.js",
     "dist/lit-session.d.ts",
     "dist/lit-session.js",
     "dist/logger.d.ts",
@@ -1186,6 +1188,8 @@
     "dist/state-lock.js",
     "dist/state.d.ts",
     "dist/state.js",
+    "dist/status-question.d.ts",
+    "dist/status-question.js",
     "dist/strict-json.d.ts",
     "dist/strict-json.js",
     "dist/suggestion-tier.d.ts",
@@ -1334,6 +1338,7 @@
     "qa/harness-speed-v2-contract.mjs",
     "qa/harness-speed-verdict.mjs",
     "references/lit-humanizer-rule.md",
+    "references/lit-now.md",
     "references/lit-route.md",
     "references/reader-contract.md",
     "rules/bundled-rules/lit-humanizer.md",

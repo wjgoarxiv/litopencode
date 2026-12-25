@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { typedPromptReply } from "../adhd-next.ts";
 import { questionForModel, questionForScreen } from "../goal-guide.ts";
 import { proposeGoal } from "../goal-pipeline.ts";
+import { nowAskOf, nowContext, type EarlierPrompts, type NowAsk } from "../lit-now.ts";
 import { loopGoalContext, offerLoopGoal } from "../loop-goal.ts";
 import { askedAfterCommandBody, findLitOpenCodeCommand, litOpenCodeCommands, savedPlanStop } from "../commands.ts";
 import { describePlanSaveError, formatSavedPlanNotice, persistApprovedPlan, readPlanSaveArgument } from "../durable-plan.ts";
@@ -44,7 +45,7 @@ export type SystemPartLike = { readonly type: "text"; readonly text: string };
 export type PromptEvent = {
   readonly sessionID: string;
   readonly messageID: string;
-  prompt: { text: string };
+  prompt: { text: string; readonly files?: readonly unknown[] };
   metadata?: Record<string, unknown>;
 };
 
@@ -67,6 +68,8 @@ export type V2SessionHookOptions = {
   readonly directory?: string;
   readonly config: Pick<LitOpenCodeConfig, "outputStyle" | "boundedAuthority">;
   readonly getSession: SessionAgentLookup;
+  /** What this session was asked before: decides whether a status question is about it or shows the cross-session card. */
+  readonly earlierPrompts?: EarlierPrompts;
   /** Puts a session that has no model of its own on its agent's route. */
   readonly routeModel?: (sessionID: string) => Promise<void>;
   /** Moves a session out of the planning-only agent when the user's typed word started a run there. */
@@ -118,6 +121,11 @@ const bundledRulesDir = fileURLToPath(new URL("../../rules/bundled-rules", impor
 export function unwrapRunArgument(input: string): string {
   const match = /^"((?:[^"\\]|\\.)*)"$/su.exec(input);
   return match === null ? input : match[1].replace(/\\"/gu, '"');
+}
+
+/** The status question a prompt is, if it is nothing else: an attached file makes it more than that. */
+export function promptAsksNow(event: PromptEvent): NowAsk | undefined {
+  return (event.prompt.files?.length ?? 0) > 0 ? undefined : nowAskOf(unwrapRunArgument(event.prompt.text));
 }
 
 function text(value: string): SystemPartLike {
@@ -201,6 +209,10 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     const { litopencode: marker, ...rest } = metadata;
     const accepted = options.acceptCommandMark?.(event.sessionID, marker);
     if (accepted === undefined) {
+      event.metadata = Object.keys(rest).length === 0 ? undefined : rest;
+      return undefined;
+    }
+    if (accepted.command === "lit-now") {
       event.metadata = Object.keys(rest).length === 0 ? undefined : rest;
       return undefined;
     }
@@ -319,6 +331,24 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
         state.user.push(autoHandoffSettingText(reply));
         return;
       }
+    }
+
+    // "Where are we?" is answered beside whatever runs or waits, so it goes no further: no route, no plan, no record.
+    const nowAsk = options.isOwnText?.(input) === true ? undefined : promptAsksNow(event);
+    if (nowAsk !== undefined) {
+      // Like every typed prompt it ends an earlier report-only turn; the driver takes it for no answer.
+      await options.autopilotAnswer?.(event.sessionID, input);
+      state.turn.push(await nowContext({
+        ask: nowAsk,
+        text: input,
+        sessionID: event.sessionID,
+        messageID: event.messageID,
+        ...(session.agent === undefined ? {} : { agent: session.agent }),
+        earlier: options.earlierPrompts ?? (async () => undefined)
+      }));
+      // No mode: the status card goes on showing the work the question is about.
+      event.metadata = { ...(event.metadata ?? {}), litopencode: { source: "prompt", typed: "now" } };
+      return;
     }
 
     try {

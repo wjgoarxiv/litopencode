@@ -5,6 +5,7 @@ import {
 } from "./activation-managed-prompts.ts";
 import { litLoopPromptInjection, litPlanPromptInjection } from "./activation-primary-prompts.ts";
 import { interfaceWorkHandoff } from "./interface-handoff.ts";
+import { isNowRoute } from "./status-question.ts";
 import { buildSkillPlan, fittedSkillPlan, parseSkillHatch, skillPlanContext, skillPlanDecide, skillPlanRequired, withoutSkillHatch, type SkillHatch } from "./skill-plan.ts";
 import { ladderModes, routeLadderLine, routeRung } from "./route-ladder.ts";
 import { movedSkillRouteContext, type MovedSkillId } from "./moved-skills.ts";
@@ -594,6 +595,8 @@ function spellEdgeLitLoop(text: string): string {
 export function detectChatActivationMode(input: string, agent?: string): ChatActivationMode | undefined {
   // A `lit +viz +ui …` plan names skills, not the task: the cascade routes the text without those names.
   const text = spellEdgeLitLoop(skillHatchRouteText(input));
+  // `lit now` is a view of lit-adhd; the prompt hooks answer it before a route is taken (lit-now.ts).
+  if (isNowRoute(input)) return "lit-adhd";
   if (text.trim().toLowerCase() === "handoff") return "lit-handoff";
   if (text.trim().toLowerCase() === "lit-scientific-visualization") return "lit-scientific-visualization";
   const raw = rawTriggerText(text);

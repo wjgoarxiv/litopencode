@@ -78,7 +78,7 @@ lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
 
 `🔥 LIT IGNITED` 알림이 뜨면 요청을 받은 것입니다. 프로젝트에 테스트 명령이 있으면 "이 일을 끝내고 테스트가 통과한다"를 목표로 잡을지 묻고, `yes`나 `no`로 답하면 됩니다. 그다음 에이전트가 버그를 고치고, 테스트를 돌리고, 무엇을 확인했는지 알려 줍니다. 한 일은 `.litopencode/litgoal/`에 남습니다. 모델도 틀릴 수 있으니 결과는 직접 열어 보세요.
 
-오늘 작업을 마칠 때는 `handoff`라고 치세요. 다음에 와서 `lit adhd recap`을 치면 어디까지 했는지 보입니다.
+오늘 작업을 마칠 때는 `handoff`라고 치세요. 다시 돌아왔을 때나 흐름을 놓쳤을 때 `lit now`를 치면 지금 어디까지 왔고 내가 할 일이 무엇인지 알려 줍니다.
 
 `lit` 없는 요청은 워크플로를 시작하지 않습니다. 짧은 상시 규칙과 안전 가드만 그대로 적용됩니다.
 
@@ -95,7 +95,7 @@ lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
 | 작업 검토받기 | `/review-work` | 다섯 관점의 검토, 심각한 문제부터 |
 | 궁금한 것 조사하기 | `/litresearch <질문>` | 주장마다 출처가 붙은 답 |
 | 오늘은 여기까지 | `handoff`만 입력, 또는 `/lit-handoff` | 결정한 것과 다음 할 일을 담은 `HANDOFF.md` |
-| 다시 돌아오기 | `lit adhd`, `lit adhd recap` | 지금 할 일 하나, 또는 전체 지도. 기본은 한국어이고 `en`이나 `--en`을 붙이면 영어입니다 |
+| 지금 상황 보기 | `lit now` | 끝난 일, 돌아가는 일, 지금 내가 할 일. 새 세션에서는 최근 세션들을 모은 카드 |
 
 [그림으로 보는 모든 스킬과 명령](./docs/skills-Ko-KR.md) · [전체 워크플로, 한 단계씩](./docs/guide-Ko-KR.md#전체-워크플로-한-단계씩)
 
@@ -111,7 +111,7 @@ lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
 
 <p align="center"><img src="./docs/assets/readme/showcase-end-report.webp" width="760" alt="묻지 않는 실행의 끝 보고서. 행 네 개 중 세 개는 끝났고 게시 행은 막혔으며, 단계 네 개(npm version patch, git tag, npm publish, git push)는 실행되지 않고 건너뛰었습니다. 복원 명령 litopencode start-work restore 2026-10-13-quoted-commas가 있고, 답을 기다리는 것은 없습니다." /></p>
 
-**돌아왔을 때는** `lit adhd recap`이 지나온 길을 그려 줍니다. 끝낸 계획, 지금 돌아가는 것, 나를 기다리는 것, 목표까지 남은 거리, 그리고 다음 한 걸음입니다. 그림은 터미널에서 나오는 모습이고, 채팅에서는 같은 다섯 부분이 마크다운으로 나옵니다.
+**전체 지도가 보고 싶을 때는** `lit adhd recap`(영어로 보려면 `--en`)이 지나온 길을 그려 줍니다. 끝낸 계획, 지금 돌아가는 것, 나를 기다리는 것, 목표까지 남은 거리, 그리고 다음 한 걸음입니다. 그림은 터미널에서 나오는 모습이고, 채팅에서는 같은 다섯 부분이 마크다운으로 나옵니다.
 
 <p align="center"><img src="./docs/assets/readme/showcase-recap-ko.webp" width="760" alt="꾸며 낸 csv-tools 프로젝트의 lit adhd recap입니다. 한 줄 요약, 끝난 계획 세 개와 북극성 앞의 다음 계획이 놓인 길, 돌아가는 것 없음, 나를 기다리는 질문 하나, 막대 두 개(기준 3개 중 2개 통과, 로드맵 7줄 중 4줄), 다음 한 걸음 start-work plans/release-1-0.md가 보입니다." /></p>
 

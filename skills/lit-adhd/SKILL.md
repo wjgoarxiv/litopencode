@@ -1,6 +1,6 @@
 ---
 name: lit-adhd
-description: "Pick up where you left off: a read-only six-line verdict card of this worktree family (what changed since your last look, the one step to take now and the exact text to type, why, what else waits, what was read) with `go`; the KPI board on `detail`, a five-section journey map of the project on `recap`. Use after a break, a restart, a context switch, or when several sessions are open and you lost track. Aliases: lit-rewind; lit-recap moved here."
+description: "`lit now`: where this session stands and what you have to do; in a new session, and with `lit adhd`, a read-only six-line verdict card of this worktree family (what changed since your last look, the one step to take now and the exact text to type, why, what else waits, what was read) with `go`; the KPI board on `detail`, a five-section journey map of the project on `recap`. Use after a break or when you lost track. Aliases: lit-rewind; lit-recap moved here."
 ---
 
 # Lit Adhd
@@ -22,6 +22,8 @@ entry_routes:
   - "/lit-adhd"
   - "/lit-rewind"
   - "/lit-recap"
+  - "/lit-now"
+  - "lit now"
   - "lit adhd"
   - "lit adhd detail"
   - "lit adhd recap"
@@ -35,6 +37,7 @@ opencode_surfaces:
   - "/lit-adhd"
   - "/lit-rewind"
   - "/lit-recap"
+  - "/lit-now"
   - "OpenCode command /lit-adhd"
   - "OpenCode chat.message activation hook"
   - "OpenCode native skill tool"
@@ -51,6 +54,7 @@ verification:
   - "node --test test/lit-adhd-journey.test.mjs"
   - "node --test test/adhd-verdict.test.mjs"
   - "node --test test/lit-recap-command.test.mjs"
+  - "node --test test/lit-now.test.mjs"
   - "node --test test/adhd-go.test.mjs"
   - "node --test test/start-work-typed.test.mjs"
   - "node --test test/workflow-interleave.test.mjs"
@@ -78,6 +82,7 @@ verification:
 | `direct-skill` | The native `skill` tool loads `lit-adhd` by name. | This file, the collector, read-only reads. | Run the collector, paste the brief, stop. | The brief is shown and `go` is armed or the reason it is not is said. |
 | `command-routed` | `/lit-adhd` or `/lit-rewind` loaded the skill. | Same. | Same. | Same. |
 | `hook-injected` | `chat.message` routed `lit adhd` or `lit rewind` here, or `go` followed an armed step. | Same. | The hook injects a pointer and the session id; the first tool call is yours. | Same. |
+| `now` | `lit now`, `lit 지금`, `lit 현황`, `/lit-now`, or a plain question that is the whole prompt ("What should I do now?", "현재 상황은?"). | The hook's note, this conversation, two quick read-only checks. | The hook picks the range and says which: a session with work answers about itself from the short answer file the note brings, without this body; a new one prints the verdict card. | Where it stands and what the user does now are said, and running work goes on. |
 | `degraded` | No bash tool, no Node 22.5+, or no store. | Local state only. | Name the missing piece once and brief from what exists. | The brief states which sources it had. |
 
 ## #contract.procedure

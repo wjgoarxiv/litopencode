@@ -51,6 +51,7 @@ import type { BoundedAuthorityOptions } from "./bounded-authority.ts";
 import { startTypedWork, typedStartArgument } from "./start-work-typed.ts";
 import { crucibleModeText, judgeCrucible } from "./crucible-mode.ts";
 import { writeNext } from "./adhd-next.ts";
+import { litNowPromptInjection } from "./lit-now.ts";
 import { autoHandoffSettingText, type AutoHandoffRouteMode } from "./auto-handoff.ts";
 import {
   describePlanSaveError,
@@ -108,6 +109,7 @@ export type LitOpenCodeCommandId =
   | "structural-search"
   | "browser-drive"
   | "lit-recap"
+  | "lit-now"
   | "lit-comprehend"
   | "lit-handoff"
   | "lit-scientific-visualization"
@@ -362,6 +364,15 @@ export const litOpenCodeCommands = Object.freeze([
     activationText: litHijackPromptInjection
   },
   {
+    id: "lit-now",
+    slash: "/lit-now",
+    title: "LitOpenCode Lit Now",
+    description: "Where this session stands and what you have to do now, which may be nothing. A new session shows the lit-adhd card of your recent ones. Read-only.",
+    banner: activationBanner("lit-now"),
+    activationText: litNowPromptInjection,
+    readOnly: true
+  },
+  {
     id: "lit-adhd",
     slash: "/lit-adhd",
     title: "LitOpenCode Lit Adhd",
@@ -548,7 +559,7 @@ function commandMode(command: LitOpenCodeCommand): string {
   if (isWorkflowFamilyMode(command.id)) return command.id;
   if (command.id === "lit-plan") return "lit-plan";
   if (command.id === "start-work") return "start-work";
-  if (command.id === "lit-recap") return "lit-adhd";
+  if (command.id === "lit-recap" || command.id === "lit-now") return "lit-adhd";
   if (command.id === "lit-comprehend") return "lit-comprehend";
   if (command.id === "lit-handoff") return "lit-handoff";
   if (command.id === "lit-scientific-visualization") return "lit-scientific-visualization";
@@ -878,7 +889,8 @@ export function createCommandActivationHook(
     });
 
     if (judging) options.onCrucibleJudging?.(input.sessionID);
-    await options.onSkillActivation?.(input.sessionID, command.id);
+    // `/lit-now` starts nothing, so it takes no place among the session's workflows.
+    if (command.id !== "lit-now") await options.onSkillActivation?.(input.sessionID, command.id);
     const goalRoute = nativeGoalRoute(command.id, "");
     if (goalRoute !== undefined) await recordNativeGoalUnavailable(projectRoot, input.sessionID, goalRoute, "opencode-1");
     // `/lit-loop <task>` and `/litwork <task>` ask the same goal question as a typed `lit loop <task>`.

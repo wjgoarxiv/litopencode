@@ -4,6 +4,7 @@
 // OpenCode 2 updates plugins itself (`opencode plugin update` and its update policy).
 import path from "node:path";
 import { noteReplyText } from "../adhd-next.ts";
+import { earlierPromptsV2 } from "../lit-now.ts";
 import { activeWorkFor, createAutopilotDeliveryV2, createAutopilotRuntime } from "../autopilot-hooks.ts";
 import { createBrainstormRun } from "../brainstorm-run.ts";
 import { suggestionNote } from "../suggestion-tier.ts";
@@ -28,7 +29,7 @@ import { createV2Events } from "./events.ts";
 import { createNativeGoal } from "./native-goal-runtime.ts";
 import { createV2ToolHooks } from "./hooks.ts";
 import { appendNotice } from "./notices.ts";
-import { createV2SessionHooks, unwrapRunArgument } from "./session-hooks.ts";
+import { createV2SessionHooks, promptAsksNow, unwrapRunArgument } from "./session-hooks.ts";
 import { addLitTools, litToolsForProject } from "./tools.ts";
 import { createSessionArchiveSweep } from "../session-archive.ts";
 
@@ -191,6 +192,7 @@ export async function setupLitOpenCodeServer(context: ServerContextLike, fontSta
     ...(context.location.directory.trim() ? { directory: context.location.directory.trim() } : {}),
     config: loaded.config,
     getSession,
+    earlierPrompts: earlierPromptsV2(context.session.context),
     routeModel: createSessionModelRoute(agentPlan, context.session, context.model),
     switchAgent: (sessionID, agent) => context.session.switchAgent({ sessionID, agent }),
     requestOptions: agentPlan.requestOptions,
@@ -216,7 +218,11 @@ export async function setupLitOpenCodeServer(context: ServerContextLike, fontSta
   const archiveSweep = createSessionArchiveSweep(root);
   await context.session.hook("prompt", async (event) => {
     archiveSweep(event.sessionID);
-    if (!autopilot.isOwnText(event.prompt.text)) {
+    if (promptAsksNow(event)) {
+      // A question about the work changes none of its gates.
+      planDraft.statusAsk(event.sessionID);
+      skillCheck.hold(event.sessionID);
+    } else if (!autopilot.isOwnText(event.prompt.text)) {
       planDraft.prompt(event.sessionID);
       receiptGate.userPrompt(event.sessionID);
       interfaceGate.userPrompt(event.sessionID);
