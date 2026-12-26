@@ -1268,6 +1268,43 @@ function legacyPathWords(command: string, cwd: string, home: string): string[] {
   return words;
 }
 
+const statementToken = /'[^']*'|"(?:[^"\\`$]|\\[\s\S]|\$\{\w+\}|\$(?![({]))*"|\d?>&\d|&>|&&|\|\||\|&|\$\{\w+\}|\$(?![({'"])|<(?![<(])|(?<=[^\s;&|])#|[^'"\\`(){}#$<]/gyu;
+const plainLook = /^(?:\/(?:usr\/)?bin\/)?(?:ls|cat|head|tail|wc|stat|du|grep)(?=\s|$)/u;
+const statementLead = /^\s*(?:(?:command|builtin)\s+(?:-\w+\s+)*|\w+\+?=\S*\s+)*/u;
+const altersShell = /^(?:\S*[\0$]|\w*aliases\[|functions\[|(?:alias|hash|enable|autoload|eval|source|exec|trap|function|coproc|declare|typeset|local|for|while|until|if|case|select|repeat|do|then|else|elif|fi|done|esac|time|!|\.)(?=\s|$))/u;
+const discarded = /[\d&]?>>?\s*\/dev\/null(?![^\s|])/gu;
+/**
+ * The command with each statement that only looks (`ls ~/notes`, `cat a.md | head`) replaced by a no-op: what it names is
+ * not written, though another step may write. It stays as typed when a later step could take the names up (a substitution, a
+ * group, a loop, a here-doc, `$_`) or when `ls` may mean something else by then.
+ */
+function dropLooks(command: string): string {
+  if (/\$_(?!\w)|\$\{_\}|(?<![$\w{])(?:PATH\b|path\+?=)/u.test(command)) return command;
+  const tokens: readonly string[] = command.match(statementToken) ?? [];
+  if (tokens.reduce((sum, token) => sum + token.length, 0) !== command.length) return command;
+  let out = "";
+  let typed = "";
+  let shape = "";
+  // An empty last operator closes the last statement.
+  for (const token of [...tokens, ""]) {
+    const continues = token === "\n" && /\|\s*$/u.test(shape);
+    if (!continues && ["", "&&", "||", ";", "&", "\n"].includes(token)) {
+      if (altersShell.test(shape.replace(statementLead, ""))) return command;
+      const silent = !/[<>]/u.test(shape.replace(discarded, ""));
+      out += (silent && shape.split("|").every((part) => plainLook.test(part.trim())) ? " : " : typed) + token;
+      typed = "";
+      shape = "";
+      continue;
+    }
+    typed += token;
+    // A quoted piece counts as one mark, so an operator inside it is no operator.
+    if (token.startsWith("'") || token.startsWith('"')) shape += "\0";
+    else if (/^\d?>&\d$/u.test(token)) shape += " ";
+    else shape += token === "|&" ? "|" : token;
+  }
+  return out;
+}
+
 export type PathJudges = {
   readonly secret: (target: string) => boolean;
   readonly writable: (target: string) => boolean;
@@ -1285,8 +1322,9 @@ export function deniedUnread(command: string, cwd: string, { secret, writable, p
   const gitConfigs = [path.join(home, ".gitconfig"), path.join(home, ".config", "git", "config")];
   if (paths.some((target) => secret(target) || gitConfigs.includes(target))) return RULE.secret;
   if (!canWrite(command)) return null;
-  if (paths.some(protectedPath)) return RULE.protected;
-  if (paths.some((target) => !writable(target))) return RULE.outside;
+  const targets = pathWords(dropLooks(command), cwd, home);
+  if (targets.some(protectedPath)) return RULE.protected;
+  if (targets.some((target) => !writable(target))) return RULE.outside;
   return null;
 }
 

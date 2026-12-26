@@ -176,13 +176,17 @@ function failure(error: unknown): string {
 }
 
 /** Keeps the newest `keep` run refs (by the time in their message), partial ones included, and drops the rest. */
-function pruneRuns(git: Git, keep: number): void {
+// `taken` is the time of the snapshot just made. Refs with a later time were dated by a clock that ran ahead; they get
+// their own count and cannot crowd out the new ones.
+function pruneRuns(git: Git, keep: number, taken: number): void {
   const listed = git(["for-each-ref", "--format=%(refname) %(contents:subject)", "refs/runs/", "refs/partial/"]).split("\n").filter(Boolean);
   const runs = listed.map((line) => {
     const [ref, ...subject] = line.split(" ");
     return { ref: ref ?? "", at: Number(/at (\d+)/u.exec(subject.join(" "))?.[1] ?? 0) };
   }).sort((a, b) => b.at - a.at);
-  for (const { ref } of runs.slice(keep)) git(["update-ref", "-d", ref]);
+  const fromFastClock = runs.filter(({ at }) => at > taken);
+  const inOrder = runs.filter(({ at }) => at <= taken);
+  for (const { ref } of [...fromFastClock.slice(keep), ...inOrder.slice(keep)]) git(["update-ref", "-d", ref]);
 }
 
 const sizeOf = (files: readonly ListedFile[]): number => files.reduce((sum, file) => sum + file.size, 0);
@@ -234,7 +238,7 @@ export function takeSnapshot(root: string, workId: string, limits: SnapshotLimit
     const ref = `refs/${kind}/${workId}`;
     git(["update-ref", ref, commit]);
     git(["update-ref", "-d", `refs/${other}/${workId}`]);
-    pruneRuns(git, limits.keep);
+    pruneRuns(git, limits.keep, at);
     const kept = filesIn(project).filter(outside);
     const bytes = sizeOf(kept);
     // The folders of the large files are named only when leaving them out made the project fit.

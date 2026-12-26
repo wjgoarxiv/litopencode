@@ -12,6 +12,8 @@ are tracked separately from this product history.
 - A status word is read only when it is the whole message, so `lit adhd fix the login bug` is now a task, not a card. A bare word is answered in the language you use; `--en` and `--ko` still choose.
 - The security mode of `/autoresearch` no longer counts a threat as handled because the agent called the risk accepted. Only your own yes does that; until then the threat stays open and is listed.
 - When the computer's clock is set back during a run without questions, the guard no longer takes a script the run has just written for an old one: from then on it judges every script by the programs it starts. Before, a `git push` hidden inside such a script could pass.
+- The restore point a run takes at its start stays when older ones carry a later time, from a clock that ran ahead and was put right. Before, with five such older ones, the new one was deleted at once and the run still said it had one.
+- A run without questions no longer refuses a command only because one of its steps lists or reads something outside the project (`npm test; ls ..`). It still refuses when another step could use the names from that list, and secret files stay closed.
 
 ## 1.1.19 - 2026-12-25
 
