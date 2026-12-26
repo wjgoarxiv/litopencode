@@ -3,7 +3,7 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## Unreleased
+## 1.1.20 - 2026-12-26
 
 - `lit plan` now asks which of your data a new command could overwrite or delete, the program's own data file included, and plans a check that tries it. A backup or question you did not ask for is offered, not planned. Plan review sends a plan back when this is missing.
 - `lit review` keeps a problem at its full severity when you or the author already knew about it. It is listed as `known` until the code prevents it or you say to leave it, and lost data always blocks completion until then.
