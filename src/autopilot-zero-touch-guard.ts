@@ -11,7 +11,7 @@ import { canonicalRunPath } from "./run-paths.ts";
 import { containsSecret } from "./secret-shapes.ts";
 import { RULE, commitsInCommand, covers, deniedByText, deniedUnread, insideProtected, maxSkippedSteps, programWords, wordSegments, type Rule } from "./autopilot-zero-touch.ts";
 import { deniedByShape, shellBodies } from "./autopilot-zero-touch-shapes.ts";
-import { commandWrites, inMadeFolder, plainForms } from "./autopilot-plain-forms.ts";
+import { commandWrites, inMadeFolder, plainForms, withProgramFiles } from "./autopilot-plain-forms.ts";
 import { newToolCall } from "./autopilot-started-commands.ts";
 
 export type SkippedStep = {
@@ -203,7 +203,8 @@ export function zeroTouchShellRule(command: string, ctx: ShellContext): Rule | n
   newToolCall();
   const starts: StartedItem[] = [];
   const seed = commandWrites(command, ctx.cwd);
-  for (const form of plainForms(command)) {
+  const files = withProgramFiles(command, ctx.cwd, ctx.projectRoot);
+  for (const form of [...plainForms(command), ...(files === null ? [] : plainForms(files))]) {
     if (Buffer.byteLength(form) > maxJudgedBytes) return RULE.hidden;
     // A path through a folder `mktemp -d` made, leaving that folder again, is not the made folder.
     if (form.split(/[\s;&|()<>]+/u).some((word) => inMadeFolder(word.replace(/^["']|["']$/gu, "").split("/../")[0] as string) && word.includes("/../"))) return RULE.outside;
