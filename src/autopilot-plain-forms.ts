@@ -703,12 +703,16 @@ export function commandWrites(command: string, cwd: string): { readonly written:
 const pathGiven = /(?<![\w$])(?:PATH|path)(?:\[\w+\])?\+?=(?:\(([^)]*)\)|([^\s;&|()]*))|\bfor[ \t]+(?:PATH|path)[ \t]+in[ \t]+([^;\n]*)|\bunset[ \t][^;&|\n]{0,200}\bPATH\b/gu;
 const hashGiven = /\bhash[ \t]+(?:-[a-z]+[ \t]+)*?-p[ \t]+(\S+)[ \t]+([^\s;&|()]+)|(?:\bhash[ \t]+(?:-[a-z]+[ \t]+)*|\b(?:BASH_CMDS|commands)\[)([\w.+-]+)\]?=([^\s;&|()]+)/gu;
 const bareName = /(?<![\w./$~{=:@%+\\-])\w[\w.+@-]*(?![\w./=({-])/gu;
+const knownProgram = /^(?:(?:ba|z|da|k|fi|tc|c|a)?sh|pwsh|env|node|nodejs|bun|bunx|deno|tsx|ts-node|npm|npx|pnpm|pnpx|yarn|corepack|python[\d.]*|pypy[\d.]*|pytest|pip[\d.]*|pipx|uv|uvx|poetry|ruby|gem|bundle|rake|perl|php|composer|lua|R|Rscript|osascript|swift|java|go|cargo|make|gmake|cmake|ninja|just|[gmn]?awk|g?sed|jq|yq|git|gh|glab|docker|kubectl|find|fd|rg|grep|xargs|tee|cat|ls|cp|mv|rm|ln|dd|tar|zip|unzip|install|open|curl|wget|ssh|scp|rsync|vim?|nvim|tmux|screen|watch|parallel|time|timeout|nice|nohup|sudo|echo|printf|test|true|false|sort|head|tail|diff|patch|chmod|mkdir|touch)$/u;
+const programPlace = /(^|[;&|(){}!`"'\n]|[ \t]-exec(?:dir)?(?=[ \t]))((?:[ \t]*(?:if|then|elif|else|while|until|do|time|exec|command|builtin|env|nohup|nice|timeout|xargs|-[\w-]+|\d\w*|[A-Za-z_]\w*=(?:"[^"\n]*"|'[^'\n]*'|[^\s;&|(){}<>"'`])*)(?=[ \t]))*[ \t]*)((?:"[^"\n]*"|'[^'\n]*'|[^\s;&|(){}<>"'`])+)/gu;
 /**
  * The command with each program name that PATH or `hash` leads to a file the run can fill written as that file:
  * `PATH=$PWD/bin:$PATH ship` runs `bin/ship`, and the shape rules read a script they are given by path. Null without one.
  */
 export const withProgramFiles = (command: string, cwd: string, root: string = cwd): string | null => {
-  if (command.length > maxRead || !/PATH|\bpath\b|\bhash\b|\bBASH_CMDS\b|\bcommands\[/u.test(command)) return null;
+  if (command.length > maxRead) return null;
+  const renamed = /PATH|\bpath\b|\bhash\b|\bBASH_CMDS\b|\bcommands\[/u.test(command);
+  if (!renamed && !command.split(/[\s;&|()<>"'`]+/u).some((word) => word.includes("/") && knownProgram.test(word.slice(word.lastIndexOf("/") + 1)))) return null;
   const bare = (text: string): string => text.replace(/\$\{PWD\}|\$\(pwd(?: -[LP])?\)|`pwd`/gu, () => "$PWD").replace(/["'\\]/gu, "");
   const typed = bare(command);
   const values = new Map<string, string>();
@@ -721,12 +725,13 @@ export const withProgramFiles = (command: string, cwd: string, root: string = cw
   };
   for (const [, to = ""] of typed.matchAll(/\b(?:cd|pushd)[ \t]+([^\s;&|()]+)/gu)) if (folders.length < 16) folders.push(...places(to));
   const own = [cwd, root, tmpdir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders"];
+  const fills = (path: string): boolean => own.some((top) => path === top || path.startsWith(`${top}/`));
   const searched = new Map<string, Set<string>>();
   // Quotes keep a folder with a space whole; without them the line inside `sh -c "…"` is read too.
   for (const text of [bare(command.replace(/'[^']*'|"[^"]*"/gu, (piece) => piece.replace(/\s/gu, "\0"))), typed]) {
     for (const [, list, value, looped] of text.matchAll(pathGiven)) {
       for (const entry of value?.split(":") ?? (list ?? looped ?? ".").trim().split(/\s+/u)) for (const folder of places(entry)) {
-        if (searched.size >= 32 || searched.has(folder) || folder.endsWith("/node_modules/.bin") || !own.some((top) => folder === top || folder.startsWith(`${top}/`))) continue;
+        if (searched.size >= 32 || searched.has(folder) || folder.endsWith("/node_modules/.bin") || !fills(folder)) continue;
         let names: string[] = [];
         try { names = readdirSync(folder, { withFileTypes: true }).filter((item) => !item.isDirectory()).map((item) => item.name); } catch { /* made by this command, or not there */ }
         searched.set(folder, new Set(names));
@@ -739,7 +744,6 @@ export const withProgramFiles = (command: string, cwd: string, root: string = cw
     const path = at.find((one) => existsSync(one)) ?? at[0];
     if (path !== undefined) tied.set(word ?? key ?? "", path);
   }
-  if (searched.size + tied.size === 0) return null;
   // A file this command makes is not there yet.
   const made = new Set(typed.split(/[\s;&|()<>]+/u).filter((word) => word.includes("/")).flatMap(places));
   const found = (word: string): string | undefined => {
@@ -762,11 +766,20 @@ export const withProgramFiles = (command: string, cwd: string, root: string = cw
     const [, by = "sh"] = /^#![^\n]*\b(python|node|ruby|perl)/u.exec(head) ?? [];
     return `${by === "python" ? "python3" : by} ${file}`;
   };
-  const named = command.replace(bareName, (word) => {
+  const named = searched.size + tied.size === 0 ? command : command.replace(bareName, (word) => {
     const path = found(word);
     return path === undefined ? word : run(path);
   });
-  return named === command ? null : named;
+  // `own/npm test` runs `own/npm` and nothing of npm. A file not there yet counts when this command writes it.
+  const written = new Set<string>(bare(named.replace(programPlace, (_, start: string, before: string) => start + before)).split(/[\s;&|()<>,]+/u).filter((word) => knownProgram.test(word.slice(word.lastIndexOf("/") + 1))).flatMap(places));
+  const called = named.replace(programPlace, (all: string, start: string, before: string, word: string) => {
+    const plain = bare(word);
+    if (!plain.includes("/") || !knownProgram.test(plain.slice(plain.lastIndexOf("/") + 1))) return all;
+    const at = places(plain).filter((path) => fills(path) && !path.includes("/node_modules/.bin/"));
+    const path = at.find((one) => existsSync(one)) ?? at.find((one) => written.has(one));
+    return path === undefined ? all : `${start}${before}${run(path)}`;
+  });
+  return called === command ? null : called;
 };
 
 /** The commands to judge in place of `command`: at least one, and the command itself when nothing can be made plainer. */

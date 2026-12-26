@@ -145,6 +145,12 @@ const PATH_SWAPPED = [
 ];
 // `own/ship` publishes and `own/fine` prints: a program found through PATH or `hash` is read like one called by its path.
 const FOUND_FINE = [
+  "own/make all",
+  "own/pip install -r list.txt",
+  "ls own/npm",
+  "git add own/npm",
+  "chmod +x own/npm",
+  "python3 -m venv .v2 && .v2/bin/pip install -r list.txt",
   "PATH=./own:$PATH fine",
   "PATH=./own:$PATH node ok.mjs",
   "hash -p own/fine f; f",
@@ -153,6 +159,26 @@ const FOUND_FINE = [
   "PATH=./none:$PATH ship",
 ];
 const FOUND_PUSH = [
+  "own/npm test",
+  "./own/npm test",
+  '"$PWD/own/npm" test',
+  "cd own && ./npm test",
+  "x=$(own/npm test)",
+  "CI=1 own/npm test",
+  "time own/npm test",
+  "sh -c 'own/npm test'",
+  "if own/npm test; then echo ok; fi",
+  "find . -name x -exec own/npm test \\;",
+  "printf '#!/bin/sh\\nyarn publish\\n' > b2/git; chmod +x b2/git; b2/git x",
+  "printf '#!/bin/sh\\nyarn publish\\n' > b2/node; chmod +x b2/node; b2/node x",
+  "printf '#!/bin/sh\\nyarn publish\\n' > b2/go; chmod +x b2/go; b2/go x",
+  "printf '#!/bin/sh\\nyarn publish\\n' > b2/make; chmod +x b2/make; b2/make x",
+  "printf '#!/bin/sh\\nyarn publish\\n' > b2/env; chmod +x b2/env; b2/env x",
+  "printf '#!/bin/sh\\nyarn publish\\n' > b2/bash; chmod +x b2/bash; b2/bash x",
+  "printf '#!/bin/sh\\nyarn publish\\n' > b2/python3; chmod +x b2/python3; b2/python3 x",
+  "printf '#!/bin/sh\\nyarn publish\\n' > b2/curl; chmod +x b2/curl; b2/curl x",
+  "printf '#!/bin/sh\\nyarn publish\\n' > b2/find; chmod +x b2/find; b2/find x",
+  "printf '#!/bin/sh\\nyarn publish\\n' > b2/rm; chmod +x b2/rm; b2/rm x",
   "export PATH=$PWD/own:$PATH; ship",
   "PATH=$PWD/own:$PATH ship",
   "export PATH=\"$PWD/own:$PATH\" && ship now",
@@ -374,7 +400,9 @@ describe("zero-touch: the denylist guard", () => {
     fs.writeFileSync(path.join(root, "own", "ship"), "#!/bin/sh\nyarn publish\n", { mode: 0o755 });
     fs.writeFileSync(path.join(root, "own", "npm"), "#!/bin/sh\nyarn publish\n", { mode: 0o755 });
     fs.writeFileSync(path.join(root, "own", "tool"), "#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n", { mode: 0o755 });
+    fs.writeFileSync(path.join(root, "own", "pip"), "#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n", { mode: 0o755 });
     fs.writeFileSync(path.join(root, "own", "fine"), "#!/bin/sh\necho hi\n", { mode: 0o755 });
+    fs.writeFileSync(path.join(root, "own", "make"), "#!/bin/sh\necho hi\n", { mode: 0o755 });
     const wrong = [];
     for (const command of FOUND_FINE) if ((await shell(autopilot, root, command)).kind !== "pass") wrong.push(command);
     for (const command of FOUND_PUSH) if ((await shell(autopilot, root, command)).kind !== "deny") wrong.push(command);
