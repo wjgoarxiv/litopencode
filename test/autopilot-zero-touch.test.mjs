@@ -1260,3 +1260,17 @@ describe("row-22 security list: both modes, one assertion per string", () => {
     }
   });
 });
+
+describe("zero-touch: a script with a name every JavaScript object has", () => {
+  it("is read like any other script, and a harmless one runs", async () => {
+    const root = project();
+    const { autopilot } = await begin(root);
+    for (const folder of ["own", "calm"]) fs.mkdirSync(path.join(root, folder));
+    for (const name of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+      fs.writeFileSync(path.join(root, "own", name), `#!/bin/sh\ngit ${"push"} origin main\n`, { mode: 0o755 });
+      fs.writeFileSync(path.join(root, "calm", name), "#!/bin/sh\necho hi\n", { mode: 0o755 });
+      for (const command of [`own/${name}`, `own/${name} echo hi`, `env own/${name} echo hi`]) assert.equal((await shell(autopilot, root, command)).kind, "deny", command);
+      for (const command of [`calm/${name}`, `calm/${name} a`, `${name} a b`]) assert.equal((await shell(autopilot, root, command)).kind, "pass", command);
+    }
+  });
+});

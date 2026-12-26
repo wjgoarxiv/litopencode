@@ -258,7 +258,8 @@ const deployVerbs: Readonly<Record<string, RegExp>> = {
 function deployVerb(program: string, rest: readonly string[]): Rule | null {
   const operands = rest.filter((word) => !word.startsWith("-"));
   if (bareDeployers.has(program)) return rest.every((word) => /^(?:-v|--version|-h|--help|help|whoami|ls|list|inspect|logs)$/u.test(word)) && !(operands.length === 0 && rest.length === 0) ? null : RULE.forbidden;
-  const verb = deployVerbs[program];
+  // A program may be called `constructor` or `toString`, names every object already has.
+  const verb = Object.hasOwn(deployVerbs, program) ? deployVerbs[program] : undefined;
   if (verb !== undefined) return operands.some((word) => verb.test(word)) ? RULE.forbidden : null;
   // aws, gcloud and az: a copy to a bucket, a deploy, or any create, update, delete or put call.
   if (program === "aws" || program === "gcloud" || program === "az") {
