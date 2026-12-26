@@ -63,12 +63,12 @@ test("evidence ledger publishes the status, kind, and steering vocabularies", ()
   assert.ok(goalStatuses.includes("needs_user_decision"));
 });
 
-test("create-goals writes goals.json, brief.md, and an audit line the recap path can read", async () => {
+test("create-goals writes goals.json, brief.md, and an audit line a later session can read", async () => {
   await withProject(async (dir) => {
     const goal = await seedGoal(dir);
     const paths = createRuntimePaths(dir);
 
-    // The four sources the lit-adhd recap view reads must all exist once a goal is opened.
+    // The four sources the lit-adhd collector reads must all exist once a goal is opened.
     for (const file of [paths.goalsFile, paths.briefFile, paths.ledgerFile, paths.evidenceDir]) {
       assert.ok(await fs.stat(file), `${file} should exist`);
     }

@@ -16,13 +16,11 @@ LitOpenCode가 설치하는 것 전부를, 스킬마다 만들어 내는 결과�
 | `/review-work` | `lit-plan` 뒤에는 계획을, `lit-loop`나 `/start-work` 뒤에는 끝난 작업을 검토합니다. 있는 것을 보고 고르며 `/review-work plan`, `/review-work work`로 직접 정할 수 있습니다. |
 | `lit brainstorm …`, `lit ideation …`, `lit idea …` 또는 `/lit-brainstorm` | 아직 정하지 못한 질문을 여러 선택지로 펼친 뒤 짧은 목록으로 좁히고, 고른 것을 `deep-interview`나 `lit-plan`에 넘깁니다. 직접 만들지는 않습니다. |
 | `lit 하이재킹 …`, `lit 하이잭 …`, `lit hijack …` 또는 `/lit-hijack` | 다른 사람이 공개한 글, 논문, 저장소, 영상에서 기법의 원리를 뽑아 내 스킬이나 시스템에 옮깁니다. 출처를 기록하고 라이선스를 확인한 뒤 원문과 분리된 명세로 만들고, 실제 화면에서 달라졌는지 확인합니다. |
-| `lit now`, `lit 지금`, `lit 현황` 또는 `/lit-now` | 이 세션이 어디까지 왔는지와 지금 내가 할 일을 알려 줍니다. 새 세션에서는 `lit adhd` 카드를 보여 줍니다. "현재 상황은?"만 보내도 같은 답이 나옵니다. |
-| `lit adhd …`, `lit rewind …` 또는 `/lit-adhd` | 하던 일을 이어서 시작합니다. 여섯 줄 카드에 마지막으로 본 뒤 바뀐 것, 지금 할 일 하나와 그대로 입력할 말, 이유, 기다리는 일, 읽은 세션이 나옵니다. `go`가 그 단계를 따라가고, `lit adhd 자세히`는 KPI 보드를, `lit adhd recap`은 프로젝트 전체(끝낸 계획, 돌아가는 것, 나를 기다리는 것, 목표까지 남은 거리, 다음 한 걸음)를 그려 줍니다. |
+| `lit now`, `lit 지금`, `lit 현황` 또는 `/lit-now` | 이 세션이 어디까지 왔는지와 지금 내가 할 일을 알려 줍니다. 새 세션에서는 최근 세션들을 여섯 줄 카드로 보여 줍니다. 마지막으로 본 뒤 바뀐 것, 지금 할 일 하나와 그대로 입력할 말, 이유, 기다리는 일이 나오고, `go`가 그 단계를 따라갑니다. "현재 상황은?"만 보내도 같은 답이 나오고, `lit now 자세히`는 어느 세션에서든 보드를 보여 줍니다. `lit adhd`, `lit rewind`, `lit 어디까지`도 같은 말입니다. |
 | `ultra-brainstorm …` 또는 `/ultra-brainstorm` | 값싼 아이디어 레인 백 개 이상으로 브레인스토밍합니다. 몇 개를 띄울지 비용과 함께 먼저 묻고, 점수를 매긴 상위 목록을 보여 준 뒤 고르게 합니다. 직접 만들지는 않습니다. |
 | `lit team …` 또는 `/lit-team` | 목표를 주면 이 세션이 작은 팀을 대신 굴립니다. 일을 나누고, 팀원마다 지시서를 쓰고, 진행을 확인하고, 결과를 합쳐 다시 확인한 뒤 보고서 하나로 알려 줍니다. 팀원은 커밋이나 push를 하지 않습니다. |
 | `/litgoal` | 끝나는 지점을 정하고 지킵니다. `lit-loop`와 `/start-work`가 그 목표를 향해 일합니다. |
 | `handoff` 또는 `/lit-handoff` | 현재 결과와 다음 할 일을 다음 세션에 넘깁니다. |
-| `/lit-recap` | lit-adhd로 옮겨 왔고, 리캡 화면을 엽니다. |
 | `/litresearch` 또는 `/lit-research` | 주장마다 출처를 남기며 조사합니다. OpenCode가 허용하면 보조 에이전트가 나눠서 동시에 조사하고, 아니면 차례로 진행합니다. |
 | `/lit-code`, `/debugging`, `/refactor` | 코딩, 디버깅, 리팩터링 지침을 씁니다. |
 | `/lit-humanizer` | 딱딱한 영어나 한국어 문장을 다시 씁니다. 사실관계와 글쓴이의 목소리, 꼭 필요한 한정 표현은 그대로 둡니다. |
@@ -159,11 +157,6 @@ Autoresearch, Autoconference, Wikify, UI/UX는 [전체 경로 안내](./referenc
 <td>딱딱한 AI 문장을 한국어나 영어로 다시 씁니다. 사실과 단서는 남기고 군더더기는 뺍니다.</td>
 </tr>
 <tr>
-<td><img src="./assets/skills/lit-recap.webp" width="240" alt="읽기 전용 요약입니다. 끝난 일, 진행 중인 일, 막힌 곳, 증거 위치, 다음 단계를 보여줍니다." /></td>
-<td><code>lit-adhd recap</code><br /><sub><code>/lit-recap</code></sub></td>
-<td>프로젝트를 한 장으로 보여 주는 읽기 전용 지도입니다. 끝낸 계획, 돌아가는 것, 나를 기다리는 것, 목표까지 남은 거리, 다음 한 걸음이 나옵니다. 세션 id를 붙이면 그 세션만 다시 읽어 줍니다. 예전 lit-recap이 이제 lit-adhd의 한 화면이 되었습니다.</td>
-</tr>
-<tr>
 <td><img src="./assets/skills/lit-comprehend.webp" width="240" alt="에이전트가 쓴 작업을 이해하도록 돕는 설명 페이지입니다. 직관, 흐름 설명, 짧은 퀴즈 순서입니다." /></td>
 <td><code>lit-comprehend</code><br /><sub><code>/lit-comprehend</code></sub></td>
 <td>에이전트가 쓴 작업을 이해하도록 돕는 설명 페이지입니다. 직관, 흐름 설명, 짧은 퀴즈 순서입니다.</td>
@@ -253,7 +246,7 @@ flowchart TD
     Routes --> Skills["설치된 스킬과 canonical 원본"]
     Tools --> Records["프로젝트 기록: .litopencode/litgoal/"]
     Hooks -->|작업 수명주기 이벤트| Records
-    Records -->|명시적인 recap 요청| Routes
+    Records -->|lit now| Routes
     classDef host fill:#080D14,stroke:#F2EFDF,color:#F2EFDF
     classDef lit fill:#080D14,stroke:#FF6337,color:#F2EFDF
     classDef local fill:#080D14,stroke:#D7F75B,color:#F2EFDF
@@ -264,15 +257,15 @@ flowchart TD
 
 프롬프트 하나를 따라가 보겠습니다. 활성화 훅이 `lit`을 알아보고 LIT IGNITED 표시를 띄운 다음, 차례를 에이전트에게 넘깁니다. 지금 바로 끝낼 일이면 `lit-loop`, 계획부터 세워야 하는 일이면 `lit-plan`, 승인된 계획을 실행할 때는 `lit-implement`가 맡습니다. 계획 에이전트는 읽기만 하고 파일 수정이나 셸 실행은 할 수 없습니다. 에이전트는 플러그인의 도구로 일하면서 완료 조건과 증거를 `.litopencode/litgoal/`에 적고, 바뀐 내용을 `/review-work`에 보내 다섯 레인으로 검토받습니다. 모델이 답하기 전에 시스템 프롬프트 훅이 저장소 규칙과 독자 계약을 매 턴 덧붙입니다.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/lit-route.ko.dark.png" /><source media="(prefers-color-scheme: light)" srcset="./assets/readme/lit-route.ko.light.png" /><img src="./assets/readme/lit-route.ko.light.png" width="900" alt="lit이나 /lit을 붙인 프롬프트가 활성화 훅에 닿으면 LIT IGNITED 토스트가 뜨고, 워크플로가 에이전트(lit-loop, lit-plan, lit-implement)에게 넘어갑니다. lit-plan은 파일을 고치거나 셸을 실행할 수 없습니다. 에이전트는 lit, litwork, start-work, review-work, wikify 도구를 부르고, 스킬은 ~/.config/opencode/skills에서 불러옵니다. 기록은 프로젝트의 .litopencode/litgoal/과 .litopencode/plans/에 남고, /lit-recap과 다음 세션이 다시 읽습니다. /review-work는 scope, tests, package, security, surface 다섯 레인에서 pass, fail, blocked 판정을 돌려줍니다. 아래 띠에는 같은 경로가 두 호스트에서 어떤 훅을 거치는지 나옵니다. OpenCode 1은 chat.message, command.execute.before, experimental.chat.system.transform, tool.execute.before/after를, OpenCode 2는 세션 훅 prompt, context, compaction과 도구 훅 execute.before/after, 권한 훅 evaluate를 씁니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/lit-route.ko.dark.png" /><source media="(prefers-color-scheme: light)" srcset="./assets/readme/lit-route.ko.light.png" /><img src="./assets/readme/lit-route.ko.light.png" width="900" alt="lit이나 /lit을 붙인 프롬프트가 활성화 훅에 닿으면 LIT IGNITED 토스트가 뜨고, 워크플로가 에이전트(lit-loop, lit-plan, lit-implement)에게 넘어갑니다. lit-plan은 파일을 고치거나 셸을 실행할 수 없습니다. 에이전트는 lit, litwork, start-work, review-work, wikify 도구를 부르고, 스킬은 ~/.config/opencode/skills에서 불러옵니다. 기록은 프로젝트의 .litopencode/litgoal/과 .litopencode/plans/에 남고, /lit-now과 다음 세션이 다시 읽습니다. /review-work는 scope, tests, package, security, surface 다섯 레인에서 pass, fail, blocked 판정을 돌려줍니다. 아래 띠에는 같은 경로가 두 호스트에서 어떤 훅을 거치는지 나옵니다. OpenCode 1은 chat.message, command.execute.before, experimental.chat.system.transform, tool.execute.before/after를, OpenCode 2는 세션 훅 prompt, context, compaction과 도구 훅 execute.before/after, 권한 훅 evaluate를 씁니다." /></picture></p>
 
 OpenCode 1과 OpenCode 2는 한 컴퓨터에 같이 있을 수 있고, 플러그인을 불러오는 방식이 다릅니다. `litopencode install`은 둘 다 실행하지 않고 `opencode`와 `opencode2` 뒤의 npm 패키지만 보고 어느 쪽이 있는지 알아낸 뒤, 호스트마다 맞는 길로 설치합니다. 호스트마다 설치가 무엇을 바꾸는지는 [사용 안내](./guide-Ko-KR.md#설치)에 있습니다.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/two-hosts.ko.dark.png" /><source media="(prefers-color-scheme: light)" srcset="./assets/readme/two-hosts.ko.light.png" /><img src="./assets/readme/two-hosts.ko.light.png" width="900" alt="litopencode install은 opencode와 opencode2 뒤의 npm 패키지를 읽어 호스트를 찾고, 어느 쪽도 실행하지 않습니다. 둘 다 있으면 둘 다 설치합니다. OpenCode 1 쪽은 opencode plugin --global로 플러그인을 등록한 뒤 tui.json에 TUI 항목을 더합니다. OpenCode 2 쪽은 호스트가 패키지를 받아 오므로 opencode plugin을 실행하지 않고, plugins 키와 cli.json의 중복 항목을 백업을 남기고 정리합니다. 두 길은 ~/.config/opencode라는 설정 폴더 하나에서 만납니다. 그 안에는 플러그인 항목 하나가 든 opencode.jsonc, command/<id>.md, skills/<id>/, 모델 경로를 담은 litopencode.json, 먼저 물어보고 넣는 AGENTS.md 표시 블록이 있고, permissions와 policies는 쓰지 않습니다. 아래 띠는 설치 뒤 달라 보이는 점을 비교합니다. OpenCode 1에서는 LIT IGNITED 표시가 답변에 나오고 토스트는 서버 플러그인이 띄우며 일은 기록이 이어 갑니다. OpenCode 2에서는 표시가 프롬프트 아래 한 줄로 나오고 토스트는 TUI 플러그인이 띄우며, 2.2부터는 lit loop와 /start-work가 /goal을 세웁니다."></picture></p>
 
-공정 흐름도가 익숙하다면 같은 고리를 이렇게 읽을 수 있습니다. 요청은 왼쪽으로 들어오고, 계획 드럼의 계획은 `/start-work`를 거쳐 빌드 반응기로 가며, 반응기에서 나온 것은 모두 검토 탑을 지납니다. 조절기가 레인 판정을 읽어 분기 밸브를 움직이면 통과한 변경은 나가고 실패한 레인은 빌드로 돌아가며, 증거는 다음 세션의 `/lit-recap`이 꺼내 쓰는 기록 탱크에 쌓입니다.
+공정 흐름도가 익숙하다면 같은 고리를 이렇게 읽을 수 있습니다. 요청은 왼쪽으로 들어오고, 계획 드럼의 계획은 `/start-work`를 거쳐 빌드 반응기로 가며, 반응기에서 나온 것은 모두 검토 탑을 지납니다. 조절기가 레인 판정을 읽어 분기 밸브를 움직이면 통과한 변경은 나가고 실패한 레인은 빌드로 돌아가며, 증거는 다음 세션의 `/lit-now`이 꺼내 쓰는 기록 탱크에 쌓입니다.
 
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="./assets/readme/lit-plant.ko.dark.png" /><source media="(prefers-reduced-motion: reduce)" srcset="./assets/readme/lit-plant.ko.png" /><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/lit-plant-loop.ko.dark.webp" /><source media="(prefers-color-scheme: light)" srcset="./assets/readme/lit-plant-loop.ko.webp" /><img src="./assets/readme/lit-plant-loop.ko.webp" width="900" alt="LitOpenCode를 공정 흐름도로 그린 그림입니다. lit 프롬프트가 활성화 훅으로 들어옵니다. 2번 흐름은 계획 드럼(lit-plan, edit·shell·subagent 막힘)으로 올라가고, 승인된 계획인 3번 흐름이 빌드 반응기(lit-loop)로 들어갑니다. 계획 없는 lit 작업은 4번 흐름으로 곧장 들어갑니다. 반응기는 검토 탑(/review-work, scope·tests·package·security·surface 다섯 레인)으로 이어집니다. 조절기 AIC-101이 레인 판정을 읽어 삼방 분기 밸브를 움직이고, 7번 흐름은 완료로 나가며 8번 흐름은 실패한 레인을 빌드로 돌려보냅니다. 증거 흐름 9번과 10번은 프로젝트의 .litopencode/ 폴더에 있는 기록 탱크로 가고, 11번 흐름이 기록을 /lit-recap으로 보냅니다. 아래에 스트림 표와 요청, 진행 중인 작업, 통과, 재작업, 증거, 레인 판정의 범례가 있습니다." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="./assets/readme/lit-plant.ko.dark.png" /><source media="(prefers-reduced-motion: reduce)" srcset="./assets/readme/lit-plant.ko.png" /><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/lit-plant-loop.ko.dark.webp" /><source media="(prefers-color-scheme: light)" srcset="./assets/readme/lit-plant-loop.ko.webp" /><img src="./assets/readme/lit-plant-loop.ko.webp" width="900" alt="LitOpenCode를 공정 흐름도로 그린 그림입니다. lit 프롬프트가 활성화 훅으로 들어옵니다. 2번 흐름은 계획 드럼(lit-plan, edit·shell·subagent 막힘)으로 올라가고, 승인된 계획인 3번 흐름이 빌드 반응기(lit-loop)로 들어갑니다. 계획 없는 lit 작업은 4번 흐름으로 곧장 들어갑니다. 반응기는 검토 탑(/review-work, scope·tests·package·security·surface 다섯 레인)으로 이어집니다. 조절기 AIC-101이 레인 판정을 읽어 삼방 분기 밸브를 움직이고, 7번 흐름은 완료로 나가며 8번 흐름은 실패한 레인을 빌드로 돌려보냅니다. 증거 흐름 9번과 10번은 프로젝트의 .litopencode/ 폴더에 있는 기록 탱크로 가고, 11번 흐름이 기록을 /lit-now으로 보냅니다. 아래에 스트림 표와 요청, 진행 중인 작업, 통과, 재작업, 증거, 레인 판정의 범례가 있습니다." /></picture></p>
 
 ## wjgoarxiv-skills로 옮긴 스킬
 

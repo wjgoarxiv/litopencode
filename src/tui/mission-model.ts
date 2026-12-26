@@ -152,9 +152,14 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+/** The user asked where things stand (`lit now` and its other names): a chip, never the work the card shows. */
+export function isNowMark(metadata: unknown): boolean {
+  return isRecord(metadata) && isRecord(metadata.litopencode) && metadata.litopencode.typed === "now";
+}
+
 /** Reads one part's `metadata.litopencode` mark. Anything without that shape is not a mark. */
 export function readLitMark(metadata: unknown, at: number): LitMark | undefined {
-  if (!isRecord(metadata) || !isRecord(metadata.litopencode)) return undefined;
+  if (!isRecord(metadata) || !isRecord(metadata.litopencode) || isNowMark(metadata)) return undefined;
   const mark = metadata.litopencode;
   const mode = text(mark.mode);
   const command = text(mark.command);

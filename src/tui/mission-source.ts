@@ -575,7 +575,7 @@ export function messageTimes(state: MissionStateSource, sessionID: string): { re
 /** The way back in is offered after this long without a message in the session. */
 export const adhdBreakMs = 30 * 60_000;
 
-/** The idle card names lit adhd in a fresh session or after a break, only when earlier work exists. */
+/** The idle card names lit now in a fresh session or after a break, only when earlier work exists. */
 export function wayBackDue(lastActivityAt: number | undefined, now: number, earlier: boolean): boolean {
   return earlier && (lastActivityAt === undefined || now - lastActivityAt >= adhdBreakMs);
 }
@@ -585,7 +585,7 @@ function localDay(at: number): string {
   return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
 }
 
-export const adhdNudgeText = "Earlier work here. Say lit adhd to pick up where you left off.";
+export const adhdNudgeText = "Earlier work here. Say lit now to pick up where you left off.";
 
 function startOfLocalDay(at: number): number {
   const date = new Date(at);

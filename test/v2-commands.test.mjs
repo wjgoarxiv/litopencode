@@ -73,9 +73,9 @@ test("a command mark that the plugin did not send is removed at admission", asyn
 test("one missing alias file makes the plugin supply that command only", async () => {
   await withCommands(async (configRoot) => {
     await ensureCommandAliases(configRoot);
-    await fs.rm(path.join(configRoot, "command", "lit-recap.md"));
+    await fs.rm(path.join(configRoot, "command", "lit-now.md"));
   }, async (fake) => {
-    assert.deepEqual(fake.applyCommands().commands.map((command) => command.name), ["lit-recap"]);
+    assert.deepEqual(fake.applyCommands().commands.map((command) => command.name), ["lit-now"]);
   });
 });
 

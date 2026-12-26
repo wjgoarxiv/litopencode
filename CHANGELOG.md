@@ -3,6 +3,15 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- `lit plan` now asks which of your data a new command could overwrite or delete, the program's own data file included, and plans a check that tries it. A backup or question you did not ask for is offered, not planned. Plan review sends a plan back when this is missing.
+- `lit review` keeps a problem at its full severity when you or the author already knew about it. It is listed as `known` until the code prevents it or you say to leave it, and lost data always blocks completion until then.
+- One word asks where things stand: type `lit now`. `lit 지금`, `lit 현황`, `lit adhd`, `lit 어디까지`, `lit rewind`, their commands and a plain question such as "What should I do now?" all give the same answer. A session with work answers about itself; a new one shows the card of your recent sessions. Add `detail` or `자세히` (`lit now detail`) to get the board of all recent sessions from anywhere.
+- `lit recap`, `/lit-recap` and the drawn project map are gone. Type `lit now` instead of `lit recap`. An update removes the old command file; one you changed yourself is kept. `lit recap <words>` is now an ordinary task.
+- A status word is read only when it is the whole message, so `lit adhd fix the login bug` is now a task, not a card. A bare word is answered in the language you use; `--en` and `--ko` still choose.
+- The security mode of `/autoresearch` no longer counts a threat as handled because the agent called the risk accepted. Only your own yes does that; until then the threat stays open and is listed.
+
 ## 1.1.19 - 2026-12-25
 
 - `lit now` (or `lit 지금`, `lit 현황`, `/lit-now`) says where this session stands: the stages, what is happening, and what you have to do, which may be nothing. In a new session it shows the `lit adhd` card of your recent sessions instead. `lit adhd` and `lit recap` work as before. A plain question such as "What should I do now?" or "현재 상황은?" gets the same answer without `lit`, when it is the whole message. It only reads: running work goes on, and a question that waits for your answer stays open. It works on OpenCode 1 and 2.

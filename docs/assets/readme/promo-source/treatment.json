@@ -64,7 +64,7 @@
       "t0": 15.0,
       "t1": 18.4,
       "purpose": "A new session picks the record up.",
-      "onScreen": "The pane is clean with a blinking caret. The recap command /lit-recap is typed, then three rows appear: Done and Checked with lime ticks and Next step with an ember play mark. Headline: Pick up where you stopped.",
+      "onScreen": "The pane is clean with a blinking caret. The status command /lit-now is typed, then three rows appear: Done and Checked with lime ticks and Next step with an ember play mark. Headline: Pick up where you stopped.",
       "motion": "An ember line sweeps the contents away; typing; rows rise in order and hold.",
       "sound": "hit on the cut as the new session opens"
     },
@@ -83,7 +83,7 @@
     "specifics": [
       "A person adds the word lit to a request and LitOpenCode picks a workflow, announcing it with a toast.",
       "The lit-plan agent has edit, bash and task denied, so it can only read and plan.",
-      "Progress is written to .litopencode/litgoal/ in the project, and /lit-recap reads it in the next session."
+      "Progress is written to .litopencode/litgoal/ in the project, and /lit-now reads it in the next session."
     ]
   },
   "visualDevices": [

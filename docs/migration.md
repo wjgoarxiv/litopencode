@@ -50,7 +50,7 @@ Use LitOpenCode vocabulary in docs, config, runtime output, and issue reports:
 
 - product: `LitOpenCode`
 - npm package and OpenCode package-loading entry: `@litfamily/litopencode`; native namespace and binary: `litopencode`
-- activation commands/tools: `lit`, `litwork`, `start-work`, `review-work`, `lit-adhd` (with `lit-recap` as its recap alias), `lit-korean`, `text-neutralization`
+- activation commands/tools: `lit`, `litwork`, `start-work`, `review-work`, `lit-now` (with `lit-adhd` and `lit-rewind` as its older names), `lit-korean`, `text-neutralization`
 - durable loop: `lit-loop`
 - durable goal manager: `litgoal` (sets and keeps the finish line; `lit-loop` and `start-work` run toward it)
 - current planning/research workflow names: `lit-plan`, `lit-crucible`, `litresearch`, `start-work`, `review-work`
@@ -65,7 +65,7 @@ Legacy vocabulary must not appear in tracked files or release payloads. Do not i
 - Move LitOpenCode-owned environment settings to `LITOPENCODE_` names.
 - Keep runtime state and implementation evidence under `.litopencode/litgoal`.
 - Keep user-specific agent model/provider/reasoning overrides in `litopencode.json` or project-local `.litopencode/config.json`; those overrides remain authoritative over shipped role defaults.
-- Keep visible static skills under `skills/*/SKILL.md`; they document workflow loop, durable litgoal, agent roster, lit-plan, start-work, review-work, reference benchmark claims, native goal verdict, doctor installer, search workflow ideas, public-source fetch, release guardrails, lit-init, lit-crucible, refactor, lit-burnoff, lit-code, lit-commit, text naturalization, lit recap, litwork activation, and tool guards without dynamic execution.
+- Keep visible static skills under `skills/*/SKILL.md`; they document workflow loop, durable litgoal, agent roster, lit-plan, start-work, review-work, reference benchmark claims, native goal verdict, doctor installer, search workflow ideas, public-source fetch, release guardrails, lit-init, lit-crucible, refactor, lit-burnoff, lit-code, lit-commit, text naturalization, lit now, litwork activation, and tool guards without dynamic execution.
 - Run `npm run scan:legacy-tokens` after any migration wording change.
 - Run `npm run check:pack-payload` and `npm pack --dry-run --json` before sharing a package artifact.
 

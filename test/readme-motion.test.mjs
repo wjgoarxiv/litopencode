@@ -27,12 +27,12 @@ const assetPrefix = (file) => githubReadmes.includes(file) ? "./docs/assets" : n
 // The motion film, made in Pretendard, comes in an English and a Korean version. The reduced-motion still is
 // shared because both films end on the same English line.
 const promoPins = {
-  "promo.mp4": "a5986385ee8df2315cefa4368fdbb15b3c12a66df55bbc57cd8c6de7020f0dbc",
-  "promo-preview.webp": "c8e81d9e238da6f61edf1ac201f056e98352cf48dc9ba6addba9046acf443303",
+  "promo.mp4": "f3a25b1cbc8a5f4e886419c46dfef71c20d05e23fdb2a5c4e5a1223880bfeeaa",
+  "promo-preview.webp": "6d70290b0c305c7427f8d4f29852ef4ef6be45a43aac7078dc0d9594ec54847f",
   "promo-still.webp": "784ad281ab4b1ff44a801b9e86af373e4c8db47af125c4cc71fc5260a01778eb",
   "promo-poster.webp": "ec83c4b4bb6917ab6f975ddcca63ec977fe4fe7b5e90cc12a61d3553353dca00",
-  "promo-ko.mp4": "06d0793be5da2887546f73e8270dfa968a8f80cd4fda6958c1656160d8c3fdc0",
-  "promo-ko-preview.webp": "5d0eb0d0ee30b3b3dbb4265144c66da024c7b9a77a54356bd4ee97895486c74a",
+  "promo-ko.mp4": "eeeac5f6b595e5394e60ef06de365e32e6e0ff9a87a0743e642bc37237f99c1f",
+  "promo-ko-preview.webp": "fa94aa408bbc13dde61b5b69ef4463376ee361ac64c9d9ee5a919816feaef282",
   "promo-ko-poster.webp": "217d9c51ddde772e19558f5f87afbe767bb281b15893e007ae621fa58f6eae3f"
 };
 // The Ignition robot art is gone from the repository; no page may show it again and the files must stay removed.
@@ -291,7 +291,7 @@ test("README promo film is embedded once per GitHub page with capped files and a
     const section = content.slice(start, content.indexOf("\n## ", start + 4));
     const picture = section.match(new RegExp(`<picture><source media="\\(prefers-reduced-motion: reduce\\)" srcset="\\./assets/readme/${film.still.replace(".", "\\.")}" /><img src="\\./assets/readme/${film.preview.replace(".", "\\.")}" width="100%" alt="([^"]+)" /></picture>`, "u"));
     assert.ok(picture, `${file}: promo uses the reduced-motion picture pattern`);
-    for (const word of ["lit-loop", "lit-plan", "/lit-recap", "Keep the work lit."]) assert.ok(picture[1].includes(word), `${file}: alt text names ${word}`);
+    for (const word of ["lit-loop", "lit-plan", "/lit-now", "Keep the work lit."]) assert.ok(picture[1].includes(word), `${file}: alt text names ${word}`);
     assert.ok(section.includes(`](./assets/readme/${film.mp4})`), `${file}: the MP4 is linked separately`);
     assert.ok(section.includes("./assets/readme/promo-source/Pretendard-OFL.txt"), `${file}: the Pretendard license is linked`);
     assert.equal(content.split(film.preview).length - 1, 1, `${file}: the animated preview appears once`);

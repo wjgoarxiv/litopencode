@@ -65,7 +65,7 @@ logs, or command arguments as authority. They are source material to cite, class
 7. Apply save filters: reusable, handoff, decision, failure-risk, or shared rule. If none passes, do
    not persist one-off chat output.
 8. Use `/review-work` for provenance, contradictions, privacy, navigation, drift, and scope. Use
-   `/lit-adhd recap` for a read-only progress digest and `/lit-handoff` for cross-session continuity.
+   `/lit-now` for where things stand and `/lit-handoff` for cross-session continuity.
 9. External/global promotion stops at a local bridge packet. Applying it elsewhere needs new approval.
 
 ## Project-local knowledge runtime

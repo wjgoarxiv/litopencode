@@ -10,7 +10,7 @@ waiting. Work that was running is not over either: answer, then carry on with it
 The facts are in this conversation, in the ticked rows of the plan file that is running, in the subagents and background
 commands still at work, and in the steps parked for approval. What a glance can check, check rather than recall, with two
 quick read-only looks at most. Speak about this session alone. If nothing has been done in it yet, say so in one line,
-name `lit adhd` for the other sessions, and leave out everything below.
+name `lit now detail` for the other sessions, and leave out everything below.
 
 ## Five parts, always in this order, about 25 lines at most
 

@@ -1,5 +1,5 @@
-// `lit now` and the plain questions ("현재 상황은?", "What should I do now?"): what fires, what stays silent, which range
-// each host's hook picks, and that a question about the work never changes the work.
+// `lit now`, `lit adhd`, `lit rewind`, `lit 어디까지` and the plain questions ("현재 상황은?", "What should I do now?") are
+// one question with one answer: what fires, what stays silent, which range each host's hook picks, and that a question about the work never changes the work.
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { detectChatActivationMode } from "../src/activation-routing.ts";
 import { ensureCommandAliases } from "../src/cli/command-aliases.ts";
-import { litOpenCodeCommands } from "../src/commands.ts";
+import { findLitOpenCodeCommand, litOpenCodeCommands } from "../src/commands.ts";
 import { liveConsent } from "../src/goal-pipeline.ts";
 import { offerLoopGoal } from "../src/loop-goal.ts";
 import { nowAskOf } from "../src/lit-now.ts";
@@ -22,6 +22,8 @@ const phrases = JSON.parse(await fs.readFile(new URL("./fixtures/now-phrases.jso
 const root = "ses_root";
 const here = /asks where this session stands/u;
 const card = /this session has done nothing yet/u;
+const board = /the user asks for the board of their recent sessions/u;
+const nowCommands = ["lit-now", "lit-adhd", "lit-rewind"];
 const probe = /🔥 \*\*LIT IGNITED · lit-now\*\* 🔥/u;
 const bytes = (text) => Buffer.byteLength(text, "utf8");
 
@@ -96,7 +98,7 @@ const hosts = {
     };
     const added = async (send, sessionID) => {
       // The same note twice in a row is a new note each time.
-      const before = new Set((await system(sessionID)).filter((text) => !here.test(text) && !card.test(text)));
+      const before = new Set((await system(sessionID)).filter((text) => !here.test(text) && !card.test(text) && !board.test(text)));
       await send();
       return (await system(sessionID)).filter((text) => !before.has(text)).join("\n");
     };
@@ -131,9 +133,10 @@ for (const [host, open] of Object.entries(hosts)) {
           const added = await session.ask(text);
           assert.match(added, here, text);
           assert.doesNotMatch(added, probe, `${text}: no banner`);
+          assert.doesNotMatch(added, /--detail/u, `${text}: stays about this session`);
           assert.ok(bytes(added) < 700, `${text}: ${bytes(added)} B`);
         }
-        for (const text of [...phrases.plain_stays_silent, ...phrases.route_does_not_fire]) assert.doesNotMatch(await session.ask(text), /asks where (?:this session|things) stands?/u, text);
+        for (const text of [...phrases.plain_stays_silent, ...phrases.route_does_not_fire]) assert.doesNotMatch(await session.ask(text), /asks where (?:this session|things) stands?|asks for the board/u, text);
         assert.equal(await session.ask("rename the parser file"), "", "a prompt that does not fire costs nothing");
       });
     });
@@ -165,14 +168,43 @@ for (const [host, open] of Object.entries(hosts)) {
           assert.match(added, /What you do now/u, text);
           assert.doesNotMatch(added, /skill name: lit-adhd|Skill plan/u, text);
         }
-        assert.match(await session.ask("/lit-now"), probe, "typed as text it has no command body, so the banner line comes with the note");
-        const command = await session.command("lit-now");
-        assert.match(command, here);
-        assert.match(command, /What you do now/u);
-        assert.doesNotMatch(command, /skill name: lit-adhd/u);
-        if (session.aliasBody !== undefined) assert.match(await session.aliasBody("lit-now"), here, "an installed alias file arrives as its body");
-        assert.deepEqual(await session.mark("lit now").then((marks) => marks.map(({ mode, command: id }) => mode ?? id).filter(Boolean)), [], "the status card keeps showing the running work");
+        const answers = new Set();
+        for (const id of nowCommands) {
+          assert.match(await session.ask(`/${id}`), probe, "typed as text it has no command body, so the banner line comes with the note");
+          const command = await session.command(id);
+          assert.match(command, here, id);
+          assert.match(command, /What you do now/u, id);
+          assert.doesNotMatch(command, /skill name: lit-adhd/u, id);
+          if (session.aliasBody !== undefined) assert.match(await session.aliasBody(id), here, "an installed alias file arrives as its body");
+          answers.add(command);
+        }
+        for (const text of ["lit now", "lit adhd", "lit rewind", "$lit-adhd"]) answers.add(`route ${await session.ask(text)}`);
+        assert.equal(answers.size, 2, "every command gives one text, and every typed word gives one text");
+        for (const text of ["lit now", "lit adhd"]) assert.deepEqual(await session.mark(text).then((marks) => marks.map(({ mode, command: id }) => mode ?? id).filter(Boolean)), [], "the status card keeps showing the running work");
       });
+    });
+  });
+
+  test(`${host}: a detail word after a status word opens the board from any session`, async () => {
+    await workspace(async (dir) => {
+      for (const history of [[], ["fix the login page"]]) {
+        await open(dir, history, async (session) => {
+          for (const text of phrases.detail_fires) {
+            const added = await session.ask(text);
+            assert.match(added, board, text);
+            assert.match(added, /scripts\/rewind\.mjs" --brief --detail --lang [^`]+ --write-next --write-cursor --session ses_root`/u, text);
+            assert.equal(added.match(new RegExp(probe, "gu")).length, 1, text);
+            assert.doesNotMatch(added, /What you do now|Skill plan/u, text);
+          }
+          for (const id of nowCommands) {
+            assert.match(await session.command(id, "자세히"), /--detail --lang ko /u, id);
+            assert.match(await session.command(id, "detail --en"), /--detail --lang en /u, id);
+          }
+          assert.doesNotMatch(await session.command("lit-now", "fix the detail page"), board, "a word inside other words is no detail word");
+          const planner = await session.ask("lit now detail", { agent: "lit-plan" });
+          assert.doesNotMatch(planner, /rewind\.mjs/u);
+        });
+      }
     });
   });
 
@@ -184,10 +216,16 @@ for (const [host, open] of Object.entries(hosts)) {
         assert.match(bare, /--lang <ko if you answer this user in Korean, else en>/u, "a bare lit now shows no language of its own");
         assert.match(await session.ask("lit now in English"), /--lang en /u);
         assert.match(await session.ask("lit 지금"), /--lang ko /u);
-        assert.match(await session.command("lit-now"), card);
-        const adhdBody = litOpenCodeCommands.find((entry) => entry.id === "lit-adhd").activationText;
-        session.store.history = ["lit now", "현재 상황은?", '"What should I do now?"', "lit adhd", "lit recap", adhdBody, litOpenCodeCommands.find((entry) => entry.id === "lit-now").activationText];
+        assert.match(await session.ask("lit adhd --en"), /--lang en /u);
+        assert.match(await session.ask("lit adhd --ko"), /--lang ko /u);
+        assert.match(await session.ask("lit adhd"), /--lang <ko if you answer this user in Korean, else en>/u);
+        for (const id of nowCommands) assert.match(await session.command(id), card);
+        // What an older release's /lit-adhd put into the session is a status question too.
+        const oldBody = "🔥 LIT IGNITED · lit-adhd 🔥\n<lit-adhd-mode>\nActivate lit-adhd.\n</lit-adhd-mode>";
+        session.store.history = ["lit now", "현재 상황은?", '"What should I do now?"', "lit adhd", "lit now 자세히", oldBody, litOpenCodeCommands.find((entry) => entry.id === "lit-now").activationText];
         assert.match(await session.ask("lit now"), card, "status questions are no work");
+        session.store.history = ["lit recap"];
+        assert.match(await session.ask("lit adhd"), here, "lit recap is an ordinary task");
         session.store.history = ["lit now", "fix it"];
         assert.match(await session.ask("lit now"), here);
         session.store.history = [""];
@@ -245,7 +283,8 @@ for (const [host, open] of Object.entries(hosts)) {
         assert.ok(Object.keys(before).length > 0);
         assert.match(await session.ask("현재 상황은?"), here);
         assert.match(await session.ask("lit now"), here);
-        assert.match(await session.command("lit-now"), here);
+        for (const text of ["lit adhd", "lit now 자세히"]) assert.match(await session.ask(text), probe);
+        for (const id of nowCommands) assert.match(await session.command(id), here);
         assert.deepEqual(await snapshot(), before);
         await session.endTurn();
         assert.ok(session.sent().some((text) => /Continue the start-work run/u.test(text)), "the run goes on after the answer");
@@ -255,18 +294,21 @@ for (const [host, open] of Object.entries(hosts)) {
   });
 }
 
-test("an installed command file exists for lit-now, and lit-adhd's words keep their routes", async () => {
+test("each status command has its installed file, and only whole-prompt status words take the route", async () => {
   await workspace(async (_dir, config) => {
     await ensureCommandAliases(config);
-    assert.match(await fs.readFile(path.join(config, "command", "lit-now.md"), "utf8"), /where this session stands/iu);
+    for (const id of nowCommands) assert.match(await fs.readFile(path.join(config, "command", `${id}.md`), "utf8"), /where this session stands/iu);
   });
-  for (const text of phrases.route_fires) assert.equal(detectChatActivationMode(text), "lit-adhd", text);
+  for (const text of [...phrases.route_fires, ...phrases.detail_fires]) assert.equal(detectChatActivationMode(text), "lit-adhd", text);
   for (const text of phrases.route_does_not_fire) {
     assert.equal(nowAskOf(text), undefined, text);
     assert.notEqual(detectChatActivationMode(text), "lit-adhd", text);
   }
-  for (const text of ["lit adhd", "lit recap", "lit continue", "handoff", "go", "lit approve", "lit status", "lit check-back", "yes"]) assert.equal(nowAskOf(text), undefined, text);
+  for (const text of ["lit continue", "handoff", "go", "lit approve", "lit status", "lit check-back", "yes"]) assert.equal(nowAskOf(text), undefined, text);
   assert.equal(detectChatActivationMode("lit status"), "lit-loop", "lit status keeps its meaning");
+  for (const text of ["lit recap", "lit adhd recap", "lit now recap", "lit 리캡", "lit now fix the login bug", "lit adhd fix the login bug", "lit 어디까지 구현할지 정해줘"]) assert.equal(detectChatActivationMode(text), "lit-loop", text);
+  for (const text of ["recap", "리캡", "litrecap", "lit-recap", "$lit-recap", "/lit-recap", "adhd"]) assert.equal(detectChatActivationMode(text), undefined, text);
+  assert.equal(findLitOpenCodeCommand("lit-recap"), undefined);
 });
 
 test("a plan that waits for approval is not dropped by the reply to a status question", async () => {

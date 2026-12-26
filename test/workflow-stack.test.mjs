@@ -20,7 +20,7 @@ const progress = { phase: "work", done: 2, total: 5 };
 
 test("a spine skill is lit-loop, lit-plan, start-work or lit-task; brainstorm is a side skill", () => {
   for (const skill of ["lit-loop", "lit-plan", "start-work", "lit-task"]) assert.equal(isSpineSkill(skill), true, skill);
-  for (const skill of ["lit-brainstorm", "lit-recap", "lit-adhd", "lit-hijack"]) assert.equal(isSpineSkill(skill), false, skill);
+  for (const skill of ["lit-brainstorm", "lit-adhd", "lit-hijack"]) assert.equal(isSpineSkill(skill), false, skill);
 });
 
 test("push, pause, side-done and resume keep the spine's stage and k/n", () => {
@@ -37,15 +37,15 @@ test("push, pause, side-done and resume keep the spine's stage and k/n", () => {
 test("a second side skill replaces the first side frame and leaves the paused spine alone", () => {
   let stack = startSpine(emptyStack("ses_a"), "lit-plan", 1000);
   stack = pushSide(stack, "lit-brainstorm", 2000, progress);
-  stack = pushSide(stack, "lit-recap", 2500, progress);
-  assert.deepEqual(stack.frames.map((frame) => frame.skill), ["lit-plan", "lit-recap"]);
+  stack = pushSide(stack, "lit-adhd", 2500, progress);
+  assert.deepEqual(stack.frames.map((frame) => frame.skill), ["lit-plan", "lit-adhd"]);
   assert.equal(stack.frames[0].status, "paused");
   assert.equal(stack.frames[0].done, 2);
 });
 
 test("a side skill with no spine is a lone active frame and resume has nothing to return to", () => {
-  const stack = pushSide(emptyStack("ses_a"), "lit-recap", 1000, undefined);
-  assert.deepEqual(stack.frames.map((frame) => [frame.skill, frame.status]), [["lit-recap", "active"]]);
+  const stack = pushSide(emptyStack("ses_a"), "lit-adhd", 1000, undefined);
+  assert.deepEqual(stack.frames.map((frame) => [frame.skill, frame.status]), [["lit-adhd", "active"]]);
   assert.equal(resumeSpine(stack, 2000).resumed, undefined);
 });
 

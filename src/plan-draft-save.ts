@@ -92,7 +92,7 @@ function askAbout(projectRoot: string, sessionID: string, draft: string, planTex
 }
 
 /**
- * Moves a draft that a run is about to start to `.litopencode/plans/`, where the run ticks it and the recap and the
+ * Moves a draft that a run is about to start to `.litopencode/plans/`, where the run ticks it and `lit now` and the
  * LIT card read it. Any other plan stays where it is. An existing file is never overwritten. The session's record
  * then says its plan has started.
  */
@@ -158,7 +158,7 @@ function slugOfFile(plan: string): string {
 
 // The workflows whose reply is a plan; the ones that look at a plan and leave the session planning; any other one ends it.
 const planningWorkflows: ReadonlySet<string> = new Set(["lit-plan", "lit-crucible", "deep-interview"]);
-const besidePlanning: ReadonlySet<string> = new Set(["review-work", "review-plan", "lit-adhd", "lit-rewind", "lit-recap", "lit-research", "litresearch"]);
+const besidePlanning: ReadonlySet<string> = new Set(["review-work", "review-plan", "lit-adhd", "lit-rewind", "lit-research", "litresearch"]);
 const fileTools: ReadonlySet<string> = new Set(["write", "edit", "multiedit", "patch", "apply_patch"]);
 
 type Turn = { startedAt: number; beside?: boolean; judging?: boolean; statusAsk?: boolean; wasPlanning?: boolean; plan?: string; last?: string; readonly files: string[]; changedCode?: boolean };

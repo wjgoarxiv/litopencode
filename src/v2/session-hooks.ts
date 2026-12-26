@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { typedPromptReply } from "../adhd-next.ts";
 import { questionForModel, questionForScreen } from "../goal-guide.ts";
 import { proposeGoal } from "../goal-pipeline.ts";
-import { nowAskOf, nowContext, type EarlierPrompts, type NowAsk } from "../lit-now.ts";
+import { isNowCommand, nowAskOf, nowContext, type EarlierPrompts, type NowAsk } from "../lit-now.ts";
 import { loopGoalContext, offerLoopGoal } from "../loop-goal.ts";
 import { askedAfterCommandBody, findLitOpenCodeCommand, litOpenCodeCommands, savedPlanStop } from "../commands.ts";
 import { describePlanSaveError, formatSavedPlanNotice, persistApprovedPlan, readPlanSaveArgument } from "../durable-plan.ts";
@@ -17,7 +17,7 @@ import { retireSavedDraft } from "../plan-draft-save.ts";
 import { createActivationMemory, decideReentry, recordActivation, shownReentry } from "../activation-reentry.ts";
 import { detectChatActivationMode, promptForChatActivationMode, routeLineForPrompt, skillPlanOf, type ChatActivationMode } from "../activation-routing.ts";
 import { installedExtensionSkills } from "../skill-plan.ts";
-import { adhdSessionNote, litAdhdPromptInjection, startWorkPromptInjection } from "../activation-workflow-prompts.ts";
+import { startWorkPromptInjection } from "../activation-workflow-prompts.ts";
 import { autoHandoffSettingText, type AutoHandoffRouteMode } from "../auto-handoff.ts";
 import { applyTrustedStartWorkDirective, parseStartWorkLifecycleDirective } from "../bounded-authority-hooks.ts";
 import type { BoundedAuthorityOptions } from "../bounded-authority.ts";
@@ -212,7 +212,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       event.metadata = Object.keys(rest).length === 0 ? undefined : rest;
       return undefined;
     }
-    if (accepted.command === "lit-now") {
+    if (isNowCommand(accepted.command)) {
       event.metadata = Object.keys(rest).length === 0 ? undefined : rest;
       return undefined;
     }
@@ -395,15 +395,6 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     // A continuation or inbox the driver sent comes back here: past the answer words, it routes nothing.
     if (options.isOwnText?.(input) === true) return;
 
-    // An installed alias file makes the host expand /lit-adhd (or /lit-rewind) itself, so the prompt
-    // arrives as the command body with no plugin mark; it still runs the brief and takes its look.
-    if (input.trimStart().startsWith(litAdhdPromptInjection.trim())) {
-      state.turn.push(adhdSessionNote(event.sessionID));
-      event.metadata = { ...(event.metadata ?? {}), litopencode: { mode: "lit-adhd", trigger: "lit", source: "alias" } };
-      activated(event.sessionID, "lit-adhd");
-      return;
-    }
-
     // A command expanded from its alias file (or typed as text by `opencode2 run`) carries no mark and no chat word.
     const expanded = litOpenCodeCommands.find((command) => input.trimStart().startsWith(command.activationText.trim())) ??
       (input.trimStart().startsWith("/") ? findLitOpenCodeCommand(input.trim().split(/\s/u, 1)[0]) : undefined);
@@ -467,7 +458,6 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
       ? await judgeCrucible({ projectRoot: options.projectRoot, ...(options.directory === undefined ? {} : { directory: options.directory }), sessionID: event.sessionID, prompt: input })
       : undefined;
     if (judgement !== undefined) activation = `${activation}\n${crucibleModeText(judgement, session.agent === "lit-plan")}`;
-    if (mode === "lit-adhd") activation = `${activation}\n${adhdSessionNote(event.sessionID)}`;
     if (mode === "start-work") {
       const directive = parseStartWorkLifecycleDirective(input, { chat: true });
       const planArgument = directive === undefined ? typedStartArgument(input) : undefined;

@@ -111,9 +111,9 @@ lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
 
 <p align="center"><img src="./docs/assets/readme/showcase-end-report.webp" width="760" alt="묻지 않는 실행의 끝 보고서. 행 네 개 중 세 개는 끝났고 게시 행은 막혔으며, 단계 네 개(npm version patch, git tag, npm publish, git push)는 실행되지 않고 건너뛰었습니다. 복원 명령 litopencode start-work restore 2026-10-13-quoted-commas가 있고, 답을 기다리는 것은 없습니다." /></p>
 
-**전체 지도가 보고 싶을 때는** `lit adhd recap`(영어로 보려면 `--en`)이 지나온 길을 그려 줍니다. 끝낸 계획, 지금 돌아가는 것, 나를 기다리는 것, 목표까지 남은 거리, 그리고 다음 한 걸음입니다. 그림은 터미널에서 나오는 모습이고, 채팅에서는 같은 다섯 부분이 마크다운으로 나옵니다.
+**다시 돌아왔을 때는** 새 세션에서 `lit now`를 치면 짧은 카드가 나옵니다. 바뀐 것, 지금 할 일 하나, 입력할 말입니다. `lit now 자세히`는 최근 세션 전체를 보드로 보여 줍니다. (그림 속 `lit adhd`도 같은 말입니다.)
 
-<p align="center"><img src="./docs/assets/readme/showcase-recap-ko.webp" width="760" alt="꾸며 낸 csv-tools 프로젝트의 lit adhd recap입니다. 한 줄 요약, 끝난 계획 세 개와 북극성 앞의 다음 계획이 놓인 길, 돌아가는 것 없음, 나를 기다리는 질문 하나, 막대 두 개(기준 3개 중 2개 통과, 로드맵 7줄 중 4줄), 다음 한 걸음 start-work plans/release-1-0.md가 보입니다." /></p>
+<p align="center"><img src="./docs/assets/readme/showcase-adhd-ko.webp" width="560" alt="한국어로 나온 lit adhd 카드. 09:10 이후 한 건 끝났고 한 건이 기다리며, 지금 할 일은 Refund webhook retries 세션의 질문에 답하기입니다. 입력할 말은 없고 그 세션에서 직접 답합니다." /></p>
 
 설치 화면, 알림, 목표 질문, 여섯 줄 카드는 [화면 미리 보기](./docs/screens-Ko-KR.md)에 있습니다. 카드의 각 부분은 [LIT 상태 카드](./docs/guide-Ko-KR.md#lit-상태-카드)에서 설명합니다.
 

@@ -40,7 +40,7 @@ Here is what LitOpenCode prints. Five pictures follow, and each is labelled as a
 
 ## What you can make
 
-Most of what LitOpenCode makes, it makes inside OpenCode while you work: a card under the prompt that tracks the run, toasts at the moments that matter, questions that tell you what each answer does, and one report at the end for the steps it refused to take on its own. Every picture down to the last row is that output, taken from the package on one Mac in a throwaway home and project, with a made-up csv-kit task as the subject (the `lit adhd` cards follow a made-up payments-api project, and the recap a made-up csv-tools one).
+Most of what LitOpenCode makes, it makes inside OpenCode while you work: a card under the prompt that tracks the run, toasts at the moments that matter, questions that tell you what each answer does, and one report at the end for the steps it refused to take on its own. Every picture down to the last row is that output, taken from the package on one Mac in a throwaway home and project, with a made-up csv-kit task as the subject (the `lit adhd` cards follow a made-up payments-api project).
 
 It starts with the installer. It draws the mark and the five steps it will take, ticks each one off, and ends by telling you what to do next: restart OpenCode, press Tab, choose lit-loop.
 
@@ -68,14 +68,10 @@ Walk away and the run finishes without asking. When you type `start-work <plan>`
 <img src="./assets/readme/showcase-inbox.webp" width="800" alt="The end-of-run inbox of the asking run, newest first: four parked steps (git push, npm publish, git tag, npm version patch), and the answers lit approve x, lit deny, lit clear, lit skip-row and lit pause." /> <img src="./assets/readme/showcase-end-report.webp" width="800" alt="The end report of a no-question run: three of four rows done, the publish row blocked, four steps skipped and not run (npm version patch, git tag, npm publish, git push), and the restore command litopencode start-work restore 2026-10-13-quoted-commas. Nothing waits for an answer." />
 <img src="./assets/readme/showcase-card-done.webp" width="800" alt="The LIT card at COMPLETE, three of three criteria, with the sunset dimmed." />
 
-Coming back from a break, `lit adhd` answers in about six lines: what changed, the one thing to do now, and what to type. It answers in Korean by default; add `--en` (or say "in English") for the English card.
+Coming back from a break, `lit now` in a new session answers in about six lines: what changed, the one thing to do now, and what to type. It answers in your language; add `--en` or `--ko` to choose. The pictures show it typed as `lit adhd`, which is the same.
 
 <img src="./assets/readme/showcase-adhd-en.webp" width="400" alt="The English lit adhd card, from `lit adhd --en`: since 09:10 one finished and one waiting on you; do now answer the question in the Refund webhook retries session; nothing to type, you answer in that session." />
-<img src="./assets/readme/showcase-adhd-ko.webp" width="400" alt="The same card in Korean, which plain `lit adhd` gives: what changed, the one thing to do now, and what to type." />
-
-`lit adhd recap` draws the whole project, for when you have been away longer. The picture is the drawing a terminal gets; in the chat the same five parts arrive as Markdown.
-
-<img src="./assets/readme/showcase-recap-en.webp" width="800" alt="lit adhd recap for a made-up csv-tools project: a one-line summary, a road with three finished plans and the next one before the north star, nothing running, one question waiting for you, two gauges (2 of 3 bars with a pass, 4 of 7 roadmap rows) and one next step, start-work plans/release-1-0.md." />
+<img src="./assets/readme/showcase-adhd-ko.webp" width="400" alt="The same card in Korean: what changed, the one thing to do now, and what to type." />
 
 Decks, Word documents, drawings, interface pages and 3D scenes come from the extension pack, [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills); the four pictures below were made with it, on made-up example data. To add the pack, see [Extensions](../README.md#extensions).
 
@@ -88,7 +84,7 @@ Decks, Word documents, drawings, interface pages and 3D scenes come from the ext
 
 Twenty-two seconds, one word. The film opens on `lit` set huge, shrinks it into a prompt, and follows what LitOpenCode does with it: a toast announces the workflow, the planner shows edit, bash and task locked, each step lands in a record, and a fresh session reads that record and carries on. The windows in the film are drawings of what the README describes, and nothing in it was captured from a live session. The type is [Pretendard](./assets/readme/promo-source/Pretendard-OFL.txt), used under its open font license.
 
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./assets/readme/promo-still.webp" /><img src="./assets/readme/promo-preview.webp" width="100%" alt="LitOpenCode promo film: a giant lit with an ember dot shrinks into an OpenCode prompt, and a toast announces the lit-loop workflow. The lit-plan card shows edit, bash and task locking with deny labels. Four nodes, Plan, Build, Verify and Next, fill in beside the litgoal folder. A new session runs /lit-recap and lists Done, Checked and Next step. The closing line reads Keep the work lit." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./assets/readme/promo-still.webp" /><img src="./assets/readme/promo-preview.webp" width="100%" alt="LitOpenCode promo film: a giant lit with an ember dot shrinks into an OpenCode prompt, and a toast announces the lit-loop workflow. The lit-plan card shows edit, bash and task locking with deny labels. Four nodes, Plan, Build, Verify and Next, fill in beside the litgoal folder. A new session runs /lit-now and lists Done, Checked and Next step. The closing line reads Keep the work lit." /></picture></p>
 
 [Watch the film as an MP4](./assets/readme/promo.mp4)
 

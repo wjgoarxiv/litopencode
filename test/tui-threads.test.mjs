@@ -107,11 +107,11 @@ test("rows fit narrow terminals and Hangul lane names by cell width", () => {
   for (const width of [40, 60, 80]) for (const line of card(working, { threads: rows }, width)) assert.equal(lineWidth(line), width, text(line));
 });
 
-test("the idle card names lit adhd only when earlier work exists, and keeps the old words otherwise", () => {
+test("the idle card names lit now only when earlier work exists, and keeps the old words otherwise", () => {
   assert.match(text(card(idle)[1]), /add lit to a prompt to start/u);
-  assert.match(text(card(idle, { earlier: true })[1]), /lit adhd to pick up where you left off/u);
+  assert.match(text(card(idle, { earlier: true })[1]), /lit now to see where you left off/u);
   const withLast = card(idle, { earlier: true, last: { title: "hello.txt", passed: 2, total: 3, complete: false } }, 120);
-  assert.match(text(withLast[1]), /last: hello\.txt ● 2\/3 {2}lit adhd to pick up where you left off/u);
+  assert.match(text(withLast[1]), /last: hello\.txt ● 2\/3 {2}lit now to see where you left off/u);
   assert.doesNotMatch(text(withLast[1]), unknownMarks);
 });
 

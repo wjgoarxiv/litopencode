@@ -3,7 +3,7 @@
 // `metadata.litopencode` marks on user parts for bare `lit` routing and slash commands.
 import { litOpenCodeRuntimeSkills, litOpenCodeStaticOnlySkills } from "../skills.ts";
 import { seg, motionTiming } from "./mission-motion.ts";
-import { readLitMark } from "./mission-model.ts";
+import { isNowMark, readLitMark } from "./mission-model.ts";
 
 export type SkillUse = { readonly name: string; readonly at: number };
 export type SkillChip = { readonly name: string; readonly current: boolean };
@@ -14,6 +14,9 @@ const ownSkills: ReadonlySet<string> = new Set([...litOpenCodeRuntimeSkills, ...
 const ownTools: Readonly<Record<string, string>> = { lit: "lit-loop", litwork: "litwork", "start-work": "start-work", "review-work": "review-work", wikify: "wikify" };
 
 const recentLimit = 12;
+
+/** `lit now`, `lit adhd` and `lit rewind` are one skill, and its chip says so whichever way it was opened. */
+const chipName = (name: string): string => (name === "lit-adhd" || name === "lit-rewind" ? "lit-now" : name);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -33,16 +36,17 @@ export function readSkillUse(part: unknown, at: number): SkillUse | undefined {
     if (part.tool === "skill") {
       // OpenCode 1's skill tool takes `name`; OpenCode 2's takes `id`.
       const skill = typeof input.name === "string" ? input.name : typeof input.id === "string" ? input.id : undefined;
-      return skill !== undefined && ownSkills.has(skill) ? { name: skill, at: start } : undefined;
+      return skill !== undefined && ownSkills.has(skill) ? { name: chipName(skill), at: start } : undefined;
     }
     const name = ownTools[part.tool];
     if (name === undefined || input.action === "status") return undefined;
     return { name, at: start };
   }
+  if (isNowMark(part.metadata)) return { name: "lit-now", at };
   const mark = readLitMark(part.metadata, at);
   if (mark === undefined) return undefined;
   const name = mark.mode !== undefined && mark.mode !== "bounded-authority-lifecycle" ? mark.command ?? mark.mode : mark.command;
-  return name === undefined ? undefined : { name, at };
+  return name === undefined ? undefined : { name: chipName(name), at };
 }
 
 /**

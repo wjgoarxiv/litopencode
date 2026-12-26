@@ -84,7 +84,7 @@ test("the paused spine survives a compaction and a plain turn", async () => {
   await withPlugin(async ({ dir, hooks, send }) => {
     await send("lit loop the migration");
     await plantGoal(dir, 1, 4);
-    await send("lit recap");
+    await send("lit brainstorm names");
     assert.equal(await send("thanks"), "");
     await hooks["experimental.session.compacting"]({ sessionID: "ses_a" }, { context: [] });
     assert.match(await send("lit continue"), /back in lit-loop at work 1\/4/u);

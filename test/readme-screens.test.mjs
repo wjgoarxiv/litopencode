@@ -24,8 +24,6 @@ const guidePages = ["docs/guide.md", "docs/guide-Ko-KR.md"];
 const screenPages = ["docs/screens.md", "docs/screens-Ko-KR.md"];
 const npmReadmes = ["README-npm.md", "README-npm-Ko-KR.md"];
 const MAX_SCREEN_BYTES = 70 * 1024;
-// The recap map is a whole page of coloured text, so it gets a little more.
-const MAX_RECAP_BYTES = 80 * 1024;
 const plain = (value) => value.replace(/\u001b\[[0-9;]*m/gu, "");
 
 function activationToast(skillId = "lit-loop") {
@@ -248,12 +246,11 @@ test("the What you can make gallery shows the product's own output, then four ex
   const own = {
     "showcase-install-banner": 400, "showcase-install-steps": 400, "showcase-toast-ignition": 400, "showcase-toast-gates": 400,
     "showcase-goal-question": 800, "showcase-card-lanes": 800, "showcase-card-loop": 800, "showcase-card-turn": 800,
-    "showcase-inbox": 800, "showcase-end-report": 800, "showcase-card-done": 800, "showcase-adhd-en": 400, "showcase-adhd-ko": 400,
-    "showcase-recap-en": 800, "showcase-recap-ko": 800
+    "showcase-inbox": 800, "showcase-end-report": 800, "showcase-card-done": 800, "showcase-adhd-en": 400, "showcase-adhd-ko": 400
   };
   const extension = { "showcase-deck": ["lit-pptx", 260], "showcase-ui": ["frontend-ui-ux", 260], "showcase-pid-reactor-feed": ["lit-schematic", 260], "showcase-lab-rig-render": ["3d-plant", 780] };
-  // The English page shows the lit adhd card in both languages and the English recap; the Korean page shows the Korean ones only.
-  const absent = { "docs/screens.md": ["showcase-recap-ko"], "docs/screens-Ko-KR.md": ["showcase-adhd-en", "showcase-recap-en"] };
+  // The English page shows the lit adhd card in both languages; the Korean page shows the Korean one only.
+  const absent = { "docs/screens.md": [], "docs/screens-Ko-KR.md": ["showcase-adhd-en"] };
   const headings = { "docs/screens.md": "## What you can make", "docs/screens-Ko-KR.md": "## 만들 수 있는 것" };
   const extensionLine = { "docs/screens.md": "[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)", "docs/screens-Ko-KR.md": "[wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)" };
   const extensionAnchor = { "docs/screens.md": "](../README.md#extensions)", "docs/screens-Ko-KR.md": "](../README-Ko-KR.md#확장-스킬)" };
@@ -262,10 +259,11 @@ test("the What you can make gallery shows the product's own output, then four ex
     const bytes = await fs.readFile(`${assetRoot}/${name}.webp`);
     assert.equal(bytes.subarray(0, 4).toString("ascii"), "RIFF", name);
     assert.equal(bytes.subarray(8, 12).toString("ascii"), "WEBP", name);
-    assert.ok(bytes.length <= (name.startsWith("showcase-recap-") ? MAX_RECAP_BYTES : MAX_SCREEN_BYTES), `${name}.webp is ${bytes.length} bytes`);
+    assert.ok(bytes.length <= MAX_SCREEN_BYTES, `${name}.webp is ${bytes.length} bytes`);
     assert.ok(!ignore.includes(`!${assetRoot}/${name}.webp`), `${name}.webp is shown only by the GitHub pages, so .npmignore keeps it out`);
   }
   await assert.rejects(fs.access(`${assetRoot}/showcase-adhd-brief.webp`), { code: "ENOENT" }, "the old lit-adhd brief picture stays removed");
+  for (const name of ["showcase-recap-en", "showcase-recap-ko"]) await assert.rejects(fs.access(`${assetRoot}/${name}.webp`), { code: "ENOENT" }, `${name} went with the recap view`);
   for (const readme of screenPages) {
     const content = await fs.readFile(readme, "utf8");
     const start = content.indexOf(`\n${headings[readme]}\n`);
@@ -277,10 +275,9 @@ test("the What you can make gallery shows the product's own output, then four ex
       if (absent[readme].includes(name)) assert.ok(!section.includes(`${name}.webp`), `${readme}: ${name} is not shown on this page`);
       else assert.ok(tag, `${readme}: ${name} is in the gallery at ${width} px with a full alt text`);
     }
-    assert.ok(section.includes("`--en`"), `${readme}: the lit adhd text names the --en switch, because the language comes from the route and not from the prompt`);
-    assert.ok(readme === "docs/screens.md" ? section.includes("Korean by default") : section.includes("기본은 한국어"), `${readme}: the lit adhd text says Korean is the default`);
-    assert.doesNotMatch(section, /follows the language you write in|쓰는 언어를 따라/u, `${readme}: no claim that lit adhd follows the prompt language`);
-    const lastOwn = section.lastIndexOf("showcase-recap-");
+    assert.ok(section.includes("`--en`") && section.includes("`--ko`"), `${readme}: the lit now text names the switches that choose the language`);
+    assert.ok(section.includes(readme === "docs/screens.md" ? "answers in your language" : "쓰는 언어로 답하고"), `${readme}: the lit now text says which language a bare word gets`);
+    const lastOwn = section.lastIndexOf("showcase-adhd-");
     assert.ok(section.includes(extensionLine[readme]) && section.includes(extensionAnchor[readme]), `${readme}: the extension row says where the pack lives and links how to add it`);
     for (const [name, [skill, width]] of Object.entries(extension)) {
       const tag = section.match(new RegExp(`<img src="\\./assets/readme/${name}\\.webp" width="${width}" alt="([^"]{60,})" />`, "u"));
@@ -290,11 +287,11 @@ test("the What you can make gallery shows the product's own output, then four ex
     }
     assert.ok(!section.includes(JSON.parse(await fs.readFile("package.json", "utf8")).version), `${readme}: the gallery captions carry no package version`);
   }
-  // The landing README shows the extension row and its language's recap, and nothing whose text the gallery does not carry.
+  // The landing README shows the extension row and its language's lit now card, and nothing whose text the gallery does not carry.
   for (const [readme, page] of [["README.md", "docs/screens.md"], ["README-Ko-KR.md", "docs/screens-Ko-KR.md"]]) {
     const gallery = await fs.readFile(page, "utf8");
     const shown = [...(await fs.readFile(readme, "utf8")).matchAll(/showcase-([a-z-]+)\.webp" width="\d+" alt="([^"]+)"/gu)];
-    for (const name of ["deck", "ui", "pid-reactor-feed", "lab-rig-render", "end-report", readme === "README.md" ? "recap-en" : "recap-ko"]) assert.ok(shown.some((match) => match[1] === name), `${readme} shows ${name}`);
+    for (const name of ["deck", "ui", "pid-reactor-feed", "lab-rig-render", "end-report", readme === "README.md" ? "adhd-en" : "adhd-ko"]) assert.ok(shown.some((match) => match[1] === name), `${readme} shows ${name}`);
     for (const [, name, alt] of shown) assert.ok(gallery.includes(`alt="${alt}"`), `${readme}: ${name} carries the gallery's alt text`);
   }
   for (const file of npmReadmes) assert.doesNotMatch(await fs.readFile(file, "utf8"), /showcase-/u, `${file} does not embed the gallery pictures`);

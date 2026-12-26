@@ -70,7 +70,7 @@ export function readNotifyOptions(options: unknown): NotifyOptions {
 }
 
 const minimumText = 12;
-export const idleHint = "lit adhd to pick up where you left off";
+export const idleHint = "lit now to see where you left off";
 
 export function elapsedText(minutes: number | undefined): string {
   const total = Math.max(0, minutes ?? 0);

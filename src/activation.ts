@@ -23,10 +23,9 @@ import { autoHandoffSettingText, type AutoHandoffRouteMode } from "./auto-handof
 import { isReadOnlyWorkflowFamilyPlan } from "./workflow-families.ts";
 import { queryKnowledge } from "./knowledge.ts";
 import { activationDiscipline } from "./activation-probe.ts";
-import { adhdSessionNote } from "./activation-workflow-prompts.ts";
 import { typedPromptReply } from "./adhd-next.ts";
 import { askedAfterCommandBody } from "./commands.ts";
-import { nowAskOfParts, nowContext, type EarlierPrompts } from "./lit-now.ts";
+import { isNowCommand, nowAskOfParts, nowContext, type EarlierPrompts } from "./lit-now.ts";
 import { loopGoalContext, offerLoopGoal } from "./loop-goal.ts";
 import { decideReentry, recordActivation, shownReentry, type ActivationMemory } from "./activation-reentry.ts";
 import { startTypedWork, takeCancelNotice, typedStartArgument } from "./start-work-typed.ts";
@@ -59,13 +58,10 @@ export {
   ultraBrainstormPromptInjection,
   litTeamPromptInjection,
   litHijackPromptInjection,
-  litAdhdPromptInjection,
-  adhdSessionNote,
-  adhdViewNote,
+  litNowPromptInjection,
   litCruciblePromptInjection,
   initDeepPromptInjection,
   litGoalPromptInjection,
-  litRecapPromptInjection,
   litResearchPromptInjection,
   lspPromptInjection,
   lspSetupPromptInjection,
@@ -230,7 +226,7 @@ export function createChatMessageActivationHook(
           metadata: { litopencode: { mode: "start-work", source: "chat.message", operation: "save-plan" } }
         });
       }
-      if (trustedInjectedSkill !== undefined && trustedInjectedSkill !== "lit-now") {
+      if (trustedInjectedSkill !== undefined && !isNowCommand(trustedInjectedSkill)) {
         await options.onTrustedSkillResume?.(input.sessionID, trustedInjectedSkill);
         return;
       }
@@ -265,7 +261,7 @@ export function createChatMessageActivationHook(
     const ownText = options.isOwnText !== undefined && nonEmptyTextParts.length > 0 &&
       nonEmptyTextParts.every((part) => options.isOwnText?.(part.text) === true);
     // "Where are we?" is answered beside whatever runs or waits, so it goes no further: no route, no plan, no record.
-    const nowAsk = childSession || ownText ? undefined : trustedInjectedSkill === "lit-now" ? "command" : nowAskOfParts(output.parts, options.hostArgv);
+    const nowAsk = childSession || ownText ? undefined : isNowCommand(trustedInjectedSkill) ? "command" : nowAskOfParts(output.parts, options.hostArgv);
     if (nowAsk !== undefined) {
       const text = nonEmptyTextParts[0]?.text ?? "";
       // Like every typed prompt it ends an earlier report-only turn; the driver takes it for no answer.
@@ -405,7 +401,6 @@ export function createChatMessageActivationHook(
       ? await judgeCrucible({ projectRoot, ...(options.directory === undefined ? {} : { directory: options.directory }), sessionID: input.sessionID, prompt: triggerText })
       : undefined;
     if (judgement !== undefined) activationText = `${activationText}\n${crucibleModeText(judgement, agent === "lit-plan")}`;
-    if (mode === "lit-adhd") activationText = `${activationText}\n${adhdSessionNote(input.sessionID)}`;
     if (mode === "start-work" && nonEmptyTextParts.length === 1) {
       const directive = parseStartWorkLifecycleDirective(nonEmptyTextParts[0].text, { chat: true });
       const planArgument = directive === undefined ? typedStartArgument(nonEmptyTextParts[0].text) : undefined;

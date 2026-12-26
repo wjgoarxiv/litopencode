@@ -29,7 +29,7 @@ test("routes: a trailing litwork qualifies like a leading one; a mid-sentence me
 // A plain `lit <task>` drives no native goal by itself; its goal question (loop-goal.ts) arms one only on yes.
 test("routes: bare lit and every read-only or planning route never drive a native goal", () => {
   assert.equal(nativeGoalRoute("lit-task", "lit fix the parser"), undefined);
-  for (const mode of ["lit-plan", "lit-research", "review-work", "lit-recap", "lit-adhd", "lit-brainstorm", "litgoal", "lit-crucible", "lit-handoff", "lit-init", "lit-humanizer", "lit"]) {
+  for (const mode of ["lit-plan", "lit-research", "review-work", "lit-adhd", "lit-brainstorm", "litgoal", "lit-crucible", "lit-handoff", "lit-init", "lit-humanizer", "lit"]) {
     assert.equal(nativeGoalRoute(mode, `${mode} something`), undefined, mode);
   }
 });

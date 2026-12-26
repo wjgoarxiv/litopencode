@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { findLitOpenCodeCommand, litOpenCodeCommands } from "../commands.ts";
@@ -88,9 +89,35 @@ export async function inspectCommandAliases(root: string): Promise<{
   };
 }
 
+// Command files LitOpenCode no longer ships, each with the SHA-256 of every text a release wrote for it.
+// An install removes the file only while it still is one of those; a file the user changed or wrote is kept and named.
+const retiredCommandFiles: Readonly<Record<string, readonly string[]>> = {
+  "lit-recap": [
+    "861a31900518da8c893a47c9d9788b04b8b619a2646c4851af55e675e262210a",
+    "b931f0ae443daa340d5e5332ffae8ee79f263317a45d838dfbec7be8edd2820e",
+    "bf0bc8f84e4372118f8a1c2c271a77f5f8567e84b76339547f699c63776b11c7",
+    "65fce64d41091b618098341fd3aa6e93d49d3f36264c8d49f61b5ef55579e4d5",
+    "be1919a58b9dccea35b0d3559353bed7a281fefc728473aa9192155f2a946e0a"
+  ]
+};
+
+async function removeRetiredCommands(root: string): Promise<void> {
+  for (const [id, released] of Object.entries(retiredCommandFiles)) {
+    const filePath = commandAliasFile(root, id);
+    const stat = await lstatIfPresent(filePath);
+    if (stat === null) continue;
+    if (stat.isFile() && released.includes(createHash("sha256").update(await fs.readFile(filePath)).digest("hex"))) {
+      await fs.rm(filePath);
+      continue;
+    }
+    process.stderr.write(`LitOpenCode: kept ${filePath}; /${id} is gone (use \`lit now\`) and this copy was changed by you. Remove it when you no longer need it.\n`);
+  }
+}
+
 export async function ensureCommandAliases(root: string): Promise<void> {
   const commandDir = path.join(root, "command");
   await fs.mkdir(commandDir, { recursive: true });
+  await removeRetiredCommands(root);
   for (const command of litOpenCodeCommands) {
     const filePath = commandAliasFile(root, command.id);
     const existing = await readTextIfPresent(filePath);

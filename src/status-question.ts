@@ -53,9 +53,17 @@ const wording = [
 ];
 
 type Part = { readonly pattern: RegExp; readonly question: boolean };
+// What only a status word (`lit now`, `lit adhd`) takes after it: the detail words, the flags for detail and language, and
+// "where was I?".
+const detail = "(?:--detail|자세(?:히|하게)|상세(?:히|하게)?|세션별(?:로)?|(?:(?:in|with) )?(?:detailed|details?)|per[ -]session)";
+const flags = "(?:--)?(?:en|ko)";
+const wayBack = "where (?:was i|were we)";
+
 const parts = (sources: readonly string[], question: boolean): readonly Part[] => sources.map((source) => ({ pattern: new RegExp(`(?:${source})`, "uy"), question }));
 const statedParts = [...parts(questions, true), ...parts(wording, false)];
 const askedParts = [...statedParts, ...parts(questionsWhenAsked, true)];
+const routeWording = parts([detail, flags, wayBack], false);
+const detailWords = new RegExp(`(?<![a-z])${detail}(?![a-z])`, "u");
 const tellWords = new RegExp(tell, "u");
 const latin = /[a-z0-9]/u;
 
@@ -79,12 +87,12 @@ function sentenceKind(sentence: string, allowed: readonly Part[]): "question" | 
   return asked === undefined ? undefined : asked ? "question" : "wording";
 }
 
-function sentenceKinds(text: string): readonly ("question" | "wording" | undefined)[] {
+function sentenceKinds(text: string, extra: readonly Part[] = []): readonly ("question" | "wording" | undefined)[] {
   const plain = text.toLowerCase().normalize("NFC").replaceAll("’", "'").replace(/[ \t]+/gu, " ").replace(/(?<=[가-힣]) | (?=[가-힣])/gu, "");
   return [...plain.matchAll(/([^?？!.,…~\r\n]+)([?？!.,…~\r\n ]*)/gu)]
     .map(([, words, end]) => ({ words: words.trim(), asked: /[?？]/u.test(end) }))
     .filter(({ words }) => words !== "")
-    .map(({ words, asked }) => sentenceKind(words, asked || tellWords.test(words) ? askedParts : statedParts));
+    .map(({ words, asked }) => sentenceKind(words, [...(asked || tellWords.test(words) ? askedParts : statedParts), ...extra]));
 }
 
 /** True when the whole prompt, typed without `lit`, asks where things stand or what the user has to do. */
@@ -94,9 +102,20 @@ export function isStatusQuestion(text: string): boolean {
   return kinds.includes("question") && !kinds.includes(undefined);
 }
 
-/** True for `lit now`, `lit 지금` or `lit 현황` with nothing after it but such a question or words about language or form. */
-export function isNowRoute(text: string): boolean {
-  if (text.length > maxLength) return false;
-  const rest = /^\s*lit(?:\s+|-)(?:now|지금|현황)(?:은|는)?(?![a-z0-9_-])(.*)$/isu.exec(text)?.[1];
-  return rest !== undefined && !sentenceKinds(rest).includes(undefined);
+/** What follows a status word: undefined when a word of it asks for something else, else whether it asks for the detail. */
+export function statusWords(text: string): { readonly detail: boolean } | undefined {
+  if (text.length > maxLength || sentenceKinds(text, routeWording).includes(undefined)) return undefined;
+  return { detail: detailWords.test(text.toLowerCase().normalize("NFC")) };
+}
+
+/**
+ * The one matcher of the status words: `lit now`, `lit 지금`, `lit 현황`, `lit adhd`, `lit rewind` and `lit 어디까지` (also with
+ * a `$` before them) are one route. It is taken only when nothing follows but a status question or words about detail, language or form.
+ */
+export function statusRoute(text: string): { readonly detail: boolean } | undefined {
+  if (text.length > maxLength) return undefined;
+  const [, word, rest] = /^\s*\$?lit(?:\s+|-)(now|지금|현황|adhd|rewind|어디까지)(?:은|는)?(?![a-z0-9_-])(.*)$/isu.exec(text) ?? [];
+  if (word === undefined || rest === undefined) return undefined;
+  // `lit 어디까지 했지`: here the word is the start of the question itself.
+  return statusWords(rest) ?? (word === "어디까지" && isStatusQuestion(`${word}${rest}?`) ? { detail: false } : undefined);
 }

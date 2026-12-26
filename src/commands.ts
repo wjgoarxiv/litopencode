@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { activationBanner, activationProbeInstruction } from "./activation-probe.ts";
-import { adhdViewForPrompt } from "./activation-routing.ts";
 import { renamedSkillId, skillRenameNote } from "./skill-renames.ts";
 import { questionForModel, questionForScreen } from "./goal-guide.ts";
 import { proposeGoal } from "./goal-pipeline.ts";
@@ -20,14 +19,11 @@ import {
   ultraBrainstormPromptInjection,
   litTeamPromptInjection,
   litHijackPromptInjection,
-  litAdhdPromptInjection,
-  adhdSessionNote,
-  adhdViewNote,
+  litNowPromptInjection,
   litCruciblePromptInjection,
   initDeepPromptInjection,
   litLoopPromptInjection,
   litPlanPromptInjection,
-  litRecapPromptInjection,
   litHandoffPromptInjection,
   litResearchPromptInjection,
   litCodePromptInjection,
@@ -51,7 +47,7 @@ import type { BoundedAuthorityOptions } from "./bounded-authority.ts";
 import { startTypedWork, typedStartArgument } from "./start-work-typed.ts";
 import { crucibleModeText, judgeCrucible } from "./crucible-mode.ts";
 import { writeNext } from "./adhd-next.ts";
-import { litNowPromptInjection } from "./lit-now.ts";
+import { isNowCommand } from "./lit-now.ts";
 import { autoHandoffSettingText, type AutoHandoffRouteMode } from "./auto-handoff.ts";
 import {
   describePlanSaveError,
@@ -108,7 +104,6 @@ export type LitOpenCodeCommandId =
   | "deep-interview"
   | "structural-search"
   | "browser-drive"
-  | "lit-recap"
   | "lit-now"
   | "lit-comprehend"
   | "lit-handoff"
@@ -367,7 +362,7 @@ export const litOpenCodeCommands = Object.freeze([
     id: "lit-now",
     slash: "/lit-now",
     title: "LitOpenCode Lit Now",
-    description: "Where this session stands and what you have to do now, which may be nothing. A new session shows the lit-adhd card of your recent ones. Read-only.",
+    description: "Where this session stands and what you have to do now, which may be nothing. A new session shows the card of your recent ones; detail adds the board. Read-only.",
     banner: activationBanner("lit-now"),
     activationText: litNowPromptInjection,
     readOnly: true
@@ -376,17 +371,19 @@ export const litOpenCodeCommands = Object.freeze([
     id: "lit-adhd",
     slash: "/lit-adhd",
     title: "LitOpenCode Lit Adhd",
-    description: "Pick up where you left off: a read-only KPI board of this worktree family with the one step to take now, done and left counts, milestones and reminders; go follows the step.",
+    description: "The same as /lit-now.",
     banner: activationBanner("lit-adhd"),
-    activationText: litAdhdPromptInjection
+    activationText: litNowPromptInjection,
+    readOnly: true
   },
   {
     id: "lit-rewind",
     slash: "/lit-rewind",
     title: "LitOpenCode Lit Rewind",
-    description: "Alias for /lit-adhd.",
+    description: "The same as /lit-now, under its older name.",
     banner: activationBanner("lit-rewind"),
-    activationText: litAdhdPromptInjection
+    activationText: litNowPromptInjection,
+    readOnly: true
   },
   {
     id: "refactor",
@@ -478,15 +475,6 @@ export const litOpenCodeCommands = Object.freeze([
     activationText: structuralSearchPromptInjection
   },
   {
-    id: "lit-recap",
-    slash: "/lit-recap",
-    title: "LitOpenCode Recap (moved into lit-adhd)",
-    description: "Opens the recap view of lit-adhd: what each session was asked, what it did, what waits and what is next. lit-recap moved into lit-adhd (lit adhd recap).",
-    banner: activationBanner("lit-adhd"),
-    activationText: litRecapPromptInjection,
-    readOnly: true
-  },
-  {
     id: "lit-comprehend",
     slash: "/lit-comprehend",
     title: "LitOpenCode Comprehend",
@@ -559,7 +547,6 @@ function commandMode(command: LitOpenCodeCommand): string {
   if (isWorkflowFamilyMode(command.id)) return command.id;
   if (command.id === "lit-plan") return "lit-plan";
   if (command.id === "start-work") return "start-work";
-  if (command.id === "lit-recap" || command.id === "lit-now") return "lit-adhd";
   if (command.id === "lit-comprehend") return "lit-comprehend";
   if (command.id === "lit-handoff") return "lit-handoff";
   if (command.id === "lit-scientific-visualization") return "lit-scientific-visualization";
@@ -570,7 +557,7 @@ function commandMode(command: LitOpenCodeCommand): string {
   if (command.id === "ultra-brainstorm") return "ultra-brainstorm";
   if (command.id === "lit-team") return "lit-team";
   if (command.id === "lit-hijack") return "lit-hijack";
-  if (command.id === "lit-adhd" || command.id === "lit-rewind") return "lit-adhd";
+  if (isNowCommand(command.id)) return "lit-adhd";
   if (command.id === "litgoal" || command.id === "lit-goal") return "litgoal";
   if (command.id === "refactor") return "refactor";
   if (command.id === "lit-burnoff") return "lit-burnoff";
@@ -865,12 +852,6 @@ export function createCommandActivationHook(
         judging = true;
       }
     }
-    if (command.id === "lit-adhd" || command.id === "lit-rewind") {
-      // `/lit-adhd detail` and `/lit-adhd recap [session]` pick the view; bare `/lit-adhd` is the card.
-      const { view, recapSession, lang } = adhdViewForPrompt(`lit adhd ${typeof input.arguments === "string" ? input.arguments : ""}`);
-      activationText = `${activationText}\n${adhdViewNote(view, { lang, ...(recapSession === undefined ? {} : { recapSession }) })}`;
-    }
-    if (command.id === "lit-adhd" || command.id === "lit-rewind" || command.id === "lit-recap") activationText = `${activationText}\n${adhdSessionNote(input.sessionID)}`;
     if (typedStartNote !== undefined) activationText = `${typedStartNote}\n${activationText}`;
 
     output.parts.push({
@@ -883,14 +864,15 @@ export function createCommandActivationHook(
         litopencode: {
           command: command.id,
           banner: command.banner,
-          mode: commandMode(command)
+          mode: commandMode(command),
+          ...(isNowCommand(command.id) ? { typed: "now" } : {})
         }
       }
     });
 
     if (judging) options.onCrucibleJudging?.(input.sessionID);
-    // `/lit-now` starts nothing, so it takes no place among the session's workflows.
-    if (command.id !== "lit-now") await options.onSkillActivation?.(input.sessionID, command.id);
+    // `/lit-now` and its other names start nothing, so they take no place among the session's workflows.
+    if (!isNowCommand(command.id)) await options.onSkillActivation?.(input.sessionID, command.id);
     const goalRoute = nativeGoalRoute(command.id, "");
     if (goalRoute !== undefined) await recordNativeGoalUnavailable(projectRoot, input.sessionID, goalRoute, "opencode-1");
     // `/lit-loop <task>` and `/litwork <task>` ask the same goal question as a typed `lit loop <task>`.

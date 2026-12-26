@@ -5,7 +5,7 @@ import {
 } from "./activation-managed-prompts.ts";
 import { litLoopPromptInjection, litPlanPromptInjection } from "./activation-primary-prompts.ts";
 import { interfaceWorkHandoff } from "./interface-handoff.ts";
-import { isNowRoute } from "./status-question.ts";
+import { statusRoute } from "./status-question.ts";
 import { buildSkillPlan, fittedSkillPlan, parseSkillHatch, skillPlanContext, skillPlanDecide, skillPlanRequired, withoutSkillHatch, type SkillHatch } from "./skill-plan.ts";
 import { ladderModes, routeLadderLine, routeRung } from "./route-ladder.ts";
 import { movedSkillRouteContext, type MovedSkillId } from "./moved-skills.ts";
@@ -26,12 +26,10 @@ import {
   ultraBrainstormPromptInjection,
   litTeamPromptInjection,
   litHijackPromptInjection,
-  litAdhdPromptInjection,
+  litNowPromptInjection,
   litCruciblePromptInjection,
   initDeepPromptInjection,
   litGoalPromptInjection,
-  adhdViewNote,
-  type AdhdView,
   litResearchPromptInjection,
   lspPromptInjection,
   lspSetupPromptInjection,
@@ -85,17 +83,6 @@ export type ChatActivationMode =
   | "lit-scientific-visualization";
 
 const compoundWordBoundary = /^[A-Za-z0-9_-]$/;
-const recapWordCharacter = /^[A-Za-z0-9_\u{AC00}-\u{D7A3}\u{1100}-\u{11FF}\u{3130}-\u{318F}]$/u;
-// The bare Latin word `recap` is a word of its own, so a joined name (`recap-oc2`) is not it; the Korean word, and the
-// longer spellings, keep the wider word-character rule they always had. `recap해줘` is recap (see `recapKoreanParticle`).
-const recapNameCharacter = /^[A-Za-z0-9_\-\u{AC00}-\u{D7A3}\u{1100}-\u{11FF}\u{3130}-\u{318F}]$/u;
-const recapBoundedWords = Object.freeze([
-  ["recap", recapNameCharacter],
-  ["lit-recap", recapWordCharacter],
-  ["litrecap", recapWordCharacter],
-  ["리캡", recapWordCharacter]
-] as const);
-const recapKoreanParticle = /recap(?=해|을|를|좀|보여)/gu;
 const routeTriggerWords = Object.freeze(["lit", "litopencode", "litwork"] as const);
 // D2 route words for lit-brainstorm: `lit brainstorm ...` and its near forms.
 const brainstormRouteWords = Object.freeze(["brainstorm", "brainstorming", "ideation", "ideate", "idea", "ideas"] as const);
@@ -368,6 +355,7 @@ const litSlashCommands = Object.freeze([
   "ultra-brainstorm",
   "lit-team",
   "lit-hijack",
+  "lit-now",
   "lit-adhd",
   "lit-rewind",
   "refactor",
@@ -381,7 +369,6 @@ const litSlashCommands = Object.freeze([
   "deep-interview",
   "structural-search",
   "browser-drive",
-  "lit-recap",
   "lit-comprehend",
   "lit-handoff",
   "lit-scientific-visualization",
@@ -476,11 +463,6 @@ function hasLitTrigger(prompt: string): boolean {
   return containsCompoundBoundedWord(text, "lit") || containsCompoundBoundedWord(text, "litwork") || containsCompoundBoundedWord(text, "litopencode");
 }
 
-function containsRecapTrigger(text: string): boolean {
-  const spaced = text.replace(recapKoreanParticle, "recap ");
-  return recapBoundedWords.some(([word, wordCharacter]) => containsCompoundBoundedWord(spaced, word, wordCharacter));
-}
-
 function routeWords(text: string): readonly string[] {
   return text.match(/[a-z0-9]+/g) ?? [];
 }
@@ -549,15 +531,6 @@ function startsCrucibleRoute(raw: string): boolean {
   return token !== null && crucibleRouteAfterLit.test(raw.slice(token.index + token[0].length));
 }
 
-// `lit adhd` and `lit rewind` follow the same rule: the route word is the word right after the first `lit`.
-// `lit debug the adhd screening form` and `how to rewind a git branch` keep their own routes.
-const adhdRouteAfterLit = /^(?:\s+(?:adhd|rewind)|-(?:adhd|rewind))(?![\w/\\-]|\.\w)/iu;
-
-function startsAdhdRoute(raw: string): boolean {
-  const token = standaloneLitToken.exec(raw);
-  return token !== null && adhdRouteAfterLit.test(raw.slice(token.index + token[0].length));
-}
-
 function startsWithStartWorkInvocation(raw: string, normalized: string): boolean {
   const rawStart = raw.trimStart();
   if (/^start-work(?:$|[\s,.:;!?])/u.test(rawStart)) return true;
@@ -595,8 +568,8 @@ function spellEdgeLitLoop(text: string): string {
 export function detectChatActivationMode(input: string, agent?: string): ChatActivationMode | undefined {
   // A `lit +viz +ui …` plan names skills, not the task: the cascade routes the text without those names.
   const text = spellEdgeLitLoop(skillHatchRouteText(input));
-  // `lit now` is a view of lit-adhd; the prompt hooks answer it before a route is taken (lit-now.ts).
-  if (isNowRoute(input)) return "lit-adhd";
+  // The status words (`lit now`, `lit adhd`): the prompt hooks answer them before a route is taken (lit-now.ts).
+  if (statusRoute(input) !== undefined) return "lit-adhd";
   if (text.trim().toLowerCase() === "handoff") return "lit-handoff";
   if (text.trim().toLowerCase() === "lit-scientific-visualization") return "lit-scientific-visualization";
   const raw = rawTriggerText(text);
@@ -612,8 +585,6 @@ export function detectChatActivationMode(input: string, agent?: string): ChatAct
   // research words that its sources and targets usually contain.
   if (startsHijackRoute(raw)) return "lit-hijack";
   if (startsCrucibleRoute(raw)) return "lit-crucible";
-  // Coming back to earlier work outranks the plan and research words a brief request may contain.
-  if (startsAdhdRoute(raw)) return "lit-adhd";
   const workflowFamilyMode = detectWorkflowFamilyChatMode(raw);
   if (workflowFamilyMode !== undefined) return workflowFamilyMode;
   if (containsRenamedSkillTrigger(raw, "lit-crucible")) return "lit-crucible";
@@ -622,8 +593,6 @@ export function detectChatActivationMode(input: string, agent?: string): ChatAct
   if (startsWithStartWorkInvocation(raw, normalized)) return "start-work";
   if (containsCompoundBoundedWord(raw, "review-work") || containsCompoundBoundedWord(raw, "review-plan")) return "review-work";
   if (containsRenamedSkillTrigger(raw, "litgoal") || containsCompoundBoundedWord(raw, "lit-goal")) return "litgoal";
-  // lit-recap moved into lit-adhd: the recap words open lit-adhd's recap view.
-  if (containsRecapTrigger(raw)) return "lit-adhd";
   if (containsCompoundBoundedWord(raw, "lit-comprehend")) return "lit-comprehend";
   if (containsCompoundBoundedWord(raw, "lit comprehend")) return "lit-comprehend";
   if (containsCompoundBoundedWord(raw, "$lit-comprehend")) return "lit-comprehend";
@@ -673,61 +642,10 @@ export function detectChatActivationMode(input: string, agent?: string): ChatAct
   return "lit-loop";
 }
 
-
-const adhdDetailCue = /(?<![a-z])(?:detail|details|detailed)(?![a-z])|자세히|상세/u;
-const recapSessionToken = /^(?:ses_)?[A-Za-z0-9_-]*\d[A-Za-z0-9_-]{3,}$/u;
-const recapLanguageToken = /^(?:--)?(?:(en|english|영어로?)|(ko|korean|한국어로?))$/u;
-
-/**
- * What follows the recap word. A session id directly after it is the session, as it always was. A language word (`en`,
- * `english`, `--en`, `ko`, `korean`, `영어로`, `한국어로`) counts only when nothing but language words and at most one
- * session id follow the recap word, in either order; any other word after it (`recap english homework session`) leaves the
- * language to the rest of the prompt.
- */
-/** Strips trailing `.`, `!` and `?` with one backward scan; a `$`-anchored regex rescans every run of them. */
-function trimSentenceEnd(word: string): string {
-  let end = word.length;
-  while (end > 0 && (word[end - 1] === "." || word[end - 1] === "!" || word[end - 1] === "?")) end -= 1;
-  return word.slice(0, end);
-}
-
-function recapArguments(text: string): { readonly session?: string; readonly lang?: "ko" | "en" } {
-  const words = withoutInactiveContent(text).split(/\s+/u);
-  const at = words.findIndex((word) => /^(?:recap|리캡)$/u.test(word.toLowerCase()));
-  if (at < 0) return {};
-  const rest = words.slice(at + 1).map(trimSentenceEnd).filter((word) => word !== "");
-  const direct = rest[0] !== undefined && recapSessionToken.test(rest[0]) ? rest[0] : undefined;
-  let session: string | undefined;
-  let lang: "ko" | "en" | undefined;
-  for (const word of rest) {
-    const language = recapLanguageToken.exec(word.toLowerCase());
-    if (language !== null) lang = language[1] === undefined ? "ko" : "en";
-    else if (session === undefined && recapSessionToken.test(word)) session = word;
-    else return direct === undefined ? {} : { session: direct };
-  }
-  return { ...(session === undefined ? {} : { session }), ...(lang === undefined ? {} : { lang }) };
-}
-
-/** Which lit-adhd view a prompt asked for: the recap (and whether it came through an old lit-recap word), the detail, or the card. */
-export function adhdViewForPrompt(text: string): { readonly view: AdhdView; readonly movedFrom: boolean; readonly recapSession?: string; readonly lang: "ko" | "en" } {
-  const raw = rawTriggerText(text);
-  // English only when asked for; an English-looking prompt alone still gets the Korean card.
-  const asked: "ko" | "en" = /(?:^|\s)--ko(?:\s|$)|한국어로|\bin korean\b/iu.test(raw) ? "ko" : /(?:^|\s)--en(?:\s|$)|\bin english\b|영어로/iu.test(raw) ? "en" : "ko";
-  if (containsRecapTrigger(raw)) {
-    const { session, lang } = recapArguments(text);
-    return { view: "recap", movedFrom: !startsAdhdRoute(raw), lang: lang ?? asked, ...(session === undefined ? {} : { recapSession: session }) };
-  }
-  return { view: adhdDetailCue.test(raw) ? "detail" : "card", movedFrom: false, lang: asked };
-}
-
 export function promptForChatActivationMode(mode: ChatActivationMode, triggerText = ""): string {
   const prompt = canonicalChatPrompt(mode);
   const raw = rawTriggerText(triggerText);
   let targetedPrompt = prompt;
-  if (mode === "lit-adhd") {
-    const { view, movedFrom, recapSession, lang } = adhdViewForPrompt(triggerText);
-    targetedPrompt += `\n${adhdViewNote(view, { movedFrom, lang, ...(recapSession === undefined ? {} : { recapSession }) })}`;
-  }
   if (mode === "frontend-ui-ux") targetedPrompt += `\nSelected interface mode: ${frontendUiUxModeForPrompt(raw)}.`;
   if (mode === "lit-team" && startsWorkflowRoute(raw)) targetedPrompt += "\nWorkflow opt-in: propose the split (rows, which subagent runs each, the fallback) and start no subagent until the user says yes. OpenCode's multi-agent surface is the task tool; name a launch only after the task tool returned.";
   // Without `lit` or the skill's name this route is a guess from wording; the pointer's "build nothing" contract
@@ -839,7 +757,7 @@ function canonicalChatPrompt(mode: ChatActivationMode): string {
     case "lit-hijack":
       return litHijackPromptInjection;
     case "lit-adhd":
-      return litAdhdPromptInjection;
+      return litNowPromptInjection;
     case "refactor":
       return refactorPromptInjection;
     case "lit-burnoff":
@@ -879,23 +797,22 @@ function containsRenamedSkillTrigger(text: string, id: RenamedSkillId): boolean 
 
 function containsCompoundBoundedWord(
   text: string,
-  word: string,
-  wordCharacter: RegExp = compoundWordBoundary
+  word: string
 ): boolean {
   for (let index = 0; index < text.length; index += 1) {
     if (!text.startsWith(word, index)) continue;
     const previous = index === 0 ? undefined : text[index - 1];
     const next = text[index + word.length];
-    if (isCompoundWordBoundary(previous, wordCharacter) && isCompoundWordBoundary(next, wordCharacter) && !insideName(text, index, index + word.length)) return true;
+    if (isCompoundWordBoundary(previous) && isCompoundWordBoundary(next) && !insideName(text, index, index + word.length)) return true;
   }
   return false;
 }
 
-// A route word is a word of its own. Inside a path (`docs/review-work.md`, `/x/recap/a`), a file name (`recap.md`) or a
+// A route word is a word of its own. Inside a path (`docs/review-work.md`, `/x/refactor/a`), a file name (`refactor.md`) or a
 // dotted name (`a.review-work`) it picks no route. A slash token without an extension whose parts are all route words or all
-// Hangul (`plan/review`, `리뷰/수정해줘`) is a list of alternatives, and a slash that opens a token (`/litrecap`) is a slash command.
-const alternativeWords: ReadonlySet<string> = new Set(["recap", "litrecap", "lit-recap", "review", "review-work", "review-plan", "plan", "research", "litresearch", "goal", "litgoal", "work", "start-work", "handoff", "adhd", "rewind", "debugging", "refactor", "comprehend", "brainstorm", "team", "hijack", "crucible", "fix", "test", "build", "run"]);
-// A dot joins a name only when an ASCII letter, digit, `_` or `-` is on the far side of it (`a.md`, `x.recap`), not a space, another dot or Hangul.
+// Hangul (`plan/review`, `리뷰/수정해줘`) is a list of alternatives, and a slash that opens a token (`/litresearch`) is a slash command.
+const alternativeWords: ReadonlySet<string> = new Set(["review", "review-work", "review-plan", "plan", "research", "litresearch", "goal", "litgoal", "work", "start-work", "handoff", "adhd", "rewind", "debugging", "refactor", "comprehend", "brainstorm", "team", "hijack", "crucible", "fix", "test", "build", "run"]);
+// A dot joins a name only when an ASCII letter, digit, `_` or `-` is on the far side of it (`a.md`, `x.refactor`), not a space, another dot or Hangul.
 const nameCharacter = /[a-z0-9_-]/iu;
 
 // A token longer than this on either side of a route word is a name, not words: scanning more would let one long token
@@ -977,6 +894,6 @@ function litRouteWord(raw: string, word: string): boolean {
   return false;
 }
 
-function isCompoundWordBoundary(value: string | undefined, wordCharacter: RegExp): boolean {
-  return value === undefined || !wordCharacter.test(value);
+function isCompoundWordBoundary(value: string | undefined): boolean {
+  return value === undefined || !compoundWordBoundary.test(value);
 }

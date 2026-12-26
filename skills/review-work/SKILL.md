@@ -144,7 +144,7 @@ Audit six planning dimensions:
 2. **Objective achievability** — upstream feasibility and material unknowns are resolved or gated; the plan can produce one coherent outcome within the allowed environment.
 3. **Checklist atomicity** — every retained item has an action, output, and verification; dependencies and order are explicit; no “as needed” steps hide design work.
 4. **Acceptance/evidence** — acceptance criteria are falsifiable and name evidence artifacts, commands, and real user/OpenCode/package surfaces proportional to the claim.
-5. **Failure/decision/cleanup** — expected failure branches, decision tables where useful, stop rules, cleanup, and the final DoneClaim are explicit.
+5. **Failure/decision/cleanup** — expected failure branches, decision tables where useful, stop rules, cleanup, and the final DoneClaim are explicit. An item that adds a write, replace, or delete says which user data it can destroy, or that it can destroy none, with the program's own data file considered as a target, and its verification tries the case; if not, return `ITERATE`, however small the plan.
 6. **Orchestration** — a plan whose rows all run in the main session carries `Orchestration: single lane`. A plan that hands a row to a `task` subagent or to the user, or runs rows together, carries the dependency matrix (`| Row | Needs first | Same lane as | Runs with | Who must act besides the agent |`) and a `## Orchestration` section with Executors (each delegated row with a fallback), Isolation, Concurrency, Hand-back, Watchdog, Courier rows and Guard notes, as lit-plan describes. Any missing part, two rows that run together in one lane, a delegated row with no fallback, or an executor LitOpenCode cannot launch returns `ITERATE`, naming the part.
 
 Return exactly one plan-review verdict:
@@ -255,9 +255,11 @@ Do not miss that static skills are installed payload. Do not miss that a slash c
 
 ## Findings Rubric
 
-Classify findings by user impact. **Critical** means data loss, secret exposure, unapproved publication, destructive git history change, or host config mutation outside approval. **High** means user-visible feature failure, missing required gate, package payload break, scanner failure, or permission guard regression. **Medium** means incomplete docs, weak evidence, stale command output, missing real-surface probe, or maintainability risk that could cause near-term failure. **Low** means clarity, minor style, or optional cleanup. Lead with the highest severity and include exact evidence.
+Classify findings by user impact. **Critical** means data loss (user data deleted, overwritten, or damaged), secret exposure, unapproved publication, destructive git history change, or host config mutation outside approval. **High** means user-visible feature failure, missing required gate, package payload break, scanner failure, or permission guard regression. **Medium** means incomplete docs, weak evidence, stale command output, missing real-surface probe, or maintainability risk that could cause near-term failure. **Low** means clarity, minor style, or optional cleanup. Lead with the highest severity and include exact evidence.
 
 Avoid vague findings such as “could be improved.” A finding should say what is wrong, why it matters, where it is visible, and how to fix or decide it. If the reviewer cannot prove a concern, label it as risk rather than finding. If the concern is outside approved scope, mention it separately and do not block completion unless it affects the requested work.
+
+The harm sets the severity, not who already knows about it. A problem in the reviewed work that the worker, the plan, or the user already named stays in the findings at its full severity, marked `known`, until the code prevents it or the user says to leave it. An open Critical finding blocks completion, known or not.
 
 ## Evidence Replay Technique
 
@@ -293,4 +295,4 @@ Cleanup is part of done. Check temp directories, package archives, generated rep
 
 ## Final Verdict Language
 
-Use precise verdicts. “No blocking findings; all five lanes have evidence” is stronger than “looks good.” “Blocked: docs test fails corpus target” is clearer than “needs work.” “Inconclusive: package payload not checked after installer changes” is better than guessing. If review passes with residual risk, name the risk and why it is acceptable for this slice. If review fails, do not produce a completion claim on behalf of the worker.
+Use precise verdicts. “No blocking findings; all five lanes have evidence” is stronger than “looks good.” “Blocked: docs test fails corpus target” is clearer than “needs work.” “Inconclusive: package payload not checked after installer changes” is better than guessing. If review passes with residual risk, name the risk and why it is acceptable for this slice; an open Critical finding is never a residual risk. If review fails, do not produce a completion claim on behalf of the worker.

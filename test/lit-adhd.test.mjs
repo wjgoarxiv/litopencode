@@ -277,7 +277,7 @@ test("the legacy JSON store is read when no database exists, and a missing store
 });
 
 test("lit adhd and lit rewind route to lit-adhd; neighbouring words keep their routes", () => {
-  for (const text of ["lit adhd", "lit rewind", "lit-adhd", "lit-rewind", "Lit ADHD please", "lit adhd, where was I?", "lit adhd 다시 이어서"]) {
+  for (const text of ["lit adhd", "lit rewind", "lit-adhd", "lit-rewind", "Lit ADHD please", "lit adhd, where was I?"]) {
     assert.equal(detectChatActivationMode(text), "lit-adhd", text);
   }
   for (const text of [
@@ -288,6 +288,7 @@ test("lit adhd and lit rewind route to lit-adhd; neighbouring words keep their r
     "`lit adhd`",
     "/lit-adhd lit",
     "lit adhdx report",
+    "lit adhd 다시 이어서 테스트를 고쳐줘",
     "lit plan plans/lit-adhd.md"
   ]) {
     assert.notEqual(detectChatActivationMode(text), "lit-adhd", text);
@@ -295,21 +296,20 @@ test("lit adhd and lit rewind route to lit-adhd; neighbouring words keep their r
   assert.equal(detectChatActivationMode("lit plan the rewind feature"), "lit-plan");
 });
 
-test("the chat route and both slash commands carry the skill pointer and this session's id", async () => {
+test("the chat route and both slash commands bring the answer's note and load no skill", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-adhd-route-"));
   try {
     const output = { message: { id: "msg_1", sessionID: "ses_route1", role: "user" }, parts: [{ id: "prt_1", sessionID: "ses_route1", messageID: "msg_1", type: "text", text: "lit adhd" }] };
     await createChatMessageActivationHook(dir)({ sessionID: "ses_route1", messageID: "msg_1", agent: "lit-loop" }, output);
     const chat = output.parts.slice(1).map((part) => part.text).join("\n");
-    assert.match(chat, /skill name: lit-adhd/u);
-    assert.match(chat, /session id for --session: ses_route1/u);
+    assert.match(chat, /LIT IGNITED · lit-now/u);
+    assert.doesNotMatch(chat, /skill name:/u);
     for (const command of ["/lit-adhd", "/lit-rewind"]) {
       const slash = { parts: [] };
       await createCommandActivationHook(dir)({ sessionID: "ses_slash1", command, arguments: "" }, slash);
       const activation = slash.parts.at(-1);
       assert.equal(activation.metadata.litopencode.mode, "lit-adhd", command);
-      assert.match(activation.text, /skill name: lit-adhd/u);
-      assert.match(activation.text, /session id for --session: ses_slash1/u);
+      assert.equal(activation.text, findLitOpenCodeCommand("lit-now").activationText, command);
     }
     assert.equal(findLitOpenCodeCommand("lit-adhd").agent, undefined, "the collector runs a command, so the planning-only agent is never used");
     await assert.rejects(fs.stat(path.join(dir, ".litopencode", "adhd")), "routing alone writes nothing");

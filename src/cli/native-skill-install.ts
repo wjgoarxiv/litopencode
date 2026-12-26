@@ -119,7 +119,7 @@ async function removeRetiredSkill(root: string, skillsRoot: string, id: string):
     await fs.rm(folder, { recursive: true });
     return;
   }
-  process.stderr.write(`LitOpenCode: kept ${folder}; ${id} moved into lit-adhd (lit adhd recap) and this copy is user-owned. Remove it when you no longer need it.\n`);
+  process.stderr.write(`LitOpenCode: kept ${folder}; ${id} is gone (use \`lit now\`) and this copy is user-owned. Remove it when you no longer need it.\n`);
 }
 
 async function retirePreviousSkill(root: string, skillsRoot: string, skill: RuntimeSkill): Promise<void> {

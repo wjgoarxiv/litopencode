@@ -300,9 +300,9 @@ export const litOpenCodeRuntimeSkills = Object.freeze([
   {
     id: "lit-adhd",
     title: "Lit Adhd",
-    summary: "Pick up where you left off: a read-only brief of earlier sessions in this worktree family with status, real progress or known facts, a roadmap and one recommended next step that go follows. Alias lit-rewind.",
+    summary: "Where this session stands and what to do now; in a new session, a read-only card of the earlier ones in this worktree family with one recommended next step that go follows, and their board on detail.",
     featureIds: ["lit-adhd", "workflow-stack"],
-    discovery: "Type lit now (or run /lit-now) for where things stand and what to do, run /lit-adhd or /lit-rewind, type lit adhd or lit rewind in chat, or select lit-adhd with OpenCode's native skill tool.",
+    discovery: "Type lit now (or run /lit-now; lit adhd and lit rewind are the same) for where things stand and what to do, lit now detail for the board, or select lit-adhd with OpenCode's native skill tool.",
     safety: [
       "Read the session store read-only through four allowlisted tables and print nothing that is not redacted, bounded gist text.",
       "Show a gauge only for a real total; otherwise say the known facts in words.",

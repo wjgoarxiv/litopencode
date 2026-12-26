@@ -40,7 +40,7 @@ LitOpenCode가 화면에 무엇을 출력하는지 미리 볼 수 있도록 그�
 
 ## 만들 수 있는 것
 
-LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나타납니다. 프롬프트 아래에서 작업을 따라가는 카드, 중요한 순간에 뜨는 토스트, 답마다 무슨 일이 일어나는지 알려 주는 질문, 그리고 스스로 거절한 단계를 끝에 적어 두는 보고입니다. 마지막 줄 앞까지의 그림은 모두 그 출력이며, 패키지에서 맥 한 대의 임시 홈과 임시 프로젝트로 뽑았고 주제는 꾸며 낸 csv-kit 작업입니다(`lit adhd` 카드는 꾸며 낸 payments-api 프로젝트를, 리캡은 꾸며 낸 csv-tools 프로젝트를 따라갑니다).
+LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나타납니다. 프롬프트 아래에서 작업을 따라가는 카드, 중요한 순간에 뜨는 토스트, 답마다 무슨 일이 일어나는지 알려 주는 질문, 그리고 스스로 거절한 단계를 끝에 적어 두는 보고입니다. 마지막 줄 앞까지의 그림은 모두 그 출력이며, 패키지에서 맥 한 대의 임시 홈과 임시 프로젝트로 뽑았고 주제는 꾸며 낸 csv-kit 작업입니다(`lit adhd` 카드는 꾸며 낸 payments-api 프로젝트를 따라갑니다).
 
 먼저 설치 프로그램이 나옵니다. 마크와 밟을 다섯 단계를 그리고, 단계마다 체크 표시를 하고, 마지막에 다음 할 일을 알려 줍니다. OpenCode를 다시 시작하고, Tab을 누르고, lit-loop을 고르면 됩니다.
 
@@ -68,13 +68,9 @@ LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나�
 <img src="./assets/readme/showcase-inbox.webp" width="800" alt="묻는 실행의 끝에 나오는 받은 편지함. 보류된 네 단계(git push, npm publish, git tag, npm version patch)가 새것부터 나오고, 답 lit approve x, lit deny, lit clear, lit skip-row, lit pause가 이어집니다." /> <img src="./assets/readme/showcase-end-report.webp" width="800" alt="묻지 않는 실행의 끝 보고서. 행 네 개 중 세 개는 끝났고 게시 행은 막혔으며, 단계 네 개(npm version patch, git tag, npm publish, git push)는 실행되지 않고 건너뛰었습니다. 복원 명령 litopencode start-work restore 2026-10-13-quoted-commas가 있고, 답을 기다리는 것은 없습니다." />
 <img src="./assets/readme/showcase-card-done.webp" width="800" alt="COMPLETE 상태의 LIT 카드. 기준 3개 중 3개를 마쳤고 노을은 어두워졌습니다." />
 
-쉬었다가 돌아오면 `lit adhd`가 대여섯 줄로 답합니다. 바뀐 것, 지금 할 일 하나, 입력할 말입니다. 기본은 한국어이고, `--en`이나 "in English"를 붙이면 영어로 답합니다.
+쉬었다가 돌아오면 새 세션의 `lit now`가 대여섯 줄로 답합니다. 바뀐 것, 지금 할 일 하나, 입력할 말입니다. 쓰는 언어로 답하고, `--ko`나 `--en`으로 고를 수도 있습니다. 그림에는 같은 말인 `lit adhd`로 적혀 있습니다.
 
 <img src="./assets/readme/showcase-adhd-ko.webp" width="400" alt="한국어로 나온 lit adhd 카드. 09:10 이후 한 건 끝났고 한 건이 기다리며, 지금 할 일은 Refund webhook retries 세션의 질문에 답하기입니다. 입력할 말은 없고 그 세션에서 직접 답합니다." />
-
-오래 자리를 비웠다면 `lit adhd recap`이 프로젝트 전체를 그려 줍니다. 그림은 터미널에서 나오는 모습이고, 채팅에서는 같은 다섯 부분이 마크다운으로 나옵니다.
-
-<img src="./assets/readme/showcase-recap-ko.webp" width="800" alt="꾸며 낸 csv-tools 프로젝트의 lit adhd recap입니다. 한 줄 요약, 끝난 계획 세 개와 북극성 앞의 다음 계획이 놓인 길, 돌아가는 것 없음, 나를 기다리는 질문 하나, 막대 두 개(기준 3개 중 2개 통과, 로드맵 7줄 중 4줄), 다음 한 걸음 start-work plans/release-1-0.md가 보입니다." />
 
 발표자료, 워드 문서, 도면, 화면 페이지, 3D 장면은 확장 모음 [wjgoarxiv-skills](https://github.com/wjgoarxiv/wjgoarxiv-skills)에서 만듭니다. 아래 네 그림은 그 모음으로 만들었고, 값은 모두 지어낸 예시입니다. 모음을 추가하는 방법은 [확장 스킬](../README-Ko-KR.md#확장-스킬)에 있습니다.
 
@@ -87,7 +83,7 @@ LitOpenCode가 만드는 것은 대부분 일하는 동안 OpenCode 안에 나�
 
 22초, 한 단어입니다. 영상은 커다란 `lit`으로 시작해 그 단어를 프롬프트 안으로 줄여 넣고, LitOpenCode가 그다음에 하는 일을 따라갑니다. 알림이 워크플로를 알리고, 계획 에이전트는 edit, bash, task가 잠긴 모습을 보여 주고, 각 단계가 기록에 남고, 새 세션이 그 기록을 읽고 이어갑니다. 영상 속 창은 README가 설명하는 내용을 그린 그림이며, 실제 세션을 캡처한 화면은 아닙니다. 글꼴은 [Pretendard](./assets/readme/promo-source/Pretendard-OFL.txt)이고, 공개 글꼴 라이선스(OFL)에 따라 썼습니다.
 
-<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./assets/readme/promo-still.webp" /><img src="./assets/readme/promo-ko-preview.webp" width="100%" alt="LitOpenCode 홍보 영상: 커다란 lit이 주황색 점과 함께 OpenCode 프롬프트 안으로 줄어들고, 알림이 lit-loop 워크플로를 알린다. lit-plan 카드에서 edit, bash, task가 잠기며 deny 표시가 붙는다. Plan, Build, Verify, Next 네 단계가 litgoal 폴더 옆에서 채워진다. 새 세션에서 /lit-recap을 실행하면 Done, Checked, Next step이 나온다. 마지막 문구는 Keep the work lit." /></picture></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="./assets/readme/promo-still.webp" /><img src="./assets/readme/promo-ko-preview.webp" width="100%" alt="LitOpenCode 홍보 영상: 커다란 lit이 주황색 점과 함께 OpenCode 프롬프트 안으로 줄어들고, 알림이 lit-loop 워크플로를 알린다. lit-plan 카드에서 edit, bash, task가 잠기며 deny 표시가 붙는다. Plan, Build, Verify, Next 네 단계가 litgoal 폴더 옆에서 채워진다. 새 세션에서 /lit-now을 실행하면 Done, Checked, Next step이 나온다. 마지막 문구는 Keep the work lit." /></picture></p>
 
 [영상을 MP4로 보기](./assets/readme/promo-ko.mp4)
 

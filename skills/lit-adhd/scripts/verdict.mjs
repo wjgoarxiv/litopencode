@@ -251,8 +251,8 @@ function queueOf(report, verdict, labels) {
   return items;
 }
 
-/** The one action as a sentence in `lang` (the journey map's next step reads it too). */
-export function actionText(action, lang = "ko") {
+/** The one action as a sentence in `lang`. */
+function actionText(action, lang = "ko") {
   const describe = (LABELS[lang] ?? LABELS.ko).actions[action.kind];
   return typeof describe === "function" ? (Array.isArray(action.arg) ? describe(...action.arg) : describe(action.arg)) : describe;
 }

@@ -175,7 +175,7 @@ test("slash command activations carry the matching static skill, or point to it 
     const reviewWorkAlias = await fs.readFile(path.join(dir, "command", "review-work.md"), "utf8");
     const litResearchAlias = await fs.readFile(path.join(dir, "command", "lit-research.md"), "utf8");
     const litGoalAlias = await fs.readFile(path.join(dir, "command", "litgoal.md"), "utf8");
-    const litRecapAlias = await fs.readFile(path.join(dir, "command", "lit-recap.md"), "utf8");
+    const litNowAlias = await fs.readFile(path.join(dir, "command", "lit-now.md"), "utf8");
 
     assert.ok(!litworkAlias.includes(workflowSkill), "/litwork alias should point to the workflow-loop skill, not paste it");
     assert.match(litworkAlias, /skill name: workflow-loop/u);
@@ -188,16 +188,15 @@ test("slash command activations carry the matching static skill, or point to it 
     assertNoHtmlCommentArtifact(litResearchAlias, "/lit-research alias");
     assert.ok(litGoalAlias.includes(litGoalSkill), "/litgoal alias should include the full litgoal skill body");
     assertNoHtmlCommentArtifact(litGoalAlias, "/litgoal alias");
-    assert.ok(litRecapAlias.includes("lit-recap moved into lit-adhd (lit adhd recap)."), "/lit-recap alias should say it moved");
-    assert.ok(!litRecapAlias.includes(litAdhdSkill), "/lit-recap alias should point to lit-adhd, not paste it");
-    assertNoHtmlCommentArtifact(litRecapAlias, "/lit-recap alias");
+    assert.ok(!litNowAlias.includes(litAdhdSkill), "/lit-now alias should not paste the lit-adhd skill");
+    assertNoHtmlCommentArtifact(litNowAlias, "/lit-now alias");
 
     await hook({ command: "/litwork", sessionID: "session-litwork", arguments: "" }, output);
     await hook({ command: "/start-work", sessionID: "session-start-work", arguments: "" }, output);
     await hook({ command: "/review-work", sessionID: "session-review-work", arguments: "" }, output);
     await hook({ command: "/litresearch", sessionID: "session-litresearch", arguments: "investigate source" }, output);
     await hook({ command: "/litgoal", sessionID: "session-litgoal", arguments: "bind objective" }, output);
-    await hook({ command: "/lit-recap", sessionID: "session-lit-recap", arguments: "--brief" }, output);
+    await hook({ command: "/lit-now", sessionID: "session-lit-now", arguments: "" }, output);
 
     assert.equal(output.parts.length, 6);
     assert.ok(!output.parts[0].text.includes(workflowSkill), "/litwork hook should point to the workflow-loop skill, not paste it");
@@ -211,8 +210,8 @@ test("slash command activations carry the matching static skill, or point to it 
     assertNoHtmlCommentArtifact(output.parts[3].text, "/litresearch hook output");
     assert.ok(output.parts[4].text.includes(litGoalSkill), "/litgoal hook should include the full litgoal skill body");
     assertNoHtmlCommentArtifact(output.parts[4].text, "/litgoal hook output");
-    assert.match(output.parts[5].text, /skill name: lit-adhd/u, "/lit-recap hook should point to the lit-adhd skill");
-    assertNoHtmlCommentArtifact(output.parts[5].text, "/lit-recap hook output");
+    assert.match(output.parts[5].text, /LIT IGNITED · lit-now/u, "/lit-now hook should bring the status note");
+    assertNoHtmlCommentArtifact(output.parts[5].text, "/lit-now hook output");
     assert.equal(output.parts[0].metadata.litopencode.mode, "lit-loop");
     assert.equal(output.parts[1].metadata.litopencode.mode, "start-work");
     assert.equal(output.parts[2].metadata.litopencode.mode, "lit-loop");

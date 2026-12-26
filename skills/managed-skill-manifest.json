@@ -83,24 +83,16 @@
           "sha256": "9f7b6695b158d399baf7edf6e8a48c4de4ffa73aa4e81947012114fbde1b7f22"
         },
         {
-          "path": "references/journey-map.md",
-          "sha256": "00d21fc0528dcd12bca29aeb20eebe8a89720eddebcc90fcc873dcfafe327a44"
-        },
-        {
           "path": "references/status-taxonomy.md",
           "sha256": "55dc00c35d482ef30a73e2ff99ed2d0876fc13d5cfb0d401bc3a7899e59d551b"
         },
         {
-          "path": "scripts/journey.mjs",
-          "sha256": "6662d612c947606f1d90ccd535162ed41f4d939077c86f303e906bc8cf7a2a9a"
-        },
-        {
           "path": "scripts/rewind.mjs",
-          "sha256": "86c7d58def1eb8d0015a87ae259dabfef9f85c11d79d651af62a1516482a0ab5"
+          "sha256": "ed80aa0c5d19149977bff76ea6bb2cb06eaa90a25fc040083911c93c49bab277"
         },
         {
           "path": "scripts/verdict.mjs",
-          "sha256": "dd0164dfaf8702c7d8e5851d4761a199496825bd536a59ff2166bbf733d173a7"
+          "sha256": "05bfa431e265a16e972370fe25cef2480828af8754f0e13c3b6cf83cb59220d2"
         }
       ]
     },
@@ -498,7 +490,7 @@
         },
         {
           "path": "modes/security.md",
-          "sha256": "38a3d96afcb46a9757d51c5262a171b12760f71b0dbbd206483225017cf35e95"
+          "sha256": "282d704b5007fae61fab055ba3818a74d7816eb291d545f84c9dabac53596ab8"
         },
         {
           "path": "modes/ship.md",
@@ -696,7 +688,7 @@
         },
         {
           "path": "modes/init.md",
-          "sha256": "9dc51c16fcc50651ef34885295fa237e70ed6eb3c9debff65f945a9344fa93d2"
+          "sha256": "e58595a64b4859996f1b63a22d9adde2a937f28107ce9297a9c3c95f75b4c2df"
         },
         {
           "path": "modes/lint.md",
@@ -704,7 +696,7 @@
         },
         {
           "path": "modes/query.md",
-          "sha256": "1d615b9a6c259ff1607bec8efdeeb9837adbc8f0c6f54263c51c1e7eb43993ec"
+          "sha256": "b9309c0e88f61406032653d8c5f9a3e64d6e1d3fdb325cd82ff41007cfe09930"
         },
         {
           "path": "modes/save.md",

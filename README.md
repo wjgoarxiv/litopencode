@@ -111,9 +111,9 @@ Every picture here is LitOpenCode's own output, drawn from made-up projects.
 
 <p align="center"><img src="./docs/assets/readme/showcase-end-report.webp" width="760" alt="The end report of a no-question run: three of four rows done, the publish row blocked, four steps skipped and not run (npm version patch, git tag, npm publish, git push), and the restore command litopencode start-work restore 2026-10-13-quoted-commas. Nothing waits for an answer." /></p>
 
-**When you want the whole map,** `lit adhd recap` (add `--en` for English) draws the road so far: the plans you finished, what is running, what waits for you, how far the goal still is, and one next step. This is how a terminal draws it; in the chat the same five parts arrive as Markdown.
+**When you come back,** `lit now` in a new session gives you a short card: what changed, the one thing to do now, and what to type. `lit now detail` shows the board of all your recent sessions. (`lit adhd`, in the picture, is the same word.)
 
-<p align="center"><img src="./docs/assets/readme/showcase-recap-en.webp" width="760" alt="lit adhd recap for a made-up csv-tools project: a one-line summary, a road with three finished plans and the next one before the north star, nothing running, one question waiting for you, two gauges (2 of 3 bars with a pass, 4 of 7 roadmap rows) and one next step, start-work plans/release-1-0.md." /></p>
+<p align="center"><img src="./docs/assets/readme/showcase-adhd-en.webp" width="560" alt="The English lit adhd card, from `lit adhd --en`: since 09:10 one finished and one waiting on you; do now answer the question in the Refund webhook retries session; nothing to type, you answer in that session." /></p>
 
 [Screens](./docs/screens.md) has the rest: the installer, the toasts, the goal question and the six-line card. [How to read the LIT card](./docs/guide.md#the-lit-card) explains each part of it.
 

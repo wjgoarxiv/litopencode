@@ -37,7 +37,7 @@ A toast reads `🔥 LIT IGNITED`, then the agent fixes the bug, runs the tests a
 | --- | --- |
 | `lit <task>` | The change, the tests it ran, and a short report. |
 | `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | Plan, check the plan, approve, build and review. The planner cannot edit files. `start-work` runs without asking: it saves a restore point first, refuses a push, a publish, a tag, a version bump, secrets and writes outside the project, and reports at the end. `litopencode start-work restore <work-id>` puts your files back, and `litopencode autonomy ask` makes the run ask. `lit crucible` tests a plan for weak spots before or during its run. |
-| `handoff` · `lit now` | Leave a note for the next session. `lit now` says where things stand and what you have to do; in a new session it shows a card of your recent ones. `lit adhd recap` draws the whole project: finished plans, what is running, what waits for you and one next step (`--en` for English). |
+| `handoff` · `lit now` | Leave a note for the next session. `lit now` says where things stand and what you have to do; in a new session it shows a card of your recent ones. `lit now detail` shows the board of all of them. |
 | `/litresearch` | Research in rounds with a source for each claim. |
 | `/lit-humanizer` | Rewrite stiff English or Korean prose and keep the facts. |
 

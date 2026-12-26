@@ -704,19 +704,19 @@ export const litOpenCodeFeatures = Object.freeze([
     id: "lit-adhd",
     title: "Lit Adhd",
     summary:
-      "Shows a read-only verdict card of this worktree family from a deterministic collector (what changed since the last look, the one step to take now and the exact text to type, why and what skipping it costs, what else waits, and which records were read), keeps the KPI board with the per-session cards on request (detail), draws the project as a five-section journey map or recaps one session (recap, which replaced lit-recap), and follows the step on go; typed start-work, lit approve, lit deny and lit cancel drive the bounded run without pasted JSON.",
+      "Says where this session stands and what the user does now, and in a new session shows a read-only verdict card of this worktree family from a deterministic collector (what changed since the last look, the one step to take now and the exact text to type, why and what skipping it costs, what else waits, and which records were read), keeps the KPI board with the per-session cards on request (detail), and follows the step on go; typed start-work, lit approve, lit deny and lit cancel drive the bounded run without pasted JSON.",
     bindings: [
       {
         kind: "config",
         id: "skills/lit-adhd/SKILL.md",
         surface: "LitOpenCode native-installed managed skill",
-        description: "Ships the skill with four references and the zero-dependency rewind.mjs collector with its verdict.mjs and journey.mjs helpers, installed together so the script the skill names can run."
+        description: "Ships the skill with three references and the zero-dependency rewind.mjs collector with its verdict.mjs helper, installed together so the script the skill names can run."
       },
       {
         kind: "command",
         id: "lit-adhd",
-        surface: "OpenCode commands /lit-now, /lit-adhd, /lit-rewind and /lit-recap",
-        description: "Makes the card directly invocable; lit now, /lit-now and a plain question about where things stand answer about a session with work and show the card in a new one; chat routes lit adhd and lit rewind reach the same surface, /lit-recap, lit recap and litrecap open the recap view with a moved note, and a live go follows the armed step."
+        surface: "OpenCode commands /lit-now, /lit-adhd and /lit-rewind",
+        description: "One command under three names: they, lit now, lit adhd, lit rewind and a plain question about where things stand answer about a session with work and show the card in a new one, a detail word opens the board from any session, and a live go follows the armed step."
       },
       {
         kind: "hook",
@@ -725,7 +725,7 @@ export const litOpenCodeFeatures = Object.freeze([
         description: "Routes go, lit approve, lit deny, lit cancel and start-work [plan] from the user's own root-session prompt into the existing re-entry and bounded-authority lifecycle."
       }
     ],
-    verification: ["node --test test/lit-adhd.test.mjs", "node --test test/lit-adhd-board.test.mjs", "node --test test/adhd-verdict.test.mjs", "node --test test/lit-recap-command.test.mjs", "node --test test/lit-now.test.mjs", "node --test test/adhd-go.test.mjs", "node --test test/start-work-typed.test.mjs", "node --test test/runtime-skills.test.mjs", "node --test test/docs.test.mjs"]
+    verification: ["node --test test/lit-adhd.test.mjs", "node --test test/lit-adhd-board.test.mjs", "node --test test/adhd-verdict.test.mjs", "node --test test/lit-now.test.mjs", "node --test test/adhd-go.test.mjs", "node --test test/start-work-typed.test.mjs", "node --test test/runtime-skills.test.mjs", "node --test test/docs.test.mjs"]
   },
   {
     id: "workflow-stack",

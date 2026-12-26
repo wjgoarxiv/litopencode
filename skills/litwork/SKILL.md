@@ -138,7 +138,7 @@ The injected text should be bounded. It should tell the agent which mode applies
 
 ## `command.execute.before` Routes
 
-Slash commands are explicit activation. `/lit-plan` should route planning-only behavior. `/start-work` should route approved execution behavior. `/review-work` should route five-lane review. `/lit-adhd` should route the read-only verdict card, and `/lit-recap` its recap view. `/lit-korean` and `/text-neutralization` should route prose review. `/litwork` should expose the work loop. Command hook tests should prove command ids are enrolled and that mode prompts contain the expected boundaries.
+Slash commands are explicit activation. `/lit-plan` should route planning-only behavior. `/start-work` should route approved execution behavior. `/review-work` should route five-lane review. `/lit-now` and its other name `/lit-adhd` should route the read-only status answer. `/lit-korean` and `/text-neutralization` should route prose review. `/litwork` should expose the work loop. Command hook tests should prove command ids are enrolled and that mode prompts contain the expected boundaries.
 
 Command activation differs from tool invocation because a command can participate in OpenCode routing. This matters most for `start-work`: if a user needs the `lit-implement` path, they should use the command. Calling a tool from inside `lit-plan` cannot be trusted to switch the active planning agent into an implementation agent. The activation docs must keep that distinction visible.
 

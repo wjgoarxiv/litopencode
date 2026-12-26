@@ -177,6 +177,8 @@ Status: proposed / in-progress / implemented / accepted-risk / wont-fix
 - Monitoring/detection (log anomalies, rate limiting, alerting)
 - Accepted risk (document why the threat is tolerated)
 
+Only the user accepts a risk. You may propose `accepted-risk` or `wont-fix` with a reason, but the status is written only with the user's own words quoted beside it. Until then the threat stays `proposed`, open in the coverage number and in the list of gaps.
+
 Log to `security/mitigations.md`.
 
 ---
@@ -190,8 +192,8 @@ coverage = (threats_addressed / threats_identified) × 100
 
 Where:
   threats_identified = all STRIDE threats + all OWASP FAIL/PARTIAL findings
-  threats_addressed  = findings with mitigation status NOT 'proposed'
-                       (i.e., implemented, accepted-risk, or wont-fix with justification)
+  threats_addressed  = findings whose mitigation is implemented, plus those the
+                       user said to leave (accepted-risk, wont-fix)
 ```
 
 **At the end of each iteration:**
@@ -246,7 +248,7 @@ Current Coverage: [X]%
 |-----------|----------|------------|--------|
 
 ## Accepted Risks
-[List of threats with accepted-risk status and justification]
+[Threats the user chose to leave (accepted-risk or wont-fix), each with the user's words]
 ```
 
 ---
@@ -269,7 +271,8 @@ Current Coverage: [X]%
 | STRIDE category has zero threats | Log "No threats identified for [category] — [brief reason]" |
 | Coverage target unreachable | After 3 re-audit passes, produce report with "maximum achievable coverage: X%" |
 | New critical threat found in re-audit | Add to threats.md, prioritize mitigation, recalculate coverage |
-| All threats are accepted-risk | Coverage = 100% (accepted risk counts as addressed). Flag this prominently. |
+| You would accept a risk yourself | Not yours to accept: it counts as open. Ask the user, and say which threats wait for that answer. |
+| The user accepted every threat | Coverage = 100% with nothing mitigated. Say so in the first line of the report. |
 | --diff but no previous security/ folder | Run full audit instead, warn the user |
 
 ---

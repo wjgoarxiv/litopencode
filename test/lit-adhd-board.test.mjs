@@ -261,3 +261,37 @@ test("the Korean step names a paused session without a particle that depends on 
     assert.doesNotMatch(ko, /"준비"(?:을|를|은|는|이|가|로|으로)/u);
   });
 });
+
+test("a plan whose Status line says it was dropped is no open work: no board row, no reminder, no next step", async () => {
+  await repo(async (dir, file) => {
+    await fixture(dir, file);
+    const before = await collect({ root: dir, db: file, now: NOW, session: "ses_me" });
+    const put = async (name, body, at) => {
+      await fs.writeFile(path.join(dir, "plans", name), body);
+      await fs.utimes(path.join(dir, "plans", name), at, at);
+    };
+    await put("d-dropped.md", "# Zeta gold mode\n\n**Status:** dropped, nobody needs it\n\n- [x] 1. sketch\n- [ ] 2. build zeta\n", new Date(NOW - MIN));
+    await put("e-old.md", "# Yota rewrite\n\nStatus: superseded by plans/b-half.md\n\n- [ ] 1. build yota\n", new Date(NOW - 30 * DAY));
+    const after = await collect({ root: dir, db: file, now: NOW, session: "ses_me" });
+    assert.deepEqual(after.board, before.board);
+    assert.deepEqual(after.groups.flatMap((group) => group.plans), before.groups.flatMap((group) => group.plans));
+    assert.doesNotMatch(renderBrief(after, { detail: true }), /zeta|yota/iu);
+    // The same words inside a code fence are an example, not this plan's status.
+    await put("d-dropped.md", "# Zeta gold mode\n\n```\nStatus: dropped\n```\n\n- [x] 1. sketch\n- [ ] 2. build zeta\n", new Date(NOW - MIN));
+    assert.match(renderBoard(await collect({ root: dir, db: file, now: NOW, session: "ses_me" })), /Zeta gold mode/u);
+  });
+});
+
+test("a long plans folder shows its newest plans, not the first alphabetical ones", async () => {
+  await repo(async (dir, file) => {
+    await fixture(dir, file);
+    const old = new Date(NOW - 300 * DAY);
+    for (let n = 0; n < 70; n += 1) {
+      const name = path.join(dir, "plans", `2025-01-${String(n).padStart(2, "0")}-old.md`);
+      await fs.writeFile(name, `# Old ${n}\n\n- [x] 1. One\n`);
+      await fs.utimes(name, old, old);
+    }
+    const report = await collect({ root: dir, db: file, now: NOW, session: "ses_me" });
+    assert.ok(report.board.milestones.some((row) => row.title === "Billing migration"), "this week's plan is still read");
+  });
+});

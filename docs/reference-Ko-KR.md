@@ -213,12 +213,11 @@ litopencode install
 | `/ultra-brainstorm` | 한 맥락에 다 담을 수 없는 규모의 브레인스토밍. 아이디어 레인을 몇 개 띄울지(100, 300, 직접 입력) 비용 줄과 함께 한 번 묻고, OpenCode의 `task` 도구로 `lit-ideator`(보조 경로, 가장 낮은 노력, 도구 없음, 레인마다 아이디어 최대 다섯 개)에 나눠 보낸 뒤, 30레인마다 정리자 하나가 묶고 판정자 하나가 점수를 매김. 기록은 `.litopencode/brainstorm/<slug>/`에 남김. `task` 도구가 없으면 BLOCKED라고 알림. 직접 만들지는 않음. 채팅에서는 `ultra-brainstorm …`, `lit ultra-brainstorm …` |
 | `/lit-team` | 이 세션이 작은 팀을 직접 굴림. `lit team <목표>`를 치면 세션이 목표를 나누고 팀원이 일할 방식을 고름: 따로 떨어진 조각 2~6개는 task 도구 서브에이전트, 비슷한 항목이 많으면 task 호출 묶음, 같은 파일을 고치는 조각은 git worktree, herdr 창은 `HERDR_ENV=1`이고 `herdr`가 PATH에 있을 때만. 팀원마다 TASK/DELIVERABLE/SCOPE/VERIFY 지시서와 `.litopencode/team/<slug>/` 아래 전용 임시 폴더를 만들고, 멈춘 팀원을 확인하고, 결과를 합친 뒤 합친 상태에서 모든 확인을 다시 돌려 보고서 하나로 답함. 팀원은 커밋이나 push를 하지 않음. 동봉된 `team.mjs`가 기록을 관리함 |
 | `/lit-hijack` | 다른 사람이 공개한 작업의 기법 원리를 내 스킬이나 시스템에 옮김: 출처 기록, 라이선스 확인, 격차 분석, 원문 없는 명세, 분리된 구현, 동작 비교, 보고서. 각 단계의 완료는 동봉된 `hijack.mjs`가 판정함. 채팅에서는 `lit hijack`, `lit hijacking`, `lit 하이재킹`, `lit 하이잭` |
-| `/lit-now` | 이 세션이 어디까지 왔는지와 지금 내가 할 일. lit-adhd의 한 화면. 채팅에서는 `lit now`, `lit 지금`, `lit 현황`, 또는 그것만 묻는 메시지. 프롬프트 훅(OpenCode 1은 `chat.message`, OpenCode 2는 `prompt`)이 호스트를 통해 이 세션의 앞선 메시지를 읽고 모델에게 메모 하나를 붙임. 하던 일이 있으면 `references/lit-now.md`에 따라 답하고, 새 세션이면 lit-adhd 카드를 보여 줌. 카드의 언어는 따로 말하지 않으면 모델이 평소 답하는 언어. 앞선 메시지를 읽지 못하면 이 세션에 대해 답함. 셸이 없는 `lit-plan`의 새 세션에서는 카드 대신 그 사실을 한 줄로 알려 줌. 워크플로를 시작하지 않고 기록도 남기지 않으며, 기다리는 승인 질문은 그대로 둠. 새 세션의 카드는 `lit adhd`처럼 마지막으로 본 시각과 `go`가 따라갈 단계를 저장함. |
-| `/lit-adhd`, `/lit-rewind` | 하던 일을 이어서 시작. 기본은 여섯 줄 판정 카드: 마지막으로 본 뒤 바뀐 것, 짧은 지문이 붙은 지금 할 일 하나, 그대로 입력할 말, 이유와 안 했을 때 드는 비용, 기다리는 일 최대 두 개(push나 배포는 질문으로만 나옴), 읽은 세션. 고정된 규칙표가 할 일을 고르고, 커밋, 끝난 실행, 모두 체크된 계획만 끝난 일로 셈. 지난 할 일의 근거가 바뀌면 카드가 철회했다고 알려 줌. `lit adhd detail`은 KPI 보드와 세션별 카드를, `lit adhd recap`은 프로젝트를 다섯 칸 여정 지도(끝난 계획의 길, 지금 도는 것, 나를 기다리는 것, 북극성까지의 거리, 다음 한 걸음)로 그려 주고(채팅은 `--format md`, 그 밖에 `--glyphs ascii`, `--width N`), `lit adhd recap <세션>`은 그 세션의 리캡을 보여 줌(lit-recap이 이 화면으로 옮겨 옴). 기본은 한국어, 영어는 `--en`. 동봉된 `rewind.mjs`, `verdict.mjs`, `journey.mjs`가 수집하고 그림. 채팅에서는 `lit adhd`, `lit rewind`, 이어서 `go`가 2시간 동안 준비된 단계를 따라감. `lit approve`와 `lit deny`는 실행이 미뤄 둔 단계를 정리하며 쓰지 않아도 됨. `lit cancel`(또는 `lit 취소`)은 어느 창에서든 실행을 끝냄. |
+| `/lit-now` | 이 세션이 어디까지 왔는지와 지금 내가 할 일. `/lit-adhd`와 `/lit-rewind`는 예전 이름으로 된 같은 명령. 채팅에서는 `lit now`, `lit 지금`, `lit 현황`, `lit adhd`, `lit rewind`, `lit 어디까지`, 또는 그것만 묻는 메시지. 프롬프트 훅(OpenCode 1은 `chat.message`, OpenCode 2는 `prompt`)이 호스트를 통해 이 세션의 앞선 메시지를 읽고 모델에게 메모 하나를 붙임. 하던 일이 있으면 `references/lit-now.md`에 따라 답하고, 새 세션이면 아래 카드를 보여 줌. 카드의 언어는 따로 말하지 않으면 모델이 평소 답하는 언어. 앞선 메시지를 읽지 못하면 이 세션에 대해 답함. 셸이 없는 `lit-plan`의 새 세션에서는 카드 대신 그 사실을 한 줄로 알려 줌. 워크플로를 시작하지 않고 기록도 남기지 않으며, 기다리는 승인 질문은 그대로 둠. 새 세션의 카드는 마지막으로 본 시각과 `go`가 따라갈 단계를 저장함. |
+| 카드와 보드 | 새 세션에서는 여섯 줄 판정 카드: 마지막으로 본 뒤 바뀐 것, 짧은 지문이 붙은 지금 할 일 하나, 그대로 입력할 말, 이유와 안 했을 때 드는 비용, 기다리는 일 최대 두 개(push나 배포는 질문으로만 나옴), 읽은 세션. 고정된 규칙표가 할 일을 고르고, 커밋, 끝난 실행, 모두 체크된 계획만 끝난 일로 셈. 지난 할 일의 근거가 바뀌면 카드가 철회했다고 알려 줌. 이 말들 뒤에 자세히라는 뜻의 말을 붙이면(`lit now 자세히`, `lit now detail`, `상세`, `세션별`) 어느 세션에서든 KPI 보드와 세션별 카드를 보여 줌. 언어는 `--ko`, `--en`으로 고름. 동봉된 `rewind.mjs`와 `verdict.mjs`가 수집하고 그림. 카드 뒤에는 `go`가 2시간 동안 준비된 단계를 따라감. `lit approve`와 `lit deny`는 실행이 미뤄 둔 단계를 정리하며 쓰지 않아도 됨. `lit cancel`(또는 `lit 취소`)은 어느 창에서든 실행을 끝냄. |
 | `/lit-model` | 리드(계획, 검토)와 헬퍼(실행, 조사) 모델을 고름. 아무 말 없이 치면 OpenAI와 xAI 메뉴 줄, `opencode models`가 알려 주는 다른 모델 전부, 전역 `opencode.json`에 선언한 제공자(OpenCode 1은 `provider`, OpenCode 2는 `providers`)를 번호와 함께 보여 줌. `/lit-model <번호 또는 provider/model>`은 두 역할을, `/lit-model lead …`나 `/lit-model helper …`는 한 역할을 정함. `lit-model` 도구를 불러 목록에 있는 모델만 `litopencode.json`의 네 범주에 저장하고(다른 키는 그대로, 원자적 쓰기), OpenCode를 다시 켜면 새 세션마다 그 모델로 시작함. 이름에 `/`가 들어 있는 모델은 `openrouter/anthropic/…`처럼 제공자를 붙여 저장함. `opencode.json`이 LitOpenCode 에이전트에 직접 정한 모델은 그 에이전트에서 계속 우선하며, 답에서 알려 줌. 목록에 없는 모델은 `install --model provider/model`로 정함. |
 | `/litresearch` 또는 `/lit-research` | 순차 대체 경로를 포함한 근거 기반 연구 |
 | `/lit-handoff` | 이어서 작업할 수 있는 핸드오프 작성 |
-| `/lit-recap` | lit-adhd로 옮겨 옴: 리캡 화면을 열고 옮겨 왔다고 한 줄로 알려 줌. `lit recap`, `litrecap`도 같음 |
 | `/lit-scientific-visualization` | 그림 스킬이 옮겨 간 곳과 OpenCode 설치 줄 안내 |
 | `/lit-korean` | 의미를 바꾸지 않고 문장 흐름 검토 |
 | `/text-neutralization` | neutralization 계약에 따른 문장 검토 |
@@ -567,7 +566,7 @@ Code Mode 밖, 모델의 도구 목록에 바로 있으므로 `lit-plan`도 계�
   TUI가 보고 점화 토스트를 직접 띄우고, OpenCode 1과 같은 관문 토스트(계획 저장, 목표 설정, 기준 통과, 막힘, 완료)에
   더해 OpenCode 2에만 있는 세 가지를 띄웁니다. 작업 단계가 넘어갈 때(`🔥 Stage`, `work 3/7`), 규율이 바뀔 때
   (`🔥 lit-loop → start-work`), 레인이 시작되거나 끝날 때입니다. 한꺼번에 일어난 일은 `+N more`가 붙은 토스트
-  하나로 합칩니다. 재시작 안내, `lit adhd` 제안, 켜 두면 나오는 완료 알림은 OpenCode 1과 같습니다. 서버만 알던
+  하나로 합칩니다. 재시작 안내, `lit now` 제안, 켜 두면 나오는 완료 알림은 OpenCode 1과 같습니다. 서버만 알던
   자동 인수인계 알림은 `.litopencode/notices.jsonl`을 거쳐 화면에 나옵니다. OpenCode 2 서버 플러그인은 이벤트를
   구독할 수만 있고 토스트를 띄울 수 없으므로, 서버가 알림을 그 파일에 한 줄씩 덧붙이면 TUI 플러그인이 시작한 뒤에
   생긴 줄을 토스트로 보여 줍니다(파일 크기에 상한이 있고 심볼릭 링크는 따라가지 않습니다). 서버가 띄우던 나머지
@@ -678,12 +677,12 @@ OpenCode 1.18은 `tui.json`이나 `tui.jsonc`의 `plugin` 배열에 적힌 TUI �
     `idle`, 세션 삭제 시 `ended`). 기록이 있으면 5분 추정 대신 그 기록으로 쉬는 중과 끝남을 정하고, herdr
     pane에서 도는 세션은 `<skill> · <pane>`으로 부르며, 끝난 세션이나 다른 세션이 완료한 start-work 실행은
     1분 동안 `done`으로 보였다가 사라집니다.
-  - `lit-adhd`(별칭 `lit-rewind`)가 도는 동안 테두리, LIT 글자, 게이지가 같은 밝기의 색상환을 따라 돕니다.
+  - `lit now`(스킬 `lit-adhd`)가 답하는 동안 테두리, LIT 글자, 게이지가 같은 밝기의 색상환을 따라 돕니다.
     1초에 네 번(노을이 움직일 때는 세 번) 색이 조금씩 바뀌고 깜박이지 않습니다. `motion: false`와 `NO_COLOR`에서는 꺼집니다. 이전
-    작업이 있는 작업 공간의 쉬는 세션은 `lit adhd to pick up where you left off`를 보여 주고, 그곳에서 처음 연
-    새 세션은 같은 문구로 토스트를 한 번 띄웁니다(OpenCode 1과 2 모두).
+    작업이 있는 작업 공간의 쉬는 세션은 `lit now to see where you left off`를 보여 주고, 그곳에서 처음 연
+    새 세션은 같은 뜻의 토스트를 한 번 띄웁니다(OpenCode 1과 2 모두).
   - 카드의 모양은 한 번에 하나이고, `src/tui/mission-looks.ts`의 작은 목록에서 고릅니다. lit-adhd를 실행하는
-    길은 모두 되감기 모양이 됩니다. 채팅의 `lit adhd`/`lit rewind`, `/lit-adhd`/`/lit-rewind`(v2에 설치된 별칭
+    길은 모두 되감기 모양이 됩니다. 채팅의 `lit now`와 다른 이름들, `/lit-now`/`/lit-adhd`/`/lit-rewind`(v2에 설치된 별칭
     파일에서 온 것도 포함), 네이티브 `skill` 로드가 그렇습니다. 세션이 사용자를 기다리는 동안(권한 요청이나 질문,
     또는 목표 결정, `BLOCKED:`로 시작하는 답, 예전 방식으로 경계에서 멈춘 start-work 기록으로 끝난 쉬는 턴) 테두리가
     주황빛이 되고 모서리에 `◆ YOUR TURN`이 뜹니다. 주황빛은 3초 호흡으로 천천히 바뀌고 깜박이지 않으며,

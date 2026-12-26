@@ -1,5 +1,5 @@
 // The looks the status card can wear, chosen in one place. A skill look belongs to the discipline at work
-// or to a chip lit by this turn: lit-adhd and its alias lit-rewind wear the rewind look, review-work wears
+// or to a chip lit by this turn: lit-now (also named lit-adhd and lit-rewind) wears the rewind look, review-work wears
 // its five lanes. A state look belongs to the session: `YOUR TURN` while it waits on the user, and the
 // done burst (the completion sparks of mission-motion) when a goal reaches done. Each look reads only
 // records OpenCode or LitOpenCode already keep, so a lane without a report stays dim and nothing is
@@ -11,7 +11,7 @@ import type { SkillChip } from "./mission-skills.ts";
 
 export type SkillLook = "rewind" | "review";
 
-const skillLooks: Readonly<Record<string, SkillLook>> = Object.freeze({ "lit-adhd": "rewind", "lit-rewind": "rewind", "review-work": "review" });
+const skillLooks: Readonly<Record<string, SkillLook>> = Object.freeze({ "lit-now": "rewind", "lit-adhd": "rewind", "lit-rewind": "rewind", "review-work": "review" });
 
 /** The look a skill name carries, if any. */
 export function lookOfSkill(name: string): SkillLook | undefined {

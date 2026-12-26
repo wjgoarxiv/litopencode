@@ -9,8 +9,7 @@ import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, open
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { buildJourney, colorDepthOf, droppedStatusOf, glyphsOf, parseHandoffJourney, parseNorthStar, renderJourney, renderJourneyMarkdown, summaryKoOf } from "./journey.mjs";
-import { CURSOR_SCHEMA, actionText, coverageOf, decideVerdict, nextCursor, renderVerdict } from "./verdict.mjs";
+import { CURSOR_SCHEMA, nextCursor, renderVerdict } from "./verdict.mjs";
 
 export const REWIND_SCHEMA = "litopencode.rewind/v1";
 export const NEXT_SCHEMA = "litopencode.adhd-next/v1";
@@ -237,25 +236,13 @@ export function planChecklist(text) {
   let done = 0;
   let total = 0;
   const rows = [];
-  const lines = text.split(/\r?\n/u);
-  for (const [index, line] of lines.entries()) {
+  for (const line of text.split(/\r?\n/u)) {
     const match = /^- \[( |x|X)\] +(.*)$/u.exec(line);
     if (match === null) continue;
     total += 1;
     const finished = match[1] !== " ";
     if (finished) done += 1;
-    // An open row marked `IMPOSSIBLE: <reason>` (on its own line or in its indented body) cannot be answered by the user.
-    let impossible;
-    if (!finished) {
-      for (let at = index; at < lines.length && (at === index || /^[ \t]+\S/u.test(lines[at])); at += 1) {
-        const reason = /IMPOSSIBLE:\s*(.+?)\s*$/u.exec(lines[at])?.[1];
-        if (reason !== undefined) {
-          impossible = reason;
-          break;
-        }
-      }
-    }
-    rows.push({ done: finished, title: match[2].split(" — ")[0].trim(), text: match[2].trim(), line: index, ...(impossible === undefined ? {} : { impossible }) });
+    rows.push({ done: finished, title: match[2].split(" — ")[0].trim() });
   }
   return total === 0 ? undefined : { done, total, rows };
 }
@@ -300,8 +287,25 @@ function handoffNextOf(text) {
   return undefined;
 }
 
-// One plan file: its checklist plus what the journey map reads (Korean summary, a `Status: dropped` line, the
-// north-star table, rows left only as IMPOSSIBLE). Undefined for an unreadable file, one without rows or a scaffold.
+// The lines of a plan that stand outside its code fences.
+const outsideFences = (text) => {
+  const out = [];
+  let fence = null;
+  for (const [index, line] of text.split(/\r?\n/u).entries()) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1];
+    if (marker && !fence) fence = marker[0];
+    else if (marker && fence === marker[0]) fence = null;
+    else if (!fence) out.push({ line, index });
+  }
+  return out;
+};
+
+/** True when one of a plan's first 40 lines says `Status: dropped` (or abandoned, superseded, cancelled). */
+const isDropped = (text) =>
+  outsideFences(text).some(({ line, index }) => index < 40 && /^\s*(?:[-*>]\s+)?(?:\*\*)?Status:?(?:\*\*)?:?\s*(?:\*\*)?(?:dropped|abandoned|superseded|cancell?ed)\b/iu.test(line));
+
+// One plan file: its checklist and whether a `Status: dropped` line closed it. Undefined for an unreadable file, one
+// without rows or a scaffold.
 function readPlanFile(dir, planDir, name) {
   const text = readSmall(join(planDir, name), FILE_CAP);
   const checklist = text === undefined ? undefined : planChecklist(text);
@@ -313,22 +317,18 @@ function readPlanFile(dir, planDir, name) {
   } catch {
     // gone since the listing
   }
-  const open = checklist.rows.filter((row) => !row.done);
-  const impossibleOnly = open.length > 0 && open.every((row) => row.impossible !== undefined);
   const plan = {
     path: relative(dir, join(planDir, name)),
     title: heading ? heading[1].replace(/\s*—\s*Work Plan$/u, "").trim() : name,
     changedMs,
     complete: checklist.done === checklist.total,
     ...checklist,
-    summaryKo: summaryKoOf(text),
-    ...(impossibleOnly ? { impossibleOnly, impossible: open[0].impossible } : {}),
   };
-  return { plan, dropped: droppedStatusOf(text), star: parseNorthStar(text, checklist.rows) };
+  return { plan, dropped: isDropped(text) };
 }
 
 export function readLocalState(dir) {
-  const state = { plans: [], droppedPlans: [], northStars: [], plansSkipped: 0, goal: undefined, goalChangedMs: 0, work: undefined, stacks: new Map(), liveness: new Map(), handoff: [], handoffNext: undefined, commits: [], dirty: 0, ahead: undefined };
+  const state = { plans: [], plansSkipped: 0, goal: undefined, goalChangedMs: 0, work: undefined, stacks: new Map(), liveness: new Map(), handoff: [], handoffNext: undefined, commits: [], dirty: 0, ahead: undefined };
   const litLoop = join(dir, ".litopencode", "litgoal", "lit-loop");
   const skippedBefore = budget.skipped;
   for (const planDir of [join(dir, "plans"), join(dir, ".litopencode", "plans")]) {
@@ -349,12 +349,8 @@ export function readLocalState(dir) {
       const read = readPlanFile(dir, planDir, name);
       if (read === undefined) continue;
       // A plan whose Status line says it was dropped is history, not open work.
-      if (read.dropped !== null && !read.plan.complete) {
-        state.droppedPlans.push({ path: read.plan.path, title: read.plan.title, changedMs: read.plan.changedMs, status: read.dropped });
-        continue;
-      }
+      if (read.dropped && !read.plan.complete) continue;
       state.plans.push(read.plan);
-      if (read.star !== null) state.northStars.push({ path: read.plan.path, title: read.plan.title, changedMs: read.plan.changedMs, ...read.star });
     }
   }
   state.plansSkipped = budget.skipped - skippedBefore;
@@ -859,150 +855,6 @@ export function writeNext(root, record) {
   return true;
 }
 
-// ---------------------------------------------------------------------------------------------
-// The journey map (`lit adhd recap`): the records of every worktree handed to journey.mjs as plain data.
-
-const WORKTREE_MENTION = /(?<![A-Za-z0-9_/-])((?:\.[a-z]+\/)?\.?worktrees\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,79})/gu;
-const PUSH_MENTIONS_MAX = 24;
-const NAME_MAX = 80;
-
-const mtimeOf = (file) => {
-  try {
-    return lstatSync(file).mtimeMs;
-  } catch {
-    return null;
-  }
-};
-
-const reportExists = (file) => {
-  try {
-    return lstatSync(file).isFile();
-  } catch {
-    return false;
-  }
-};
-
-// Commits a folder holds that its upstream does not; read with rev-list only, so no index lock is taken.
-function aheadOf(dir) {
-  const ahead = git(dir, ["rev-list", "--count", "@{upstream}..HEAD"]).trim();
-  return /^\d+$/u.test(ahead) ? Number(ahead) : undefined;
-}
-
-// Unpushed commits: every worktree read above, plus each `.worktrees/<dir>` the HANDOFF names that holds its own
-// `.git`, so a folder that is not a repository still sees its lanes' commits.
-function pushesOf(root, locals, handoffText) {
-  const seen = new Set();
-  const out = [];
-  for (const { dir, local } of locals) {
-    const name = clean(basename(dir), 40);
-    seen.add(name);
-    if (local.ahead > 0) out.push({ name, ahead: local.ahead });
-  }
-  const mentions = handoffText === undefined ? [] : [...new Set([...handoffText.matchAll(WORKTREE_MENTION)].map((match) => match[1].replace(/\.+$/u, "")))].slice(0, PUSH_MENTIONS_MAX);
-  for (const mention of mentions) {
-    const tree = join(root, mention);
-    const name = clean(basename(tree), 40);
-    if (seen.has(name) || mtimeOf(join(tree, ".git")) === null) continue;
-    seen.add(name);
-    const ahead = aheadOf(tree);
-    if (ahead > 0) out.push({ name, ahead });
-  }
-  return out;
-}
-
-export function journeyOf({ report, locals, root, now, sessionID, herdr = [] }) {
-  const here = locals.find(({ dir }) => dir === root);
-  const prefix = (dir) => (dir === root ? "" : `${basename(dir)}/`);
-  const handoffFile = join(root, "HANDOFF.md");
-  const handoffText = readSmall(handoffFile, FILE_CAP);
-  const parsed = handoffText === undefined ? undefined : parseHandoffJourney(handoffText);
-  const handoff = parsed === undefined ? null : {
-    title: parsed.title ? clean(parsed.title, 160) : null,
-    steps: parsed.steps.map((step) => ({ ...step, text: clean(step.text, 160) })),
-    lanes: parsed.lanes.map((lane) => {
-      const target = lane.report === null ? null : lane.report.startsWith("~/") ? join(homedir(), lane.report.slice(2)) : isAbsolute(lane.report) ? lane.report : join(root, lane.report);
-      return { id: clean(lane.id, 8), work: clean(lane.work, 40), report: target === null ? null : reportExists(target) };
-    }),
-  };
-
-  const plans = [];
-  const dropped = [];
-  const runs = [];
-  const cancelled = [];
-  const idOf = (dir, path) => `${prefix(dir)}${path}`;
-  for (const { dir, local } of locals) {
-    for (const plan of local.plans) {
-      plans.push({
-        id: idOf(dir, plan.path), path: plan.path, title: clean(plan.title, NAME_MAX), summaryKo: plan.summaryKo ? clean(plan.summaryKo, NAME_MAX) : null, changedMs: plan.changedMs,
-        done: plan.done, total: plan.total, complete: plan.complete, impossibleOnly: plan.impossibleOnly === true, ...(plan.impossible ? { impossible: clean(plan.impossible, NAME_MAX) } : {}),
-      });
-    }
-    for (const plan of local.droppedPlans) dropped.push({ id: idOf(dir, plan.path), path: plan.path, title: clean(plan.title, NAME_MAX), status: plan.status });
-    const work = local.work;
-    if (work === undefined || work.plan === "") continue;
-    const own = local.plans.find((plan) => work.planPath.endsWith(plan.path));
-    const id = own ? idOf(dir, own.path) : idOf(dir, work.plan);
-    if (work.status === "active" || work.status === "paused") runs.push({ plan: id, parked: work.parked, done: own?.done ?? null, total: own?.total ?? null });
-    else if (work.status === "cancelled" && Number.isFinite(work.updatedMs) && now - work.updatedMs <= PLAN_WINDOW_MS) cancelled.push({ plan: id, title: clean(basename(work.plan).replace(/\.md$/u, ""), NAME_MAX), atMs: work.updatedMs });
-  }
-
-  // The north star: the plan a HANDOFF `north-star:` line names, else the newest plan of this folder with a north-star section.
-  let star;
-  const pointer = parsed?.northStarPointer ?? null;
-  const candidates = here?.local.northStars ?? [];
-  if (pointer !== null) {
-    star = candidates.find((entry) => entry.path === pointer);
-    if (star === undefined) {
-      const read = readPlanFile(root, join(root, "plans"), basename(pointer));
-      // A plan whose Status line says it was dropped sets no star; a finished one still may.
-      if (read?.star && (read.dropped === null || read.plan.complete)) star = { path: read.plan.path, title: read.plan.title, changedMs: read.plan.changedMs, ...read.star };
-    }
-  }
-  star ??= [...candidates].sort((a, b) => b.changedMs - a.changedMs)[0];
-  const northStar = star === undefined ? null : {
-    id: star.path, path: star.path, title: clean(star.title, NAME_MAX), heading: clean(star.heading, NAME_MAX),
-    measures: star.measures.map((measure) => ({ ...measure, name: clean(measure.name, 40), bar: clean(measure.bar, 40) })),
-    notes: star.notes.map((note) => ({ ...note, text: clean(note.text, 60) })),
-  };
-
-  // The roadmap gauge counts this folder's open plans and its goal only: a sum over unrelated branches measures nothing.
-  const open = [...(here?.local.plans ?? []).filter((plan) => !plan.complete), ...(here?.local.goal && here.local.goal.total > 0 && here.local.goal.done < here.local.goal.total && !["complete", "completed"].includes(here.local.goal.status) ? [here.local.goal] : [])];
-  const roadmap = open.length === 0 ? { done: null, total: null } : { done: open.reduce((sum, item) => sum + item.done, 0), total: open.reduce((sum, item) => sum + item.total, 0) };
-
-  const cards = report.groups.flatMap((group) => group.sessions);
-  const selfCard = sessionID === undefined ? undefined : cards.find((card) => card.id === sessionID);
-  const frames = sessionID === undefined ? [] : locals.flatMap(({ local }) => local.stacks.get(sessionID)?.frames ?? []).filter(isRecord);
-  const frame = frames.find((entry) => entry.status === "active") ?? frames.at(-1);
-  const stage = frame === undefined ? null : clean([str(frame.phase), isRealCount(frame.done, frame.total) ? `${frame.done}/${frame.total}` : ""].filter(Boolean).join(" "), 40) || null;
-
-  const verdict = decideVerdict(report);
-  const action = verdict.action ? { kind: verdict.action.kind, text: { ko: clean(actionText(verdict.action, "ko"), 160), en: clean(actionText(verdict.action, "en"), 160) }, type: verdict.action.type ?? null, wait: verdict.action.kind === "wait" } : null;
-  const unread = coverageOf(report).missing.map((item) => item.reason);
-  if (git(root, ["rev-parse", "--is-inside-work-tree"]).trim() !== "true") unread.push("git");
-
-  return buildJourney({
-    generatedAt: new Date(now).toISOString(),
-    folder: clean(basename(root), 60),
-    since: "7d",
-    sinceMs: PLAN_WINDOW_MS,
-    plans,
-    dropped,
-    runs,
-    cancelled,
-    self: selfCard === undefined ? null : { title: selfCard.goal, skill: frame === undefined ? null : clean(str(frame.skill), 30) || null, stage },
-    // Beside the working sessions, the herdr agents the wait step counts (laneCount), so the map names every lane it waits for.
-    sessions: [...cards.filter((card) => card.status === "working" && card.id !== sessionID).map((card) => card.goal), ...laneCount({ groups: report.groups, sessionID, herdr }).agents.map((agent) => [agent.name, agent.title].filter(Boolean).join(" · ") || `pane ${agent.pane}`)],
-    waitingSessions: cards.filter((card) => card.status === "waits-on-you" && card.id !== sessionID).map((card) => ({ title: card.goal, question: null })),
-    roadmap,
-    handoff,
-    handoffChangedMs: mtimeOf(handoffFile),
-    northStar,
-    pushes: pushesOf(root, locals, handoffText),
-    action,
-    unread,
-  });
-}
-
 export async function collect(options = {}) {
   const root = resolve(options.root ?? process.cwd());
   const now = options.now ?? Date.now();
@@ -1019,7 +871,6 @@ export async function collect(options = {}) {
     // An open plan outside the window is history for the roadmap, and one reminder line on the board.
     local.stale = local.plans.filter((plan) => !plan.complete && now - plan.changedMs > PLAN_WINDOW_MS);
     local.plans = local.plans.filter((plan) => now - plan.changedMs <= PLAN_WINDOW_MS);
-    local.droppedPlans = local.droppedPlans.filter((plan) => now - plan.changedMs <= PLAN_WINDOW_MS);
     return { entry, dir, local };
   });
   const dataHome = process.env.XDG_DATA_HOME && isAbsolute(process.env.XDG_DATA_HOME) ? process.env.XDG_DATA_HOME : join(homedir(), ".local", "share");
@@ -1094,7 +945,6 @@ export async function collect(options = {}) {
     if (writeNext(root, record)) report.nextRecord = { kind: "elsewhere", target: record.target };
   }
   report.board = buildBoard({ report, locals, root, sessionID: options.session, herdr: herdr.agents, now });
-  if (options.journey) report.journey = journeyOf({ report, locals, root, now, sessionID: options.session, herdr: herdr.agents });
   return report;
 }
 
@@ -1469,31 +1319,6 @@ export function renderBrief(report, { ascii = false, width = 72, sessionID, lang
   return `${board}\n\n---\n\n## ${ascii ? "" : "🔎 "}${L.detail}\n\n${renderDetail(report, { ascii, width, sessionID })}`;
 }
 
-export const MOVED_NOTE = "lit-recap moved into lit-adhd (lit adhd recap).";
-
-/** The recap view (what lit-recap was): the per-session cards, for every session or the one whose id ends with `only`. */
-export function renderRecap(report, { ascii = false, width = 72, sessionID, only } = {}) {
-  if (only === undefined || only === "") return renderDetail(report, { ascii, width, sessionID });
-  const groups = report.groups
-    .map((group) => ({ ...group, sessions: group.sessions.filter((card) => card.id === only || card.id.endsWith(only)) }))
-    .filter((group) => group.sessions.length > 0);
-  if (groups.length === 0) return `No session matching ${md(only)} in this worktree family.`;
-  return renderDetail({ ...report, groups }, { ascii, width, sessionID });
-}
-
-/**
- * The journey map as printed. `--format md` is for a chat reply and never carries escapes. Text gets colour
- * only on a terminal that allows it (NO_COLOR and TERM=dumb say no; COLORTERM picks truecolor, else 256
- * colours), and ASCII glyphs with `--glyphs ascii`, `--ascii` or a locale that is set and not UTF-8.
- * The width is `--width`, then the terminal's columns, then COLUMNS, then 100.
- */
-export function journeyOutput(journey, { lang = "ko", format = "text", glyphs, ascii = false, width } = {}, { env = process.env, stdout = process.stdout } = {}) {
-  if (format === "md") return renderJourneyMarkdown(journey, { lang });
-  const depth = colorDepthOf(env);
-  const columns = width ?? (Number(stdout.columns) || Number.parseInt(env.COLUMNS ?? "", 10) || 100);
-  return renderJourney(journey, { lang, width: columns, color: stdout.isTTY === true && depth !== "plain", depth, glyphs: glyphs ?? (ascii ? "ascii" : glyphsOf(env)) });
-}
-
 export const cursorFile = (root) => join(root, ".litopencode", "adhd", "cursor.json");
 
 /** The user's last look, or null. Anything that is not this schema reads as no look yet. */
@@ -1528,15 +1353,8 @@ function parseArgs(argv) {
     else if (arg === "--brief") options.format = "brief";
     else if (arg === "--ascii") options.ascii = true;
     else if (arg === "--detail") options.detail = true;
-    else if (arg === "--recap") {
-      options.recap = true;
-      if (argv[index + 1] !== undefined && !argv[index + 1].startsWith("--")) options.recapSession = value();
-    } else if (arg === "--en") options.lang = "en";
-    else if (arg === "--format") options.recapFormat = value();
-    else if (arg === "--glyphs") options.glyphs = value();
-    else if (arg === "--width") options.width = Number(value());
+    else if (arg === "--en") options.lang = "en";
     else if (arg === "--write-cursor") options.writeCursor = true;
-    else if (arg === "--moved") options.moved = true;
     else if (arg === "--lang") options.lang = value();
     else if (arg === "--write-next") options.writeNext = true;
     else if (arg === "--all-dirs") options.allDirs = true;
@@ -1549,32 +1367,21 @@ function parseArgs(argv) {
     else throw new Error(`unknown argument ${arg}`);
   }
   if (options.session !== undefined && !SAFE_SESSION.test(options.session)) throw new Error("--session must match [A-Za-z0-9_-]");
-  if (options.recapSession !== undefined && !SAFE_SESSION.test(options.recapSession)) throw new Error("--recap <session> must match [A-Za-z0-9_-]");
   if (options.now !== undefined && Number.isNaN(options.now)) throw new Error("--now must be an ISO date");
   if (options.lang !== undefined && !BOARD_LANGS.includes(options.lang)) throw new Error(`--lang must be one of ${BOARD_LANGS.join(", ")}`);
-  if (options.recapFormat !== undefined && !["md", "text"].includes(options.recapFormat)) throw new Error("--format must be md or text");
-  if (options.glyphs !== undefined && !["ascii", "unicode"].includes(options.glyphs)) throw new Error("--glyphs must be ascii or unicode");
-  if (options.width !== undefined && !(Number.isInteger(options.width) && options.width > 0 && options.width <= 1000)) throw new Error("--width must be a whole number of columns");
   return options;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const options = parseArgs(process.argv.slice(2));
-    // The journey map is the recap without a session id, and --json carries it too.
-    const wantsJourney = options.recap === true && options.recapSession === undefined;
-    const report = await collect({ ...options, journey: wantsJourney || options.format === "json" });
+    const report = await collect(options);
     const root = resolve(options.root ?? process.cwd());
     const view = { ascii: options.ascii === true || process.env.NO_COLOR !== undefined && process.env.TERM === "dumb", sessionID: options.session, lang: options.lang ?? "ko", detail: options.detail === true };
-    // The default view is the verdict card; --detail is the KPI board with the session cards, --recap the cards alone.
+    // The default view is the verdict card; --detail is the KPI board with the session cards.
     const card = renderVerdict(report, { lang: view.lang, cursor: readCursor(root) });
     if (options.writeCursor) writeCursor(root, nextCursor(card.verdict, options.now ?? Date.now()));
-    const recap = wantsJourney
-      ? journeyOutput(report.journey, { lang: view.lang, format: options.recapFormat, glyphs: options.glyphs, ascii: options.ascii === true, width: options.width })
-      : options.recap ? renderRecap(report, { ...view, only: options.recapSession }) : undefined;
-    // --moved: the old lit-recap words opened this view, so its first line says where lit-recap went.
-    const brief = recap !== undefined ? `${options.moved ? `${MOVED_NOTE}\n` : ""}${recap}` : options.detail ? renderBrief(report, view) : card.text;
-    process.stdout.write(`${options.format === "brief" ? brief : JSON.stringify({ ...report, verdict: card.verdict, verdictText: card.text, boardText: renderBoard(report, view) }, null, 2)}\n`);
+    process.stdout.write(`${options.format === "brief" ? (options.detail ? renderBrief(report, view) : card.text) : JSON.stringify({ ...report, verdict: card.verdict, verdictText: card.text, boardText: renderBoard(report, view) }, null, 2)}\n`);
   } catch (error) {
     process.stderr.write(`rewind: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 2;

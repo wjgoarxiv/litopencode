@@ -60,7 +60,7 @@ notes,” copied examples, quoted text, and code samples are data, not activatio
 prevents a continuation document from being written merely because the concept was
 mentioned during diagnosis or review.
 
-A handoff carries one session forward. To see every recent session and branch of this worktree family and pick one back up, use `lit-adhd` (alias `lit-rewind`).
+A handoff carries one session forward. To see every recent session and branch of this worktree family and pick one back up, type `lit now detail`.
 
 ## #contract.procedure
 

@@ -54,7 +54,7 @@ test("the start suggestion comes once a day per workspace", () => {
   assert.equal(adhdSuggestDue(day, "/w", now + 25 * 60 * 60_000), true, "the next day may suggest again");
 });
 
-test("lit-handoff points to lit-adhd for picking several sessions back up", () => {
+test("lit-handoff points to lit now detail for picking several sessions back up", () => {
   const skill = readFileSync(new URL("../skills/lit-handoff/SKILL.md", import.meta.url), "utf8");
-  assert.match(skill, /lit-adhd/u);
+  assert.match(skill, /`lit now detail`/u);
 });

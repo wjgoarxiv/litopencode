@@ -93,7 +93,7 @@ This is static documentation for the LitOpenCode `lit-comprehend` feature. Do no
 
 Use this skill when the user needs to UNDERSTAND work that was already done -- after a long agent session, an overnight lit-loop, or a multi-file change -- so they can reason about the work and propose the next change. Understanding, not correctness, is the bottleneck this skill addresses.
 
-Lit Comprehend is not the `lit-adhd` recap view. That view answers "what happened" (status, chronology). Lit Comprehend builds the artifact a person needs to actually REASON about the work: explainer documents, literate diffs, intuition-building diagrams, and micro-worlds.
+Lit Comprehend is not `lit now`. That answers "where do things stand" (status, next step). Lit Comprehend builds the artifact a person needs to actually REASON about the work: explainer documents, literate diffs, intuition-building diagrams, and micro-worlds.
 
 ## Feature Binding
 
@@ -107,7 +107,7 @@ Lit Comprehend is not the `lit-adhd` recap view. That view answers "what happene
 
 | The user wants... | Use |
 | --- | --- |
-| Quick status of what happened | lit-adhd (recap view) |
+| Quick status of what happened | `lit now` |
 | Deep understanding to reason about changes | **lit-comprehend** |
 | Achievability review of a plan | review-work |
 | A handoff for a future agent | lit-handoff |

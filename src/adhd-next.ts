@@ -157,7 +157,7 @@ export async function routeGo(input: {
   if (record.kind === "elsewhere") {
     // The brief's step belongs to another session or worktree; go here only says where to act.
     return {
-      text: `LitOpenCode: the user answered go to the lit-adhd brief, but its next step is outside this session: ${record.target} Say in one line where to open it; do not start that work here.`,
+      text: `LitOpenCode: the user answered go to the card of their recent sessions, but its next step is outside this session: ${record.target} Say in one line where to open it; do not start that work here.`,
       mode: "lit-adhd",
       kind: "elsewhere"
     };
@@ -168,7 +168,7 @@ export async function routeGo(input: {
     if (state?.status !== "active" || state.sessionID !== input.sessionID) {
       const why = state === undefined ? "there is no start-work run any more" : state.sessionID !== input.sessionID ? "the start-work run now belongs to another session" : `the start-work run is ${state.status}`;
       return {
-        text: `LitOpenCode: the user answered go to the lit-adhd brief, but its step no longer holds: ${why}. Say so in one line and start nothing; \`lit adhd\` gives a fresh step.`,
+        text: `LitOpenCode: the user answered go to the card of their recent sessions, but its step no longer holds: ${why}. Say so in one line and start nothing; \`lit now\` gives a fresh step.`,
         mode: "lit-adhd",
         kind: "elsewhere"
       };
