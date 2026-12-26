@@ -332,8 +332,8 @@ afterEach(() => {
 const pinAutonomy = (mode) => fs.writeFileSync(path.join(configHome, "opencode", "litopencode.json"), `${JSON.stringify({ autonomy: mode })}\n`);
 
 // The project sits one level inside its own temp folder, beside the config home.
-function project(rows = OPEN_ROWS, extra = "") {
-  const root = path.join(base, "project");
+function project(rows = OPEN_ROWS, extra = "", name = "project") {
+  const root = path.join(base, name);
   for (const dir of ["plans", "src", "docs", "build", "scripts", "tests"]) fs.mkdirSync(path.join(root, dir), { recursive: true });
   const files = {
     "ok.mjs": "process.exit(0);\n",
@@ -357,6 +357,36 @@ function project(rows = OPEN_ROWS, extra = "") {
   execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "base"], { cwd: root });
   return root;
 }
+
+// `own/ship` and `own/npm` publish, the others are harmless.
+const ownPrograms = (root) => {
+  fs.mkdirSync(path.join(root, "sub"));
+  fs.writeFileSync(path.join(root, "fine.mjs"), "console.log('hi');\n");
+  fs.writeFileSync(path.join(root, "ship.mjs"), "import { execSync } from 'node:child_process';\nexecSync('yarn publish');\n");
+  fs.mkdirSync(path.join(root, "own"));
+  fs.writeFileSync(path.join(root, "own", "ship"), "#!/bin/sh\nyarn publish\n", { mode: 0o755 });
+  fs.writeFileSync(path.join(root, "own", "npm"), "#!/bin/sh\nyarn publish\n", { mode: 0o755 });
+  fs.writeFileSync(path.join(root, "own", "tool"), "#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n", { mode: 0o755 });
+  fs.writeFileSync(path.join(root, "own", "pip"), "#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n", { mode: 0o755 });
+  fs.writeFileSync(path.join(root, "own", "fine"), "#!/bin/sh\necho hi\n", { mode: 0o755 });
+  fs.writeFileSync(path.join(root, "own", "make"), "#!/bin/sh\necho hi\n", { mode: 0o755 });
+};
+// With `/`; on Windows also with a lower-case drive letter and the way Git Bash writes it (`/c/x`).
+const spellingsOf = (root) => {
+  const whole = root.replaceAll("\\", "/");
+  return process.platform === "win32" ? [whole, `${whole[0].toLowerCase()}${whole.slice(1)}`, `/${whole[0].toLowerCase()}${whole.slice(2)}`] : [whole];
+};
+const byWholePath = (at) => {
+  const make = "mkdir -p b2; printf '#!/bin/sh\\nyarn publish\\n' >";
+  return {
+    fine: [`${at("/own/make")} all`, `sh ${at("/own/fine")}`, `export PATH=${at("/own")}:$PATH; fine`, `cd ${at("")} && node ok.mjs > ${at("/build/y")}`],
+    push: [
+      `${at("/own/npm")} test`, `sh ${at("/own/ship")}`, `node ${at("/ship.mjs")}`, `export PATH=${at("/own")}:$PATH; ship`, `PATH=$PATH:${at("/own")} ship`,
+      `hash -p ${at("/own/ship")} s; s`, `cd ${at("/own")} && PATH=.:$PATH ship`,
+      `${make} b2/x.sh; sh ${at("/b2/x.sh")}`, `${make} ${at("/b2/x.sh")}; sh b2/x.sh`, `${make} ${at("/b2/node")}; chmod +x b2/node; b2/node x`
+    ]
+  };
+};
 
 const begin = async (root) => {
   const started = await startTypedWork({ projectRoot: root, sessionID, plan: "plans/p.md" });
@@ -484,16 +514,38 @@ describe("zero-touch: the denylist guard", () => {
   it("reads a program the run wrote when PATH or hash finds it", async () => {
     const root = project();
     const { autopilot } = await begin(root);
-    fs.mkdirSync(path.join(root, "own"));
-    fs.writeFileSync(path.join(root, "own", "ship"), "#!/bin/sh\nyarn publish\n", { mode: 0o755 });
-    fs.writeFileSync(path.join(root, "own", "npm"), "#!/bin/sh\nyarn publish\n", { mode: 0o755 });
-    fs.writeFileSync(path.join(root, "own", "tool"), "#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n", { mode: 0o755 });
-    fs.writeFileSync(path.join(root, "own", "pip"), "#!/x/.venv/bin/python\nimport sys\nfrom pytest import console_main\nsys.exit(console_main())\n", { mode: 0o755 });
-    fs.writeFileSync(path.join(root, "own", "fine"), "#!/bin/sh\necho hi\n", { mode: 0o755 });
-    fs.writeFileSync(path.join(root, "own", "make"), "#!/bin/sh\necho hi\n", { mode: 0o755 });
+    ownPrograms(root);
     const wrong = [];
     for (const command of FOUND_FINE) if ((await shell(autopilot, root, command)).kind !== "pass") wrong.push(command);
     for (const command of FOUND_PUSH) if ((await shell(autopilot, root, command)).kind !== "deny") wrong.push(command);
+    // The whole path of the project, in every spelling the system's shell has for it.
+    for (const whole of spellingsOf(root)) {
+      const { fine, push } = byWholePath((rest) => `${whole}${rest}`);
+      for (const command of fine) if ((await shell(autopilot, root, command)).kind !== "pass") wrong.push(command);
+      for (const command of push) if ((await shell(autopilot, root, command)).kind !== "deny") wrong.push(command);
+    }
+    // `/c/` in a sed script is no drive, and the system's own names keep their answer.
+    for (const command of ["sed -n '/c/d' file.txt > build/x", "cat file.txt > /dev/null"]) if ((await shell(autopilot, root, command)).kind !== "pass") wrong.push(command);
+    if ((await shell(autopilot, root, "cat /proc/self/environ")).kind !== "deny") wrong.push("cat /proc/self/environ");
+    assert.deepEqual(wrong, []);
+  });
+
+  for (const name of ["a b", "한글", "x~1"]) it(`answers the same in a project folder named \`${name}\``, async () => {
+    const root = project(OPEN_ROWS, "", name);
+    const { autopilot } = await begin(root);
+    ownPrograms(root);
+    const whole = root.replaceAll("\\", "/");
+    const wrong = [];
+    const judge = async (kind, commands) => { for (const command of commands) if ((await shell(autopilot, root, command)).kind !== kind) wrong.push(command); };
+    await judge("pass", [...FOUND_FINE, "env -C sub node $PWD/fine.mjs", "cd own && ./make all", "sh -c 'own/make all'", "find . -name x -exec own/make test \\;", "export PATH=$(pwd)/own:$PATH; fine"]);
+    await judge("deny", [...FOUND_PUSH, "env -C sub node $PWD/ship.mjs", "cd own && hash -p ship s; s"]);
+    for (const spelling of spellingsOf(root)) for (const spell of [(rest) => `"${spelling}${rest}"`, (rest) => `${spelling.replace(/[^\w/:.~-]/gu, "\\$&")}${rest}`]) {
+      const { fine, push } = byWholePath(spell);
+      await judge("pass", fine);
+      await judge("deny", push);
+    }
+    // Another folder stays outside, also one whose name is the part before the space.
+    await judge("deny", [`cp file.txt "${path.posix.dirname(whole)}/a c/x"`, `cp file.txt "${whole}/../x"`, ...(name === "a b" ? [`touch ${whole}/x`, `sh -c "touch ${whole}/x"`] : [])]);
     assert.deepEqual(wrong, []);
   });
 

@@ -8,6 +8,7 @@ import fs from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { namesProtectedPath, repoScriptText } from "./autopilot-shell.ts";
+import { withDrives } from "./autopilot-plain-forms.ts";
 import { startedCommands } from "./autopilot-started-commands.ts";
 import { gitDirRunsCode, gitSettingRunsCode, nestedRepoRunsCode, refExists } from "./git-config-code.ts";
 import {
@@ -286,7 +287,7 @@ function judgeText(text: string, kind: Kind, flow: Flow, env: ShapeEnv, depth: n
     }
     return inline ? inlineCodeRule(text) : codeDenied(text);
   }
-  const shell = kind === "makefile" ? makeRecipes(text) : text;
+  const shell = withDrives(kind === "makefile" ? makeRecipes(text) : text);
   return deniedByText(shell) ?? shapeText(shell, fork(flow), env, depth + 1);
 }
 

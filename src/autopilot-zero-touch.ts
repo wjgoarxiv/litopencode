@@ -15,7 +15,7 @@ import { existsSync, lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { loadConfig, type AutonomyMode } from "./config.ts";
-import { shellSegmentsOf, withoutFalseMarkers } from "./autopilot-plain-forms.ts";
+import { keepSpaces, shellSegmentsOf, slashed, spacesBack, withoutFalseMarkers } from "./autopilot-plain-forms.ts";
 
 export const autonomyModes: readonly AutonomyMode[] = Object.freeze(["zero-touch", "ask"] as const);
 export const maxSkippedSteps = 64;
@@ -792,6 +792,8 @@ function afterFlags(words: readonly string[], from: number, valueFlags: Readonly
   return words[at] === "--" ? at + 1 : at;
 }
 
+/** A path that is one word although its folder's name holds a space. */
+const wholePath = /^(?:[A-Za-z]:)?\/[^'"$`;&|<>()]*$/u;
 const joined = (words: readonly string[]): string[] => (words.length === 0 ? [] : [words.join(" ")]);
 
 const shellProgram = /^(?:ba|z|da|k|fi|c|tc)?sh$/u;
@@ -884,7 +886,7 @@ function argumentCode(used: readonly string[]): Body[] {
       if (!/^-(?:exec|execdir|ok|okdir)$/u.test(rest[at])) continue;
       let end = at + 1;
       while (end < rest.length && rest[end] !== ";" && rest[end] !== "+") end += 1;
-      if (end > at + 1) bodies.push(rest.slice(at + 1, end).join(" "));
+      if (end > at + 1) bodies.push(rest.slice(at + 1, end).map((word) => (wholePath.test(word) ? word.replace(/\s/gu, "\\$&") : word)).join(" "));
       at = end;
     }
     return shell(bodies);
@@ -1065,6 +1067,8 @@ function expandHome(word: string, home: string): string {
 }
 const ambiguousPath = "/\0ambiguous";
 const shellSetNames = /^(?:IFS|PWD|OLDPWD|SECONDS|SRANDOM|RANDOM|LINENO|EPOCH\w+|_|FUNCNAME|GROUPS|DIRSTACK|PIPESTATUS|HISTCMD|REPLY)$/u;
+/** The pieces of a word that may each be a path; the project's own path stays whole when it holds a space. */
+const piecesOf = (word: string, cwd: string): string[] => keepSpaces(word, cwd, true).split(/[\s'"=,:<>{}[\]@]+/u).filter(Boolean).map(spacesBack);
 const pushWords: ReadonlySet<string> = new Set(["rm", "rmdir", "mv", "cp", "install", "ln", "chmod", "chown", "chgrp", "shred", "unlink", "truncate", "dd", "tar", "make", "gmake", "just", "npm", "pnpm", "yarn", "sed", "tee", "mkdir", "touch", "curl", "wget", "rsync", "scp", "unzip", "7z"]);
 
 /**
@@ -1173,7 +1177,7 @@ function pathWords(command: string, cwd: string, home: string): string[] {
     }
     const from = here;
     const wasKnown = known;
-    const tokens = rest.flatMap((word) => word.split(/[\s'"=,:<>{}[\]@]+/u)).filter(Boolean);
+    const tokens = rest.flatMap((word) => piecesOf(word, cwd));
     const opensWithRedirect = /^\d*[<>]/u.test(rest[0] ?? "");
     let moved = known && here !== cwd;
     const isCd = program === "cd" || program === "pushd";
@@ -1199,7 +1203,7 @@ function pathWords(command: string, cwd: string, home: string): string[] {
     const splitTokens: { token: string; wordIndex: number }[] = [];
     rest.forEach((word, wordIndex) => {
       if (skipped.has(wordIndex)) return;
-      for (const token of word.split(/[\s'"=,:<>{}[\]@]+/u)) if (token !== "") splitTokens.push({ token, wordIndex });
+      for (const token of piecesOf(word, cwd)) splitTokens.push({ token, wordIndex });
     });
     const checked = program === "ln" ? splitTokens.slice(-1) : splitTokens.filter(({ token, wordIndex }, index) => wordIndex >= programAt && (index > 0 || opensWithRedirect
       || (/[/~$]/u.test(token) && !/^\/(?:usr|bin|sbin|opt|nix|System)\//u.test(token))));
@@ -1259,8 +1263,8 @@ const assignShapeOf = (word: string): [string, string] | null => {
 function legacyPathWords(command: string, cwd: string, home: string): string[] {
   const words: string[] = [];
   let here = cwd;
-  for (const segment of segmentsOf(command.replace(urlShape, " "))) {
-    const tokens = segment.flatMap((word) => word.split(/[\s'"=,:<>{}[\]@]+/u)).filter(Boolean);
+  for (const segment of segmentsOf(keepSpaces(command.replace(urlShape, " "), cwd))) {
+    const tokens = segment.flatMap((word) => piecesOf(word, cwd));
     // A segment that opens with a redirect (`done < .env`, `0< .env cat`) has no program word before its path.
     const opensWithRedirect = /^\d*[<>]/u.test(segment[0] ?? "");
     // A `cd` target is judged from the folder it leaves; the words after it from the folder it enters.
@@ -1342,7 +1346,7 @@ export type PathJudges = {
  * The rules (b) and (c) for a command: every path-like word is checked for secrets, and in a command that can
  * write, a word inside `.git` or the state folder, or outside the writable roots, refuses it.
  */
-export function deniedUnread(command: string, cwd: string, { secret, writable, protectedPath, home = homedir() }: PathJudges): Rule | null {
+export function deniedUnread(command: string, cwd: string, { secret, writable, protectedPath, home = slashed(homedir()) }: PathJudges): Rule | null {
   const paths = pathWords(command, cwd, home);
   // The user's own git config can carry a token (an `extraheader`, a credential in a URL).
   const gitConfigs = [path.join(home, ".gitconfig"), path.join(home, ".config", "git", "config")];
