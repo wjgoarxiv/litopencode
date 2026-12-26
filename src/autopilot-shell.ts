@@ -44,6 +44,8 @@ export type ShellContext = {
   readonly snapshotLargeIn?: readonly string[];
   /** When the run (and its snapshot) started, in milliseconds; a folder from before that is not the run's own. */
   readonly runStartedAtMs?: number;
+  /** The clock was set back during the run, so a script's age no longer tells who wrote it: each counts as the run's own. */
+  readonly clockBack?: true;
 };
 
 export type ShellVerdict =

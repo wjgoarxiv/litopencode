@@ -297,6 +297,8 @@ export type AutopilotState = {
   readonly autonomy?: AutonomyMode;
   /** The snapshot of the project taken when a zero-touch run was asked for; a failed one says why the run fell back to `ask`. */
   readonly runSnapshot?: SnapshotResult;
+  /** The clock was seen before the run's start, so it was set back: from then on no script counts as older than the run. */
+  readonly clockBack?: true;
   /** Refusals of a zero-touch run, listed in its end report; they never wait for an answer. */
   readonly skipped?: readonly SkippedStep[];
   readonly events: readonly { readonly type: string; readonly at: string; readonly detail: string }[];
@@ -660,7 +662,8 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       ...(charter === undefined ? {} : { charter }),
       ownFolders,
       protectedRoots: [stateFile],
-      ...(state.runSnapshot?.ok === true ? { snapshotLeftOut: state.runSnapshot.left_out, snapshotLargeIn: state.runSnapshot.large_in, runStartedAtMs: Date.parse(state.runSnapshot.taken_at) } : {})
+      ...(state.runSnapshot?.ok === true ? { snapshotLeftOut: state.runSnapshot.left_out, snapshotLargeIn: state.runSnapshot.large_in, runStartedAtMs: Date.parse(state.runSnapshot.taken_at) } : {}),
+      ...(state.clockBack === true ? { clockBack: true } : {})
     };
   }
 
@@ -726,6 +729,18 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
     return { run, state: await loadState(run) };
   }
 
+  /**
+   * Looks at the clock before a call of the run: one that stands before the start was set back. The state keeps that,
+   * so it still holds once the clock has passed the start again. When it cannot be written, this call is still judged
+   * the strict way, and the next call that sees the clock behind tries again.
+   */
+  async function noteClock(state: AutopilotState): Promise<AutopilotState> {
+    if (state.clockBack === true || state.runSnapshot?.ok !== true || !(Date.now() < Date.parse(state.runSnapshot.taken_at))) return state;
+    const noted = { ...state, clockBack: true as const };
+    await saveState(noted).catch(() => undefined);
+    return noted;
+  }
+
   /** A refusal of a zero-touch run: listed for the end report, never parked, and nobody is asked. */
   async function skipStep(state: AutopilotState, entry: { readonly command: string; readonly cwd: string; readonly rule: Rule; readonly tool: string }): Promise<GuardResult> {
     await saveState(record({ ...state, skipped: withSkipped(state.skipped ?? [], entry, nowIso()) }, "autopilot.skipped_step", `${entry.rule} ${entry.tool}`));
@@ -743,7 +758,7 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       const live = await current(owner);
       if (live === undefined) return { kind: "pass" };
       const { run } = live;
-      let { state } = live;
+      let state = await noteClock(live.state);
       if (typeof input.command !== "string") return { kind: "deny", message: stopped("This shell call has no readable command; nothing was run or stored.") };
       const command = input.command;
       // A long command may judge plainly once its written text is data; the typed command is what a refusal lists.
@@ -842,8 +857,10 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       return serialized(async () => {
         const live = await current(input.ownerSessionID ?? input.sessionID);
         if (live === undefined) return { kind: "pass" };
+        // The file gets its time right after this call.
+        const state = await noteClock(live.state);
         const rule = zeroTouchWriteRule(input.filePath, { cwd: live.run.worktree, projectRoot: live.run.worktree, grants: live.run.authority.grants, ownFolders, protectedRoots: [stateFile] });
-        return rule === null ? { kind: "pass" } : skipStep(live.state, { command: path.resolve(live.run.worktree, input.filePath), cwd: live.run.worktree, rule, tool: "file write" });
+        return rule === null ? { kind: "pass" } : skipStep(state, { command: path.resolve(live.run.worktree, input.filePath), cwd: live.run.worktree, rule, tool: "file write" });
       });
     }
     const absolute = path.resolve(run.worktree, input.filePath);

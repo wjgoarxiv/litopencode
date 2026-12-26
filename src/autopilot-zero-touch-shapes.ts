@@ -24,6 +24,8 @@ export type ShapeEnv = {
   readonly collectStarts?: (item: { readonly command: string; readonly cwd: string }) => void;
   /** When the run started; a script changed since may start programs (see `judgeText`). */
   readonly runStartedAtMs?: number;
+  /** The clock was set back during the run: every script counts as changed since the start, whatever its time says. */
+  readonly clockBack?: boolean;
   /** Files the typed command wrote before the script it runs, so a started script is judged by that text. */
   readonly initialWritten?: ReadonlyMap<string, string | undefined>;
   readonly opaqueStart?: boolean;
@@ -313,7 +315,8 @@ function judgeFile(abs: string, kind: Kind | undefined, flow: Flow, env: ShapeEn
     return RULE.hidden;
   }
   const resolved = kind ?? guessKind(abs, text);
-  const byRun = env.runStartedAtMs !== undefined && info.mtimeMs >= env.runStartedAtMs;
+  // Only a time before a known start makes a script older than the run; a start that cannot be read (NaN) makes none.
+  const byRun = env.clockBack === true || (env.runStartedAtMs !== undefined && !(info.mtimeMs < env.runStartedAtMs));
   return resolved === undefined ? null : judgeText(text, resolved, flow, env, depth, false, abs, byRun);
 }
 

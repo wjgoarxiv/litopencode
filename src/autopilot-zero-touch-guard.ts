@@ -150,10 +150,12 @@ function deletesLeftOut(target: string, ctx: ShellContext): boolean {
     const pattern = new RegExp(`^${part.replace(/[.+^${}()|\\]/gu, "\\$&").replace(/\*/gu, ".*").replace(/\?/gu, ".")}$`, "iu");
     return pattern.test(next);
   };
+  // A clock set back makes a folder the run made look older, and it is then refused; so is every one when the start
+  // cannot be read (NaN).
   const olderThanRun = (): boolean => {
     if (ctx.runStartedAtMs === undefined) return false;
     try {
-      return Math.floor(statSync(path.resolve(ctx.projectRoot, base)).birthtimeMs) <= ctx.runStartedAtMs;
+      return !(Math.floor(statSync(path.resolve(ctx.projectRoot, base)).birthtimeMs) > ctx.runStartedAtMs);
     } catch {
       return false;
     }
@@ -179,7 +181,7 @@ function shellRuleForm(command: string, ctx: ShellContext, starts: StartedItem[]
   if (text === RULE.hidden && commitsInCommand(command) && classifyShellCommand(command, ctx).kind !== "allow") return RULE.charter;
   if (text !== null) return text;
   const isSecret = (target: string): boolean => secretPathReason(target, ctx) !== undefined;
-  const shape = deniedByShape(command, ctx.cwd, { projectRoot: ctx.projectRoot, secret: isSecret, collectStarts: (item) => starts.push(item), runStartedAtMs: ctx.runStartedAtMs, initialWritten: seed.written, opaqueStart: seed.opaque, strictMissing: seed.strictMissing });
+  const shape = deniedByShape(command, ctx.cwd, { projectRoot: ctx.projectRoot, secret: isSecret, collectStarts: (item) => starts.push(item), runStartedAtMs: ctx.runStartedAtMs, clockBack: ctx.clockBack, initialWritten: seed.written, opaqueStart: seed.opaque, strictMissing: seed.strictMissing });
   if (shape !== null) return shape;
   if (commitsInCommand(command) && classifyShellCommand(command, ctx).kind !== "allow") return RULE.charter;
   const judges = {

@@ -11,6 +11,7 @@ are tracked separately from this product history.
 - `lit recap`, `/lit-recap` and the drawn project map are gone. Type `lit now` instead of `lit recap`. An update removes the old command file; one you changed yourself is kept. `lit recap <words>` is now an ordinary task.
 - A status word is read only when it is the whole message, so `lit adhd fix the login bug` is now a task, not a card. A bare word is answered in the language you use; `--en` and `--ko` still choose.
 - The security mode of `/autoresearch` no longer counts a threat as handled because the agent called the risk accepted. Only your own yes does that; until then the threat stays open and is listed.
+- When the computer's clock is set back during a run without questions, the guard no longer takes a script the run has just written for an old one: from then on it judges every script by the programs it starts. Before, a `git push` hidden inside such a script could pass.
 
 ## 1.1.19 - 2026-12-25
 
