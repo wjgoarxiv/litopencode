@@ -1035,6 +1035,13 @@ function changesPrograms(command: string): boolean {
   }
   return false;
 }
+// `export PATH="/opt/homebrew/bin:$PATH"` writes to no folder: such a step names no target when every folder is a program
+// folder. A command that names PATH again, or zsh's `$path`, may hand those folders on, so it is read whole.
+const pathLine = /(^|[\n;&|(){}])[ \t]*(?:export[ \t]+)?PATH=((?:"[^"\n]*"|'[^'\n]*'|[^\s;&|()<>"'`])+)(?=[ \t]*(?:$|[\n;&|]))/gu;
+function dropPathLine(command: string): string {
+  const rest = command.replace(pathLine, (step: string, lead: string, value: string) => (value.replace(/["']/gu, "").split(":").every((folder) => systemFolder.test(folder)) ? `${lead} : ` : step));
+  return /\bPATH\b|\$(?:\{[^}]*|\S*)path\b/u.test(rest) ? command : rest;
+}
 function canWrite(command: string): boolean {
   if (writeRedirect.test(command.replace(/\d?>&\d/gu, "")) || changesPrograms(command)) return true;
   return segmentsOf(command).some((words) => {
@@ -1341,7 +1348,7 @@ export function deniedUnread(command: string, cwd: string, { secret, writable, p
   const gitConfigs = [path.join(home, ".gitconfig"), path.join(home, ".config", "git", "config")];
   if (paths.some((target) => secret(target) || gitConfigs.includes(target))) return RULE.secret;
   if (!canWrite(command)) return null;
-  const targets = pathWords(dropLooks(command), cwd, home);
+  const targets = pathWords(dropLooks(dropPathLine(command)), cwd, home);
   if (targets.some(protectedPath)) return RULE.protected;
   if (targets.some((target) => !writable(target))) return RULE.outside;
   return null;

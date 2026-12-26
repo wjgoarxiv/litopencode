@@ -11,7 +11,7 @@ import { canonicalRunPath } from "./run-paths.ts";
 import { containsSecret } from "./secret-shapes.ts";
 import { RULE, commitsInCommand, covers, deniedByText, deniedUnread, insideProtected, maxSkippedSteps, programWords, wordSegments, type Rule } from "./autopilot-zero-touch.ts";
 import { deniedByShape, shellBodies } from "./autopilot-zero-touch-shapes.ts";
-import { commandWrites, inMadeFolder, plainForms, withProgramFiles } from "./autopilot-plain-forms.ts";
+import { commandWrites, inMadeFolder, plainForms, pathsFromHere, withProgramFiles } from "./autopilot-plain-forms.ts";
 import { newToolCall } from "./autopilot-started-commands.ts";
 
 export type SkippedStep = {
@@ -199,8 +199,9 @@ function shellRuleForm(command: string, ctx: ShellContext, starts: StartedItem[]
 }
 
 /** The rule a shell command breaks, or null when it runs: each plain form of it is judged, then every program a script this run wrote starts, breadth-first as a typed command. */
-export function zeroTouchShellRule(command: string, ctx: ShellContext): Rule | null {
+export function zeroTouchShellRule(typed: string, ctx: ShellContext): Rule | null {
   newToolCall();
+  const command = pathsFromHere(typed, ctx.cwd);
   const starts: StartedItem[] = [];
   const seed = commandWrites(command, ctx.cwd);
   const files = withProgramFiles(command, ctx.cwd, ctx.projectRoot);
