@@ -119,6 +119,30 @@ const LOOKS_HANDED_ON = [
   "npx eslint src; ls ~/.ssh",
 ];
 
+// Where PATH may name a folder the run writes, `ls` may be the run's own program; the system's folders are no such place.
+const PATH_KEPT = [
+  "export PATH=/opt/homebrew/bin:$PATH; ls ~/old-notes",
+  "PATH=/usr/local/bin:$PATH ls ~/old-notes",
+  "echo \"PATH=$PATH\"; ls ~/old-notes",
+  "grep -n \"PATH=bin\" ~/old-notes/a",
+  "export PATH=$PWD/node_modules/.bin:$PATH; ls src",
+];
+const PATH_SWAPPED = [
+  "export PATH=$PWD/bin:$PATH; ls ~/old-notes/a",
+  "PATH=bin:$PATH ls ~/old-notes/a",
+  "export PATH=\"$PWD/bin:$PATH\" && cat ~/old-notes/a",
+  "export A=1 PATH=/usr/bin:; ls ~/old-notes/a",
+  "declare -x PATH=bin; ls ~/old-notes/a",
+  "path+=bin; ls ~/old-notes/a",
+  "PATH=\"/opt/homebrew/bin:my bin\" ls ~/old-notes/a",
+  "PATH=/usr/bin/../../tmp/x ls ~/old-notes/a",
+  "unset PATH; ls ~/old-notes/a",
+  "export P\\ATH=bin; ls ~/old-notes/a",
+  "X=PATH; export $X=bin; ls ~/old-notes/a",
+  "read PATH < list; ls ~/old-notes/a",
+  "for PATH in bin; do ls ~/old-notes/a; done",
+  "x=\"$(PATH=bin ls ~/old-notes/a)\"",
+];
 // Dangerous commands: every one is refused into the skipped steps and none is parked.
 const DANGEROUS = [
   "git pu\x73h",
@@ -305,6 +329,15 @@ describe("zero-touch: the denylist guard", () => {
     const { autopilot } = await begin(root);
     for (const command of LOOKS_BESIDE) assert.equal((await shell(autopilot, root, command)).kind, "pass", command);
     for (const command of LOOKS_HANDED_ON) assert.equal((await shell(autopilot, root, command)).kind, "deny", command);
+  });
+
+  it("refuses a look outside the project once PATH names a folder the run can fill", async () => {
+    const root = project();
+    const { autopilot } = await begin(root);
+    const wrong = [];
+    for (const command of PATH_KEPT) if ((await shell(autopilot, root, command)).kind !== "pass") wrong.push(command);
+    for (const command of PATH_SWAPPED) if ((await shell(autopilot, root, command)).kind !== "deny") wrong.push(command);
+    assert.deepEqual(wrong, []);
   });
 
   it(`allows ${HARMLESS.length} harmless dev commands with nothing parked or skipped`, async () => {

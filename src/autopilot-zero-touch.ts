@@ -1016,8 +1016,27 @@ const readers = new Set(["cat", "head", "tail", "less", "more", "ls", "wc", "gre
   "continue", "exit", "set", "wait", "read", ":", "git"]);
 const gitReads = new Set(["status", "diff", "log", "show", "rev-parse", "ls-files", "grep", "blame", "describe", "shortlog", "branch", "remote", "cat-file", "ls-tree"]);
 const writeRedirect = />>?(?!\s*(?:&|\/dev\/(?:null|stdout|stderr|tty)\b))/u;
+const quotedPiece = /'[^']*'|"(?:[^"\\]|\\[\s\S])*"/gu;
+const setsPath = /(?:^|[\n;&|(){}`]|\b(?:do|then|else|elif|if|while|until|time|command|builtin)\s)[ \t]*(?:![ \t]+)?(?:(?:export|declare|local)\s(?:[^\n;&|]*\s)?|(?:\w+\+?=[^\s;&|]*[ \t]+)*)(?:PATH|path)(?:\[\w+\])?(\+?)=([^\s;&|()`]*)/gu;
+const losesPath = /(?:^|[\n;&|(){}`]|\b(?:do|then|else|elif|if|while|until|time|command|builtin)\s)[ \t]*(?:![ \t]+)?(?:(?:\w+\+?=[^\s;&|]*[ \t]+)*(?:read|unset)\s[^\n;&|]*\bPATH\b|(?:export|declare|local|read|unset)\s(?:[^\n;&|()`]*\s)?[$`]|for\s+PATH\b|set\s+-A\s+(?:PATH|path)\b|printf\s+-v\s*PATH\b)|\$\{(?:PATH|path):?:?=/u;
+const systemFolder = /^(?:\$\{?(?:PATH|path)\}?|(?:(?:\$PWD|\$\{PWD\}|\.)\/)?node_modules\/\.bin|(?:\/(?:usr|bin|sbin|nix|System|Library)|\/opt\/(?:homebrew|local)|(?:~|\$HOME|\$\{HOME\})\/\.(?:local|cargo|bun|deno|volta|pyenv|rbenv|nvm|npm-global))(?:\/(?!\.\.?(?:\/|$))[\w.@+-]+)*)$/u;
+/** Whether the command points PATH at a folder the run could fill, so that `ls` may be the run's own program. */
+function changesPrograms(command: string): boolean {
+  const text = command.replace(quotedPiece, (piece) => {
+    const inner = piece.slice(1, -1);
+    // A substitution runs inside double quotes; any other space or operator there is only text.
+    if (piece.startsWith('"') && (inner.includes("$(") || inner.includes("`"))) return inner;
+    return inner.replace(/[\s;&|()`]/gu, "\0");
+  }).replaceAll("\\", "");
+  if (losesPath.test(text)) return true;
+  for (const [, plus, value = ""] of text.matchAll(setsPath)) {
+    const folders = (plus ? value.replace(/^:/u, "") : value).split(":");
+    if (!folders.every((folder) => systemFolder.test(folder))) return true;
+  }
+  return false;
+}
 function canWrite(command: string): boolean {
-  if (writeRedirect.test(command.replace(/\d?>&\d/gu, ""))) return true;
+  if (writeRedirect.test(command.replace(/\d?>&\d/gu, "")) || changesPrograms(command)) return true;
   return segmentsOf(command).some((words) => {
     const [program, ...args] = words;
     if (!readers.has(program)) return true;
