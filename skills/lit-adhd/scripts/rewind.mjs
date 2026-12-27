@@ -21,6 +21,8 @@ const SAFE_SESSION = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u;
 const ACTIVE_WINDOW_MS = 2 * 60_000;
 // Another worktree's plan is shown only when it changed inside this window; an older one is history.
 const PLAN_WINDOW_MS = 7 * 24 * 60 * 60_000;
+// A question nobody answered for this long is listed with its age; it no longer holds its session as waiting.
+const DAY_MS = 24 * 60 * 60_000;
 const ENDED_ROWS = 8;
 const STATUS_WORDS = ["working", "waits-on-you", "blocked", "paused", "done", "idle"];
 
@@ -612,13 +614,15 @@ export function countChain({ sessionID, directory, local, detail }) {
 // A liveness record written this long before the session's last stored move still describes that move.
 const LIVENESS_SLACK_MS = 5000;
 
+const openQuestion = (detail) => detail.tools.find((entry) => entry.tool === "question" && (entry.status === "running" || entry.status === "pending"));
+
 /**
  * The session's status from its records. A start-work run it completed (and did not move past) makes it
  * done; an idle or ended liveness record at least as new as its last move makes it idle, before the
  * two-minute guess. The session asking for the brief (`self`) is working whatever it last wrote.
  */
 export function statusOf({ detail, local, sessionID, now, self = false }) {
-  const pending = detail.tools.find((entry) => entry.tool === "question" && (entry.status === "running" || entry.status === "pending"));
+  const pending = openQuestion(detail) !== undefined && now - detail.updated < DAY_MS;
   if (pending || (local.work?.sessionID === sessionID && local.work.status === "paused" && local.work.boundary)) return "waits-on-you";
   const latest = detail.tools[0];
   if (latest && latest.status === "error" && now - detail.updated > ACTIVE_WINDOW_MS) return "blocked";
@@ -680,6 +684,9 @@ export function buildCard({ row, detail, local, lanes, now, self = false }) {
   const latest = detail.tools[0];
   const defaultTitle = /^(?:new session|child session|untitled)/iu.test(row.title) || row.title === "";
   const touched = touchedOf(detail);
+  const asking = openQuestion(detail);
+  const question = clean(str(asking?.input?.questions?.[0]?.question), 160);
+  const quietDays = Math.floor((now - row.updated) / DAY_MS);
   return {
     id: row.id,
     status,
@@ -696,6 +703,8 @@ export function buildCard({ row, detail, local, lanes, now, self = false }) {
       ...(latest ? { lastAction: lastActionOf(latest.tool, latest.input) } : {}),
     },
     updated: new Date(row.updated).toISOString(),
+    ...(question ? { question } : {}),
+    ...(asking && quietDays >= 1 && !self && status !== "waits-on-you" ? { unansweredDays: quietDays } : {}),
     boundary: local.work?.sessionID === row.id && local.work.boundary ? clean(local.work.boundary, 80) : undefined,
     parked: local.work?.sessionID === row.id && local.work.parked > 0 ? local.work.parked : undefined,
     ...(local.liveness?.get(row.id)?.pane ? { pane: local.liveness.get(row.id).pane } : {}),
@@ -792,7 +801,8 @@ export function recommend({ groups, sessionID, herdr = [] }) {
   if (open.length === 1) return { kind: "plan", sessionID, target: open[0].path, text: `Start work on ${open[0].path}: ${open[0].total - open[0].done} step${open[0].total - open[0].done === 1 ? "" : "s"} left.`, say: { plan: open[0].title, left: open[0].total - open[0].done } };
   // With nothing for go to run here, this worktree's own HANDOFF.md Next item comes before older sessions.
   if (here?.handoffNext) return { kind: "handoff", sessionID, text: `From HANDOFF.md: ${clip(here.handoffNext, 100)}`, short: clip(here.handoffNext, 60), say: { item: here.handoffNext } };
-  const unfinished = cards.find(({ card }) => card.status === "idle" && card.next);
+  // A session whose question was left for days is listed with its age, never picked as the step.
+  const unfinished = cards.find(({ card }) => card.status === "idle" && card.next && !card.unansweredDays);
   if (unfinished) return { kind: "session", sessionID: unfinished.card.id, text: `Pick up "${clip(unfinished.card.goal, 50)}": next is ${clip(unfinished.card.next, 60)}.`, say: { reason: "unfinished", goal: unfinished.card.goal, next: unfinished.card.next } };
   // Nothing can run on go, so the box still names a real step from the records: an open plan in another
   // worktree, else the most recent session that stopped, else what to do with an empty window.
@@ -800,8 +810,9 @@ export function recommend({ groups, sessionID, herdr = [] }) {
     const elsewhere = group.plans.filter((plan) => plan.done < plan.total);
     if (elsewhere.length === 1 && elsewhere[0].next) return { kind: "suggest", sessionID, text: `Next in ${group.worktree}/${elsewhere[0].path}: ${clip(elsewhere[0].next, 60)}.`, short: `${clip(elsewhere[0].next, 40)} (${group.worktree})`, say: { item: elsewhere[0].next, worktree: group.worktree } };
   }
-  const stopped = cards.find(({ card }) => card.id !== sessionID && (card.status === "idle" || card.status === "done"));
+  const stopped = cards.find(({ card }) => card.id !== sessionID && (card.status === "idle" || card.status === "done") && !card.unansweredDays);
   if (stopped) return { kind: "session", sessionID: stopped.card.id, text: `Pick up "${clip(stopped.card.goal, 50)}" in ${stopped.group.worktree}${stopped.card.status === "done" ? ": it finished; check the result" : ""}.`, say: { reason: stopped.card.status === "done" ? "finished" : "stopped", goal: stopped.card.goal, worktree: stopped.group.worktree } };
+  if (cards.some(({ card }) => card.unansweredDays)) return { kind: "none", sessionID, text: "A question from days ago is still unanswered here: say what to start.", say: { unanswered: true } };
   return { kind: "none", sessionID, text: "No earlier session or open plan here: say what to start.", say: {} };
 }
 
@@ -1169,6 +1180,7 @@ export function buildBoard({ report, locals, root, sessionID, herdr = [], now })
   if (lanes > 0) reminders.push({ kind: "lanes", count: lanes });
   for (const { dir, local } of ordered) if (local.dirty > 0) reminders.push({ kind: "uncommitted", count: local.dirty, worktree: clean(basename(dir), 40) });
   for (const { dir, local } of ordered) if (local.ahead > 0) reminders.push({ kind: "unpushed", count: local.ahead, worktree: clean(basename(dir), 40) });
+  for (const card of cards) if (card.unansweredDays) reminders.push({ kind: "unanswered", goal: clip(card.goal, 40), days: card.unansweredDays, ...(card.question ? { question: card.question } : {}) });
   const stale = ordered.flatMap(({ local }) => local.stale ?? []).sort((a, b) => b.changedMs - a.changedMs).slice(0, BOARD_STALE);
   for (const plan of stale) reminders.push({ kind: "stale", days: Math.floor((now - plan.changedMs) / (24 * 60 * 60_000)), title: clip(clean(plan.title, 80), 50) });
   const here = report.groups.find((group) => group.current);
@@ -1212,7 +1224,7 @@ export const BOARD_LANGS = Object.keys(LABELS);
 
 const BUCKET_ICON = { done: ["✅", "[v]"], active: ["🔄", "[~]"], waiting: ["⏳", "[!]"], todo: ["⬜", "[ ]"] };
 const SECTION_ICON = { now: "🎯", glance: "📊", milestones: "🏁", done: "✅", left: "⬜", forget: "🔔" };
-const REMINDER_ICON = { waiting: ["⏳", "!"], lanes: ["🏃", ">"], uncommitted: ["💾", "*"], unpushed: ["⬆️", "^"], stale: ["🕰️", "~"], handoff: ["📌", "#"] };
+const REMINDER_ICON = { waiting: ["⏳", "!"], lanes: ["🏃", ">"], uncommitted: ["💾", "*"], unpushed: ["⬆️", "^"], unanswered: ["🕰️", "~"], stale: ["🕰️", "~"], handoff: ["📌", "#"] };
 
 const q = (text, cells = 40) => `"${md(cutCells(text, cells))}"`;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -1253,7 +1265,7 @@ function nowLines(step, lang) {
       return { action: say(`Pick up ${q(step.goal)}`, `${q(step.goal)} 이어 하기`), why: say(`it stopped in ${md(step.worktree ?? "")}`, `${md(step.worktree ?? "")}에서 멈췄어요`), type: open };
     }
     default:
-      return { action: say("Say what to start", "무엇을 시작할지 말하기"), why: say("no open plan, goal or earlier session is on record here", "여기엔 아직 열린 계획이나 이전 세션 기록이 없어요"), type: say("say it in your own words", "하고 싶은 일을 말하기") };
+      return { action: say("Say what to start", "무엇을 시작할지 말하기"), why: step.unanswered ? say("an earlier session left a question unanswered, listed below", "이전 세션이 남긴 질문은 아래에 적어 뒀어요") : say("no open plan, goal or earlier session is on record here", "여기엔 아직 열린 계획이나 이전 세션 기록이 없어요"), type: say("say it in your own words", "하고 싶은 일을 말하기") };
   }
 }
 
@@ -1269,6 +1281,10 @@ function reminderLine(entry, lang, ascii) {
   else if (entry.kind === "lanes") body = say(`${plural(entry.count, "lane")} still working ${arrow} don't type ${code("go")} until ${entry.count === 1 ? "it finishes" : "they finish"}`, `아직 일하는 레인 ${entry.count}개 ${arrow} 끝날 때까지 ${code("go")} 치지 않기`);
   else if (entry.kind === "uncommitted") body = say(`${entry.count} uncommitted change${entry.count === 1 ? "" : "s"} (${md(entry.worktree)}) ${arrow} review them, then commit or discard`, `커밋 안 된 변경 ${entry.count}개 (${md(entry.worktree)}) ${arrow} 확인하고 커밋하거나 되돌리기`);
   else if (entry.kind === "unpushed") body = say(`${plural(entry.count, "commit")} not pushed (${md(entry.worktree)}) ${arrow} push when you are ready`, `푸시 안 한 커밋 ${entry.count}개 (${md(entry.worktree)}) ${arrow} 준비되면 푸시하기`);
+  else if (entry.kind === "unanswered") {
+    const asked = entry.question ? `: ${q(entry.question)}` : "";
+    body = say(`${q(entry.goal)} was left with a question ${entry.days} day(s) ago${asked} ${arrow} answer it there if it still matters`, `${q(entry.goal)} 세션에 ${entry.days}일 전 남은 질문${asked} ${arrow} 아직 필요하면 거기서 답하기`);
+  }
   else if (entry.kind === "stale") body = say(`Plan untouched for ${entry.days} days: ${md(entry.title)} ${arrow} decide whether to resume or drop it`, `${entry.days}일째 멈춘 계획: ${md(entry.title)} ${arrow} 이어 할지, 접을지 정하기`);
   else body = say(`HANDOFF.md next: ${md(entry.item)} ${arrow} start it when you are ready`, `HANDOFF.md 다음 할 일: ${md(entry.item)} ${arrow} 준비되면 시작하기`);
   return cutCells(`- ${ascii ? plain : icon} ${body}`, 118);

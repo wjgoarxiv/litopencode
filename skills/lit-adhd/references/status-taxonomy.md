@@ -14,6 +14,8 @@ Every card carries one status word. The collector picks the first that applies, 
 | `done` | `✓ DONE` | A real count whose done equals its total. |
 | `idle` | `○ IDLE` | None of the above. |
 
+A question nobody answered for 24 hours no longer makes its session `waits-on-you`: the next rule that applies decides, and the card carries `unansweredDays` and the `question`. The verdict card lists it under `Next waiting`, the board under `Don't forget`, both with its age; it is never the step to do now. A run paused at a boundary keeps waiting whatever its age.
+
 A `done` card never names a next step: what it left open is history. An `alive` liveness record changes nothing; the two-minute window still decides.
 
 ## Board buckets

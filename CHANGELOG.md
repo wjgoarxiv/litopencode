@@ -3,6 +3,10 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- `lit now` in a new session no longer names a question from days ago as the one thing to do. After a day without an answer the question moves to the "next waiting" line with its age, and its session no longer counts as waiting. For a fresh question the card now shows the question itself; before, it only named the session.
+
 ## 1.1.22 - 2026-12-27
 
 - On Windows, when a step you approved or the check that ends a run reaches its time limit, the programs it started through Git's `sh`, such as those of `npm test`, are ended too. Before, they could go on running although the run said "timed out".

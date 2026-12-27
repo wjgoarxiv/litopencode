@@ -51,7 +51,7 @@ const LABELS = {
     here: "이 세션",
     actions: {
       approve: "멈춘 단계를 승인하거나 거절",
-      answer: (goal) => `"${goal}" 세션의 질문에 답하기`,
+      answer: (goal, question) => `"${goal}" 세션의 질문에 답하기${question ? `: ${question}` : ""}`,
       blocked: (goal) => `"${goal}" 세션의 실패한 단계 보기`,
       resume: (goal) => `멈춘 "${goal}" 이어가기`,
       wait: (lanes) => `기다리기 — 다른 작업 ${lanes}개 진행 중`,
@@ -94,6 +94,7 @@ const LABELS = {
     push: (worktree, count) => `${worktree}의 커밋 ${count}개를 push 할까?`,
     stale: (title, days) => `"${title}" 계획이 ${days}일째 그대로 — 계속할지 닫을지`,
     waitingAt: (goal) => `"${goal}" 세션이 답을 기다림`,
+    unanswered: (goal, days, question) => `"${goal}" 세션에 ${days}일 전 남은 질문${question ? `: ${question}` : ""}`,
     more: (n) => `(+${n})`
   },
   en: {
@@ -119,7 +120,7 @@ const LABELS = {
     here: "this session",
     actions: {
       approve: "approve or deny the parked steps",
-      answer: (goal) => `answer the question in "${goal}"`,
+      answer: (goal, question) => `answer the question in "${goal}"${question ? `: ${question}` : ""}`,
       blocked: (goal) => `look at the failed step in "${goal}"`,
       resume: (goal) => `resume the paused "${goal}"`,
       wait: (lanes) => `wait — ${lanes} other lane(s) at work`,
@@ -162,6 +163,7 @@ const LABELS = {
     push: (worktree, count) => `push ${count} commit(s) in ${worktree}?`,
     stale: (title, days) => `"${title}" untouched for ${days} days — keep or close?`,
     waitingAt: (goal) => `"${goal}" waits for an answer`,
+    unanswered: (goal, days, question) => `left unanswered in "${goal}" ${days} day(s) ago${question ? `: ${question}` : ""}`,
     more: (n) => `(+${n})`
   }
 };
@@ -190,6 +192,7 @@ export function coverageOf(report) {
 }
 
 const goalOf = (report, sessionID) => short(cardsOf(report).find(({ card }) => card.id === sessionID)?.card.goal ?? "");
+const questionOf = (report, sessionID) => short(cardsOf(report).find(({ card }) => card.id === sessionID)?.card.question ?? "");
 
 /**
  * The rule table, top first. Each rule reads the report and returns null or the action:
@@ -197,7 +200,7 @@ const goalOf = (report, sessionID) => short(cardsOf(report).find(({ card }) => c
  */
 export const RULES = Object.freeze([
   ["approve-own-boundary", (r) => (r.recommended?.kind === "answer" && r.recommended.say?.own && r.recommended.say?.boundary ? { kind: "approve", where: null, type: "lit approve", fp: fingerprint(["approve", r.recommended.sessionID, r.recommended.say.boundary]), pre: "this session's run has parked steps" } : null)],
-  ["answer-session", (r) => (r.recommended?.kind === "answer" ? { kind: "answer", where: goalOf(r, r.recommended.sessionID), arg: goalOf(r, r.recommended.sessionID), type: null, fp: fingerprint(["answer", r.recommended.sessionID]), pre: "that session's last turn waits on the user" } : null)],
+  ["answer-session", (r) => (r.recommended?.kind === "answer" ? { kind: "answer", where: goalOf(r, r.recommended.sessionID), arg: [goalOf(r, r.recommended.sessionID), questionOf(r, r.recommended.sessionID)], type: null, fp: fingerprint(["answer", r.recommended.sessionID]), pre: "that session's last turn waits on the user" } : null)],
   ["blocked-session", (r) => (r.recommended?.kind === "session" && r.recommended.say?.reason === "blocked" ? { kind: "blocked", where: short(r.recommended.say.goal), arg: short(r.recommended.say.goal), type: null, fp: fingerprint(["blocked", r.recommended.sessionID]), pre: "that session's last step failed" } : null)],
   ["resume-own", (r) => (r.recommended?.kind === "continue" ? { kind: "resume", where: null, arg: short(r.recommended.say?.goal), type: r.nextRecord?.kind === "continue" ? "go" : "lit continue", fp: fingerprint(["resume", r.recommended.sessionID]), pre: "this session's discipline is paused" } : null)],
   ["wait-lanes", (r) => (r.recommended?.kind === "lanes" ? { kind: "wait", where: null, arg: r.recommended.lanes, type: null, fp: fingerprint(["wait", r.recommended.lanes]), pre: "other lanes are working" } : null)],
@@ -247,6 +250,7 @@ function queueOf(report, verdict, labels) {
     items.push(labels.waitingAt(short(card.goal)));
   }
   for (const entry of reminders(report, "unpushed")) items.push(`${labels.confirm}: ${labels.push(entry.worktree, entry.count)}`);
+  for (const { card } of cardsOf(report)) if (card.unansweredDays) items.push(labels.unanswered(short(card.goal), card.unansweredDays, short(card.question)));
   for (const entry of reminders(report, "stale")) items.push(labels.stale(short(entry.title), entry.days));
   return items;
 }

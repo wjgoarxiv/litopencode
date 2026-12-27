@@ -84,15 +84,15 @@
         },
         {
           "path": "references/status-taxonomy.md",
-          "sha256": "55dc00c35d482ef30a73e2ff99ed2d0876fc13d5cfb0d401bc3a7899e59d551b"
+          "sha256": "ca429743c5d81b17dcc1643cfd1ec438c089f5b2c5b3546475e99bd609a00157"
         },
         {
           "path": "scripts/rewind.mjs",
-          "sha256": "ed80aa0c5d19149977bff76ea6bb2cb06eaa90a25fc040083911c93c49bab277"
+          "sha256": "a365af8a4cd270db1ae2f8acf60cadc075bcf2b6c00bb338ceb23436d291dffa"
         },
         {
           "path": "scripts/verdict.mjs",
-          "sha256": "05bfa431e265a16e972370fe25cef2480828af8754f0e13c3b6cf83cb59220d2"
+          "sha256": "43c811dde8ddf6acc64fe8ea77337730419c6e134e1a02a740af66ad0d68bcd4"
         }
       ]
     },

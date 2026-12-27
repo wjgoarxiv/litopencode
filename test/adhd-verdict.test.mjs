@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { VERDICT_RULES_VERSION, coverageOf, decideVerdict, nextCursor, provenDone, renderVerdict } from "../skills/lit-adhd/scripts/verdict.mjs";
+import { collect, renderBoard } from "../skills/lit-adhd/scripts/rewind.mjs";
+import { buildStore } from "../test-support/rewind-store.mjs";
 
 const engine = path.resolve("skills/lit-adhd/scripts/rewind.mjs");
 const card = (id, status, goal, extra = {}) => ({ id, status, goal, facts: {}, ...extra });
@@ -108,4 +110,81 @@ test("the collector keeps the user's last look in .litopencode/adhd/cursor.json 
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+const NOW = Date.parse("2026-11-18T09:00:00Z");
+const HOUR = 3_600_000;
+const askedIn = "Which schema should the migration use?";
+
+// One other session with a `question` tool part nobody answered, quiet for `quietMs`, in a real folder and store.
+async function askedSession(quietMs, { question = askedIn, work, todos } = {}) {
+  const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-asked-")));
+  const file = `${dir}.db`;
+  try {
+    execFileSync("git", ["init", "-q", dir]);
+    await fs.mkdir(path.join(dir, "plans"));
+    const plan = path.join(dir, "plans", "old-idea.md");
+    await fs.writeFile(plan, "# Old idea\n\n- [ ] 1. Sketch it\n");
+    await fs.utimes(plan, new Date(NOW - 240 * HOUR), new Date(NOW - 240 * HOUR));
+    if (work) {
+      const loop = path.join(dir, ".litopencode", "litgoal", "lit-loop");
+      await fs.mkdir(loop, { recursive: true });
+      await fs.writeFile(path.join(loop, "work-schema-3.json"), JSON.stringify({ schemaVersion: 3, sessionID: "ses_asked", plan: { path: "plans/old-idea.md" }, updatedAt: new Date(NOW - quietMs).toISOString(), ...work }));
+    }
+    buildStore(file, { sessions: [{ id: "ses_asked", directory: dir, title: "Migrate the billing tables", created: NOW - quietMs - HOUR, updated: NOW - quietMs, todos,
+      messages: [{ role: "user", parts: [{ type: "text", text: "migrate" }] }, { role: "assistant", parts: [{ type: "tool", tool: "question", state: { status: "running", input: { questions: [{ question, header: "Schema", options: [] }] } } }] }] }] });
+    const result = await collect({ root: dir, db: file, now: NOW, session: "ses_me", env: {} });
+    // The plans folder is untracked; that reminder is not what these tests look at.
+    result.board.reminders = result.board.reminders.filter((entry) => entry.kind !== "uncommitted");
+    return { report: result, card: result.groups[0].sessions[0] };
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+    await fs.rm(file, { force: true });
+  }
+}
+
+test("a fresh question stays the one action, and the card shows it", async () => {
+  const { report: fresh, card: asked } = await askedSession(23 * HOUR);
+  assert.equal(asked.status, "waits-on-you");
+  assert.equal(asked.unansweredDays, undefined);
+  const { text, verdict } = renderVerdict(fresh, { lang: "en" });
+  assert.equal(verdict.rule, "answer-session");
+  assert.equal(verdict.waiting, 1);
+  assert.match(text, /answer the question in "Migrate the billing tables": Which schema should the migration use\? #/u);
+  assert.match(renderVerdict(fresh).text, /"Migrate the billing tables" 세션의 질문에 답하기: Which schema should the migration use\? #/u);
+});
+
+test("a question left for a day is listed with its age and is never the action, a wait or a lane", async () => {
+  for (const [quietMs, days] of [[24 * HOUR, 1], [53 * HOUR, 2]]) {
+    // An open todo would make the session one to pick up; the old question keeps it out of the action all the same.
+    const { report: old, card: asked } = await askedSession(quietMs, { todos: [{ content: "run it", status: "pending" }] });
+    assert.equal(asked.status, "idle");
+    assert.equal(asked.unansweredDays, days);
+    assert.match(old.headline, /0 waiting on you · 0 active/u);
+    const { text, verdict } = renderVerdict(old, { lang: "en" });
+    assert.equal(verdict.action, null, text);
+    assert.equal(verdict.waiting, 0);
+    assert.match(text, new RegExp(`^Next waiting: left unanswered in "Migrate the billing tables" ${days} day\\(s\\) ago: Which schema should the migration use\\? · "Old idea" untouched for 10 days`, "mu"));
+    assert.match(renderVerdict(old).text, new RegExp(`^다음 대기: "Migrate the billing tables" 세션에 ${days}일 전 남은 질문: Which schema should the migration use\\? · "Old idea" 계획이 10일째`, "mu"));
+    assert.equal(old.board.tiles.waiting, 0);
+    assert.deepEqual(old.board.reminders.map((entry) => entry.kind), ["unanswered", "stale"]);
+    const board = renderBoard(old);
+    assert.match(board, new RegExp(`^- 🕰️ "Migrate the billing tables" was left with a question ${days} day\\(s\\) ago: "Which schema`, "mu"));
+    assert.doesNotMatch(board, /earlier session is on record/u, "the board does not deny the session it lists");
+    assert.match(renderBoard(old, { lang: "ko" }), new RegExp(`^- 🕰️ "Migrate the billing tables" 세션에 ${days}일 전 남은 질문: "Which schema`, "mu"));
+  }
+});
+
+test("control: a run paused at a boundary days ago keeps waiting", async () => {
+  const { report: old, card: asked } = await askedSession(53 * HOUR, { work: { status: "paused", pendingBoundary: { action: "write", root: "/x/nested" } } });
+  assert.equal(asked.status, "waits-on-you");
+  assert.equal(asked.unansweredDays, undefined);
+  assert.equal(decideVerdict(old).rule, "answer-session");
+  assert.doesNotMatch(renderVerdict(old, { lang: "en" }).text, /left unanswered/u);
+});
+
+test("a secret inside the question is masked before it leaves the collector", async () => {
+  const { report: fresh } = await askedSession(HOUR, { question: `Deploy with ${"ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5"} now?` });
+  assert.doesNotMatch(JSON.stringify(fresh), /a1B2c3D4/u);
+  assert.match(renderVerdict(fresh).text, /Deploy with \[redacted\] now\?/u);
 });
