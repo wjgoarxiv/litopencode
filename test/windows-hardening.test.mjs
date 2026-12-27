@@ -1,3 +1,4 @@
+import { replayShell } from "../src/autopilot.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -92,4 +93,16 @@ test("POSIX keeps PATH case-sensitive: a lone Path key is not a search path ther
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("on Windows an approved step runs in the sh of Git, never in cmd.exe or the Linux subsystem's bash", () => {
+  const has = (...files) => (file) => files.includes(file);
+  const path = "C:\\Windows\\System32;C:\\Program Files\\Git\\cmd";
+  const windows = (exists, more = {}) => replayShell({ platform: "win32", path, exists, ...more });
+  assert.equal(windows(has("C:\\Program Files\\Git\\cmd\\git.exe", "C:\\Program Files\\Git\\bin\\sh.exe", "C:\\Windows\\System32\\bash.exe")), "C:\\Program Files\\Git\\bin\\sh.exe");
+  assert.equal(windows(has("D:\\msys\\sh.exe"), { path: "D:\\msys" }), "D:\\msys\\sh.exe");
+  // With no such shell nothing runs, and a folder named from the project's own place is not searched.
+  assert.equal(windows(has("C:\\Windows\\System32\\bash.exe", "C:\\Windows\\System32\\cmd.exe")), undefined);
+  assert.equal(windows(() => true, { path: ".;tools" }), undefined);
+  assert.equal(replayShell({ platform: "linux" }), "/bin/sh");
 });

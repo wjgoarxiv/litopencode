@@ -56,6 +56,22 @@ function clip(text: string, limit = rowClip): string {
 function bytes(text: string): number {
   return Buffer.byteLength(text, "utf8");
 }
+/**
+ * The shell an approved step runs in. The guard reads a step as a POSIX command, so Windows gets the `sh.exe` on PATH or
+ * the one Git for Windows ships beside `git.exe`. Undefined when there is none; cmd.exe would read the step differently.
+ */
+export function replayShell(options: { readonly platform?: NodeJS.Platform; readonly path?: string; readonly exists?: (file: string) => boolean } = {}): string | undefined {
+  const { platform = process.platform, path: searched = process.env.PATH ?? "", exists = existsSync } = options;
+  if (platform !== "win32") return "/bin/sh";
+  const { isAbsolute, join } = path.win32;
+  for (const directory of searched.split(";").filter((entry) => isAbsolute(entry))) {
+    const besideGit = exists(join(directory, "git.exe")) ? [join(directory, "..", "bin", "sh.exe"), join(directory, "..", "usr", "bin", "sh.exe")] : [];
+    const shell = [join(directory, "sh.exe"), ...besideGit].find((file) => exists(file));
+    if (shell !== undefined) return shell;
+  }
+  return undefined;
+}
+
 export const autopilotCheckCapMs = 90_000;
 export const autopilotReplayBudgetMs = 100_000;
 const stuckLaneMs = 30 * 60_000;
@@ -1224,8 +1240,11 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
   }
 
   async function runParked(command: string, cwd: string, budgetMs: number): Promise<{ readonly status: "pass" | "fail" | "timeout"; readonly exit?: number; readonly output: string }> {
+    const shell = replayShell();
+    if (shell === undefined) return { status: "fail", exit: 127, output: "Windows needs the sh of Git for Windows to run this step" };
+    const windows = process.platform === "win32";
     return new Promise((resolve) => {
-      const child = spawn("/bin/sh", ["-c", command], { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(shell, ["-c", command], { cwd, detached: !windows, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       let output = "";
       let settled = false;
       const collect = (chunk: Buffer): void => {
@@ -1241,7 +1260,9 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         clearTimeout(timer);
         clearTimeout(grace);
         try {
-          if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
+          // Windows has no process groups: while the shell runs, its children are found through it.
+          if (child.pid !== undefined && windows && child.exitCode === null) spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true });
+          else if (child.pid !== undefined && !windows) process.kill(-child.pid, "SIGKILL");
         } catch { // no-excuse-ok: catch -- the group may already be gone.
         }
         child.stdout?.destroy();
