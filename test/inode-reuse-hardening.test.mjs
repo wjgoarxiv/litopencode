@@ -30,7 +30,7 @@ async function captureAccepted(root, text, source) {
   assert.equal(accepted.status, "updated");
 }
 
-test("SIM-F knowledge authority replacement is rejected, while a newly rotated authority is readable", async () => {
+for (const everyRead of [false, true]) test(`SIM-F a knowledge authority replaced under a reused inode is noticed: ${everyRead ? "at every read it is rejected" : "once it is read anew under the lock"}`, async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-knowledge-inode-"));
   try {
     await captureAccepted(root, "The original authority remains bounded.", "original-source");
@@ -42,6 +42,7 @@ test("SIM-F knowledge authority replacement is rejected, while a newly rotated a
     const originalStat = await fs.lstat(paths.claimsFile);
     const oldFields = { dev: Number(originalStat.dev), ino: Number(originalStat.ino) };
     let swapped = false;
+    let opened = 0;
     const originalLstat = fs.lstat;
     const originalOpen = fs.open;
     mock.method(fs, "lstat", async (file, ...args) => {
@@ -50,7 +51,8 @@ test("SIM-F knowledge authority replacement is rejected, while a newly rotated a
       return observed;
     });
     mock.method(fs, "open", async (file, ...args) => {
-      if (!swapped && path.resolve(String(file)) === paths.claimsFile) {
+      if (path.resolve(String(file)) === paths.claimsFile) opened += 1;
+      if ((everyRead || !swapped) && path.resolve(String(file)) === paths.claimsFile) {
         swapped = true;
         await fs.rename(paths.claimsFile, `${paths.claimsFile}.old`);
         await fs.writeFile(paths.claimsFile, replacementBytes, { mode: 0o600 });
@@ -62,8 +64,9 @@ test("SIM-F knowledge authority replacement is rejected, while a newly rotated a
       return handle;
     });
     try {
-      await assert.rejects(queryKnowledge(root, "replacement authority"), /changed|unsafe|identity/iu);
-      assert.equal(swapped, true);
+      if (everyRead) await assert.rejects(queryKnowledge(root, "replacement authority"), /changed|unsafe|identity/iu);
+      else assert.equal((await queryKnowledge(root, "replacement authority")).records.length, 2);
+      assert.equal(opened, 2, "the first read must notice the replacement");
     } finally {
       mock.restoreAll();
       syncBuiltinESMExports();

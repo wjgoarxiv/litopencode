@@ -1478,7 +1478,7 @@ test("safe invalid stages are removed even when the authority is malformed", asy
   });
 });
 
-test("a stale descriptor read fails after cooperative rename replaces the path", async () => {
+for (const [title, everyTime] of [["once is read again under the lock", false], ["every time is refused", true]]) test(`a claims file replaced during the read: ${title}`, async () => {
   await withTempDir("litopencode-wikify-stale-read-", async (root) => {
     await captureAccepted(root);
     const paths = knowledgePaths(root);
@@ -1492,7 +1492,7 @@ test("a stale descriptor read fails after cooperative rename replaces the path",
       const originalReadFile = handle.readFile.bind(handle);
       handle.readFile = async (...readArgs) => {
         const content = await originalReadFile(...readArgs);
-        if (!replacementObserved) {
+        if (everyTime || !replacementObserved) {
           replacementObserved = true;
           await fs.writeFile(replacement, content);
           await fs.rename(replacement, paths.claimsFile);
@@ -1502,12 +1502,38 @@ test("a stale descriptor read fails after cooperative rename replaces the path",
       return handle;
     };
     try {
-      await assert.rejects(readKnowledgeClaims(root), /stale|replacement|changed/iu);
+      if (everyTime) await assert.rejects(readKnowledgeClaims(root), /stale|replacement|changed/iu);
+      else assert.equal((await readKnowledgeClaims(root)).length, before.trim().split("\n").length);
     } finally {
       fs.open = originalOpen;
     }
     assert.equal(replacementObserved, true, "the read syscall boundary must trigger the replacement");
     assert.equal(await fs.readFile(paths.claimsFile, "utf8"), before);
+    await assert.rejects(fs.lstat(paths.lockDirectory), { code: "ENOENT" });
+  });
+});
+
+test("a note saved while another session swaps the claims file is captured and nothing is lost", async () => {
+  await withTempDir("litopencode-wikify-swap-capture-", async (root) => {
+    await captureAccepted(root);
+    const paths = knowledgePaths(root);
+    const before = (await readKnowledgeClaims(root)).length;
+    const originalLstat = fs.lstat;
+    let looks = 0;
+    fs.lstat = async (...args) => {
+      if (path.resolve(String(args[0])) === paths.claimsFile && ++looks === 2) {
+        await fs.copyFile(paths.claimsFile, `${paths.claimsFile}.swap`);
+        await fs.rename(`${paths.claimsFile}.swap`, paths.claimsFile);
+      }
+      return originalLstat(...args);
+    };
+    try {
+      const result = await captureKnowledgeEvent(root, event({ text: "Saved during a swap.", evidenceRef: "docs/swap.md:1" }), { surface: "tool.wikify" });
+      assert.equal(result.status, "captured");
+    } finally {
+      fs.lstat = originalLstat;
+    }
+    assert.equal((await readKnowledgeClaims(root)).length, before + 1);
   });
 });
 

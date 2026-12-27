@@ -666,13 +666,31 @@ async function knowledgeDirectoryExists(paths: KnowledgePaths): Promise<boolean>
   return paths.runtimeDirectoryIdentity !== undefined && paths.directoryIdentity !== undefined;
 }
 
-async function readAuthority(paths: KnowledgePaths): Promise<string> {
-  return (await readAuthoritySnapshot(paths)).raw;
+/**
+ * A read without the lock. Every save swaps the whole file, so a reader can meet a swap in the middle: it then takes its
+ * turn and reads once more while nothing can save. A file that is gone or changes even then is no save, and is refused.
+ */
+async function observeAuthority(paths: KnowledgePaths): Promise<AuthoritySnapshot> {
+  try {
+    return await readAuthoritySnapshot(paths);
+  } catch (error) {
+    if (!(error instanceof KnowledgeFileDisappearedError || error instanceof KnowledgeFileChangedError)) throw error;
+  }
+  const lock = await acquireLock(paths);
+  try {
+    return await readAuthoritySnapshot(lock.paths, false);
+  } finally {
+    await lock.release();
+  }
 }
 
-async function readAuthoritySnapshot(paths: KnowledgePaths): Promise<AuthoritySnapshot> {
+async function readAuthority(paths: KnowledgePaths): Promise<string> {
+  return (await observeAuthority(paths)).raw;
+}
+
+async function readAuthoritySnapshot(paths: KnowledgePaths, allowMissing = true): Promise<AuthoritySnapshot> {
   if (!(await knowledgeDirectoryExists(paths))) return { raw: "" };
-  const result = await readRegularFileIfPresent(paths.claimsFile, paths, { allowHardlinks: true });
+  const result = await readRegularFileIfPresent(paths.claimsFile, paths, { allowHardlinks: true, allowMissing });
   return { raw: result.text, ...(result.identity === undefined ? {} : { identity: result.identity }) };
 }
 
@@ -996,7 +1014,7 @@ export async function captureKnowledgeEvent(
   if (parsed.event === undefined) return { status: "rejected", reason: parsed.reason ?? "INVALID_EVENT" };
   const id = stableKnowledgeId(parsed.event);
   const paths = knowledgePaths(projectRoot);
-  const authoritySnapshot = await readAuthoritySnapshot(paths);
+  const authoritySnapshot = await observeAuthority(paths);
   const latest = latestRecords(parseClaims(authoritySnapshot.raw));
   const existing = latest.get(id);
   if (existing !== undefined) return { status: "duplicate", record: existing };
@@ -1022,7 +1040,7 @@ export async function reviewKnowledgeRecord(
   if (!(["accepted", "rejected", "stale"] as const).includes(input.state)) return { status: "blocked", reason: "INVALID_STATE" };
   if (!validSurface(input.surface) || containsSecret(input.surface)) return { status: "blocked", reason: "INVALID_SURFACE" };
   const paths = knowledgePaths(projectRoot);
-  const authoritySnapshot = await readAuthoritySnapshot(paths);
+  const authoritySnapshot = await observeAuthority(paths);
   const existing = latestRecords(parseClaims(authoritySnapshot.raw)).get(input.id);
   if (existing === undefined) return { status: "blocked", reason: "UNKNOWN_ID" };
   if (existing.state === input.state) return { status: "duplicate", record: existing };
