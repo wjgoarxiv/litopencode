@@ -3,7 +3,7 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## [Unreleased]
+## 1.1.21 - 2026-12-27
 
 - On Windows, a run without questions now reads a script it wrote also when `PATH` leads to it, when it carries a known program's name (`own/node`), and when its path is written as Git Bash writes it (`/c/work/ship`). A push or publish inside it used to go through there. `find ~ -delete` is refused there too.
 - A run without questions no longer refuses harmless commands such as `own/make all` as "outside the project" when the project folder's name holds a space or, in some commands, a letter outside A-Z.
