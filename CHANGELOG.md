@@ -3,7 +3,7 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## Unreleased
+## 1.1.22 - 2026-12-27
 
 - On Windows, when a step you approved or the check that ends a run reaches its time limit, the programs it started through Git's `sh`, such as those of `npm test`, are ended too. Before, they could go on running although the run said "timed out".
 - Saving or searching a note no longer fails now and then with "Knowledge file changed" when another session saves a note at that same moment. It waits its turn and reads again.
