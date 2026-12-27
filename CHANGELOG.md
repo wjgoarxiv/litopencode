@@ -8,6 +8,8 @@ are tracked separately from this product history.
 - On Windows, a run without questions now reads a script it wrote also when `PATH` leads to it, when it carries a known program's name (`own/node`), and when its path is written as Git Bash writes it (`/c/work/ship`). A push or publish inside it used to go through there. `find ~ -delete` is refused there too.
 - A run without questions no longer refuses harmless commands such as `own/make all` as "outside the project" when the project folder's name holds a space or, in some commands, a letter outside A-Z.
 - A run without questions no longer stumbles over a script or program called `constructor`, `toString` or another name that every JavaScript object has. The guard stopped with an error there, so a harmless command was refused.
+- A run without questions now also reads a script the run wrote when a `cd` before it does not last, such as `(cd src); own/ship`, and when the same command gives it a new path with `ln`, or by copying or moving its folder. Before, a push or publish inside it could pass.
+- A run without questions no longer stumbles over an unusual bracket in a command, such as `gh run view --jq '.jobs[]|…'`. The guard stopped with an error there.
 
 ## 1.1.20 - 2026-12-26
 

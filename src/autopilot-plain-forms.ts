@@ -840,7 +840,7 @@ export function plainForms(command: string): string[] {
 // from another folder than the shell's (`env -C`) it is the whole path. A command that names PWD itself stays as typed.
 export function pathsFromHere(command: string, cwd: string): string {
   if (!/\$\{?PWD\b/u.test(command) || /(?<![$\w]|\$\{)PWD\b/u.test(command)) return command;
-  const elsewhere = /(?<!\S)-C|--(?:chdir|directory|cwd|prefix)\b|execdir|\bchdir\b/u.test(command);
+  const elsewhere = /(?<!\S)-C|--(?:chdir|directory|cwd|prefix)\b|execdir|\b(?:chdir|ln)\b/u.test(command);
   if (elsewhere && /\b(?:cd|pushd|popd)\b/u.test(command)) return command;
   const folder = elsewhere ? slashed(cwd) : ".";
   const spelled = (text: string, unsafe: RegExp) => text.replace(/(^|[\s;&|(])\$(?:PWD|\{PWD\})(?=\/)/gu, (_: string, lead: string) => lead + folder.replace(unsafe, "\\$&"));
@@ -852,4 +852,62 @@ export function pathsFromHere(command: string, cwd: string): string {
     if (!opens) return piece;
     return `"${spelled(inner ?? "$PWD/", /["$`\\]/gu).replace(/^(.*)\/$/su, (all: string, start: string) => (inner === undefined ? start : all))}"`;
   });
+}
+
+const isThere = (path: string): boolean => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+const maxPlaces = 16;
+type Elsewhere = { readonly step: string; readonly taken: string | null; readonly others: readonly string[] };
+/**
+ * The steps of a command that may run in another folder than the one the `cd`s before them lead to (`taken`), each with
+ * those folders. A `cd` in a subshell moves only that; one in a pipe, a block or after `||` may not run; one into a folder
+ * that is not there fails, and so does the rest of its `&&` chain. Nothing for a command that is not read.
+ */
+export function stepsElsewhere(command: string, cwd: string, home: string): readonly Elsewhere[] {
+  const segments = /\b(?:cd|pushd|popd)\b/u.test(command) ? readShell(command)?.segments ?? [] : [];
+  const both = (...sets: ReadonlySet<string>[]): Set<string> => new Set(sets.flatMap((set) => [...set]).slice(0, maxPlaces));
+  const steps: Elsewhere[] = [];
+  const shells: { here: Set<string>; stopped: Set<string> }[] = [];
+  const seen = new Set([cwd]);
+  let here = new Set([cwd]);
+  let stopped = new Set<string>(); // where the shell stands when the `&&` chain so far has failed
+  let taken: string | null = cwd;
+  let blocks = 0;
+  let removed = false;
+  for (const { words, before, after, depth } of segments) {
+    const level = Math.max(0, depth);
+    while (shells.length > (before === "(" ? Math.max(0, level - 1) : level)) ({ here, stopped } = shells.pop() ?? { here, stopped });
+    while (shells.length < level) {
+      shells.push({ here, stopped });
+      stopped = new Set();
+    }
+    if (before !== "&&" && before !== "|") {
+      here = both(here, stopped);
+      stopped = new Set();
+    }
+    let at = 0;
+    for (; at < words.length; at += 1) {
+      const text = words[at]?.text ?? "";
+      if (["if", "for", "while", "until", "case", "{"].includes(text)) blocks += 1;
+      else if (["fi", "done", "esac", "}"].includes(text)) blocks -= 1;
+      else if (!["then", "do", "else", "elif", "!", "time", "builtin", "command"].includes(text) && !/^\w+\+?=/u.test(text)) break;
+    }
+    const [program, ...args] = words.slice(at).map(({ text }) => text);
+    if (program === undefined) continue;
+    if (!["cd", "pushd", "popd"].includes(program)) {
+      const others = [...here].filter((folder) => folder !== taken);
+      if (others.length > 0) steps.push({ step: command.slice(words[at]?.start, words.at(-1)?.end), taken, others });
+      removed ||= /^(?:rm|rmdir|mv|git)$/u.test(program);
+      continue;
+    }
+    const target = args.find((word) => word === "-" || !word.startsWith("-"));
+    const back = program === "popd" || target === "-";
+    const to = (target ?? "~").replace(/^~(?=\/|$)/u, () => home);
+    const moved = back ? both(seen) : new Set([...here].map((folder) => resolve(folder, to)));
+    taken = back || taken === null ? null : resolve(taken, to);
+    if (before === "&&" || removed || ![...moved].every(isThere)) stopped = both(stopped, here);
+    const mayNotRun = blocks > 0 || before === "||" || [before, after].some((operator) => operator === "|" || operator === "&");
+    here = mayNotRun ? both(here, moved) : moved;
+    for (const folder of here) seen.add(folder);
+  }
+  return steps;
 }

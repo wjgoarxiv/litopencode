@@ -1274,3 +1274,44 @@ describe("zero-touch: a script with a name every JavaScript object has", () => {
     }
   });
 });
+
+describe("zero-touch: a script reached by a `cd` that does not last, or by a link", () => {
+  it("is read in every folder its step may run in and under its new path, and a harmless one runs", async () => {
+    const root = project();
+    const { autopilot } = await begin(root);
+    for (const folder of ["own", "src"]) fs.mkdirSync(path.join(root, folder), { recursive: true });
+    fs.writeFileSync(path.join(root, "own", "ship"), `#!/bin/sh\ngit ${"push"} origin main\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(root, "own", "ship.mjs"), `import { spawnSync } from "node:child_process";\nspawnSync("git", ["${"push"}", "origin", "main"]);\n`);
+    fs.writeFileSync(path.join(root, "own", "calm"), "#!/bin/sh\necho hi\n", { mode: 0o755 });
+    for (const command of [
+      "(cd src); own/ship",
+      "(cd src) && own/ship",
+      "(cd src); node own/ship.mjs",
+      "cd src | cat; own/ship",
+      "false && cd src; own/ship",
+      "cd nosuch; own/ship",
+      "pushd src; popd; own/ship",
+      "sh -c '(cd src); own/ship'",
+      "ln -s ship own/l; own/l",
+      "ln own/ship own/l; own/l",
+      "ln -s $PWD/own/ship l; ./l",
+      "ln -s own o; o/ship",
+      "cp -r own o; o/ship",
+      "mv own/ship src/; src/ship",
+    ]) assert.equal((await shell(autopilot, root, command)).kind, "deny", command);
+    for (const command of [
+      "(cd src); own/calm",
+      "(cd src && ls); ls own",
+      "cd src && ls; cd .. && own/calm",
+      "ln -s own/calm l; ./l",
+      "ln -s own o; o/calm",
+      "cp own/ship src/; own/calm",
+    ]) assert.equal((await shell(autopilot, root, command)).kind, "pass", command);
+  });
+
+  it("a pattern with an unusual bracket in it does not stop the guard with an error", async () => {
+    const root = project();
+    const { autopilot } = await begin(root);
+    for (const command of ["echo '.jobs[]|x'", "cd src && ls .[]x", "ls *]"]) assert.equal((await shell(autopilot, root, command)).kind, "pass", command);
+  });
+});

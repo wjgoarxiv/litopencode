@@ -8,7 +8,7 @@ import fs from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { namesProtectedPath, repoScriptText } from "./autopilot-shell.ts";
-import { withDrives } from "./autopilot-plain-forms.ts";
+import { stepsElsewhere, withDrives } from "./autopilot-plain-forms.ts";
 import { startedCommands } from "./autopilot-started-commands.ts";
 import { gitDirRunsCode, gitSettingRunsCode, nestedRepoRunsCode, refExists } from "./git-config-code.ts";
 import {
@@ -39,6 +39,8 @@ type Flow = {
   known: boolean;
   /** Files this command wrote so far: path to the text written, or undefined when the text is not literal. */
   readonly written: Map<string, string | undefined>;
+  /** New paths this command gave to files that are there (`ln`, a folder copied or moved), each with the old path, oldest first. */
+  readonly renamed: (readonly [string, string])[];
   /** F2 finding 8: wrapper tails judged so far for one command, shared by every fork, so repeats cannot explode. */
   readonly budget: { left: number };
   /** A step of this command wrote files it does not name (an unpack, a clone): a script it may have replaced is not read from disk. */
@@ -82,7 +84,7 @@ const globMatchesSecret = (word: string, dots: boolean): boolean => {
 };
 function globsSecret(command: string, cwd: string, env: ShapeEnv): boolean {
   const dots = /dot_?glob|glob_?dots|\bset\s+-\w*4|\([^()\s]*D/iu.test(command);
-  const flow: Flow = { here: cwd, known: true, written: new Map(), budget: { left: tailBudget }, opaqueStart: false };
+  const flow: Flow = { here: cwd, known: true, written: new Map(), renamed: [], budget: { left: tailBudget }, opaqueStart: false };
   return wordSegments(splitHeredocs(command).text).some((segment) => {
     const used = programWords(segment.words);
     if (!globReaders.has(base(used[0] ?? ""))) return false;
@@ -174,7 +176,7 @@ function globRegex(part: string): RegExp {
         out += `[${part.slice(at + 1, end).replace(/^!/u, "^").replace(/\\/gu, "\\\\")}]`;
         at = end;
       }
-    } else out += char.replace(/[.+^${}()|\\]/gu, "\\$&");
+    } else out += char.replace(/[.+^${}()|\\\]]/gu, "\\$&");
   }
   return new RegExp(`^${out}$`, "u");
 }
@@ -291,7 +293,16 @@ function judgeText(text: string, kind: Kind, flow: Flow, env: ShapeEnv, depth: n
   return deniedByText(shell) ?? shapeText(shell, fork(flow), env, depth + 1);
 }
 
-function judgeFile(abs: string, kind: Kind | undefined, flow: Flow, env: ShapeEnv, depth: number): Rule | null {
+const isFolder = (abs: string): boolean => fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory() === true;
+/** Where the file at `abs` comes from when this command made that path: the newest rename first, each at most once. */
+function cameFrom(abs: string, flow: Flow): string {
+  let from = abs;
+  for (const [to, source] of [...flow.renamed].reverse()) if (from === to || from.startsWith(`${to}${path.sep}`)) from = path.join(source, from.slice(to.length));
+  return from;
+}
+
+function judgeFile(named: string, kind: Kind | undefined, flow: Flow, env: ShapeEnv, depth: number): Rule | null {
+  const abs = cameFrom(named, flow);
   if (flow.written.has(abs)) {
     const written = flow.written.get(abs);
     return written === undefined ? RULE.hidden : judgeText(written, kind ?? guessKind(abs, written) ?? "shell", flow, env, depth, true);
@@ -374,7 +385,7 @@ function managerScripts(used: readonly string[], flow: Flow, env: ShapeEnv, dept
     if (typeof body !== "string") continue;
     // F2 finding 8: a package script body is capped like a command.
     if (Buffer.byteLength(body) > 4096) return RULE.hidden;
-    const rule = deniedByText(body) ?? shapeText(body, { here: flow.here, known: flow.known, written: new Map(), budget: flow.budget, opaqueStart: flow.opaqueStart }, env, depth + 1);
+    const rule = deniedByText(body) ?? shapeText(body, { here: flow.here, known: flow.known, written: new Map(), renamed: [], budget: flow.budget, opaqueStart: flow.opaqueStart }, env, depth + 1);
     if (rule !== null) return rule;
   }
   return null;
@@ -406,7 +417,7 @@ function withoutRedirects(words: readonly string[], expands: readonly boolean[])
   return { words: keptWords, expands: keptExpands };
 }
 
-type Target = { readonly file: string; readonly text: string | undefined };
+type Target = { readonly file: string; readonly text: string | undefined; readonly from?: string };
 
 function readLiteral(abs: string, flow: Flow): string | undefined {
   if (flow.written.has(abs)) return flow.written.get(abs);
@@ -476,25 +487,17 @@ function writeTargets(segment: WordSegment, program: string, args: readonly stri
     const abs = resolveWord(operand, flow, env);
     if (abs !== undefined) targets.push({ file: abs, text: fed });
   }
-  if ((program === "cp" || program === "mv" || program === "install") && operands.length >= 2) {
-    const destination = resolveWord(operands.at(-1) ?? "", flow, env);
-    const source = resolveWord(operands[0], flow, env);
-    if (destination !== undefined) {
-      let file = destination;
-      try {
-        if (fs.statSync(destination).isDirectory() && source !== undefined) file = path.join(destination, path.basename(source));
-      } catch {
-        // a destination that does not exist yet is the file itself
-      }
-      targets.push({ file, text: source === undefined ? undefined : readLiteral(source, flow) });
-    }
-  }
-  if (program === "ln" && operands.length >= 2) {
-    const link = resolveWord(operands.at(-1) ?? "", flow, env);
-    const symbolic = args.some((word) => /^-[A-Za-z]*s/u.test(word) || word === "--symbolic");
-    if (link !== undefined) {
-      const source = symbolic ? path.resolve(path.dirname(link), operands[0]) : resolveWord(operands[0], flow, env);
-      targets.push({ file: link, text: source === undefined ? undefined : readLiteral(source, flow) });
+  if (["cp", "mv", "install", "ln"].includes(program)) {
+    const flag = args.findIndex((word) => /^(?:-[A-Za-z]*t|--target-directory)$/u.test(word));
+    const into = flag >= 0 ? args[flag + 1] : program === "ln" && operands.length === 1 ? "." : operands.at(-1);
+    const destination = into === undefined ? undefined : resolveWord(into, flow, env);
+    const symbolic = program === "ln" && args.some((word) => /^-[A-Za-z]*s/u.test(word) || word === "--symbolic");
+    for (const operand of destination === undefined ? [] : operands.filter((word) => word !== into)) {
+      const file = isFolder(destination ?? "") ? path.join(destination ?? "", base(operand)) : destination ?? "";
+      // A symbolic link is read from the folder it lies in.
+      const source = symbolic ? resolveWord(operand, { ...flow, here: path.dirname(file) }, env) : resolveWord(operand, flow, env);
+      if (source !== undefined && (program === "ln" || isFolder(source))) targets.push({ file, text: undefined, from: source });
+      else targets.push({ file, text: source === undefined ? undefined : readLiteral(source, flow) });
     }
   }
   if (program === "curl") {
@@ -651,6 +654,9 @@ function shellInlineless(rest: readonly string[]): boolean {
   return !rest.some((word) => /^-[A-Za-z]*c[A-Za-z]*$/u.test(word));
 }
 
+/** Whether a script may stand at `abs` when it runs: a file that is there, or one this command puts there. */
+const mayRun = (abs: string, flow: Flow): boolean => flow.written.has(abs) || regularFile(cameFrom(abs, flow));
+
 function entryScan(rest: readonly string[], expands: readonly boolean[], flow: Flow, env: ShapeEnv, depth: number): Rule | null {
   for (let at = 0; at < rest.length; at += 1) {
     const word = rest[at];
@@ -665,14 +671,13 @@ function entryScan(rest: readonly string[], expands: readonly boolean[], flow: F
       }
       continue;
     }
-    if (flow.written.has(abs)) return judgeFile(abs, undefined, flow, env, depth);
+    if (mayRun(abs, flow)) return judgeFile(abs, undefined, flow, env, depth);
     let info: fs.Stats;
     try {
       info = fs.statSync(abs);
     } catch {
       continue;
     }
-    if (info.isFile()) return judgeFile(abs, undefined, flow, env, depth);
     if (!info.isDirectory()) return RULE.hidden;
   }
   return null;
@@ -696,7 +701,7 @@ function makeRule(rest: readonly string[], flow: Flow, env: ShapeEnv, depth: num
   if (!flow.known) return RULE.hidden;
   const candidates = file !== undefined ? [path.resolve(dir, file)] : ["GNUmakefile", "makefile", "Makefile"].map((name) => path.join(dir, name));
   for (const candidate of candidates) {
-    if (flow.written.has(candidate) || regularFile(candidate)) return judgeFile(candidate, "makefile", flow, env, depth);
+    if (mayRun(candidate, flow)) return judgeFile(candidate, "makefile", flow, env, depth);
   }
   return null;
 }
@@ -830,7 +835,7 @@ function segmentShape(
     ran = findExec(rest, restExpands, flow, env, depth);
   } else if (used[0] !== undefined && used[0].includes("/")) {
     const abs = resolveWord(used[0], flow, env);
-    if (abs !== undefined && (flow.written.has(abs) || (abs.startsWith(`${env.projectRoot}${path.sep}`) && regularFile(abs)))) ran = judgeFile(abs, undefined, flow, env, depth);
+    if (abs !== undefined && (flow.written.has(abs) || (abs.startsWith(`${env.projectRoot}${path.sep}`) && mayRun(abs, flow)))) ran = judgeFile(abs, undefined, flow, env, depth);
   }
   if (ran !== null) return ran;
 
@@ -846,7 +851,10 @@ function segmentShape(
   }
 
   // What this segment writes is known to the steps after it.
-  for (const target of targets) flow.written.set(target.file, target.text);
+  for (const target of targets) {
+    if (target.from === undefined) flow.written.set(target.file, target.text);
+    else flow.renamed.push([target.file, target.from]);
+  }
   return null;
 }
 
@@ -912,7 +920,7 @@ function moduleRule(module: string, searched: readonly string[], flow: Flow, env
   for (const folder of folders) {
     for (const candidate of [`${relative}.py`, path.join(relative, "__main__.py")]) {
       const abs = path.resolve(folder, candidate);
-      if (flow.written.has(abs) || regularFile(abs)) return judgeFile(abs, "code", flow, env, depth);
+      if (mayRun(abs, flow)) return judgeFile(abs, "code", flow, env, depth);
     }
   }
   return null;
@@ -947,7 +955,7 @@ function codeShape(text: string, flow: Flow, env: ShapeEnv): Rule | null {
 }
 
 /** A body runs in a subshell: a `cd` inside it does not move the caller, the files written so far are shared. */
-const fork = (flow: Flow): Flow => ({ here: flow.here, known: flow.known, written: flow.written, budget: flow.budget, opaqueStart: flow.opaqueStart });
+const fork = (flow: Flow): Flow => ({ here: flow.here, known: flow.known, written: flow.written, renamed: flow.renamed, budget: flow.budget, opaqueStart: flow.opaqueStart });
 
 function bodyShape(body: Body, flow: Flow, env: ShapeEnv, depth: number): Rule | null {
   if (body.feeder === "shell") return shapeText(body.body, fork(flow), env, depth + 1);
@@ -983,6 +991,7 @@ function shapeText(text: string, flow: Flow, env: ShapeEnv, depth: number): Rule
     if (rule !== null) return rule;
   }
   const segments = wordSegments(kept);
+  const start: Flow = { ...fork(flow), written: new Map(flow.written), renamed: [...flow.renamed] };
   let heredocAt = 0;
   for (const [index, segment] of segments.entries()) {
     const opens = segment.words.filter((word) => /^<<-?(?!<)/u.test(word)).length;
@@ -996,6 +1005,22 @@ function shapeText(text: string, flow: Flow, env: ShapeEnv, depth: number): Rule
     if (rule !== null) return rule;
     cdTarget(segment, flow, env);
   }
+  return start.known ? elsewhereShape(kept, start, env, depth) : null;
+}
+
+/**
+ * The steps above were read as if every `cd` lasts. One in a subshell, a pipe or a chain that failed does not
+ * (`(cd src); own/ship`), so each step is read again in every other folder it may run in. A step that is also refused
+ * where the `cd`s lead only lacks what the steps before it set, and those were read above.
+ */
+function elsewhereShape(text: string, start: Flow, env: ShapeEnv, depth: number): Rule | null {
+  const inFolder = (step: string, here: string) => shapeText(step, { ...start, here, written: new Map(start.written), renamed: [...start.renamed] }, env, depth + 1);
+  for (const { step, taken, others } of stepsElsewhere(text, start.here, env.home ?? homedir())) {
+    for (const folder of others) {
+      const rule = inFolder(step, folder);
+      if (rule !== null && (taken === null ? rule !== RULE.hidden : inFolder(step, taken) === null)) return rule;
+    }
+  }
   return null;
 }
 
@@ -1003,7 +1028,7 @@ function shapeText(text: string, flow: Flow, env: ShapeEnv, depth: number): Rule
 export function deniedByShape(command: string, cwd: string, env: ShapeEnv): Rule | null {
   const glob = globsSecret(command, cwd, env);
   if (glob) return RULE.secret;
-  return shapeText(command, { here: cwd, known: true, written: new Map(env.initialWritten), budget: { left: tailBudget }, opaqueStart: env.opaqueStart === true }, env, 0);
+  return shapeText(command, { here: cwd, known: true, written: new Map(env.initialWritten), renamed: [], budget: { left: tailBudget }, opaqueStart: env.opaqueStart === true }, env, 0);
 }
 
 /** Every shell text a command carries, however deep (a `bash -c` inside an `eval`), for the path rules. */
