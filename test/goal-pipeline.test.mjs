@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { typedPromptReply } from "../src/adhd-next.ts";
 import { createCommandActivationHook } from "../src/commands.ts";
 import {
-  advisoryGoalCheck, answerConsent, compileCondition, consentAnswer, falsify, goalMaxChars, lintCondition, parseDoneWhen, proposeGoal, readIntent
+  advisoryGoalCheck, answerConsent, compileCondition, consentAnswer, falsify, goalMaxChars, lintCondition, parseDoneWhen, proposeGoal, readIntent, runCheck
 } from "../src/goal-pipeline.ts";
 import { decideNativeGoal } from "../src/v2/native-goal.ts";
 import { createNativeGoal } from "../src/v2/native-goal-runtime.ts";
@@ -359,5 +359,14 @@ test("OpenCode 2 creates a goal only after yes, sends the condition unchanged, a
     await native.cancel("ses_n");
     await native.settled();
     assert.equal(commands.length, 2, "a goal the user set is never cleared");
+  });
+});
+
+// npm is a `.cmd` file on Windows, which a plain start cannot run; the same test covers each system it runs on.
+test("an npm check really runs, passing and failing", async () => {
+  await withDir(async (dir) => {
+    await fs.writeFile(path.join(dir, "package.json"), JSON.stringify({ name: "x", scripts: { test: "node -e 0", bad: "exit 3" } }));
+    assert.deepEqual(runCheck(dir, "npm test", "", 60_000), { state: "pass" });
+    assert.deepEqual(runCheck(dir, "npm run bad", "", 60_000), { state: "fail" });
   });
 });

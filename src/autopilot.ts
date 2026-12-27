@@ -26,6 +26,7 @@ import { takeSnapshot, type SnapshotResult } from "./autopilot-snapshot.ts";
 import { endReport, leftOutText, restoreLine, skippedText, withSkipped, zeroTouchShellRule, zeroTouchWriteRule, type SkippedStep } from "./autopilot-zero-touch-guard.ts";
 import { plainForms } from "./autopilot-plain-forms.ts";
 import { programWords, readAutonomyMode, type Rule } from "./autopilot-zero-touch.ts";
+import { commandPlan } from "./cli/command-plan.ts";
 import type { AutonomyMode } from "./config.ts";
 import { checkedScript, closingCheckAllowed } from "./goal-pipeline.ts";
 import { defaultRunPathContext } from "./run-paths.ts";
@@ -967,15 +968,18 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
       if (relative.startsWith("..") || path.isAbsolute(relative)) return { status: "fail", exit: 126 };
       args[0] = real;
     }
-    // No shell; its own process group, so a timeout also kills whatever the check started.
+    // No shell, except the quoted cmd.exe line a `.cmd` program such as npm needs on Windows; its own process group, so a
+    // timeout also kills whatever the check started.
+    const plan = commandPlan(program === "node" ? options.nodeBinary ?? "node" : program, args);
     return new Promise((resolve) => {
-      const child = spawn(program === "node" ? options.nodeBinary ?? "node" : program, args, { cwd: run.worktree, detached: true, stdio: "ignore" });
+      const child = spawn(plan.command, [...plan.args], { cwd: run.worktree, detached: true, stdio: "ignore", shell: plan.shell });
       let settled = false;
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
         try {
-          if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
+          if (child.pid !== undefined && process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true });
+          else if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
         } catch { // no-excuse-ok: catch -- the group may already be gone.
         }
         resolve({ status: "timeout" });

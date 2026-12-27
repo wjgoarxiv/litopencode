@@ -22,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parsePlanFacts, planWantsNativeGoal } from "./autopilot-plan.ts";
 import { repoScriptSafe } from "./autopilot-shell.ts";
+import { commandPlan } from "./cli/command-plan.ts";
 import { answerChoices, type GoalQuestionKind } from "./goal-guide.ts";
 import { ledgerGoalDone } from "./native-goal-ledger.ts";
 import { containsSecret } from "./secret-shapes.ts";
@@ -145,8 +146,11 @@ export function planRows(planText: string): { readonly total: number; readonly o
 
 export type CheckRunner = (command: string, args: readonly string[], options: { readonly cwd: string; readonly timeout: number }) => Pick<SpawnSyncReturns<string>, "status" | "signal" | "error">;
 
-const defaultRunner: CheckRunner = (command, args, options) =>
-  spawnSync(command, [...args], { cwd: options.cwd, encoding: "utf8", timeout: options.timeout, stdio: ["ignore", "ignore", "ignore"], shell: false });
+// A `.cmd` program such as npm goes through a quoted cmd.exe line on Windows; everything else starts without a shell.
+const defaultRunner: CheckRunner = (command, args, options) => {
+  const plan = commandPlan(command, args);
+  return spawnSync(plan.command, [...plan.args], { cwd: options.cwd, encoding: "utf8", timeout: options.timeout, stdio: ["ignore", "ignore", "ignore"], shell: plan.shell });
+};
 
 /** Runs the allowlisted check once, time-boxed, with no shell: `pass`, `fail`, or why it could not run. */
 export function runCheck(cwd: string, check: string, planText: string, timeoutMs = falsifyTimeoutMs, run: CheckRunner = defaultRunner): { readonly state: "pass" | "fail" } | { readonly state: "error"; readonly reason: string } {

@@ -10,6 +10,7 @@ are tracked separately from this product history.
 - A run without questions no longer stumbles over a script or program called `constructor`, `toString` or another name that every JavaScript object has. The guard stopped with an error there, so a harmless command was refused.
 - A run without questions now also reads a script the run wrote when a `cd` before it does not last, such as `(cd src); own/ship`, and when the same command gives it a new path with `ln`, or by copying or moving its folder. Before, a push or publish inside it could pass.
 - A run without questions no longer stumbles over an unusual bracket in a command, such as `gh run view --jq '.jobs[]|…'`. The guard stopped with an error there.
+- On Windows, the check that ends a run now works when it is `npm test` or another npm, pnpm or yarn script. Before, it could not start there, so a finished run stayed open.
 
 ## 1.1.20 - 2026-12-26
 
