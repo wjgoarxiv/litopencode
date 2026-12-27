@@ -3,6 +3,10 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- On Windows, when a step you approved or the check that ends a run reaches its time limit, the programs it started through Git's `sh`, such as those of `npm test`, are ended too. Before, they could go on running although the run said "timed out".
+
 ## 1.1.21 - 2026-12-27
 
 - On Windows, a run without questions now reads a script it wrote also when `PATH` leads to it, when it carries a known program's name (`own/node`), and when its path is written as Git Bash writes it (`/c/work/ship`). A push or publish inside it used to go through there. `find ~ -delete` is refused there too.

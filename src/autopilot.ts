@@ -72,6 +72,32 @@ export function replayShell(options: { readonly platform?: NodeJS.Platform; read
   return undefined;
 }
 
+/** The environment name that tells which step or check a program on Windows was started by. */
+const startedByName = "LITOPENCODE_STARTED_BY";
+/** For Git's sh: the Windows pid of every process whose environment holds `$1`. */
+const pidsStartedBy = `/usr/bin/grep -lsF "$1" /proc/[0-9]*/environ | while IFS=/ read -r _ _ id _; do read -r pid < "/proc/$id/winpid" && echo "$pid"; done`;
+
+/** The environment of a step or check. On Windows it carries `id`, which everything started from it inherits. */
+function startEnvironment(id: string): NodeJS.ProcessEnv {
+  return process.platform === "win32" ? { ...process.env, [startedByName]: id } : process.env;
+}
+
+/**
+ * Ends the running program `pid` on Windows with all it started. `taskkill /t` goes from parent to child and misses what
+ * Git's sh started after it replaced itself with another program (bash, or npm, a sh script): that parent is gone. So Git's
+ * sh then lists what still carries `id`, again after each kill because a shell can start its next command meanwhile, three
+ * times at most. Without that sh only the first taskkill is left.
+ */
+export function endWindowsTree(pid: number, id: string, shell: string | undefined, run: typeof spawnSync = spawnSync): void {
+  let pids = [String(pid)];
+  for (let round = 0; pids.length > 0; round += 1) {
+    run("taskkill", [...pids.flatMap((entry) => ["/pid", entry]), "/t", "/f"], { stdio: "ignore", windowsHide: true });
+    if (shell === undefined || round === 3) return;
+    const listed = run(shell, ["-c", pidsStartedBy, "sh", `${startedByName}=${id}`], { encoding: "utf8", timeout: 2_000, stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+    pids = (listed.stdout ?? "").match(/\d+/gu) ?? [];
+  }
+}
+
 export const autopilotCheckCapMs = 90_000;
 export const autopilotReplayBudgetMs = 100_000;
 const stuckLaneMs = 30 * 60_000;
@@ -987,14 +1013,15 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
     // No shell, except the quoted cmd.exe line a `.cmd` program such as npm needs on Windows; its own process group, so a
     // timeout also kills whatever the check started.
     const plan = commandPlan(program === "node" ? options.nodeBinary ?? "node" : program, args);
+    const id = randomUUID();
     return new Promise((resolve) => {
-      const child = spawn(plan.command, [...plan.args], { cwd: run.worktree, detached: true, stdio: "ignore", shell: plan.shell });
+      const child = spawn(plan.command, [...plan.args], { cwd: run.worktree, env: startEnvironment(id), detached: true, stdio: "ignore", shell: plan.shell });
       let settled = false;
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
         try {
-          if (child.pid !== undefined && process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true });
+          if (child.pid !== undefined && process.platform === "win32") endWindowsTree(child.pid, id, replayShell());
           else if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
         } catch { // no-excuse-ok: catch -- the group may already be gone.
         }
@@ -1243,8 +1270,9 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
     const shell = replayShell();
     if (shell === undefined) return { status: "fail", exit: 127, output: "Windows needs the sh of Git for Windows to run this step" };
     const windows = process.platform === "win32";
+    const id = randomUUID();
     return new Promise((resolve) => {
-      const child = spawn(shell, ["-c", command], { cwd, detached: !windows, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(shell, ["-c", command], { cwd, env: startEnvironment(id), detached: !windows, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       let output = "";
       let settled = false;
       const collect = (chunk: Buffer): void => {
@@ -1260,8 +1288,8 @@ export function createAutopilot(projectRoot: string, options: AutopilotOptions =
         clearTimeout(timer);
         clearTimeout(grace);
         try {
-          // Windows has no process groups: while the shell runs, its children are found through it.
-          if (child.pid !== undefined && windows && child.exitCode === null) spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true });
+          // Windows has no process groups; a shell that ended in time is left alone, and so is what it left running.
+          if (child.pid !== undefined && windows && child.exitCode === null) endWindowsTree(child.pid, id, shell);
           else if (child.pid !== undefined && !windows) process.kill(-child.pid, "SIGKILL");
         } catch { // no-excuse-ok: catch -- the group may already be gone.
         }
