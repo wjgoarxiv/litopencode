@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readPackageMetadata } from "./json.ts";
+import { sameDevice } from "../stable-identity.ts";
 
 const packageName = "@litfamily/litopencode";
 const cacheSchemaVersion = 1;
@@ -146,7 +147,7 @@ function safePrivateFile(stats: fsSync.Stats, maximumBytes: number): boolean {
 }
 
 function sameFilesystemEntry(left: fsSync.Stats, right: fsSync.Stats): boolean {
-  return left.dev === right.dev && left.ino === right.ino;
+  return sameDevice(left.dev, right.dev) && left.ino === right.ino;
 }
 
 function safeReadFlags(): number {

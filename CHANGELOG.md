@@ -12,6 +12,7 @@ are tracked separately from this product history.
 - A run without questions no longer stumbles over an unusual bracket in a command, such as `gh run view --jq '.jobs[]|…'`. The guard stopped with an error there.
 - On Windows, the check that ends a run now works when it is `npm test` or another npm, pnpm or yarn script. Before, it could not start there, so a finished run stayed open.
 - On Windows, a step you approved with `lit approve` or `lit approve x` now runs, in the `sh` that comes with Git for Windows. Before, it ended with "exit 127" and stayed on the list. Without Git for Windows it still stays there, and the answer says why.
+- On Windows with some Node versions (seen on 22.15), the update check remembers its last answer and the knowledge store opens. Before, both took their own file for a changed one, because that Node describes one file in two ways.
 
 ## 1.1.20 - 2026-12-26
 

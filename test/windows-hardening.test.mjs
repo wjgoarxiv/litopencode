@@ -6,6 +6,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { commandPlan, execCommand, npmPlan, quoteForCmd } from "../src/cli/command-plan.ts";
 import { findCommandOnPath } from "../src/cli/host-detect.ts";
+import { readUpdateCache, writeUpdateCacheAtomically } from "../src/cli/update-notifier.ts";
+import { sameDevice } from "../src/stable-identity.ts";
 
 // Windows is simulated by injecting the platform, PATH and file checks into each helper. Real Windows
 // behaviour (the CVE-2024-27980 refusal itself) is not exercised here.
@@ -105,4 +107,29 @@ test("on Windows an approved step runs in the sh of Git, never in cmd.exe or the
   assert.equal(windows(has("C:\\Windows\\System32\\bash.exe", "C:\\Windows\\System32\\cmd.exe")), undefined);
   assert.equal(windows(() => true, { path: ".;tools" }), undefined);
   assert.equal(replayShell({ platform: "linux" }), "/bin/sh");
+});
+
+test("one file stays one file when Windows names no device for its path", () => {
+  assert.equal(sameDevice(0, 1012667481, "win32"), true);
+  assert.equal(sameDevice(1012667481n, 0n, "win32"), true);
+  assert.equal(sameDevice(5, 6, "win32"), false);
+  assert.equal(sameDevice(0, 1012667481, "linux"), false);
+});
+
+test("the update record is read when `lstat` gives device 0 and `fstat` the real one, as Node 22.15 does on Windows", async (t) => {
+  const dir = tmp("litopencode-device-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "update.json");
+  await writeUpdateCacheAtomically(file, { schemaVersion: 1, packageName: "@litfamily/litopencode", checkedAt: Date.now(), latestVersion: "9.9.9" });
+  const real = fs.promises.lstat;
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  fs.promises.lstat = async (...args) => Object.assign(await real(...args), { dev: 0 });
+  try {
+    assert.equal(await readUpdateCache(file), undefined, "elsewhere the device still counts");
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    assert.equal((await readUpdateCache(file))?.latestVersion, "9.9.9");
+  } finally {
+    Object.defineProperty(process, "platform", platform);
+    fs.promises.lstat = real;
+  }
 });
