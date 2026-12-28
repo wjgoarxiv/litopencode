@@ -3,6 +3,10 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- `lit now` now also sees a question the assistant wrote at the end of its reply, in plain text, bold or italics, and says that session waits for you. Before, only a question asked with the question tool counted. The skill check at the end of a turn lets such a question pass too.
+
 ## 1.1.23 - 2026-12-28
 
 - `lit now` in a new session no longer names a question from days ago as the one thing to do. After a day without an answer the question moves to the "next waiting" line with its age, and its session no longer counts as waiting. For a fresh question the card now shows the question itself; before, it only named the session.

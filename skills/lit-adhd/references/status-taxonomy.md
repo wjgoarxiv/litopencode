@@ -4,7 +4,7 @@ Every card carries one status word. The collector picks the first that applies, 
 
 | Word | Badge | Record that says so |
 | --- | --- | --- |
-| `waits-on-you` | `◆ WAITS ON YOU` | A `question` tool part still running or pending in the session, or an older bounded-run record that is `paused` with a pending boundary owned by the session. A run with parked steps keeps working and reads `working`, with the parked count on its card. |
+| `waits-on-you` | `◆ WAITS ON YOU` | A `question` tool part still running or pending in the session, a last reply that closes with a question or asks for a confirmation, or an older bounded-run record that is `paused` with a pending boundary owned by the session. A run with parked steps keeps working and reads `working`, with the parked count on its card. |
 | `blocked` | `✕ BLOCKED` | The newest tool part ended in `error` and nothing has run for more than two minutes. |
 | `paused` | `Ⅱ PAUSED` | The session's workflow stack holds a long discipline in the `paused` state. |
 | `working` | `● WORKING` | The session is the one asking for the brief. |

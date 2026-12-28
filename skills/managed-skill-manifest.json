@@ -84,11 +84,11 @@
         },
         {
           "path": "references/status-taxonomy.md",
-          "sha256": "ca429743c5d81b17dcc1643cfd1ec438c089f5b2c5b3546475e99bd609a00157"
+          "sha256": "6419b3d0d32854ad3fe5f7c1a192e359fbccf5bbe60168216fad3809a5bba753"
         },
         {
           "path": "scripts/rewind.mjs",
-          "sha256": "a365af8a4cd270db1ae2f8acf60cadc075bcf2b6c00bb338ceb23436d291dffa"
+          "sha256": "6a734f23ab3aee77f9ba9a47b09d3d935fe54111b73b8b1dc38ac97d36416ec0"
         },
         {
           "path": "scripts/verdict.mjs",

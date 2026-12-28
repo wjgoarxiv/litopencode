@@ -46,6 +46,8 @@ test("no nudge during a start-work run, on a turn that ended on a question, or w
   check.plan("s", ["lit-docx"]);
   check.text("s", "Should the report be in Korean or English?");
   assert.equal(check.turnEnd("s", { runActive: false }), undefined, "a question waits for the answer");
+  check.text("s", "All set.\n\n**Should the report be in Korean or English?**");
+  assert.equal(check.turnEnd("s", { runActive: false }), undefined, "a question set in bold waits too");
   check.text("s", "Here is the report.");
   assert.match(check.turnEnd("s", { runActive: false }) ?? "", /lit-docx/u, "the plan carried over to the answer");
   const done = createSkillPlanCheck();

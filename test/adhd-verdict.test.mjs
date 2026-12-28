@@ -117,7 +117,8 @@ const HOUR = 3_600_000;
 const askedIn = "Which schema should the migration use?";
 
 // One other session with a `question` tool part nobody answered, quiet for `quietMs`, in a real folder and store.
-async function askedSession(quietMs, { question = askedIn, work, todos } = {}) {
+// `turn` replaces that tool part with other messages.
+async function askedSession(quietMs, { question = askedIn, work, todos, turn } = {}) {
   const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "litopencode-asked-")));
   const file = `${dir}.db`;
   try {
@@ -132,7 +133,7 @@ async function askedSession(quietMs, { question = askedIn, work, todos } = {}) {
       await fs.writeFile(path.join(loop, "work-schema-3.json"), JSON.stringify({ schemaVersion: 3, sessionID: "ses_asked", plan: { path: "plans/old-idea.md" }, updatedAt: new Date(NOW - quietMs).toISOString(), ...work }));
     }
     buildStore(file, { sessions: [{ id: "ses_asked", directory: dir, title: "Migrate the billing tables", created: NOW - quietMs - HOUR, updated: NOW - quietMs, todos,
-      messages: [{ role: "user", parts: [{ type: "text", text: "migrate" }] }, { role: "assistant", parts: [{ type: "tool", tool: "question", state: { status: "running", input: { questions: [{ question, header: "Schema", options: [] }] } } }] }] }] });
+      messages: [{ role: "user", parts: [{ type: "text", text: "migrate" }] }, ...(turn ?? [{ role: "assistant", parts: [{ type: "tool", tool: "question", state: { status: "running", input: { questions: [{ question, header: "Schema", options: [] }] } } }] }])] }] });
     const result = await collect({ root: dir, db: file, now: NOW, session: "ses_me", env: {} });
     // The plans folder is untracked; that reminder is not what these tests look at.
     result.board.reminders = result.board.reminders.filter((entry) => entry.kind !== "uncommitted");
@@ -152,6 +153,35 @@ test("a fresh question stays the one action, and the card shows it", async () =>
   assert.equal(verdict.waiting, 1);
   assert.match(text, /answer the question in "Migrate the billing tables": Which schema should the migration use\? #/u);
   assert.match(renderVerdict(fresh).text, /"Migrate the billing tables" 세션의 질문에 답하기: Which schema should the migration use\? #/u);
+});
+
+const says = (role, text) => ({ role, parts: [{ type: "text", text }] });
+
+test("a reply that closes with a question waits like a question tool call, bold or not", async () => {
+  const long = `Saved. ${"The checks passed and the notes are up to date. ".repeat(12)}`;
+  for (const text of [`${long}\n\nShall I run it now?`, `${long}\n\n**Shall I run it now?**`, `${long}\n\n*Shall I run it now?*`]) {
+    const { report: fresh, card: asked } = await askedSession(HOUR, { turn: [says("assistant", text)] });
+    assert.equal(asked.status, "waits-on-you");
+    assert.equal(asked.question, "Shall I run it now?");
+    assert.match(renderVerdict(fresh, { lang: "en" }).text, /answer the question in "Migrate the billing tables": Shall I run it now\? #/u);
+  }
+  const { report: old, card: left } = await askedSession(53 * HOUR, { turn: [says("assistant", "**Shall I run it now?**")] });
+  assert.equal(left.status, "idle");
+  assert.equal(left.unansweredDays, 2);
+  assert.match(renderVerdict(old, { lang: "en" }).text, /left unanswered in "Migrate the billing tables" 2 day\(s\) ago: Shall I run it now\?/u);
+});
+
+test("control: an answered question, the user's own question and a plain reply do not wait", async () => {
+  for (const turn of [
+    [says("assistant", "Shall I run it now?"), says("user", "yes")],
+    [says("assistant", "Saved."), says("user", "What is left?")],
+    [says("assistant", "Shall I run it now?"), { role: "assistant", parts: [{ type: "tool", tool: "bash", state: { status: "completed", input: { command: "ls" } } }] }],
+    [says("assistant", "Was it saved? Yes, it was.")],
+  ]) {
+    const { card: other } = await askedSession(HOUR, { turn });
+    assert.equal(other.status, "idle", JSON.stringify(turn));
+    assert.equal(other.question, undefined);
+  }
 });
 
 test("a question left for a day is listed with its age and is never the action, a wait or a lane", async () => {

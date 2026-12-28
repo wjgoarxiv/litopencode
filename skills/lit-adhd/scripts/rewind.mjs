@@ -456,11 +456,14 @@ function lastActionOf(tool, input) {
 function summarize(sessionRow, parts, firstPrompt, todos, steps) {
   const tools = [];
   let lastText = "";
+  let closing;
   for (const part of parts) {
     if (part.type === "tool" && isRecord(part.state)) tools.push({ tool: str(part.tool), status: str(part.state.status), input: part.state.input });
     else if (part.type === "text" && lastText === "" && part.role === "assistant" && str(part.text).trim() !== "") lastText = str(part.text);
+    // `parts` is newest first: only a session whose newest words are the assistant's can be waiting on them.
+    if (closing === undefined && (part.type === "tool" || (part.type === "text" && str(part.text).trim() !== ""))) closing = part.type === "text" && part.role === "assistant" ? lastText : "";
   }
-  return { ...sessionRow, firstPrompt, lastText, tools, steps, todos };
+  return { ...sessionRow, firstPrompt, lastText, closing: closing ?? "", tools, steps, todos };
 }
 
 export async function openSqlite(file) {
@@ -616,13 +619,28 @@ const LIVENESS_SLACK_MS = 5000;
 
 const openQuestion = (detail) => detail.tools.find((entry) => entry.tool === "question" && (entry.status === "running" || entry.status === "pending"));
 
+const ASKING = /[?？][\s*_]*$|승인해\s*주|확인해\s*주|괜찮을까요|할까요/iu;
+
+/** What the assistant's closing reply asks: the last question in its last 400 characters, or "" when it asks nothing. */
+function closingQuestion(detail) {
+  const text = redact(detail.closing ?? "").trimEnd();
+  if (!ASKING.test(text.slice(-400))) return "";
+  let after = 0;
+  for (const part of text.replace(/\*\*|__|`/gu, "").split(/(?<=[.!?？。])\s+|\n+/u).reverse()) {
+    if (/[?？][\s*_]*$/u.test(part)) return part.replace(/^[\s>#*_-]+|[\s*_]+$/gu, "");
+    after += part.length;
+    if (after > 400) break;
+  }
+  return text.slice(-160);
+}
+
 /**
  * The session's status from its records. A start-work run it completed (and did not move past) makes it
  * done; an idle or ended liveness record at least as new as its last move makes it idle, before the
  * two-minute guess. The session asking for the brief (`self`) is working whatever it last wrote.
  */
 export function statusOf({ detail, local, sessionID, now, self = false }) {
-  const pending = openQuestion(detail) !== undefined && now - detail.updated < DAY_MS;
+  const pending = (openQuestion(detail) !== undefined || closingQuestion(detail) !== "") && now - detail.updated < DAY_MS;
   if (pending || (local.work?.sessionID === sessionID && local.work.status === "paused" && local.work.boundary)) return "waits-on-you";
   const latest = detail.tools[0];
   if (latest && latest.status === "error" && now - detail.updated > ACTIVE_WINDOW_MS) return "blocked";
@@ -685,7 +703,7 @@ export function buildCard({ row, detail, local, lanes, now, self = false }) {
   const defaultTitle = /^(?:new session|child session|untitled)/iu.test(row.title) || row.title === "";
   const touched = touchedOf(detail);
   const asking = openQuestion(detail);
-  const question = clean(str(asking?.input?.questions?.[0]?.question), 160);
+  const question = clean(str(asking?.input?.questions?.[0]?.question) || closingQuestion(detail), 160);
   const quietDays = Math.floor((now - row.updated) / DAY_MS);
   return {
     id: row.id,
@@ -704,7 +722,7 @@ export function buildCard({ row, detail, local, lanes, now, self = false }) {
     },
     updated: new Date(row.updated).toISOString(),
     ...(question ? { question } : {}),
-    ...(asking && quietDays >= 1 && !self && status !== "waits-on-you" ? { unansweredDays: quietDays } : {}),
+    ...((asking || question) && quietDays >= 1 && !self && status !== "waits-on-you" ? { unansweredDays: quietDays } : {}),
     boundary: local.work?.sessionID === row.id && local.work.boundary ? clean(local.work.boundary, 80) : undefined,
     parked: local.work?.sessionID === row.id && local.work.parked > 0 ? local.work.parked : undefined,
     ...(local.liveness?.get(row.id)?.pane ? { pane: local.liveness.get(row.id).pane } : {}),

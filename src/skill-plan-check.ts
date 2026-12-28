@@ -66,7 +66,7 @@ export function isMovedSkillPointer(text: string): boolean {
 }
 
 function endsOnQuestion(text: string): boolean {
-  return /[?？]\s*$/u.test(text);
+  return /[?？][\s*_]*$/u.test(text);
 }
 
 function skillName(args: unknown): string | undefined {
