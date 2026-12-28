@@ -3,7 +3,7 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## Unreleased
+## 1.1.24 - 2026-12-28
 
 - `lit now` now also sees a question the assistant wrote at the end of its reply, in plain text, bold or italics, and says that session waits for you. Before, only a question asked with the question tool counted. The skill check at the end of a turn lets such a question pass too.
 
