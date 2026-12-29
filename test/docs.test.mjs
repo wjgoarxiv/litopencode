@@ -280,7 +280,7 @@ test("bilingual quick starts preserve executable package names and resolve the r
   const still = await fs.readFile("docs/assets/cover-motion-still.webp");
   assert.equal(still.subarray(0, 4).toString("ascii"), "RIFF");
   assert.equal(still.subarray(8, 12).toString("ascii"), "WEBP");
-  assert.equal(createHash("sha256").update(still).digest("hex"), "9d7f730df4c9d75d71c8cf57be4b92ea3b0ad32dda1347603e519cb4b275e12c");
+  assert.equal(createHash("sha256").update(still).digest("hex"), "25ceb979392bc0ade45a2e77d67e5c5ef59a2cfd71f6eb7c5d8bcbf550e00f98");
   const npmAssets = "https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.24/docs/assets";
   const pages = [
     { file: "README.md", assets: "./docs/assets", english: true, github: true },
@@ -291,8 +291,8 @@ test("bilingual quick starts preserve executable package names and resolve the r
   for (const { file, assets, english, github } of pages) {
     const content = await readText(file);
     const alt = english
-      ? "LitFamily motion cover: a terminal in a sunset look. LitOpenCode's round-cornered card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITOPENCODE, and a /lit-loop prompt waits at the bottom."
-      : "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitOpenCode의 모서리가 둥근 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITOPENCODE가 켜지고, 아래에서는 /lit-loop 프롬프트가 기다립니다.";
+      ? "LitFamily motion cover: a terminal in a sunset look. LitOpenCode's round-cornered card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of eight product names lights LITOPENCODE, and a /lit-loop prompt waits at the bottom."
+      : "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitOpenCode의 모서리가 둥근 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 여덟 제품 이름 줄에서 LITOPENCODE가 켜지고, 아래에서는 /lit-loop 프롬프트가 기다립니다.";
     assert.ok(content.includes('<source media="(prefers-reduced-motion: reduce)" srcset="' + assets + '/cover-motion-still.webp" />'), file);
     assert.ok(content.includes('<img src="' + assets + '/cover-motion.webp" width="100%" alt="' + alt + '" />'), file);
     assert.doesNotMatch(content, /docs\/assets\/cover\.webp/u, file + ": the motion cover replaces the separate static cover");
@@ -941,8 +941,8 @@ test("the landing pages and the reference say how OpenCode 1 and OpenCode 2 are 
   assertContainsAll(referenceKo, ["`--host auto`", "`opencode2`", "prompt.footer.status", "🔥 LIT IGNITED", "cli.json", "`command/<id>.md`", "`permissions`", "`execute`", "`--host v1`"]);
 });
 
-test("the GitHub and npm pages count the LitFamily as its seven members", async () => {
-  const members = ["LitClaude", "LitHermes", "LitCodex", "LitOpenCode", "LitGrok", "LitMuse", "LitGravity"];
+test("the GitHub and npm pages count the LitFamily as its eight members", async () => {
+  const members = ["LitClaude", "LitHermes", "LitCodex", "LitOpenCode", "LitGrok", "LitMuse", "LitGravity", "LitPi"];
   for (const file of ["README.md", "README-Ko-KR.md", "README-npm.md", "README-npm-Ko-KR.md", "docs/brand.md", "docs/brand-Ko-KR.md"]) {
     const content = await readText(file);
     assert.doesNotMatch(content, /\bfive (?:armored|robots?|products|machines)\b|다섯 (?:로봇|중장갑|제품)/iu, `${file} still counts five`);
@@ -950,7 +950,7 @@ test("the GitHub and npm pages count the LitFamily as its seven members", async 
   for (const file of ["docs/brand.md", "docs/brand-Ko-KR.md"]) {
     const content = await readText(file);
     for (const member of members) assert.ok(content.includes(member), `${file} names ${member}`);
-    assert.match(content, /\bseven\b|일곱/u, `${file} counts seven`);
+    assert.match(content, /\beight\b|여덟/u, `${file} counts eight`);
   }
 });
 

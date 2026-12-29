@@ -81,8 +81,8 @@ test("README motion keeps centered outlined ASCII and the exact copyable native 
     assert.ok(content.includes(STILL_COVER), file + ": motion still is the reduced-motion source");
     assert.match(content, /<picture><source media="\(prefers-reduced-motion: reduce\)" srcset="[^"]+cover-motion-still\.webp" \/><img src="[^"]+cover-motion\.webp" width="100%" alt="[^"]+" \/><\/picture><\/p>/u);
     const expectedAlt = isEnglish(file)
-      ? "LitFamily motion cover: a terminal in a sunset look. LitOpenCode's round-cornered card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of seven product names lights LITOPENCODE, and a /lit-loop prompt waits at the bottom."
-      : "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitOpenCode의 모서리가 둥근 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 일곱 제품 이름 줄에서 LITOPENCODE가 켜지고, 아래에서는 /lit-loop 프롬프트가 기다립니다.";
+      ? "LitFamily motion cover: a terminal in a sunset look. LitOpenCode's round-cornered card frames the screen with its stage map, task gauge, skill pills, lanes and context gauge, a pixel LITFAMILY wordmark and a striped half-sunk sun fill the middle, the row of eight product names lights LITOPENCODE, and a /lit-loop prompt waits at the bottom."
+      : "LitFamily 모션 커버: 노을빛 터미널 화면입니다. LitOpenCode의 모서리가 둥근 카드가 단계 지도, 작업 게이지, 스킬 알약, 레인, 컨텍스트 게이지와 함께 화면을 두르고, 가운데는 픽셀 글자 LITFAMILY와 줄무늬 해가 채우며, 여덟 제품 이름 줄에서 LITOPENCODE가 켜지고, 아래에서는 /lit-loop 프롬프트가 기다립니다.";
     assert.ok(content.includes('alt="' + expectedAlt + '"'), file + ": cover alt text is accurate and localized");
     assert.ok(content.includes('srcset="' + assets + '/cover-motion-still.webp"'), file);
     assert.ok(content.includes('src="' + assets + '/cover-motion.webp'), file);
@@ -164,11 +164,11 @@ test("README motion resources have exact approved bytes and are reachable from b
   for (const gone of removedArt) await assert.rejects(fs.access(gone), { code: "ENOENT" }, `${gone} is old art and stays removed`);
   const motionCover = await fs.readFile("docs/assets/cover-motion.webp");
   assert.ok(motionCover.length <= 2_621_440, "motion cover must stay under 2.5 MiB");
-  assert.equal(digest(motionCover), "4b5e83c52adba7e9b5394043c701070c3dd3e420a0c1ee03696642176494cbca");
+  assert.equal(digest(motionCover), "d2f7b0d54683f3cbddc454f406bb8e24fc16acd1d408db536bb199af1d76d8c5");
   const social = await fs.readFile("docs/assets/social-preview.png");
   assert.equal(social.subarray(1, 4).toString("ascii"), "PNG");
   assert.deepEqual([social.readUInt32BE(16), social.readUInt32BE(20)], [1280, 640], "the social preview is 1280x640");
-  assert.equal(digest(social), "fc2ec29d8c170ba077848cd7844b23d4dbf8e43d3d284335ee5fbcc1ee2c2d9c");
+  assert.equal(digest(social), "9b986f2774ed155d93428c9b61f469ccc5133202a2d1609d4bf07eaea7b4e5d2");
   const githubDocs = ["docs/guide.md", "docs/guide-Ko-KR.md", "docs/skills.md", "docs/skills-Ko-KR.md", "docs/screens.md", "docs/screens-Ko-KR.md", "docs/brand.md", "docs/brand-Ko-KR.md"];
   for (const file of githubDocs) {
     const content = await text(file);
