@@ -80,7 +80,7 @@ A toast reads `🔥 LIT IGNITED`, so you know the request was picked up. When yo
 
 When you stop for the day, type `handoff`. When you come back, or lose the thread, type `lit now`: it says where things stand and what you have to do.
 
-A request without `lit` starts no workflow. Only the short standing rules and the safety guards stay on.
+A request without `lit` starts no workflow. The short standing rules and the safety guards stay on, a plain status question such as `What's next?` gets the `lit now` answer, and a request that fits an extension you installed can bring the agent a hint about it.
 
 ## What you can type
 
@@ -119,9 +119,9 @@ Every picture here is LitOpenCode's own output, drawn from made-up projects.
 
 ## Let it run while you are away
 
-Write a plan with `lit plan <task>` and answer `yes`. LitOpenCode first saves a restore point of your project files, then the agent works through the plan without asking you anything. It will not push, publish, tag, bump a version, read secrets or write outside the project. Those steps are skipped and listed in the report, ready for you to run yourself. To test the plan first, type `lit crucible`: before the run it tells you how the plan could break and where it will need you, and once the run is going it answers `CONTINUE`, `FIX` or `STOP`.
+Write a plan with `lit plan <task>` and answer `yes`. LitOpenCode first saves a restore point of your project files, then the agent works through the plan without asking you anything. It will not push, publish, tag, bump a version, read secrets, write outside the project, or commit on a branch the plan's `Run charter:` line does not name. Those steps are skipped and listed in the report, ready for you to run yourself. To test the plan first, type `lit crucible`: before the run it tells you how the plan could break and where it will need you, and once the run is going it answers `CONTINUE`, `FIX` or `STOP`.
 
-If you don't like the result, run `litopencode start-work restore <work-id>` from the report, and the saved files come back. When no restore point can be made, for example without git, the run asks you instead. The guard reads commands as text, so it is a careful helper and not a sandbox. [How a run works, and how to make it ask](./docs/guide.md#leaving-a-run-to-finish-by-itself)
+If you don't like the result, run `npm exec --package @litfamily/litopencode@latest -- litopencode start-work restore <work-id>` from the report, and the saved files come back. When no restore point can be made, for example without git, the run asks you instead. The guard reads commands as text, so it is a careful helper and not a sandbox. [How a run works, and how to make it ask](./docs/guide.md#leaving-a-run-to-finish-by-itself)
 
 Long conversations are covered too. At 40% of the context window LitOpenCode saves a handoff, compacts the conversation and loads the note back. [Change the percent or turn it off](./docs/guide.md#automatic-handoff)
 

@@ -233,7 +233,7 @@ test("README places one cover, then the title, one-sentence pitch, install comma
     const content = await text(file);
     const intro = content.indexOf({
       "README.md": "**LitOpenCode is an add-on for OpenCode. It makes the agent check its own work before it says \"done\", and leaves a note so the next session starts where this one stopped.**",
-      "README-Ko-KR.md": "**LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 \"다 됐어요\"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이번 세션이 멈춘 곳에서 바로 시작하도록 기록을 남깁니다.**",
+      "README-Ko-KR.md": "**LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 \"다 됐어요\"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션에서 바로 이어 갈 수 있도록 기록을 남깁니다.**",
       "README-npm.md": "**LitOpenCode is an add-on for OpenCode. It makes the agent check its own work before it says \"done\", and leaves a note so the next session starts where this one stopped.**",
       "README-npm-Ko-KR.md": "**LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 \"다 됐어요\"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이번 세션이 멈춘 곳에서 바로 시작하도록 기록을 남깁니다.**"
     }[file]);

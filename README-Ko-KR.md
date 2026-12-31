@@ -2,7 +2,7 @@
 
 # LitOpenCode
 
-**LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이번 세션이 멈춘 곳에서 바로 시작하도록 기록을 남깁니다.**
+**LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 "다 됐어요"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션에서 바로 이어 갈 수 있도록 기록을 남깁니다.**
 
 <p align="center">
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="./docs/assets/readme/badge-version.svg" alt="1.1.24" /></a>
@@ -19,7 +19,7 @@ LitOpenCode가 있으면 같은 요청에 `lit`만 붙이면 됩니다. 에이�
 <a href="#설치">설치</a> &nbsp; <a href="#빠르게-시작하기">빠르게 시작하기</a> &nbsp; <a href="./docs/guide-Ko-KR.md"><img src="./docs/assets/readme/lucide-book-open.svg" width="16" alt="" /> 사용 안내</a> &nbsp; <a href="./docs/screens-Ko-KR.md"><img src="./docs/assets/readme/lucide-play.svg" width="16" alt="" /> 화면</a> &nbsp; <a href="./docs/skills-Ko-KR.md">스킬</a> &nbsp; <a href="./LICENSE"><img src="./docs/assets/readme/lucide-shield-check.svg" width="16" alt="" /> MIT</a> &nbsp; <a href="./README.md">English</a>
 </p>
 
-<p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="LitOpenCode를 쓰는 OpenCode 세션의 무음 반복 영상이며, 여덟 단계마다 자막이 붙습니다. 프롬프트 &quot;lit --shout 플래그가 대문자로 출력되게 고치고, 테스트도 같이 만들어 줘&quot;를 보내면 🔥 LIT IGNITED · lit-loop 🔥 토스트가 뜨고, 입력창 아래의 LIT 카드가 WORK를 밝힙니다. 막대는 OpenCode의 할 일 목록을 0/3부터 따라가고, Lit Forge와 Lit Prover 두 레인이 자기 줄을 얻습니다. 테스트가 먼저 실패하고 Goal set 토스트가 뜨며, 고친 뒤에는 통과해 C1 passed 토스트가 뜹니다. node greet.js --shout Ada가 HELLO, ADA!를 출력하면 카드는 기준 1/1과 COMPLETE ✓로 끝납니다." /><br /><sub>요청 하나가 끝나기까지의 한 판입니다. 알림, 할 일 목록을 따르는 막대, 레인 두 개, COMPLETE. LIT 카드와 알림은 LitOpenCode가 직접 만든 출력이고, 그 주변의 OpenCode 화면은 다시 그린 것입니다.</sub></p> <!-- demo-gif -->
+<p align="center"><img src="./docs/assets/demo-ko.webp" width="960" alt="LitOpenCode를 쓰는 OpenCode 세션의 무음 반복 영상이며, 여덟 단계마다 자막이 붙습니다. 프롬프트 &quot;lit --shout 플래그가 대문자로 출력되게 고치고, 테스트도 같이 만들어 줘&quot;를 보내면 🔥 LIT IGNITED · lit-loop 🔥 토스트가 뜨고, 입력창 아래의 LIT 카드가 WORK를 밝힙니다. 막대는 OpenCode의 할 일 목록을 0/3부터 따라가고, Lit Forge와 Lit Prover, 도우미 둘이 각각 한 줄씩 표시됩니다. 테스트가 먼저 실패하고 Goal set 토스트가 뜨며, 고친 뒤에는 통과해 C1 passed 토스트가 뜹니다. node greet.js --shout Ada가 HELLO, ADA!를 출력하면 카드는 기준 1/1과 COMPLETE ✓로 끝납니다." /><br /><sub>요청 하나가 끝나기까지의 한 판입니다. 알림, 할 일 목록을 따르는 막대, 레인 두 개, COMPLETE. LIT 카드와 알림은 LitOpenCode가 직접 만든 출력이고, 그 주변의 OpenCode 화면은 다시 그린 것입니다.</sub></p> <!-- demo-gif -->
 
 ## 설치
 
@@ -76,11 +76,11 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install
 lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
 ```
 
-`🔥 LIT IGNITED` 알림이 뜨면 요청을 받은 것입니다. 프로젝트에 테스트 명령이 있으면 "이 일을 끝내고 테스트가 통과한다"를 목표로 잡을지 묻고, `yes`나 `no`로 답하면 됩니다. 그다음 에이전트가 버그를 고치고, 테스트를 돌리고, 무엇을 확인했는지 알려 줍니다. 한 일은 `.litopencode/litgoal/`에 남습니다. 모델도 틀릴 수 있으니 결과는 직접 열어 보세요.
+`🔥 LIT IGNITED` 알림이 뜨면 요청을 받은 것입니다. 프로젝트에 테스트 명령이 있으면 '작업 완료, 테스트 통과'를 목표로 잡을지 묻고, `yes`나 `no`로 답하면 됩니다. 그다음 에이전트가 버그를 고치고, 테스트를 돌리고, 무엇을 확인했는지 알려 줍니다. 한 일은 `.litopencode/litgoal/`에 남습니다. 모델도 틀릴 수 있으니 결과는 직접 열어 보세요.
 
 오늘 작업을 마칠 때는 `handoff`라고 치세요. 다시 돌아왔을 때나 흐름을 놓쳤을 때 `lit now`를 치면 지금 어디까지 왔고 내가 할 일이 무엇인지 알려 줍니다.
 
-`lit` 없는 요청은 워크플로를 시작하지 않습니다. 짧은 상시 규칙과 안전 가드만 그대로 적용됩니다.
+`lit` 없는 요청은 워크플로를 시작하지 않습니다. 짧은 기본 규칙과 위험한 명령을 막는 장치는 그대로 적용됩니다. `현재 상황은?`처럼 상황만 묻는 질문에는 `lit now`의 답이 나오고, 설치해 둔 확장 스킬에 맞는 요청이면 에이전트가 그 스킬을 안내받을 수 있습니다.
 
 ## 이렇게 입력합니다
 
@@ -119,9 +119,9 @@ lit src/dates.js의 날짜 파싱 버그를 고치고 테스트도 추가해줘
 
 ## 자리를 비워도 이어집니다
 
-`lit plan <할 일>`로 계획을 쓰고 `yes`라고 답하세요. LitOpenCode가 프로젝트 파일의 복원 지점을 먼저 저장하고, 에이전트는 아무것도 묻지 않고 계획을 끝까지 처리합니다. push, 배포, 태그, 버전 올리기, 비밀 정보 읽기, 프로젝트 밖에 쓰기는 하지 않습니다. 그런 단계는 건너뛰고, 직접 실행할 수 있게 보고에 적어 둡니다. 계획을 먼저 시험해 보고 싶으면 `lit crucible`이라고 치세요. 실행 전에는 계획이 어디서 깨질 수 있는지와 내 손이 필요한 지점을 알려 주고, 실행 중에는 `CONTINUE`, `FIX`, `STOP` 중 하나로 답합니다.
+`lit plan <할 일>`로 계획을 쓰고 `yes`라고 답하세요. LitOpenCode가 프로젝트 파일의 복원 지점을 먼저 저장하고, 에이전트는 아무것도 묻지 않고 계획을 끝까지 처리합니다. push, 배포, 태그, 버전 올리기, 비밀 정보 읽기, 프로젝트 밖에 쓰기는 하지 않고, 커밋은 계획의 `Run charter:` 줄에 적힌 브랜치에만 합니다. 여기서 벗어나는 단계는 건너뛰고, 직접 실행할 수 있게 보고에 적어 둡니다. 계획을 먼저 시험해 보고 싶으면 `lit crucible`이라고 치세요. 실행 전에는 계획이 어디서 깨질 수 있는지와 내 손이 필요한 지점을 알려 주고, 실행 중에는 `CONTINUE`, `FIX`, `STOP` 중 하나로 답합니다.
 
-결과가 마음에 들지 않으면 보고에 적힌 `litopencode start-work restore <work-id>`를 실행하세요. 저장해 둔 파일이 돌아옵니다. git이 없는 경우처럼 복원 지점을 만들 수 없으면 실행이 대신 물어봅니다. 이 보호 장치는 명령을 글로 읽고 판단하므로 샌드박스처럼 완전히 막아 주지는 못합니다. [실행이 움직이는 방식과, 물어보게 하는 방법](./docs/guide-Ko-KR.md#자리를-비워도-끝나는-실행)
+결과가 마음에 들지 않으면 보고에 적힌 `npm exec --package @litfamily/litopencode@latest -- litopencode start-work restore <work-id>`를 실행하세요. 저장해 둔 파일이 돌아옵니다. git이 없는 경우처럼 복원 지점을 만들 수 없으면 위험한 단계는 보류해 두고 허락을 구합니다. 이 보호 장치는 명령을 글로 읽고 판단하므로 샌드박스처럼 완전히 막아 주지는 못합니다. [실행이 움직이는 방식과, 물어보게 하는 방법](./docs/guide-Ko-KR.md#자리를-비워도-끝나는-실행)
 
 대화가 길어져도 이어집니다. 컨텍스트 창이 40% 차면 LitOpenCode가 인수인계를 저장하고, 대화를 압축하고, 그 기록을 다시 불러옵니다. [퍼센트를 바꾸거나 끄는 방법](./docs/guide-Ko-KR.md#자동-인수인계)
 
