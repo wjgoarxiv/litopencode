@@ -309,7 +309,7 @@ export function restoreLine(workId: string, snapshotTaken: boolean, snapshot?: S
   if (!snapshotTaken) return "";
   const leftOut = leftOutText(snapshot);
   const kept = ` What it replaces or removes is kept first in ${span(".litopencode/restored-over/")}.`;
-  return `To put the project back as it was when the run started: ${span(`litopencode start-work restore ${workId}`)} (add \`--exact\` to also remove files made since).${kept}${leftOut === "" ? "" : ` The restore point ${leftOut}; a change or a delete in there cannot be undone.`}`;
+  return `To put the project back as it was when the run started: ${span(`npm exec --package @litfamily/litopencode@latest -- litopencode start-work restore ${workId}`)} (add \`--exact\` to also remove files made since).${kept}${leftOut === "" ? "" : ` The restore point ${leftOut}; a change or a delete in there cannot be undone.`}`;
 }
 
 const plain = (text: string): string => visible(text).slice(0, 160);

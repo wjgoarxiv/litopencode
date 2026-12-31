@@ -593,6 +593,14 @@ describe("zero-touch: the denylist guard", () => {
     assert.match(refused.message, /did not run \(a: commit outside the run charter\)/u);
   });
 
+  it("without a run charter every commit is refused (a)", async () => {
+    const root = project();
+    const { autopilot } = await begin(root);
+    const refused = await shell(autopilot, root, "git commit -m x");
+    assert.equal(refused.kind, "deny");
+    assert.match(refused.message, /did not run \(a: commit outside the run charter\)/u);
+  });
+
   it("every command that makes or rewrites a commit is held to the run charter, however it is wrapped", async () => {
     const root = project(OPEN_ROWS, "Run charter: commit on main in `.`\n\n");
     const { autopilot } = await begin(root);
@@ -1123,7 +1131,7 @@ describe("zero-touch: the answer-free end", () => {
     assert.match(decision.text, /1\. First/u);
     assert.match(decision.text, /2\. Second.*needs the release token/su);
     assert.match(decision.text, /`git pu\x73h origin main`/u);
-    assert.match(decision.text, /start-work restore [0-9a-f-]{8,}/u);
+    assert.match(decision.text, /`npm exec --package @litfamily\/litopencode@latest -- litopencode start-work restore [0-9a-f-]{8,}`/u, "the command works without a global install");
     assert.doesNotMatch(decision.text, /lit approve|lit deny|lit skip-row|Answer with/u);
     assert.equal((await lifecycle.read()).status, "ended");
     assert.equal((await autopilot.turnEnd({ sessionID })).kind, "silent");
@@ -1147,7 +1155,7 @@ describe("zero-touch: the answer-free end", () => {
     assert.equal(decision.kind, "done");
     assert.match(decision.text, /is complete/u);
     assert.match(decision.text, /`npm publi\x73h`/u);
-    assert.match(decision.text, /start-work restore [0-9a-f-]{8,}/u);
+    assert.match(decision.text, /`npm exec --package @litfamily\/litopencode@latest -- litopencode start-work restore [0-9a-f-]{8,}`/u);
     assert.equal((await lifecycle.read()).status, "completed");
   });
 });
