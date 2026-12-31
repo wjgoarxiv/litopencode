@@ -73,7 +73,7 @@ function sandbox(fn, { shelf = pack } = {}) {
     writeFileSync(path.join(fakeBin, "opencode"), "#!/bin/sh\nexec " + JSON.stringify(process.execPath) + " " + JSON.stringify(fakeJs) + ' "$@"\n', { mode: 0o755 });
     const env = {
       PATH: `${fakeBin}${path.delimiter}${process.env.PATH}`, HOME: home, XDG_CONFIG_HOME: path.join(home, ".config"), XDG_CACHE_HOME: cache,
-      NO_UPDATE_NOTIFIER: "1", LITOPENCODE_NO_UPDATE_CHECK: "1", LITOPENCODE_NO_AUTO_UPDATE: "1"
+      NO_UPDATE_NOTIFIER: "1", LITOPENCODE_NO_UPDATE_CHECK: "1", LITOPENCODE_NO_AUTO_UPDATE: "1", LITOPENCODE_NO_TERN: "1"
     };
     const run = (args, { input, extra = {} } = {}) => spawnSync(process.execPath, [bin, ...args], { cwd: project, env: { ...env, ...extra }, input, encoding: "utf8", timeout: 60_000 });
     const asked = { LITOPENCODE_EXTENSIONS_PROMPT: "1" };
@@ -275,6 +275,25 @@ test("C yes: the end of install offers the pack once and a single y installs eve
     for (const id of pack) assert.ok(receipt(target(id)), id);
     assert.match(result.stdout, /Extensions installed/u);
     assert.equal(existsSync(path.join(root, ".litopencode-extensions-notice")), false, "an answered offer leaves no relay for the next session");
+  });
+});
+
+test("C Tern: the question comes after the pack, a y adds the list and uninstall takes it out", { skip: process.platform === "win32" ? "needs a POSIX shebang" : false }, () => {
+  sandbox(({ run, asked, root, dir }) => {
+    const bin = path.join(dir, "bin", "tern-stand-in");
+    const plugins = path.join(dir, "plugins");
+    mkdirSync(plugins);
+    writeFileSync(bin, `#!/bin/sh\nexec '${process.execPath}' '${path.join(repo, "test", "fixtures", "fake-tern.mjs")}' "$@"\n`, { mode: 0o755 });
+    const extra = { ...asked, LITOPENCODE_NO_TERN: "", LITOPENCODE_TERN_BIN: bin, FAKE_TERN_DIR: plugins, FAKE_TERN_LOG: path.join(dir, "tern.log") };
+    const result = run(installArgs(root), { input: "n\ny\n", extra });
+    assert.equal(result.status, 0, result.stderr);
+    const pack = result.stdout.indexOf("Install the LitFamily extension pack now?");
+    const list = result.stdout.indexOf("Add the LitOpenCode list to Tern's sidebar? [y/N] ");
+    assert.ok(pack >= 0 && list > pack, result.stdout);
+    assert.ok(existsSync(path.join(plugins, "litopencode", "plugin.toml")));
+    const out = run(["uninstall", "--root", root], { extra });
+    assert.match(out.stdout, /TERN_LIST: removed from /u);
+    assert.equal(existsSync(path.join(plugins, "litopencode")), false);
   });
 });
 

@@ -375,7 +375,7 @@ litopencode uninstall --dry-run   # preview what will be removed
 litopencode uninstall             # remove LitOpenCode entries and keep your settings
 ```
 
-`uninstall` removes only LitOpenCode's entries from `opencode.json`/`opencode.jsonc`, `tui.json`/`tui.jsonc`/`cli.json`, the LitFamily block in global `AGENTS.md`, the icon font install added, if unchanged, and LitOpenCode-generated skill folders, leaving your own plugins, skills, and `litopencode.json` preferences intact. If you installed globally, also run `npm uninstall -g @litfamily/litopencode` and restart OpenCode. The [removal reference](./reference.md#remove) has the details.
+`uninstall` removes only LitOpenCode's entries from `opencode.json`/`opencode.jsonc`, `tui.json`/`tui.jsonc`/`cli.json`, the LitFamily block in global `AGENTS.md`, the icon font install added, if unchanged, the list in Tern's sidebar with its small files in `~/.litopencode/tern`, and LitOpenCode-generated skill folders, leaving your own plugins, skills, and `litopencode.json` preferences intact. If you installed globally, also run `npm uninstall -g @litfamily/litopencode` and restart OpenCode. The [removal reference](./reference.md#remove) has the details.
 
 ## License and bundled sources
 

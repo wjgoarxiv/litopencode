@@ -1,0 +1,28 @@
+:scope { padding: 4px 0 6px; color: var(--t2); font: 12px/18px var(--sans); }
+button { all: unset; box-sizing: border-box; width: 100%; padding: 3px 8px; border-radius: var(--r-ctl); cursor: pointer; }
+button:hover { background: color-mix(in srgb, var(--t1) 6%, transparent); }
+button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+.fold { display: flex; align-items: center; gap: 5px; color: var(--t3); }
+.arrow { display: flex; width: 12px; height: 12px; line-height: 0; transform: rotate(90deg); }
+.shut .arrow { transform: none; }
+.title { font-weight: 600; }
+.sum { margin-left: auto; font: 11px/18px var(--font, var(--mono)); white-space: nowrap; }
+.sum.asks { color: var(--warn); }
+.chats { max-height: 45vh; overflow-y: auto; }
+.chat { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; column-gap: 6px; align-items: center; margin-top: 1px; }
+.here { background: color-mix(in srgb, var(--t1) 9%, transparent); }
+.mark { justify-self: center; font: 700 12px/18px var(--sans); }
+.working .mark, .idle .mark { width: 7px; height: 7px; border-radius: 50%; }
+.working .mark { background: var(--accent); animation: work 1.8s ease-in-out infinite; }
+.idle .mark { box-shadow: inset 0 0 0 1.5px var(--t4); }
+.waiting .mark, .waiting .line { color: var(--warn); }
+.failed .mark { color: var(--bad); }
+.done .mark { color: var(--ok); }
+.name, .line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name { color: var(--t1); }
+.idle .name { color: var(--t2); }
+.side { display: flex; gap: 6px; color: var(--t3); font: 11px/18px var(--font, var(--mono)); white-space: nowrap; }
+.context { color: var(--warn); }
+.line { grid-column: 2 / 4; color: var(--t3); font-size: 11px; line-height: 15px; }
+@keyframes work { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .working .mark { animation: none; } }

@@ -146,6 +146,23 @@ CI와 비대화형 터미널에서는 자동 질문을 생략하며, 명시한 �
 | `ROUND_ENDS: check (...)` | 아이콘 글꼴이 있음. 터미널이 그 글꼴을 쓰는지 `install --agent` 8단계의 알약으로 확인 |
 | `ROUND_ENDS: square (...)` | 각진 끝. 괄호 안에 이유와 해결 방법 하나 |
 
+**Tern 사이드바 목록.** 터미널 앱 Tern에서는 창 안의 OpenCode 대화를 사이드바 목록으로 볼 수 있습니다. OpenCode 1과 2 모두 됩니다.
+내 답을 기다리는 대화가 질문과 기다린 시간과 함께 맨 위에 옵니다. 그다음은 아직 보지 않은 실패한 대화와 끝난 대화, 단계·계획 진행 수·helper가
+보이는 작업 중인 대화, 쉬는 대화 순서입니다. 이름 옆의 퍼센트는 컨텍스트가 거의 찼다는 뜻입니다. 줄을 누르면 그 대화로 가고, 제목을 누르면
+목록이 접힙니다. Tern 명령 팔레트의 `Next OpenCode chat that needs me`는 답이 필요한 대화를 차례로 찾아갑니다.
+
+터미널에서 직접 실행한 `install`과 `update`는 Tern이 있을 때만 한 번 묻고, 기본값은 No입니다. No는 기억하고, `--yes`와 CI, 터미널이 없는
+실행에는 묻지 않습니다. 직접 하려면 `litopencode tern install`, `litopencode tern remove [--dry-run]`,
+`litopencode tern status [--json]`을 씁니다. 플러그인을 복사하고 지우는 일은 Tern이 하며 Tern 설정은 바뀌지 않습니다. 업데이트는 묻지 않고
+사본을 새것으로 바꿉니다. 직접 연결했거나 고쳤거나 다른 곳에서 받은 `litopencode` 플러그인은 그대로 둡니다.
+`~/.litopencode/tern-list.json`에는 넣은 파일의 해시나 No라는 답이 남습니다. 이 목록은 이 컴퓨터의 Tern에서만 나옵니다. 휴대폰용은 없고,
+WSL에서 설치해도 Windows의 Tern에는 들어가지 않습니다.
+
+목록은 pane(나눈 화면 한 칸)마다 작은 파일 하나, `~/.litopencode/tern/<pane>.json`을 읽습니다. 이 파일은 OpenCode의 화면 플러그인이 Tern 창 안에서만
+씁니다(`TERN_PANE`이 있고 사이에 tmux, screen, Zellij, herdr가 없을 때). 나만 읽을 수 있고, 대화를 닫으면 지워집니다. 안에는 세션 id, 폴더
+이름, 상태와 시작 시각, 단계, 계획 진행 수, 열린 질문(한 줄, 80자까지, 비밀값이 있을 수 있으면 뺌), helper 이름, 컨텍스트 퍼센트가
+들어갑니다. `LITOPENCODE_NO_TERN=1`이면 묻지도 않고 파일도 쓰지 않습니다.
+
 **코딩 에이전트.** `install --agent`(또는 `--agent`)는 에이전트와 사용자를 위한 설치 순서를 글로만 보여 주고 다른 일은 하지 않습니다.
 터미널 앞에 사람이 없는 설치는 이 안내를 가리키는 한 줄을 출력하고, 첫 카드에도 같은 줄이 보입니다. 기본 위치에 OpenCode 1용으로
 설치할 때 `opencode` 명령이 없으면 아무것도 쓰기 전에 멈춥니다.
@@ -473,6 +490,7 @@ npm uninstall -g @litfamily/litopencode
 ```
 
 설치가 전역 `AGENTS.md`에 LitFamily 블록을 넣었다면 그 전에 `litopencode agent-file remove`를 실행하고, 설치가 아이콘 글꼴을 넣었다면 `litopencode icon-font remove`도 실행하세요.
+Tern 사이드바에 목록을 넣었다면 `litopencode tern remove`로 뺍니다(`litopencode uninstall`도 목록과 pane 파일을 함께 지웁니다).
 그 다음 OpenCode가 관리하는 `opencode.jsonc`(또는 custom root의 `opencode.json`)의
 `plugin` 배열에서 `@litfamily/litopencode` 또는 `@litfamily/litopencode@<version>` 항목을 제거합니다.
 더 이상 route가 필요하지 않을 때만 `~/.config/opencode/litopencode.json`을 제거하세요.

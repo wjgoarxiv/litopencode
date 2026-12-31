@@ -14,6 +14,7 @@ import { renderOpenCodeConfig, writeTextAtomically } from "./install-config.ts";
 import { isRecord, readPackageMetadata, readTextIfPresent } from "./json.ts";
 import { parseJsonc } from "./jsonc.ts";
 import { isLitOpenCodeEntry, pluginEntryId } from "./plugin-mutation.ts";
+import { offerTernList, removeTernList, ternOfferIo } from "./tern-list.ts";
 import { removeTuiEntries, tuiBackupSuffix } from "./tui-config.ts";
 import type { CliResult } from "./types.ts";
 import { compareStableVersions, parseStableVersion, requestRegistryLatestVersion } from "./update-notifier.ts";
@@ -126,10 +127,11 @@ export async function runUpdateCommand(argv: readonly string[], deps: UpdateComm
     const updated = `UPDATED: ${autoUpdatePackageName} ${from} -> ${latestVersion}${pinNote === "" ? "" : ` (${pinNote})`}. Restart OpenCode to load it.`;
     // The product's own --yes is not consent to the pack and never waits for an answer, so it asks nobody.
     const offer = await offerExtensionsPack({ root, env: process.env, assumeYes: false, dryRun: false, ...(deps.extensionsIo === undefined || yes ? {} : { io: plainOfferIo(deps.extensionsIo) }) });
+    const ternLines = await offerTernList({ assumeYes: yes, renew: false, ...(deps.extensionsIo === undefined ? {} : { io: ternOfferIo(deps.extensionsIo) }) });
     // An update adds the icon font as an install does: no question, only when none is here, one line if it fails.
     const font = await installIconFont(deps.iconFont);
     const fontLine = font === undefined || font.state === "present" || font.state === "unsupported" ? [] : [iconFontLine(font)];
-    return { exitCode: 0, stdout: [updated, ...fontLine, ...(offer.state === "none" ? [] : offer.lines)].join("\n") };
+    return { exitCode: 0, stdout: [updated, ...fontLine, ...(offer.state === "none" ? [] : offer.lines), ...ternLines].join("\n") };
   }
   return {
     exitCode: 1,
@@ -221,6 +223,7 @@ export async function runUninstallCommand(argv: readonly string[]): Promise<CliR
     dryRun
   });
   const fontResult = await removeIconFont({ dryRun });
+  const ternLine = await removeTernList({ dryRun });
   const skillsRemoved = await removeManagedNativeSkills(root, dryRun);
 
   const lines: string[] = [
@@ -229,6 +232,7 @@ export async function runUninstallCommand(argv: readonly string[]): Promise<CliR
     `TUI_CONFIG: ${tuiReport.removed} entry/entries ${dryRun ? "would be removed" : "removed"}`,
     agentFileLine(agentResult),
     fontResult.line,
+    ternLine,
     `MANAGED_SKILLS: ${skillsRemoved.length} ${dryRun ? "would be removed" : "removed"}`,
     `SETTINGS_KEPT: ${path.join(path.resolve(root), "litopencode.json")} (user preferences preserved)`
   ];

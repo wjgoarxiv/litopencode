@@ -44,6 +44,7 @@ import { threadLineCount, threadsOf } from "../tui/mission-threads.ts";
 import { createPollGate, entryBusy } from "../tui/mission-poll.ts";
 import { homeLine, hudLook, missionPanel, nearest256Hex, paletteFromTheme, panelWidth, type LastMission, type Line, type MissionPalette } from "../tui/mission-text.ts";
 import { createRuntimePaths } from "../state.ts";
+import { followPane, readPaneChat, type PaneOptions } from "../tern-pane.ts";
 import { footerBudget, footerStatus, sidebarCells } from "./tui-footer.ts";
 import { createNoticeTail } from "./notices.ts";
 import { v2StageNotices } from "./tui-notices.ts";
@@ -142,7 +143,7 @@ export function ignitionLine(name: string): string {
   return `🔥 LIT IGNITED · ${activationDiscipline(name)}`;
 }
 
-export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: TuiRuntime): Promise<() => Promise<void>> {
+export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: TuiRuntime, pane: PaneOptions = {}): Promise<() => Promise<void>> {
   const ui = runtime ?? await hostRuntime();
   const [settings] = context.storage.store("settings", { initial: { motion: true } });
   const savedScreen = readSavedScreen();
@@ -680,8 +681,19 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
   void checkRestart();
   restartTimer = setInterval(() => void checkRestart(), restartCheckMs);
 
+  // The list in Tern's sidebar follows the chat on screen; a subagent session counts as its parent.
+  const leavePane = followPane(() => {
+    const route = context.ui.router?.current();
+    if (route?.type !== "session" || route.sessionID === undefined) return undefined;
+    const sessionID = parentOf(route.sessionID) ?? route.sessionID;
+    track(sessionID);
+    const entry = sessions.get(sessionID);
+    return entry === undefined ? undefined : readPaneChat(state(), sessionID, entry, Date.now());
+  }, pane);
+
   return async () => {
     disposed = true;
+    leavePane();
     for (const dispose of watchers.values()) dispose();
     watchers.clear();
     tracked.length = 0;

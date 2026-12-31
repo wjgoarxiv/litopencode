@@ -12,6 +12,8 @@ type V2Message = {
   readonly agent?: string;
   readonly model?: { readonly providerID?: string; readonly id?: string };
   readonly tokens?: unknown;
+  readonly finish?: string;
+  readonly outcome?: string;
   readonly content?: ReadonlyArray<{
     readonly type: string;
     readonly name?: string;
@@ -80,7 +82,11 @@ export function missionStateFromV2(data: MissionDataV2, directory: string | unde
       todo: () => [],
       status: (sessionID) => ({ type: data.session.status(sessionID) === "running" ? "busy" : "idle" }),
       permission: (sessionID) => data.session.permission.list(sessionID) ?? [],
-      question: (sessionID) => data.session.form.list(sessionID) ?? []
+      question: (sessionID) => data.session.form.list(sessionID) ?? [],
+      outcome(sessionID) {
+        const last = (data.session.message.list(sessionID) ?? []).filter(isMessage).filter((message) => message.type === "idle" || message.type === "assistant").at(-1);
+        return last?.type === "idle" ? last.outcome : last?.finish === "error" ? "failed" : undefined;
+      }
     },
     part(messageID) {
       const message = index.get(messageID);

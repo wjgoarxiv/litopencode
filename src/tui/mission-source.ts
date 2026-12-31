@@ -48,6 +48,8 @@ export type MissionStateSource = {
     status(sessionID: string): { readonly type: string; readonly message?: string } | undefined;
     permission(sessionID: string): ReadonlyArray<unknown>;
     question(sessionID: string): ReadonlyArray<unknown>;
+    /** How the last turn ended, where the host tells it apart from the message (OpenCode 2). */
+    outcome?(sessionID: string): string | undefined;
   };
   part(messageID: string): ReadonlyArray<{ readonly type?: string; readonly tool?: unknown; readonly state?: unknown; readonly metadata?: unknown; readonly text?: unknown }>;
 };

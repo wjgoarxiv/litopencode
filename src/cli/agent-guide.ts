@@ -10,7 +10,8 @@ export const agentCommands = {
   preview: `${run} install --dry-run`,
   install: `${run} install --yes`,
   doctor: `${run} doctor`,
-  pack: `${run} extensions install --all --yes`
+  pack: `${run} extensions install --all --yes`,
+  tern: `${run} tern install`
 } as const;
 
 /** The pack is a question of its own, not one of the installer's cards; its default is No. */
@@ -71,6 +72,8 @@ export function agentGuide(): string {
     "   github.com/wjgoarxiv/wjgoarxiv-skills. Rendering 3D scenes needs Blender, which the pack does not install. No answer, or",
     "   \"keep every default\", means No: install nothing and say nothing more about it. Only an explicit yes adds it, and",
     "   install's own --yes is never a yes to the pack.",
+    "   Tern list: No. Ask this only when the terminal app Tern is on this computer. It adds a list of the OpenCode chats of a Tern",
+    "   window to Tern's sidebar, copied from this package. Only an explicit yes adds it.",
     "",
     "3. Wait",
     "   Wait for your user's yes. Use only this package; add no other source, except the extension pack after your user's explicit yes, and do not approve hooks, trust or sign-in for your user.",
@@ -79,6 +82,8 @@ export function agentGuide(): string {
     `   ${agentCommands.install}`,
     "   Only if your user said yes to the extension pack, and only after the install above finished, run this once:",
     `   ${agentCommands.pack}`,
+    "   Only if your user said yes to the Tern list:",
+    `   ${agentCommands.tern}`,
     "",
     "5. Update later: run the install line of step 4 again. Saved answers stay.",
     "",

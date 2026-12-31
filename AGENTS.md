@@ -20,6 +20,7 @@ TypeScript ESM, tests via `node --test`. Git root is this directory. The public 
 | Multi-skill plan and goal consent | `src/skill-plan.ts` (every fitting skill per `lit` prompt, eight companions at most; `src/skill-plan-check.ts` reminds once at turn end about any not loaded or skipped), `src/goal-pipeline.ts` (Done-when condition, lint, dry run, the yes that arms it; OpenCode 2 sets it via `src/v2/native-goal-runtime.ts`) |
 | Automatic handoff (on by default at 40%) | `src/auto-handoff.ts` (settings, route, marker, digest), `src/auto-handoff-hooks.ts` (event and system-prompt hooks) |
 | TUI mission panel | `src/tui.ts` (`./tui` export, slots and toasts), `src/tui/` (pure model, layout, motion), `src/cli/tui-config.ts` (tui.json edits) |
+| List in Tern's sidebar | `src/tern-pane.ts` (the pane file, written by the TUI half only), `tern/` (the Tern plugin), `src/cli/tern-list.ts` (question, install, remove) |
 | Skills corpus | `skills/<id>/SKILL.md` |
 
 ## Extensions install from one y/N answer

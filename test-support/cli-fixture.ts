@@ -27,10 +27,11 @@ export async function withTempDir(fn) {
 /**
  * A run with its own environment would not inherit the suite's opt-out from the real icon font download, so it gets
  * the opt-out here unless it says something about it. A test of the font names the key itself, even as undefined.
+ * The opt-out from this computer's own Tern comes the same way.
  */
 function withoutFontDownload(options) {
-  if (options.env === undefined || "LITOPENCODE_NO_ICON_FONT" in options.env) return options;
-  return { ...options, env: { ...options.env, LITOPENCODE_NO_ICON_FONT: "1" } };
+  if (options.env === undefined) return options;
+  return { ...options, env: { LITOPENCODE_NO_ICON_FONT: "1", LITOPENCODE_NO_TERN: "1", ...options.env } };
 }
 
 export function runCli(args, options = {}) {

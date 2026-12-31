@@ -18,5 +18,7 @@ if (!process.env.LITOPENCODE_TEST_TMPDIR) {
   // The suite never downloads the icon font: install, update and the session start all honour this opt-out.
   // The tests of the font itself pass a fixture archive and clear it for their own run.
   process.env.LITOPENCODE_NO_ICON_FONT = "1";
+  // Nor does it ask or change this computer's own Tern, or write a file for the pane it runs in.
+  process.env.LITOPENCODE_NO_TERN = "1";
   process.on("exit", () => rmSync(suiteTmp, { recursive: true, force: true }));
 }

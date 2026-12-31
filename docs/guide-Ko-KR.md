@@ -373,7 +373,7 @@ litopencode uninstall --dry-run   # 제거 대상 미리 보기
 litopencode uninstall             # LitOpenCode 항목만 제거하고 사용자 설정 유지
 ```
 
-`uninstall`은 `opencode.json`/`opencode.jsonc`, `tui.json`/`tui.jsonc`/`cli.json`, 전역 `AGENTS.md`의 LitFamily 블록, 설치가 넣은 아이콘 글꼴(바뀌지 않았을 때만), LitOpenCode가 생성한 스킬 폴더만 제거하며, 사용자의 플러그인·스킬·`litopencode.json` 설정은 그대로 유지합니다. 전역으로 설치했다면 `npm uninstall -g @litfamily/litopencode`도 실행한 뒤 OpenCode를 다시 시작하세요. 자세한 내용은 [제거 상세 안내](./reference-Ko-KR.md#제거)에 있습니다.
+`uninstall`은 `opencode.json`/`opencode.jsonc`, `tui.json`/`tui.jsonc`/`cli.json`, 전역 `AGENTS.md`의 LitFamily 블록, 설치가 넣은 아이콘 글꼴(바뀌지 않았을 때만), Tern 사이드바 목록과 `~/.litopencode/tern`의 작은 파일들, LitOpenCode가 생성한 스킬 폴더만 제거하며, 사용자의 플러그인·스킬·`litopencode.json` 설정은 그대로 유지합니다. 전역으로 설치했다면 `npm uninstall -g @litfamily/litopencode`도 실행한 뒤 OpenCode를 다시 시작하세요. 자세한 내용은 [제거 상세 안내](./reference-Ko-KR.md#제거)에 있습니다.
 
 ## 라이선스와 함께 들어 있는 원본
 

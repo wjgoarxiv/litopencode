@@ -54,6 +54,7 @@ import { fontFolders, iconFontInstalled } from "../round-glyphs.ts";
 import { askAgentFileCard, installAgentFile, planAgentFile, shouldAskAgentFile } from "./agent-file-command.ts";
 import { isNewerVersion } from "./doctor.ts";
 import { applyPluginMutation, describePluginMutation, isLitOpenCodeEntry, pluginEntryId } from "./plugin-mutation.ts";
+import { offerTernList, ternOfferIo, willOfferTernList } from "./tern-list.ts";
 import { applyCliJsonCleanup, applyTuiWrites, backupTuiFiles, inspectTuiPlugin, planCliJsonCleanup, planTuiInstall, skippedTuiPlan } from "./tui-config.ts";
 import { confirmUnplacedOpenCode, detectOpenCodeHosts, targetsV1, targetsV2, type HostChoice, type HostDetection } from "./host-detect.ts";
 
@@ -481,7 +482,8 @@ export async function install(
     asksOutputStyle(outputStylePrompt, dryRun),
     asksDial,
     (await planAgentFile(agentFileInput)).action === "ask" && shouldAskAgentFile(process.env),
-    cards !== undefined && !agentFileChoice.assumeYes && await willOfferExtensions(root)
+    cards !== undefined && !agentFileChoice.assumeYes && await willOfferExtensions(root),
+    cards !== undefined && !agentFileChoice.assumeYes && willOfferTernList()
   ].filter(Boolean).length);
   const selectedModel = await promptModelSelection(
     modelSelection,
@@ -713,6 +715,10 @@ export async function install(
     : extensions === undefined ? undefined : plainOfferIo(extensions);
   const offer = await offerExtensionsPack({ root, env: process.env, assumeYes: agentFileChoice.assumeYes, dryRun: false, io: offerIo });
   const offerLines = offer.state === "none" ? [] : offer.lines;
+  const ternIo: OfferIo | undefined = cards !== undefined
+    ? { interactive: true, ask: (question) => cards.confirm({ title: "Tern sidebar", note: `${question.title} ${question.note}`, initial: false, yes: "add", no: "later" }) }
+    : extensions === undefined ? undefined : ternOfferIo(extensions);
+  const ternLines = await offerTernList({ assumeYes: agentFileChoice.assumeYes, ...(ternIo === undefined ? {} : { io: ternIo }) });
   // An existing user is pointed at `extensions check` once when it finds something; nothing changes on its own.
   const needsCheck = await inspectExtensions(root).then((report) => report.needsAction.length > 0, () => false);
   const leftovers = await previousVersionLeftovers(metadata.version);
@@ -749,12 +755,13 @@ export async function install(
     cards.panel(`LitOpenCode ${metadata.version} is installed`, summarySections(report, resolved.target, agentFileStatus, kept));
     const [heading, ...lines] = extensionsNoticeLines(leftovers, needsCheck, cards.textWidth, offerLines);
     if (!noticeSeen && heading !== undefined) cards.notice(heading, lines);
+    if (ternLines.length > 0) cards.notice(ternLines[0], ternLines.slice(1));
     if (fontLine !== undefined) cards.notice(fontLine, []);
     cards.notice(endsLine, []);
     return { exitCode: 0 };
   }
   const agentFileLine = wrapReceiptLine(agentFileStatus);
-  const tail = backupLines + "\n" + (noticeSeen ? "" : notice + "\n\n") + agentFileLine + "\n" + (fontLine === undefined ? "" : wrapReceiptLine(fontLine) + "\n") + endsLine;
+  const tail = backupLines + "\n" + (noticeSeen ? "" : notice + "\n\n") + agentFileLine + "\n" + ternLines.map((line) => wrapReceiptLine(line) + "\n").join("") + (fontLine === undefined ? "" : wrapReceiptLine(fontLine) + "\n") + endsLine;
 
   return {
     exitCode: 0,

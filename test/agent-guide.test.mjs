@@ -23,7 +23,7 @@ function throwaway(dir) {
   const home = path.join(dir, "home");
   fs.mkdirSync(path.join(home, "work"), { recursive: true });
   // A PATH with node's own folder only when it holds no host command; the CLI itself is started by path.
-  const env = { PATH: "/usr/bin:/bin", HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, ".config"), XDG_DATA_HOME: path.join(home, "data"), XDG_CACHE_HOME: path.join(home, "cache"), LITOPENCODE_NO_ICON_FONT: "1", LANG: "en_US.UTF-8", TERM: "xterm-256color", NO_UPDATE_NOTIFIER: "1" };
+  const env = { PATH: "/usr/bin:/bin", HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, ".config"), XDG_DATA_HOME: path.join(home, "data"), XDG_CACHE_HOME: path.join(home, "cache"), LITOPENCODE_NO_ICON_FONT: "1", LITOPENCODE_NO_TERN: "1", LANG: "en_US.UTF-8", TERM: "xterm-256color", NO_UPDATE_NOTIFIER: "1" };
   return { home, env, run: (args, extra = {}) => runCli(args, { cwd: path.join(home, "work"), env: { ...env, ...extra } }) };
 }
 
@@ -94,6 +94,13 @@ test("the guide asks the pack as a question: what it adds, where from, default N
   assert.ok(guide.indexOf("Extension pack: No.") < guide.indexOf("3. Wait"), "it is a question for the user, asked before the wait");
 });
 
+test("the guide asks about the Tern list only where Tern is, with No as the default and the command after the install", () => {
+  const guide = agentGuide();
+  assert.match(guide.replace(/\s+/gu, " "), /Tern list: No\. Ask this only when the terminal app Tern is on this computer\..*Only an explicit yes adds it\./u);
+  assert.ok(guide.indexOf("Tern list: No.") < guide.indexOf("3. Wait") && guide.indexOf(agentCommands.tern) > guide.indexOf(agentCommands.pack));
+  assert.match(agentCommands.tern, / -- litopencode tern install$/u);
+});
+
 test("the pack command is a line the product really runs: it takes the same argv, reads the whole catalogue and writes only with --yes", () => withTempDir(async (dir) => {
   const argvOf = (command) => command.split(" -- litopencode ")[1].split(" ");
   const argv = argvOf(agentCommands.pack);
@@ -150,7 +157,8 @@ test("drift: the guide lists exactly the questions the installer asks, with thei
 
 test("drift: every flag in the guide is a flag the parser takes", () => {
   const argvOf = (command) => command.split(" -- litopencode ")[1].split(" ");
-  for (const command of Object.values(agentCommands).filter((line) => line !== agentCommands.pack)) assert.doesNotThrow(() => parseArgs(argvOf(command)), command);
+  // The pack and Tern lines have parsers of their own.
+  for (const command of Object.values(agentCommands).filter((line) => line !== agentCommands.pack && line !== agentCommands.tern)) assert.doesNotThrow(() => parseArgs(argvOf(command)), command);
   const sample = { "--provider": ["--provider", "openai", "--model", "gpt-6-astra"], "--model": ["--provider", "openai", "--model", "gpt-6-astra"], "--effort": ["--model", "openai/gpt-6-astra", "--effort", "high"], "--subagent-model": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna"], "--subagent-effort": ["--model", "openai/gpt-6-astra", "--subagent-model", "openai/gpt-6-luna", "--subagent-effort", "max"], "--permission-mode": ["--permission-mode", "balanced"], "--auto-handoff": ["--auto-handoff", "80"], "--glyphs": ["--glyphs", "auto"], "--host": ["--host", "both"], "--package": [] };
   // The pack line has the extensions verbs' own flags; the next test runs it.
   const flags = new Set(agentGuide().match(/--[a-z][a-z-]+/gu));

@@ -178,6 +178,25 @@ The last line of `install`, and `roundEnds.line` in `doctor`, is one of these:
 | `ROUND_ENDS: check (...)` | An icon font is here; look at the pill in step 8 of `install --agent` to see whether your terminal uses it |
 | `ROUND_ENDS: square (...)` | The ends are square; the brackets hold the reason and one fix |
 
+**The list in Tern's sidebar.** In the terminal app Tern, a list shows the OpenCode chats of the window, on OpenCode 1 and 2. A
+chat that asks you something comes first, with its question and how long it has waited. Then come failed and finished chats you have
+not looked at, working chats with their stage, plan count and helpers, and resting ones. A percent sign beside a name means the
+context is nearly full. A click leads to the chat, the heading folds the list, and `Next OpenCode chat that needs me` in Tern's command
+palette goes from one to the next.
+
+An interactive `install` or `update` asks once, with No as the default, and only where Tern is found. A No is remembered, and `--yes`,
+CI and runs without a terminal are never asked. `litopencode tern install`, `litopencode tern remove [--dry-run]` and
+`litopencode tern status [--json]` do it by hand. Tern itself copies and removes the plugin, and no Tern setting changes. An update renews
+the copy without a question. A plugin named `litopencode` that you linked, changed or got elsewhere stays as it is.
+`~/.litopencode/tern-list.json` holds the hashes of what was put there, or your No. The list is for Tern on this computer only: it has
+no part for phones, and an install in WSL does not reach Tern on Windows.
+
+The list reads one small file per pane, `~/.litopencode/tern/<pane>.json`. OpenCode's screen plugin writes it only inside a Tern pane
+(`TERN_PANE` is set, and no tmux, screen, Zellij or herdr in between), readable by you alone, and removes it when the chat closes. It
+holds the session id, the folder's name, the state and since when, the stage, the plan count, the open question (one line of 80 letters
+at most, left out when it may hold a secret), the helpers' names and the context percent. `LITOPENCODE_NO_TERN=1` keeps the question and
+the files away.
+
 **Coding agents.** `install --agent` (or `--agent`) prints the install steps for an agent and its user as plain text and does
 nothing else. An install with no person at the terminal prints one line that points to it, and the first card shows the
 same line. An install for OpenCode 1 on the default root stops before it writes anything when there is no `opencode` command.
@@ -298,6 +317,7 @@ On a typed `lit` work prompt, `src/skill-plan.ts` writes the skill plan block: e
 | `litopencode workflow-check [--json]`, `workflow-stage <family> <stage> ...` | Gate readiness (outcomes go to `.litopencode/gates.json`) and the stage the status card shows (`.litopencode/workflow-stack/<session>.json`). An unknown family exits 2 and lists the valid ones. |
 | `litopencode update [--dry-run] [--yes] [--no-auto-update] [--root <dir>]`, `uninstall [--dry-run]` | Update from npm with a backup and rollback, and move an older `@litfamily/litopencode@x.y.z` pin in `opencode.json` or `opencode.jsonc` to the new release (`--yes` never waits, and is not consent to the extension pack); remove LitOpenCode's entries and restore your files. A `--dry-run=<value>` other than `true`, `1` or `yes` exits 64 before anything runs. |
 | `litopencode path`, `litopencode run [--dry-run] -- <args>` | Print the installed plugin folder (exit 1 with the install line when not installed); start OpenCode after the install check. |
+| `litopencode tern install`, `tern remove [--dry-run]`, `tern status [--json]` | Adds, removes or checks the list of OpenCode chats in Tern's sidebar. Exit 1 without Tern, or when another plugin holds the name `litopencode`. |
 | `litopencode extensions prune-versions [--yes] [--dry-run]` | Lists old cached extension versions and deletes them only with `--yes`. |
 | `litopencode unknown add\|resolve\|list`, `record-evidence --inputs`, `native-worker --condition "<line>"` | The litgoal register of open questions, evidence bound to file hashes, and a separate worker session that is only printed unless `--execute` is given. |
 
@@ -510,7 +530,8 @@ npm uninstall -g @litfamily/litopencode
 ```
 
 Run `litopencode agent-file remove` before that if install added the LitFamily block to the global
-`AGENTS.md`, and `litopencode icon-font remove` if install added the icon font. Then remove the `@litfamily/litopencode` or `@litfamily/litopencode@<version>` entry from the `plugin` array in
+`AGENTS.md`, `litopencode icon-font remove` if install added the icon font, and `litopencode tern remove` if the list is in Tern's sidebar
+(`litopencode uninstall` takes the list and its pane files out too). Then remove the `@litfamily/litopencode` or `@litfamily/litopencode@<version>` entry from the `plugin` array in
 OpenCode's managed `opencode.jsonc` (or the custom root's `opencode.json`). Remove
 `~/.config/opencode/litopencode.json` only when you no longer need its user-owned routes.
 Project `.litopencode/` state is separate; preserve it for later resume or remove it only

@@ -64,7 +64,7 @@ test("an old saved glyphs value is left where it is, never read, and doctor name
   assert.equal(fs.existsSync(path.join(home, "Library", "Fonts")) || fs.existsSync(path.join(home, "data", "fonts")), false);
 }));
 
-const overSsh = (dir, config, more = {}) => ({ PATH: process.env.PATH, HOME: dir, USERPROFILE: dir, XDG_CONFIG_HOME: path.join(dir, config), SSH_CONNECTION: "a b c d", LANG: "en_US.UTF-8", TERM: "xterm-256color", COLORTERM: "truecolor", NO_UPDATE_NOTIFIER: "1", ...more });
+const overSsh = (dir, config, more = {}) => ({ PATH: process.env.PATH, HOME: dir, USERPROFILE: dir, XDG_CONFIG_HOME: path.join(dir, config), SSH_CONNECTION: "a b c d", LANG: "en_US.UTF-8", TERM: "xterm-256color", COLORTERM: "truecolor", NO_UPDATE_NOTIFIER: "1", LITOPENCODE_NO_TERN: "1", ...more });
 
 test("the installer's cards ignore a saved choice: round where the terminal draws the ends, square over SSH", { skip: noPty }, () => withTempDir(async (dir) => {
   for (const saved of ["auto", "round", "square"]) {

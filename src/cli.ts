@@ -18,6 +18,7 @@ import { defaultOpenCodeConfigRoot as defaultPathRunRoot } from "./state.ts";
 import { explainRoute } from "./route-why.ts";
 import { runStartWorkCommand } from "./cli/start-work-restore.ts";
 import { addIconFont, iconFontLine, removeIconFont, type IconFontInput } from "./cli/icon-font.ts";
+import { runTernCommand } from "./cli/tern-list.ts";
 import { install } from "./cli/install.ts";
 import { createCardInstallTui, createInstallTui, renderLitOpenCodeWordmark, shouldDrawInstallCards, shouldRenderInstallTui } from "./cli/install-tui.ts";
 import type { CliResult, InstallProgress, ParsedArgs } from "./cli/types.ts";
@@ -70,6 +71,7 @@ function helpText(): string {
     "  litopencode doctor [--json] [--root <dir>]",
     "  litopencode tui remove [--dry-run] [--root <dir>]",
     "  litopencode icon-font add | litopencode icon-font remove [--dry-run]",
+    "  litopencode tern install | litopencode tern remove [--dry-run] | litopencode tern status [--json]",
     "  litopencode extensions list [--json] | litopencode extensions check [--json]",
     "  litopencode extensions install <skill...> | --family <name> | --all [--from <clone>] [--allow-shadow] [--yes]",
     "  litopencode extensions update [<skill...> | --all] [--from <clone>] [--yes]",
@@ -113,6 +115,8 @@ function helpText(): string {
     "  agent-file    Add, remove or switch off the short LitFamily block in OpenCode's global AGENTS.md; project writes it into a repo's AGENTS.md.",
     "  tui remove    Remove only LitOpenCode's TUI panel entry from tui.json/tui.jsonc (backed up first).",
     "  icon-font     Add the pinned icon font when none is here, or remove the files install added, as long as they are unchanged.",
+    "  tern          Add, remove or check the list of OpenCode chats in the sidebar of the terminal app Tern, on this computer only.",
+    "                An interactive install asks once where Tern is found; LITOPENCODE_NO_TERN=1 keeps the question and the pane files away.",
     "  autonomy      zero-touch runs every local call and refuses only the denylist; ask parks calls for lit approve.",
     "  extensions    Install, update, check and remove the LitFamily extensions (seventeen skills) from wjgoarxiv-skills. Writing verbs",
     "                are dry runs until --yes; a replaced folder moves whole into extension-backups, never deleted.",
@@ -304,6 +308,7 @@ export async function runCli(rawArgv: readonly string[] = process.argv.slice(2),
   if (argv[0] === "workflow-stage") return await runWorkflowStageCommand(argv.slice(1));
   if (argv[0] === "update") return await runUpdateCommand(argv.slice(1), { ...(options.extensionsIo === undefined ? {} : { extensionsIo: options.extensionsIo }), ...(options.iconFont === undefined ? {} : { iconFont: options.iconFont }) });
   if (argv[0] === "uninstall") return await runUninstallCommand(argv.slice(1));
+  if (argv[0] === "tern") return await runTernCommand(argv.slice(1));
   if (argv[0] === "why") {
     const prompt = argv.slice(1).join(" ");
     if (prompt.trim() === "") return { exitCode: 2, stderr: "usage: litopencode why \"<prompt>\"" };
