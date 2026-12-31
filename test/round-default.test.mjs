@@ -69,7 +69,7 @@ test("a saved glyphs value from an old install is read as auto, whatever it says
   for (const saved of ["square", "round", "nerd", "auto"]) {
     fs.writeFileSync(path.join(config, "litopencode.json"), JSON.stringify({ glyphs: saved }));
     // The answer lasts for the process, so each turn loads its own copy of the module.
-    const drawsRound = async (caps) => withEnv({ HOME: home, XDG_CONFIG_HOME: path.join(home, "xdg"), XDG_DATA_HOME: path.join(home, "data"), LITOPENCODE_HUD_GLYPHS: undefined, LITOPENCODE_GLYPHS: undefined, SSH_CONNECTION: undefined, WT_SESSION: undefined, TERM_PROGRAM: undefined, KITTY_WINDOW_ID: undefined, ...caps }, async () => (await import(`../src/round-glyphs.ts?saved-${(turn += 1)}`)).roundGlyphs());
+    const drawsRound = async (caps) => withEnv({ HOME: home, XDG_CONFIG_HOME: path.join(home, "xdg"), XDG_DATA_HOME: path.join(home, "data"), LITOPENCODE_HUD_GLYPHS: undefined, LITOPENCODE_GLYPHS: undefined, SSH_CONNECTION: undefined, WT_SESSION: undefined, TERM: undefined, TERM_PROGRAM: undefined, KITTY_WINDOW_ID: undefined, ...caps }, async () => (await import(`../src/round-glyphs.ts?saved-${(turn += 1)}`)).roundGlyphs());
     assert.equal(await drawsRound({ WT_SESSION: "x" }), true, `${saved}: a terminal that draws the ends wins over a saved choice`);
     assert.equal(await drawsRound({ SSH_CONNECTION: "a b c d" }), false, `${saved}: nothing saved forces round over SSH`);
   }
@@ -141,7 +141,7 @@ function installer(dir, { platform, offline = false, extra = {} } = {}) {
   const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, "xdg"), XDG_DATA_HOME: path.join(home, "data"), LANG: "en_US.UTF-8", TERM: "xterm-256color", NO_UPDATE_NOTIFIER: "1", LITOPENCODE_ICON_FONT_ARCHIVE: archive, ...extra };
   const iconFont = { pins: fixturePins, systemFolders: [], ...(platform === undefined ? {} : { platform }), ...(offline ? { fetch: async () => { throw new Error("offline"); } } : {}) };
   // The installer runs in this process, with this process's environment swapped for a throwaway one.
-  const blank = Object.fromEntries(Object.keys(process.env).filter((key) => /^(LITOPENCODE_|CI$|NO_COLOR$|SSH_)/u.test(key)).map((key) => [key, undefined]));
+  const blank = Object.fromEntries(Object.keys(process.env).filter((key) => /^(LITOPENCODE_|CI$|NO_COLOR$|SSH_|TERM_PROGRAM$|WT_SESSION$|KITTY_WINDOW_ID$)/u.test(key)).map((key) => [key, undefined]));
   const run = (args, more = {}) => withEnv({ ...blank, ...env, ...(offline ? { LITOPENCODE_ICON_FONT_ARCHIVE: undefined } : {}), ...more }, () => runCli([...args, "--root", root], { iconFont }));
   const fonts = process.platform === "darwin" ? path.join(home, "Library", "Fonts") : path.join(home, "data", "fonts");
   return { home, root, run, fonts };

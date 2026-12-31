@@ -361,12 +361,12 @@ test("C a remembered No is not asked again: the next install or update stays qui
     writeFileSync(path.join(root, "litopencode.json"), `${JSON.stringify({ extensionsOffer: "declined" })}\n`);
     let asked = 0;
     const io = { interactive: true, ask: async () => { asked += 1; return true; } };
-    const outcome = await offerExtensionsPack({ root, env: {}, assumeYes: false, dryRun: false, io });
+    const outcome = await withProcessHome(dir, () => offerExtensionsPack({ root, env: {}, assumeYes: false, dryRun: false, io }));
     assert.equal(asked, 0);
     assert.deepEqual(outcome, { state: "none", lines: [] });
     // Without the saved No the same call asks exactly once.
     writeFileSync(path.join(root, "litopencode.json"), "{}\n");
-    await offerExtensionsPack({ root, env: {}, assumeYes: false, dryRun: false, io: { interactive: true, ask: async () => { asked += 1; return false; } } });
+    await withProcessHome(dir, () => offerExtensionsPack({ root, env: {}, assumeYes: false, dryRun: false, io: { interactive: true, ask: async () => { asked += 1; return false; } } }));
     assert.equal(asked, 1);
     assert.equal(JSON.parse(readFileSync(path.join(root, "litopencode.json"), "utf8")).extensionsOffer, "declined");
   } finally {
