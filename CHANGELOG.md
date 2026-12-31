@@ -3,6 +3,10 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- `lit` now also works when your sentence names a command such as `/lit-team`. Before, such a name anywhere in the message switched a typed `lit` off, with no card and no skill. End the message with `lit` and the skill you named runs (`compare the two parsers with /litresearch lit`). A name in quotes, backticks or a code block still starts nothing, and a command at the start of the message works as before. `/start-work` and `/lit-now` still need to start the message; inside a sentence they are plain words.
+
 ## 1.1.24 - 2026-12-28
 
 - `lit now` now also sees a question the assistant wrote at the end of its reply, in plain text, bold or italics, and says that session waits for you. Before, only a question asked with the question tool counted. The skill check at the end of a turn lets such a question pass too.

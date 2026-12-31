@@ -549,9 +549,14 @@ export function unwrapOpenCodeRunMessage(text: string, argv: readonly string[]):
   return argument !== undefined && text === JSON.stringify(argument) ? argument : text;
 }
 
-function containsLitSlashCommandMention(text: string): boolean {
-  const mentions = text.match(/(^|\s)\/([A-Za-z][\w-]*)/gu) ?? [];
-  return mentions.some((mention) => litSlashCommands.includes(mention.trim().slice(1) as (typeof litSlashCommands)[number]));
+// A lit command named with its slash (`/lit-team`), not a path (`/refactor/a.ts`) or a file name (`/rules.md`).
+const litSlashCall = new RegExp(`(?<!\\S)/(${litSlashCommands.join("|")})(?![\\w/\\\\-]|\\.\\w)`, "gu");
+
+/** The route a slash call names. A run start and the status words count only on a line of their own, so they name none. */
+function slashCallMode(name: string): ChatActivationMode | undefined {
+  if (name === "lit-handoff") return "lit-handoff";
+  const mode = detectChatActivationMode(name) ?? detectChatActivationMode(`lit ${name}`);
+  return mode === "start-work" || mode === "lit-adhd" ? undefined : mode;
 }
 
 /**
@@ -572,10 +577,20 @@ export function detectChatActivationMode(input: string, agent?: string): ChatAct
   if (statusRoute(input) !== undefined) return "lit-adhd";
   if (text.trim().toLowerCase() === "handoff") return "lit-handoff";
   if (text.trim().toLowerCase() === "lit-scientific-visualization") return "lit-scientific-visualization";
-  const raw = rawTriggerText(text);
-  const normalized = normalizedTriggerText(text);
+  const typed = rawTriggerText(text);
+  const call = [...typed.matchAll(litSlashCall)][0];
+  const raw = typed.replace(litSlashCall, " ");
+  const normalized = raw.replace(/[_-]+/g, " ");
   const words = routeWords(normalized);
-  if (containsLitSlashCommandMention(raw)) return undefined;
+  if (call !== undefined) {
+    // The host runs a call at the start as a command, and a command body (it carries the banner) names other commands.
+    if (input.trimStart().toLowerCase().split(/\s/u, 1)[0] === call[0] || input.includes("🔥 LIT IGNITED ·")) return undefined;
+    // Inside a sentence the host does nothing with the call: only a separate `lit` counts, and one that closes the
+    // prompt or stands right before the call runs the named skill.
+    if (!hasLitTrigger(raw)) return undefined;
+    const named = endsWithStandaloneLitInvocation(raw) || /(?:^|\s)lit\s+$/u.test(typed.slice(0, call.index)) ? slashCallMode(call[1]) : undefined;
+    if (named !== undefined) return named;
+  }
   // An explicit `lit brainstorm ...` invocation wins over every word-anywhere route below, so a later
   // "refactor", "plan" or "dashboard" in the same sentence cannot steal the open question.
   if (startsUltraBrainstormRoute(raw)) return "ultra-brainstorm";
