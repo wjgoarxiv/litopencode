@@ -23,7 +23,7 @@ import { roundGlyphs } from "./round-glyphs.ts";
 import { readAutoloopFigure } from "./goal-autoloop-figure.ts";
 import { readPackageMetadata } from "./cli/json.ts";
 import { readInstalledVersions, restartVersion } from "./restart-notice.ts";
-import { followPane, readPaneChat } from "./tern-pane.ts";
+import { followPane, readPaneChat, type PaneMemory } from "./tern-pane.ts";
 import { accentHex, appearanceMode, finishNotice, motionRuns, oneToast, readSavedScreen, screenChanges, screenSnapOf, type ScreenSnap } from "./tui/screen-status.ts";
 
 export const litOpenCodeTuiPluginId = "litopencode";
@@ -366,6 +366,7 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
   restartTimer = setInterval(() => void checkRestart(), restartCheckMs);
 
   // The list in Tern's sidebar follows the chat on screen; a child session counts as its parent.
+  const paneMemory: PaneMemory = {};
   const leavePane = followPane(() => {
     const route = api.route.current as { readonly name: string; readonly params?: { readonly sessionID?: unknown } };
     const id = route.name === "session" && typeof route.params?.sessionID === "string" ? route.params.sessionID : undefined;
@@ -373,7 +374,7 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
     const sessionID = (api.state.session.get(id) as { readonly parentID?: string } | undefined)?.parentID || id;
     track(sessionID);
     const entry = sessions.get(sessionID);
-    return entry === undefined ? undefined : readPaneChat(state(), sessionID, entry, Date.now());
+    return entry === undefined ? undefined : readPaneChat(state(), sessionID, entry, Date.now(), paneMemory);
   });
 
   api.lifecycle.onDispose(() => {

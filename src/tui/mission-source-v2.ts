@@ -61,30 +61,44 @@ function providersV2(data: MissionDataV2): MissionStateSource["provider"] {
 export function missionStateFromV2(data: MissionDataV2, directory: string | undefined): MissionStateSource {
   const index = new Map<string, V2Message>();
   const branch = data.location?.vcs?.info()?.branch?.current?.trim();
+  const present = (message: V2Message): ReturnType<MissionStateSource["session"]["messages"]>[number] => {
+    index.set(message.id, message);
+    return {
+      id: message.id,
+      role: message.type,
+      ...(message.agent === undefined ? {} : { agent: message.agent }),
+      time: { created: message.time?.created },
+      ...(message.model === undefined ? {} : { providerID: message.model.providerID, modelID: message.model.id }),
+      ...(message.tokens === undefined ? {} : { tokens: message.tokens as never })
+    };
+  };
+  /** The newest message of one of these types, looked for from the end. */
+  const newest = (sessionID: string, ...types: readonly string[]): V2Message | undefined => {
+    const list = data.session.message.list(sessionID) ?? [];
+    for (let at = list.length - 1; at >= 0; at -= 1) {
+      const message = list[at];
+      if (isMessage(message) && types.includes(message.type)) return message;
+    }
+    return undefined;
+  };
   return {
     path: directory === undefined ? {} : { directory },
     ...(branch === undefined || branch === "" ? {} : { vcs: { branch } }),
     provider: providersV2(data),
     session: {
       messages(sessionID) {
-        return sessionMessagesV2(data, sessionID).map((message) => {
-          index.set(message.id, message);
-          return {
-            id: message.id,
-            role: message.type,
-            ...(message.agent === undefined ? {} : { agent: message.agent }),
-            time: { created: message.time?.created },
-            ...(message.model === undefined ? {} : { providerID: message.model.providerID, modelID: message.model.id }),
-            ...(message.tokens === undefined ? {} : { tokens: message.tokens as never })
-          };
-        });
+        return sessionMessagesV2(data, sessionID).map(present);
+      },
+      end(sessionID) {
+        const [last, reply] = [newest(sessionID, "user", "assistant"), newest(sessionID, "assistant")];
+        return { count: data.session.message.list(sessionID)?.length ?? 0, ...(last === undefined ? {} : { last: present(last) }), ...(reply === undefined ? {} : { reply: present(reply) }) };
       },
       todo: () => [],
       status: (sessionID) => ({ type: data.session.status(sessionID) === "running" ? "busy" : "idle" }),
       permission: (sessionID) => data.session.permission.list(sessionID) ?? [],
       question: (sessionID) => data.session.form.list(sessionID) ?? [],
       outcome(sessionID) {
-        const last = (data.session.message.list(sessionID) ?? []).filter(isMessage).filter((message) => message.type === "idle" || message.type === "assistant").at(-1);
+        const last = newest(sessionID, "idle", "assistant");
         return last?.type === "idle" ? last.outcome : last?.finish === "error" ? "failed" : undefined;
       }
     },

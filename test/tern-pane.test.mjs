@@ -132,6 +132,45 @@ test("a file of a program that is gone is taken over, and a file that was remove
   assert.equal(exists(home), false, "the home screen has no chat");
 });
 
+test("a chat that starts takes away what a broken-off one left more than a day ago, and nothing else", (t) => {
+  const home = temp(t);
+  fs.mkdirSync(folder(home), { recursive: true });
+  const put = (name, hours) => {
+    const file = path.join(folder(home), name);
+    fs.writeFileSync(file, "{}");
+    fs.utimesSync(file, (noon - hours * 3_600_000) / 1000, (noon - hours * 3_600_000) / 1000);
+  };
+  for (const name of ["3.json", ".3.4711.part"]) put(name, 25);
+  const stay = { "4.json": 23, ".4.4711.part": 23, "notes.txt": 99, "two words.json": 99, ".hidden.json": 99, ".5.part": 99, ".5.x.part": 99, [`${"1".repeat(33)}.json`]: 99 };
+  for (const [name, hours] of Object.entries(stay)) put(name, hours);
+  fs.mkdirSync(path.join(folder(home), "6.json"));
+  fs.utimesSync(path.join(folder(home), "6.json"), 1, 1);
+  const kept = [...Object.keys(stay), "6.json"];
+  if (process.platform !== "win32") {
+    fs.symlinkSync(path.join(home, "nowhere"), path.join(folder(home), "8.json"));
+    fs.lutimesSync(path.join(folder(home), "8.json"), 1, 1);
+    kept.push("8.json");
+  }
+  reporter(home);
+  assert.deepEqual(fs.readdirSync(folder(home)).sort(), kept.sort());
+});
+
+test("a pane folder that is a link is not tidied", { skip: process.platform === "win32" }, (t) => {
+  for (const linked of [[".litopencode", "tern"], [".litopencode"]]) {
+    const home = temp(t);
+    const place = path.join(home, ...linked);
+    const real = path.join(home, "real");
+    const old = path.join(linked.length === 1 ? path.join(real, "tern") : real, "3.json");
+    fs.mkdirSync(path.dirname(old), { recursive: true });
+    fs.mkdirSync(path.dirname(place), { recursive: true });
+    fs.writeFileSync(old, "{}");
+    fs.utimesSync(old, 1, 1);
+    fs.symlinkSync(real, place);
+    reporter(home);
+    assert.ok(fs.existsSync(old));
+  }
+});
+
 test("a folder that cannot be written changes nothing for OpenCode", (t) => {
   const home = temp(t);
   fs.writeFileSync(path.join(home, ".litopencode"), "a file");
@@ -185,6 +224,61 @@ test("OpenCode 2: forms, permission requests and a failed answer are read from i
   assert.equal(read2({ messages: [answer({ finish: "stop" })] }).failed, false);
   const ended = (outcome) => read2({ messages: [answer({}), { id: "i", type: "idle", time: { created: noon }, outcome }] });
   assert.deepEqual([ended("failed").failed, ended("interrupted").stopped, ended("succeeded").failed], [true, true, false]);
+});
+
+test("a long chat is read from its end while nothing new came, and tells the same as a whole reading, on OpenCode 1 and 2", () => {
+  const tool = (status) => ({ type: "tool", tool: "task", state: { status, input: { description: "Read the tests" }, time: { start: noon - 4000 } } });
+  const call = (status) => ({ type: "tool", name: "subagent", state: { status, input: { description: "Read the tests" } }, time: { created: noon - 4000, ran: noon - 4000 } });
+  const hosts = {
+    1: { message: (id, role, created) => ({ id, role, time: { created } }), list: (chat) => ({ ...stateV1({ ...chat, messages: chat.seen }), part: (id) => chat.parts[id] ?? [] }), run: tool, text: (text) => ({ type: "text", text }) },
+    2: {
+      message: (id, type, created, chat) => ({ id, type, time: { created }, get content() { return chat.parts[id] ?? []; } }),
+      list: (chat) => missionStateFromV2({ session: { status: () => (chat.status === "busy" ? "running" : "idle"), message: { list: () => chat.seen }, permission: { list: () => [] }, form: { list: () => [] } } }, "/work/shop"),
+      run: call, text: (text) => ({ type: "text", text })
+    }
+  };
+  for (const [host, { message, list, run, text }] of Object.entries(hosts)) {
+    const touched = new Set();
+    const chat = { status: "idle", parts: {}, seen: [] };
+    const add = (id, role, created) => chat.seen.push(new Proxy(message(id, role, created, chat), { get(target, key) { touched.add(id); return Reflect.get(target, key); } }));
+    for (let turn = 0; turn < 200; turn += 1) {
+      add(`u${turn}`, "user", noon - 1_000_000 + turn * 2000);
+      add(`a${turn}`, "assistant", noon - 999_000 + turn * 2000);
+    }
+    const memory = {};
+    const shown = { view: idleView, card: { busy: false, contextPercent: null }, waiting: false };
+    const look = (what, helpers, most) => {
+      const whole = readPaneChat(list(chat), "ses_a", shown, noon);
+      touched.clear();
+      assert.deepEqual(readPaneChat(list(chat), "ses_a", shown, noon, memory), whole, `OpenCode ${host}: ${what}`);
+      assert.equal(whole.helpers.length, helpers, `OpenCode ${host}: ${what}`);
+      assert.ok(touched.size <= most, `OpenCode ${host}: ${what}: ${touched.size} messages were read`);
+    };
+    chat.parts.a199 = [text("Done. Shall I go on?")];
+    look("first look", 0, 400);
+    look("at rest", 0, 2);
+    add("u200", "user", noon - 3000);
+    chat.status = "busy";
+    look("a new prompt", 0, 401);
+    add("a200", "assistant", noon - 2000);
+    look("a new reply", 0, 402);
+    chat.parts.a200 = [run("running")];
+    look("a helper in the newest reply", 1, 2);
+    add("u201", "user", noon - 1000);
+    look("a prompt while the helper works", 1, 403);
+    look("the helper goes on", 1, 3);
+    chat.parts.a200 = [run("completed")];
+    look("the helper is back", 0, 3);
+    chat.parts.a100 = [run("running")];
+    add("a201", "assistant", noon - 500);
+    look("an old reply with a helper that never ended", 1, 404);
+    chat.parts.a100 = [run("error")];
+    look("the old helper is gone", 0, 404);
+    chat.status = "idle";
+    look("at rest again", 0, 2);
+    chat.seen.shift();
+    look("the host let go of the oldest message", 0, 403);
+  }
 });
 
 test("the OpenCode 2 screen half writes the chat on screen, follows it home and cleans up", async (t) => {

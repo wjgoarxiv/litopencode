@@ -38,6 +38,9 @@ type MessageLike = {
   readonly tokens?: { readonly input?: unknown; readonly output?: unknown; readonly reasoning?: unknown; readonly cache?: { readonly read?: unknown; readonly write?: unknown } };
 };
 
+/** How many messages the host holds, the last one, and the newest reply. */
+export type ChatEnd = { readonly count: number; readonly last?: MessageLike; readonly reply?: MessageLike };
+
 export type MissionStateSource = {
   readonly path: { readonly worktree?: string; readonly directory?: string };
   readonly vcs?: { readonly branch?: string };
@@ -50,6 +53,8 @@ export type MissionStateSource = {
     question(sessionID: string): ReadonlyArray<unknown>;
     /** How the last turn ended, where the host tells it apart from the message (OpenCode 2). */
     outcome?(sessionID: string): string | undefined;
+    /** The end of the list, where `messages` would build all of it anew (OpenCode 2). */
+    end?(sessionID: string): ChatEnd;
   };
   part(messageID: string): ReadonlyArray<{ readonly type?: string; readonly tool?: unknown; readonly state?: unknown; readonly metadata?: unknown; readonly text?: unknown }>;
 };
@@ -440,10 +445,11 @@ function countsOf(done: number | undefined, total: number | undefined): { readon
   return isRealCount(done, total) ? { done, total } : {};
 }
 
-function taskSources(state: MissionStateSource, sessionID: string, now: number): { readonly sources: ThreadSource[]; readonly children: ReadonlySet<string> } {
+/** The helpers this session sent out, from all its messages or only from the given ones. */
+export function taskSources(state: MissionStateSource, sessionID: string, now: number, messages: ReadonlyArray<MessageLike> = state.session.messages(sessionID)): { readonly sources: ThreadSource[]; readonly children: ReadonlySet<string> } {
   const sources: ThreadSource[] = [];
   const children = new Set<string>();
-  const assistants = state.session.messages(sessionID).filter((message) => message.role === "assistant");
+  const assistants = messages.filter((message) => message.role === "assistant");
   // A finished task counts only in the last few replies; a running one stays a lane however long ago it started.
   const recentFrom = assistants.length - recentAssistantMessages;
   for (const [position, message] of assistants.entries()) {
@@ -478,6 +484,15 @@ function taskSources(state: MissionStateSource, sessionID: string, now: number):
     }
   }
   return { sources, children };
+}
+
+/** The end of a session, read backwards to its newest reply and no further. */
+export function chatEnd(state: MissionStateSource, sessionID: string): ChatEnd {
+  if (state.session.end !== undefined) return state.session.end(sessionID);
+  const messages = state.session.messages(sessionID);
+  let at = messages.length - 1;
+  while (at >= 0 && messages[at].role !== "assistant") at -= 1;
+  return { count: messages.length, last: messages.at(-1), reply: messages[at] };
 }
 
 /** The latest time any message of a session was created or completed, if it has one. */

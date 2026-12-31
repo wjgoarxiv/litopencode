@@ -193,9 +193,12 @@ no part for phones, and an install in WSL does not reach Tern on Windows.
 
 The list reads one small file per pane, `~/.litopencode/tern/<pane>.json`. OpenCode's screen plugin writes it only inside a Tern pane
 (`TERN_PANE` is set, and no tmux, screen, Zellij or herdr in between), readable by you alone, and removes it when the chat closes. It
-holds the session id, the folder's name, the state and since when, the stage, the plan count, the open question (one line of 80 letters
-at most, left out when it may hold a secret), the helpers' names and the context percent. `LITOPENCODE_NO_TERN=1` keeps the question and
-the files away.
+holds the session id, the folder's name, the state and since when, the stage, the plan count, the helpers' names, the context percent
+and, in one line of 80 letters at most, what the chat waits for: its question, or for a permission request the kind and the first
+command or path (`Allow bash: npm test`). A question, command or path that may hold a secret is left out. The file is written also when
+you answered No to the list. After a crash it stays until a later OpenCode in a Tern pane finds it more than a day old, or a chat in the
+same pane writes over it. `LITOPENCODE_NO_TERN=1` keeps the install question and the files away. [Privacy](privacy.md#the-pane-file-inside-tern)
+says more.
 
 **Coding agents.** `install --agent` (or `--agent`) prints the install steps for an agent and its user as plain text and does
 nothing else. An install with no person at the terminal prints one line that points to it, and the first card shows the

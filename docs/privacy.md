@@ -16,13 +16,32 @@ providers, npm, and other tools have their own behavior and policies.
 | Project `.litopencode/knowledge/` | Locally captured knowledge claims and review state. Legacy skill-learning files from earlier releases are left untouched and are no longer read. |
 | Project `.litopencode/logs/litopencode.log` | The logger's JSON-lines destination for timestamps, levels, and messages when explicitly enabled. The current server creates the logger with logging disabled by default. |
 | OpenCode config root | Plugin registration, `litopencode.json` routes and choices, and installed command/skill files. The default is `~/.config/opencode`; `XDG_CONFIG_HOME` or a CLI `--root` changes the applicable root. |
-| Home `~/.litopencode/` | Update cache, locks, transaction journal and receipt, and retained recovery backups after an unsuccessful automatic update. Backups can contain OpenCode configuration and installed command/skill content. `litopencode invite @<id>` also writes the inviter id you typed to `invite.json` here; nothing is sent. Inside the terminal app Tern, `tern/<pane>.json` holds the open chat's session id, folder name, state, stage, plan count, helper names and open question (80 letters at most, left out when it may hold a secret) until the chat closes; `tern-list.json` records the list LitOpenCode put into Tern. |
+| Home `~/.litopencode/` | Update cache, locks, transaction journal and receipt, and retained recovery backups after an unsuccessful automatic update. Backups can contain OpenCode configuration and installed command/skill content. `litopencode invite @<id>` also writes the inviter id you typed to `invite.json` here; nothing is sent. Inside the terminal app Tern, `tern/<pane>.json` holds the open chat's session id, folder name, state, stage, plan count, context percent and helper names, and what the chat waits for; see [the pane file](#the-pane-file-inside-tern). `tern-list.json` records the list LitOpenCode put into Tern, or your No to it. |
 
 These records may reveal paths, task descriptions, snippets, model selections, or
 other private project context. Some schemas and operations bound their size or
 history, but there is no single automatic deletion period for all local state.
 The logger does not itself redact its message argument. Do not treat any log,
 ledger, backup, or diagnostic output as safe to publish without inspection.
+
+### The pane file inside Tern
+
+While a chat waits for you, `~/.litopencode/tern/<pane>.json` also holds what it waits for, in one
+line of 80 letters at most. That is the question it asks, or the words after `BLOCKED:` or
+`WAITING-ON-USER:` in its reply. For a permission request it is the kind of permission and the first
+thing it is for, such as the shell command or a path outside the project: `Allow bash: npm test`.
+When a question looks as if it holds a secret, it is left out. When a command or path does, only the
+kind of permission is written. That check knows common shapes of secrets, not every one.
+
+The file is readable by you alone, and LitOpenCode sends nothing from it. It is written in every Tern
+pane in which a chat is open, also when you answered No to the list in Tern's sidebar or took the
+list out. `LITOPENCODE_NO_TERN=1` in OpenCode's environment stops it.
+
+The line about what the chat waits for goes when the wait ends. The file goes when you close the chat
+or return to OpenCode's home screen. If OpenCode crashes or is killed, the file stays. The next chat
+in the same pane writes over it, and an OpenCode that starts in any Tern pane removes such files once
+they are more than a day old. `litopencode uninstall` removes them all, unless
+`LITOPENCODE_NO_TERN=1` is set.
 
 ## Network boundaries
 
@@ -78,6 +97,6 @@ See the [removal reference](reference.md#remove) and [security reporting](../SEC
 In a source checkout, the relevant implementations are `src/state.ts`,
 `src/logger.ts`, `src/server.ts`, `src/ledger.ts`, `src/knowledge.ts`,
 `src/cli/update-notifier.ts`, `src/cli/auto-update.ts`,
-`src/cli/model-catalog.ts`, and `src/lit-fetch*.ts`. Source files are excluded from
+`src/cli/model-catalog.ts`, `src/tern-pane.ts`, and `src/lit-fetch*.ts`. Source files are excluded from
 the npm payload; package users receive the compiled runtime. These boundaries
 should be reviewed whenever storage, update, or retrieval behavior changes.

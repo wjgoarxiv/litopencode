@@ -44,7 +44,7 @@ import { threadLineCount, threadsOf } from "../tui/mission-threads.ts";
 import { createPollGate, entryBusy } from "../tui/mission-poll.ts";
 import { homeLine, hudLook, missionPanel, nearest256Hex, paletteFromTheme, panelWidth, type LastMission, type Line, type MissionPalette } from "../tui/mission-text.ts";
 import { createRuntimePaths } from "../state.ts";
-import { followPane, readPaneChat, type PaneOptions } from "../tern-pane.ts";
+import { followPane, readPaneChat, type PaneMemory, type PaneOptions } from "../tern-pane.ts";
 import { footerBudget, footerStatus, sidebarCells } from "./tui-footer.ts";
 import { createNoticeTail } from "./notices.ts";
 import { v2StageNotices } from "./tui-notices.ts";
@@ -683,13 +683,14 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
   restartTimer = setInterval(() => void checkRestart(), restartCheckMs);
 
   // The list in Tern's sidebar follows the chat on screen; a subagent session counts as its parent.
+  const paneMemory: PaneMemory = {};
   const leavePane = followPane(() => {
     const route = context.ui.router?.current();
     if (route?.type !== "session" || route.sessionID === undefined) return undefined;
     const sessionID = parentOf(route.sessionID) ?? route.sessionID;
     track(sessionID);
     const entry = sessions.get(sessionID);
-    return entry === undefined ? undefined : readPaneChat(state(), sessionID, entry, Date.now());
+    return entry === undefined ? undefined : readPaneChat(state(), sessionID, entry, Date.now(), paneMemory);
   }, pane);
 
   return async () => {

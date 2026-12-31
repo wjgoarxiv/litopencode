@@ -7,7 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { containsIngressSecret } from "./secret-shapes.ts";
 import { stepName, type MissionView } from "./tui/mission-model.ts";
-import { messageTimes, readThreadSources, type CardInput, type MissionStateSource } from "./tui/mission-source.ts";
+import { chatEnd, messageTimes, taskSources, type CardInput, type MissionStateSource } from "./tui/mission-source.ts";
+import type { ThreadSource } from "./tui/mission-threads.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 export type PaneHelper = { readonly name: string; readonly since: number };
@@ -45,6 +46,7 @@ const helperMax = 8;
 const everyMs = 1000;
 // The list drops a file older than a day, so a chat that has waited since yesterday writes its file again.
 const refreshMs = 60 * 60_000;
+const staleMs = 24 * 60 * 60_000;
 
 /** This window's Tern pane, or undefined. A multiplexer inside Tern hands on the value of another pane. */
 export function ternPaneOf(env: Env): string | undefined {
@@ -109,22 +111,33 @@ function closingAsk(reply: string): string | undefined {
 
 type Shown = { readonly view: MissionView; readonly card: Pick<CardInput, "contextPercent">; readonly waiting: boolean };
 
+/**
+ * What a walk over all messages found, kept by the caller between two reads. It holds until a message comes or goes. A
+ * helper starts only from the newest reply, so once no older one has a working helper, that reply alone is read again.
+ */
+export type PaneMemory = { settled?: { readonly key: string; readonly times: ReturnType<typeof messageTimes> } };
+
 /** The facts of one chat, from the state the status card reads. */
-export function readPaneChat(source: MissionStateSource, sessionID: string, shown: Shown, now: number): PaneChat {
+export function readPaneChat(source: MissionStateSource, sessionID: string, shown: Shown, now: number, memory: PaneMemory = {}): PaneChat {
   const { view } = shown;
   const status = source.session.status(sessionID)?.type;
   const busy = status === "busy" || status === "retry";
   const question = source.session.question(sessionID)[0];
   const permission = source.session.permission(sessionID)[0];
   const asked = question !== undefined ? questionText(question) : permission !== undefined ? permissionText(permission) : undefined;
-  const last = source.session.messages(sessionID).at(-1);
+  const { count, last, reply: newest } = chatEnd(source, sessionID);
   const reply = busy || last?.role !== "assistant" ? undefined : closingAsk(source.part(last.id).map((part) => (part.type === "text" ? text(part.text) ?? "" : "")).join("\n"));
   const error = record(last).error;
   const outcome = source.session.outcome?.(sessionID) ?? (error === undefined ? undefined : record(error).name === "MessageAbortedError" ? "interrupted" : "failed");
   const waiting = question !== undefined || permission !== undefined || (!busy && shown.waiting);
-  const times = messageTimes(source, sessionID);
   const directory = source.path.directory ?? source.path.worktree ?? "";
-  const helpers = readThreadSources(source, sessionID, undefined, now).filter((lane) => lane.kind === "task" && lane.status === "working");
+  const working = (messages?: Parameters<typeof taskSources>[3]): ThreadSource[] => taskSources(source, sessionID, now, messages).sources.filter((lane) => lane.status === "working");
+  const newestHelpers = working(newest === undefined ? [] : [newest]);
+  const key = JSON.stringify([sessionID, count, last?.id, newest?.id]);
+  const settled = memory.settled?.key === key ? memory.settled : undefined;
+  const helpers = settled === undefined ? working() : newestHelpers;
+  const times = settled?.times ?? messageTimes(source, sessionID);
+  memory.settled = helpers.length === newestHelpers.length ? { key, times } : undefined;
   return {
     session: sessionID,
     name: path.basename(directory),
@@ -158,6 +171,29 @@ function readRecord(file: string): Record<string, unknown> {
     return record(JSON.parse(fs.readFileSync(file, "utf8")));
   } catch {
     return {};
+  }
+}
+
+/** Runs one step on the pane files; a failure costs the list one update and never reaches OpenCode. */
+function quietly(task: () => void): void {
+  try {
+    task();
+  } catch {
+    // OpenCode goes on.
+  }
+}
+
+const ownFile = /^(?:[A-Za-z0-9_-]{1,32}\.json|\.[A-Za-z0-9_-]{1,32}\.\d+\.part)$/u;
+
+/** Takes away what a chat that was broken off left here more than a day ago. Links are neither followed nor removed. */
+function tidy(folder: string, now: number): void {
+  if (![path.dirname(folder), folder].every((place) => fs.lstatSync(place, { throwIfNoEntry: false })?.isDirectory() === true)) return;
+  for (const name of fs.readdirSync(folder)) {
+    if (!ownFile.test(name)) continue;
+    quietly(() => {
+      const stat = fs.lstatSync(path.join(folder, name));
+      if (stat.isFile() && now - stat.mtimeMs > staleMs) fs.rmSync(path.join(folder, name), { force: true });
+    });
   }
 }
 
@@ -231,13 +267,7 @@ export function createPaneReporter(options: PaneOptions = {}): PaneReporter | un
     written = { body, at };
   }
 
-  const quietly = (task: () => void): void => {
-    try {
-      task();
-    } catch {
-      // The list misses one update; OpenCode goes on.
-    }
-  };
+  quietly(() => tidy(folder, started));
   return { report: (chat) => quietly(() => report(chat)), close: () => quietly(remove) };
 }
 
