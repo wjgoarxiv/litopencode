@@ -2,7 +2,7 @@
 
 # LitOpenCode
 
-**LitOpenCode is an add-on for OpenCode. It makes the agent check its own work before it says "done", and leaves a note so the next session starts where this one stopped.**
+**LitOpenCode is an add-on for OpenCode. When a long chat fills up, the agent saves a handoff note and goes on from it. Write lit before a request, and the agent also tests its work before it says "done".**
 
 <p align="center">
 <a href="https://www.npmjs.com/package/@litfamily/litopencode"><img src="https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.24/docs/assets/readme/badge-version.svg" alt="1.1.24" /></a>
@@ -11,7 +11,9 @@
 <a href="https://github.com/wjgoarxiv/litopencode"><img src="https://img.shields.io/github/stars/wjgoarxiv/litopencode?style=social" alt="GitHub stars" /></a>
 </p>
 
-You ask OpenCode for a feature. It writes the code and says it is finished, and a day later you find the tests never ran. You open a new session and explain the whole project again. With LitOpenCode you add `lit` to the same request. The agent reads the code first, makes the change, runs the tests that cover it, and ends by telling you what it checked and what it could not. For a longer job, write `lit loop`: it first writes down what "finished" means as checks in `.litopencode/litgoal/` and keeps going until they pass. When you stop, type `handoff`. The agent saves a note in `HANDOFF.md`, and the next session reads it and carries on.
+The automatic handoff is on from the start. When a chat has used 40% of the model's memory (the context window), the agent writes the decisions and the next step to `HANDOFF.md`. LitOpenCode checks that the note was saved, shortens the chat, and gives the agent the note to read. A running plan or goal goes on by itself. Type `lit-handoff auto on 60 compact` to do this at 60%, or `lit-handoff auto off` to switch it off.
+
+The other half is the word `lit`. The agent makes the change, runs the tests that cover it, and tells you what it checked and what it could not. What it did is recorded in `.litopencode/litgoal/`.
 
 **[Full guide, screens and skills gallery on GitHub →](https://github.com/wjgoarxiv/litopencode#readme)**
 
@@ -23,20 +25,20 @@ You need Node.js with npm, and OpenCode with a model provider set up: OpenCode 1
 npm exec --package @litfamily/litopencode@latest -- litopencode install
 ```
 
-The installer asks which models to use, how much freedom the agents get, and at what share of the context window it writes a handoff note (40% unless you choose another). Add `--dry-run` to see what would change before anything is written, or `--yes` to take the defaults. Restart OpenCode, press **Tab**, pick **lit-loop**, and put `lit` at the start or the end of your next request:
+Add `--dry-run` to see every change before anything is written, or `--yes` to take the defaults. The installer asks which models to use; the marked ones are from OpenAI, so pick your own provider if you use another one. For the extras, Enter means No. Then quit OpenCode and start it again. It starts on the `lit-loop` agent (press **Tab** if you see another one). Put `lit` at the start or the end of your next request:
 
 ```text
-lit fix the date parsing bug in src/dates.js, with a test
+lit move src/api.js from callbacks to async/await, with a test for each function
 ```
 
-A toast reads `🔥 LIT IGNITED`, then the agent fixes the bug, runs the tests and tells you what it checked. A request without `lit` starts no workflow.
+A toast reads `🔥 LIT IGNITED`, then the agent makes the change, runs the tests and tells you what it checked. A request without `lit` starts no workflow.
 
 ## What you get
 
 | You enter | What happens |
 | --- | --- |
 | `lit <task>` | The change, the tests it ran, and a short report. |
-| `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | Plan, check the plan, approve, build and review. The planner cannot edit files. `start-work` runs without asking: it saves a restore point first, refuses a push, a publish, a tag, a version bump, secrets and writes outside the project, and reports at the end. `npm exec --package @litfamily/litopencode@latest -- litopencode start-work restore <work-id>` puts your files back, and `litopencode autonomy ask` makes the run ask. `lit crucible` tests a plan for weak spots before or during its run. |
+| `lit-plan` → `/review-plan` → `/start-work` → `/review-work` | Plan, check the plan, approve, build and review. The `lit-plan` agent cannot edit files. `start-work` runs without asking: it saves a restore point first, refuses a push, a publish, a tag, a version bump, secrets and writes outside the project, and reports at the end. `npm exec --package @litfamily/litopencode@latest -- litopencode start-work restore <work-id>` puts your files back, and `litopencode autonomy ask` makes the run ask. `lit crucible` tests a plan for weak spots before or during its run. |
 | `handoff` · `lit now` | Leave a note for the next session. `lit now` says where things stand and what you have to do; in a new session it shows a card of your recent ones. `lit now detail` shows the board of all of them. |
 | `/litresearch` | Research in rounds with a source for each claim. |
 | `/lit-humanizer` | Rewrite stiff English or Korean prose and keep the facts. |
@@ -56,13 +58,17 @@ printf '{"id":"%s","source":"%s","variant":"litopencode","installed_at":"%s"}\n'
 
 ## Updates and removal
 
-LitOpenCode checks for updates on interactive start and after a successful install or doctor run. Pass `--no-auto-update` or set `LITOPENCODE_NO_AUTO_UPDATE=1` to choose the time yourself. `litopencode update` does it on request, with a backup, and moves an older `@litfamily/litopencode` version pinned in your OpenCode config; `--yes` never waits for an answer. `npm exec --package @litfamily/litopencode@latest -- litopencode doctor` checks the setup and changes nothing.
+On OpenCode 1, LitOpenCode checks for updates on interactive start. On OpenCode 2 it does not: run `opencode plugin update`, or leave it to OpenCode 2's own update setting. The command line also checks after a successful install or doctor run. Pass `--no-auto-update` or set `LITOPENCODE_NO_AUTO_UPDATE=1` to choose the time yourself. `litopencode update` does it on request, with a backup, and moves an older `@litfamily/litopencode` version pinned in your OpenCode config; `--yes` never waits for an answer. `npm exec --package @litfamily/litopencode@latest -- litopencode doctor` checks the setup and changes nothing.
 
 `litopencode uninstall` removes its own entries and keeps your settings; add `--dry-run` to preview. If you installed it globally, also run:
 
 ```sh
 npm uninstall -g @litfamily/litopencode
 ```
+
+## Limits
+
+The agent can still be wrong, so read its report and open the result. The `lit-loop` agent edits files and runs commands in your project without a question, also with the install choice `Safe`, which leaves OpenCode's own permission settings as they are. The guard of an unattended run reads commands as text and is no sandbox. LitOpenCode is an independent project, not made by or affiliated with the makers of OpenCode.
 
 ## More
 

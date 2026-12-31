@@ -109,7 +109,7 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install --provid
 npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model gpt-5.6-luna --effort max
 ```
 
-기본값은 safe/ask-first입니다. `balanced`와 `yolo`는 선택했을 때만 적용됩니다.
+기본값은 `safe`이며, OpenCode의 권한 설정을 그대로 둡니다. `balanced`와 `yolo`는 선택했을 때만 적용됩니다.
 `install --yes`는 모든 선택 메뉴를 건너뛰고 저장된 출력 스타일을 유지합니다.
 CI와 비대화형 터미널에서는 자동 질문을 생략하며, 명시한 질문 플래그는 계속 동작합니다.
 `TERM=dumb`이나 UTF-8이 아닌 로케일에서는 ANSI 장식 없이 `LIT` 문자를 표시합니다.
@@ -855,7 +855,7 @@ OpenCode는 세션이 바쁜 동안 들어온 `summarize` 호출을 줄 세웠�
 | `litopencode.json` 또는 `.litopencode/config.json`의 `autoHandoff` | `{"enabled": true, "percent": 40}` | `{"enabled": false}`가 끄는 스위치입니다. 알 수 없는 키와 잘못된 타입은 설정을 읽을 때 거부합니다. 예전 설치가 써 둔 `{"enabled": false, "percent": null}`은 선택으로 보지 않고 기본값을 그대로 둡니다 |
 | `LITOPENCODE_AUTO_HANDOFF`, `LITOPENCODE_AUTO_HANDOFF_PERCENT` | `1` 또는 `0`, 1~99 정수 | 우선순위가 가장 높습니다 |
 
-우선순위는 환경 변수, 저장된 설정, 설정 파일, 기본값(켜짐, 70%) 순서입니다. 1~99 밖의 퍼센트, 1과 0이 아닌 스위치 값, 퍼센트 없이 켜진 스위치는 기능을 끄고, 이유가 상태 응답과 `litopencode doctor`에 나옵니다.
+우선순위는 환경 변수, 저장된 설정, 설정 파일, 기본값(켜짐, 40%) 순서입니다. 1~99 밖의 퍼센트, 1과 0이 아닌 스위치 값, 퍼센트 없이 켜진 스위치는 기능을 끄고, 이유가 상태 응답과 `litopencode doctor`에 나옵니다.
 
 ### Doctor
 

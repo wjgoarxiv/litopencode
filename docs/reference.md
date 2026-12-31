@@ -219,7 +219,7 @@ Unsupported or conflicting model/effort pairs fail validation before install suc
 effort bounds. After changing it, run `npm run build` to regenerate packaged JavaScript, then run
 `node --test test/gpt6-astra-routing.test.mjs` to check the picker, defaults, and route behavior.
 
-The default is safe/ask-first behavior. `balanced` and `yolo` are opt-in. A global
+The default is `safe`: LitOpenCode leaves OpenCode's own permission settings as they are. `balanced` and `yolo` are opt-in. A global
 installation is also supported:
 
 ```sh
@@ -938,7 +938,7 @@ OpenCode queues a `summarize` call made while a session is busy and answers it o
 | `autoHandoff` in `litopencode.json` or `.litopencode/config.json` | `{"enabled": true, "percent": 40}` | `{"enabled": false}` is the off switch. Unknown keys and wrong types are rejected when the config loads. The block earlier installs wrote, `{"enabled": false, "percent": null}`, records no choice and leaves the default in place |
 | `LITOPENCODE_AUTO_HANDOFF`, `LITOPENCODE_AUTO_HANDOFF_PERCENT` | `1` or `0`, and a whole number from 1 to 99 | Highest priority |
 
-The order is environment, then saved setting, then config file, then the default (ON at 70%). A percent outside 1 to 99, a switch value other than 1 or 0, or an enabled switch without any percent turns the feature OFF, and the reason appears in the status reply and in `litopencode doctor`.
+The order is environment, then saved setting, then config file, then the default (ON at 40%). A percent outside 1 to 99, a switch value other than 1 or 0, or an enabled switch without any percent turns the feature OFF, and the reason appears in the status reply and in `litopencode doctor`.
 
 ### Doctor
 

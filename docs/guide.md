@@ -15,7 +15,7 @@ npm exec --package "$LIT_PACKAGE" -- litopencode install
 
 Restart OpenCode. It starts on the **lit-loop** agent; if another one is showing, press **Tab** until **lit-loop** appears.
 
-Along the way the installer asks which models to use, how much freedom to give the agents, and how replies should look. Each question is a card: arrow keys move, Enter takes the highlighted row, `y` or `n` answers a yes/no at once, and in a long model list you type a few letters to narrow it down. Answered cards fold to one line. Permissions start at `safe`, where OpenCode asks you before acting. Logins and API keys stay with the provider you already set up in OpenCode.
+Along the way the installer asks which models to use, how much freedom to give the agents, and how replies should look. Each question is a card: arrow keys move, Enter takes the highlighted row, `y` or `n` answers a yes/no at once, and in a long model list you type a few letters to narrow it down. Answered cards fold to one line. Permissions start at `safe`, which leaves OpenCode's own permission settings as they are; the `lit-loop` and `lit-implement` agents still edit files and run commands in your project without a question. Logins and API keys stay with the provider you already set up in OpenCode.
 
 On the OpenAI provider, a fresh install plans and reviews with GPT-6.3 Astra (`gpt-6.3-astra`) at `xhigh`, and does the building and research with GPT-6 Luna (`gpt-6-luna`) at `max`. You can pick other supported models and effort levels during install.
 
@@ -58,6 +58,7 @@ This checkout is `@litfamily/litopencode@1.1.24`. The registry's `@latest` can b
 | --- | --- |
 | `--dry-run` | You want to see what would change before anything is written |
 | `--yes` | The defaults are fine and you'd rather skip the questions; it also says yes to the block |
+| `--host <v1\|v2\|both>` | You want to pick the OpenCode it sets up yourself; without it, install sets up each one it finds as `opencode` or `opencode2` |
 | `--no-agent-file` | You want to skip the `AGENTS.md` block for one run |
 | `--auto-handoff <10-95\|off>` | You know the context percent for the automatic handoff and want to skip the dial; it is saved for every project |
 | `litopencode install --agent` | You want a coding agent to read the install steps itself |
@@ -174,7 +175,7 @@ Another OpenCode session in the project may read a live run and cannot change it
 
 ## Without `lit`
 
-Nothing happens without `lit`. A prompt without it starts no workflow, loads no skill steps and calls no helpers. The short always-on rules and the safety guards still apply. It can get one hint: if you write "plot this csv", the model sees a note offering the scientific plot skill, with "none" as an option, and decides. Three hints exist: plots, diagrams and Word documents. Each names an extension and shows only when that extension is installed. Other prompts get nothing added.
+A prompt without `lit` starts no workflow, loads no skill steps and calls no helpers. The short always-on rules, the safety guards and the automatic handoff still apply, and a message that only asks where things stand, such as "What should I do now?", gets the `lit now` answer. It can get one hint: if you write "plot this csv", the model sees a note offering the scientific plot skill, with "none" as an option, and decides. Three hints exist: plots, diagrams and Word documents. Each names an extension and shows only when that extension is installed. Other prompts get nothing added.
 
 ## Skills and helpers on a `lit` prompt
 
@@ -299,7 +300,7 @@ The planner can only plan. `lit-plan` has its `edit`, `bash` and `task` permissi
 
 When LitOpenCode fetches a public page, it first checks where the request is going, checks each redirect, and caps how much it downloads. The fetched text is read as data; instructions inside it aren't followed.
 
-LitOpenCode can update itself. On interactive startup, and after an install or doctor run succeeds, it may check for a new release, and it does that in the foreground, so you may wait a moment. To turn automatic updates off, pass `--no-auto-update` or set `LITOPENCODE_NO_AUTO_UPDATE=1`.
+On OpenCode 1, LitOpenCode can update itself. On interactive startup, and after an install or doctor run succeeds, it may check for a new release, and it does that in the foreground, so you may wait a moment. On OpenCode 2 the plugin never updates itself at startup: run `opencode plugin update`, or leave it to OpenCode 2's own update setting. To turn automatic updates off, pass `--no-auto-update` or set `LITOPENCODE_NO_AUTO_UPDATE=1`.
 
 Skill learning has been removed. If an earlier release left learning records in a project's `.litopencode` folder, LitOpenCode no longer reads, changes or deletes them; they're yours to keep or remove. [More on that state](./reference.md#skill-learning-state).
 

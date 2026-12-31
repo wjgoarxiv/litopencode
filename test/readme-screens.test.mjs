@@ -89,7 +89,9 @@ test("the on-screen pictures quote text the product prints", async () => {
     for (const text of [demoToast, filmPrompts[file], "HELLO, ADA!"]) {
       assert.ok(tag[1].includes(text), `${file}: demo alt names "${text}"`);
     }
-    assert.ok(content.indexOf("<!-- demo-gif -->") < content.indexOf("\n## "), `${file}: the demo slot sits above the first section`);
+    const demo = content.indexOf("<!-- demo-gif -->");
+    const [seen, start] = file === "README.md" ? ["\n## What you see\n", "\n## Quick start\n"] : ["\n## 이런 화면을 봅니다\n", "\n## 빠르게 시작하기\n"];
+    assert.ok(content.indexOf(seen) > 0 && content.indexOf(seen) < demo && demo < content.indexOf(start), `${file}: the film ends the section that shows the product, before the first task`);
   }
   for (const file of npmReadmes) assert.doesNotMatch(await fs.readFile(file, "utf8"), /demo\.(?:gif|webp)/u, `${file} does not embed the demo film`);
 });
@@ -182,6 +184,13 @@ test("the guide status card pictures show what the shipped card draws, and stay 
     const shown = alt(await fs.readFile(readme, "utf8"));
     assert.ok(shown, `${readme} shows the working card`);
     assert.equal(shown, alt(await fs.readFile(page, "utf8")), `${readme}: the working card carries the guide's alt text`);
+  }
+  // The landing README leads with the automatic handoff, so it shows that picture with the guide's alt text too.
+  for (const [readme, page] of [["README.md", "docs/guide.md"], ["README-Ko-KR.md", "docs/guide-Ko-KR.md"]]) {
+    const alt = (content) => content.match(/auto-handoff-compact-light\.webp" width="760" alt="([^"]+)"/u)?.[1];
+    const shown = alt(await fs.readFile(readme, "utf8"));
+    assert.ok(shown, `${readme} shows the automatic handoff`);
+    assert.equal(shown, alt(await fs.readFile(page, "utf8")), `${readme}: the handoff picture carries the guide's alt text`);
   }
   for (const file of npmReadmes) assert.doesNotMatch(await fs.readFile(file, "utf8"), /status-card-/u, `${file} does not embed the card pictures`);
 });

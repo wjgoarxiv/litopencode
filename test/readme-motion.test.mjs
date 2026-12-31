@@ -11,6 +11,7 @@ const githubReadmes = ["README.md", "README-Ko-KR.md"];
 const npmReadmes = ["README-npm.md", "README-npm-Ko-KR.md"];
 const readmes = [...githubReadmes, ...npmReadmes];
 const isEnglish = (file) => file === "README.md" || file === "README-npm.md";
+const titleOf = (file) => githubReadmes.includes(file) ? '<h1 align="center">LitOpenCode</h1>\n' : "# LitOpenCode\n";
 // The landing README opens with one cover. The artwork that used to be stacked around it (ASCII mark,
 // wordmark, clay mark) lives on the GitHub brand pages, with the cover and the social preview; they load
 // it by paths relative to docs/.
@@ -90,7 +91,7 @@ test("README motion keeps centered outlined ASCII and the exact copyable native 
     const heroClose = content.indexOf("</picture></p>");
     assert.ok(content.startsWith('<p align="center"><picture>'), file + ": the motion cover is the first thing on the page");
     assert.equal(content.slice(0, heroClose).split("<img ").length - 1, 1, file + ": the motion cover is the README's single leading picture");
-    assert.ok(content.indexOf("# LitOpenCode\n", heroClose) > heroClose, file + ": the title follows the cover");
+    assert.ok(content.indexOf(titleOf(file), heroClose) > heroClose, file + ": the title follows the cover");
     for (const stacked of ["ascii-readme.svg", "litopencode-wordmark.svg", "litopencode-clay-icon.png", "litfamily-machines.png"]) {
       assert.ok(!content.includes(`/readme/${stacked}`), `${file}: ${stacked} no longer stacks on the landing page`);
     }
@@ -224,30 +225,90 @@ function assertLandingLength(content, file) {
   const promptLines = prompt[1].trimEnd().split("\n").length;
   assert.ok(promptLines <= 30, `${file}: the install prompt stays short (${promptLines} lines)`);
   const lines = content.replace(prompt[0], "").split("\n").length;
-  // The short landing page: details live in docs/, so the cap sits at the page's own length.
-  assert.ok(lines <= 183, `${file} stays a short landing page (${lines} lines)`);
+  // The page explains each strength with its conditions; everything longer lives in docs/, so the cap sits at the page's own length.
+  assert.ok(lines <= 248, `${file} stays a short landing page (${lines} lines)`);
 }
+
+const pitches = {
+  en: "LitOpenCode is an add-on for OpenCode. When a long chat fills up, the agent saves a handoff note and goes on from it. Write lit before a request, and the agent also tests its work before it says \"done\".",
+  ko: "LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 긴 대화가 차오르면 에이전트가 인수인계 메모를 저장하고, 그 메모를 읽고 이어서 일합니다. 요청 앞에 lit을 붙이면 에이전트가 \"다 됐어요\"라고 말하기 전에 자기 작업을 직접 테스트합니다."
+};
+const pitchOf = (file) => {
+  const pitch = isEnglish(file) ? pitches.en : pitches.ko;
+  return githubReadmes.includes(file) ? `<p align="center">${pitch}</p>` : `**${pitch}**`;
+};
+
+// A reader meets the name, what it is and the install line first. How to look first and how to take it out stand beside
+// the install line, badges and nav follow, and only then come the pictures, the film and the first task.
+function assertLandingOrder(content, file) {
+  const [install, quickStart] = isEnglish(file) ? ["Install", "Quick start"] : ["설치", "빠르게 시작하기"];
+  const command = "npm exec --package @litfamily/litopencode@latest -- litopencode";
+  const opening = `</picture></p>\n\n${titleOf(file)}<p align="center"><strong>Keep the work lit.</strong></p>\n${pitchOf(file)}\n\n## ${install}\n\n\`\`\`sh\n${command} install\n\`\`\`\n`;
+  const start = content.indexOf(opening);
+  assert.ok(start > 0 && content.indexOf("</picture></p>") === start, `${file}: cover, name, pitch and the install line open the page with nothing between them`);
+  const sectionStart = start + opening.length;
+  const section = content.slice(sectionStart, content.indexOf("\n## ", sectionStart));
+  const beforePrompt = section.slice(0, section.indexOf("<details>"));
+  for (const verb of ["install --dry-run", "uninstall"]) assert.ok(beforePrompt.includes(`\`${command} ${verb}\``), `${file}: the install section shows ${verb} beside the install line`);
+  assert.match(beforePrompt, /^1\. [\s\S]*^2\. [\s\S]*^3\. /mu, `${file}: the install section says what to do next, step by step`);
+  assert.doesNotMatch(beforePrompt, /<img /u, `${file}: no picture stands between the install line and the next steps`);
+  const pictures = [...section.matchAll(/<img src="([^"]+)"/gu)].map((match) => match[1]);
+  assert.ok(pictures.length > 0 && pictures.every((source) => source.startsWith("https://img.shields.io/") || /\/readme\/(?:badge|lucide)-/u.test(source)), `${file}: the install section holds badges and icons only`);
+  assert.ok(section.includes(`href="#${install.toLowerCase()}"`), `${file}: the nav is in the install section`);
+  const film = content.indexOf("<!-- demo-gif -->");
+  const first = content.indexOf(`\n## ${quickStart}\n`);
+  assert.ok(film > sectionStart + section.length && film < first, `${file}: the film follows the install section and comes before the first task`);
+  assert.equal(content.split("<!-- demo-gif -->").length - 1, 1, `${file}: one film`);
+  assert.ok(content.indexOf("```text\nlit ") > first, `${file}: the first task follows its heading`);
+  for (const row of content.match(/^\|(?: -{3,} \|)+$/gmu) ?? []) assert.equal(row.split("---").length - 1, 2, `${file}: a table has two columns, so a phone does not cut it`);
+}
+
+test("the landing README rejects a shifted opening, a picture above the install line and a wide table", async () => {
+  for (const file of githubReadmes) {
+    const content = await text(file);
+    assertLandingOrder(content, file);
+    const heading = isEnglish(file) ? "## Install\n" : "## 설치\n";
+    const picture = '<p align="center"><img src="./docs/assets/readme/showcase-deck.webp" width="260" alt="A picture" /></p>\n\n';
+    const film = content.match(/^<!-- demo-gif -->.*$/mu)?.[0];
+    assert.ok(film, file);
+    const mutations = [
+      content.replace(titleOf(file), ""),
+      content.replace(pitchOf(file), '<p align="center">An add-on.</p>'),
+      content.replace(heading, `${picture}${heading}`),
+      content.replace(heading, `${heading}\nA paragraph before the install line.\n`),
+      content.replace("\n**", `\n${picture}**`),
+      content.replaceAll("litopencode install --dry-run`", "litopencode install`"),
+      content.replaceAll("litopencode uninstall`", "litopencode doctor`"),
+      content.replace(film, "").replace(heading, `${film}\n\n${heading}`),
+      content.replace("| --- | --- |", "| --- | --- | --- |")
+    ];
+    for (const [index, mutation] of mutations.entries()) {
+      assert.notEqual(mutation, content, `${file}: mutation ${index} changes the page`);
+      assert.throws(() => assertLandingOrder(mutation, file), { name: "AssertionError" }, `${file}: mutation ${index} is caught`);
+    }
+  }
+});
+
+test("each README says it is independent of the makers of OpenCode", async () => {
+  for (const file of readmes) {
+    assert.match(await text(file), isEnglish(file) ? /is an independent project, not made by or affiliated with the makers of OpenCode/u : /OpenCode 제작사와 관계없는 독립 프로젝트입니다/u, file);
+  }
+});
 
 test("README places one cover, then the title, one-sentence pitch, install command and a first task", async () => {
   for (const file of readmes) {
     const content = await text(file);
-    const intro = content.indexOf({
-      "README.md": "**LitOpenCode is an add-on for OpenCode. It makes the agent check its own work before it says \"done\", and leaves a note so the next session starts where this one stopped.**",
-      "README-Ko-KR.md": "**LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 \"다 됐어요\"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션에서 바로 이어 갈 수 있도록 기록을 남깁니다.**",
-      "README-npm.md": "**LitOpenCode is an add-on for OpenCode. It makes the agent check its own work before it says \"done\", and leaves a note so the next session starts where this one stopped.**",
-      "README-npm-Ko-KR.md": "**LitOpenCode는 OpenCode에 붙여 쓰는 추가 기능입니다. 에이전트가 \"다 됐어요\"라고 말하기 전에 자기 작업을 직접 확인하게 하고, 다음 세션이 이번 세션이 멈춘 곳에서 바로 시작하도록 기록을 남깁니다.**"
-    }[file]);
+    const intro = content.indexOf(pitchOf(file));
     const setup = content.indexOf(githubReadmes.includes(file) ? (isEnglish(file) ? "## Install\n" : "## 설치\n") : (isEnglish(file) ? "## Quick start" : "## 빠르게 시작하기"));
     const install = content.indexOf("npm exec --package @litfamily/litopencode@latest -- litopencode install\n", setup);
     const firstTask = content.indexOf(String.fromCharCode(96).repeat(3) + "text\nlit ");
     const cover = content.indexOf(COVER);
-    const title = content.indexOf("# LitOpenCode\n");
+    const title = content.indexOf(titleOf(file));
     assert.ok(cover >= 0 && cover < title, file + ": the motion cover leads, then the title");
     assert.ok(intro > title && setup > intro && install > setup && firstTask > install, file + ": pitch, install section, install command and first task follow in order");
-    assert.equal(content.slice(title, intro).trim(), "# LitOpenCode", file + ": the pitch sentence sits right under the title");
-    if (githubReadmes.includes(file)) {
-      const demo = content.indexOf("<!-- demo-gif -->");
-      assert.ok(demo > intro && demo < setup, file + ": the demo slot sits between the pitch and the install section");
+    const github = githubReadmes.includes(file);
+    assert.equal(content.slice(title, intro).trim(), titleOf(file).trim() + (github ? '\n<p align="center"><strong>Keep the work lit.</strong></p>' : ""), file + ": the pitch sits right under the title");
+    if (github) {
       assertLandingLength(content, file);
       assert.throws(() => assertLandingLength(`${content}\n\n`, file), /short landing page/u);
       assert.throws(() => assertLandingLength(content.replace(/(litopencode doctor\n)/u, `$1${"   x\n".repeat(30)}`), file), /install prompt/u);
