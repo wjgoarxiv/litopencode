@@ -138,7 +138,7 @@ A refused step waits for nobody. The model is told it did not run, to leave it a
 When the run ends, one report says how many rows are done, which rows are blocked, which steps were refused (each with the command and the rule) and how to restore. It asks for nothing. To put your project back as it was at the start, run the line the report prints:
 
 ```sh
-litopencode start-work restore <work-id>
+npm exec --package @litfamily/litopencode@latest -- litopencode start-work restore <work-id>
 ```
 
 Restore deletes nothing. It writes back the files that differ, and whatever it writes over (or, with `--exact`, the files made since) is first moved to `.litopencode/restored-over/<work-id>-<time>/`, where you can compare or take it back. A file older than the restore point stays where it is and is named. A folder that holds its own `.git` is never touched, and `.env` files are neither saved nor removed. Restore brings files back. It cannot take back what a step already sent out of your machine. `lit pause` and `lit cancel` work in both kinds of run.

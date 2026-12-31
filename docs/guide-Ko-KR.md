@@ -138,7 +138,7 @@ check: `node scripts/done.mjs`
 실행이 끝나면 보고 하나가 끝낸 줄 수, 막힌 줄, 거절된 단계(명령과 규칙)와 복원 방법을 알려 줍니다. 아무것도 묻지 않습니다. 프로젝트를 시작 때 모습으로 되돌리려면 보고가 출력한 줄을 실행하세요.
 
 ```sh
-litopencode start-work restore <work-id>
+npm exec --package @litfamily/litopencode@latest -- litopencode start-work restore <work-id>
 ```
 
 복원은 아무것도 지우지 않습니다. 달라진 파일을 되돌려 쓰고, 덮어쓰는 파일과(`--exact`에서는 그 뒤에 만들어진 파일도) 먼저 `.litopencode/restored-over/<work-id>-<time>/`로 옮기므로 비교하거나 되돌릴 수 있습니다. 복원 지점보다 오래된 파일은 그대로 두고 그대로 두었다고 알립니다. 자기 `.git`을 가진 폴더는 건드리지 않고, `.env` 파일은 저장도 삭제도 하지 않습니다. 복원은 파일을 되돌릴 뿐입니다. 단계가 이미 컴퓨터 밖으로 보낸 것은 되돌릴 수 없습니다. `lit pause`와 `lit cancel`은 두 종류의 실행 모두에서 쓸 수 있습니다.
