@@ -1210,6 +1210,8 @@
     "dist/tools.js",
     "dist/tui.d.ts",
     "dist/tui.js",
+    "dist/tui/fire-words.d.ts",
+    "dist/tui/fire-words.js",
     "dist/tui/mission-band.d.ts",
     "dist/tui/mission-band.js",
     "dist/tui/mission-card.d.ts",

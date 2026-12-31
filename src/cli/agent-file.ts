@@ -223,6 +223,7 @@ export type LitSettingKey =
   | "appearance"
   | "band"
   | "notify"
+  | "spinner"
   | "club"
   | "autoUpdate"
   | "outputStyle";

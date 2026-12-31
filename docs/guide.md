@@ -13,7 +13,7 @@ LIT_PACKAGE='@litfamily/litopencode@latest'
 npm exec --package "$LIT_PACKAGE" -- litopencode install
 ```
 
-Restart OpenCode, press **Tab**, and pick **lit-loop**.
+Restart OpenCode. It starts on the **lit-loop** agent; if another one is showing, press **Tab** until **lit-loop** appears.
 
 Along the way the installer asks which models to use, how much freedom to give the agents, and how replies should look. Each question is a card: arrow keys move, Enter takes the highlighted row, `y` or `n` answers a yes/no at once, and in a long model list you type a few letters to narrow it down. Answered cards fold to one line. Permissions start at `safe`, where OpenCode asks you before acting. Logins and API keys stay with the provider you already set up in OpenCode.
 
@@ -346,6 +346,7 @@ When one still blocks, the error names its path and holder, such as `(held by pi
 | `appearance` | `dark`, `light`, `auto` | The card's light or dark form |
 | `band` | `always`, `auto`, `off` | Whether the card sits under the prompt |
 | `notify` | `off`, `finish`, `finish+sound` | A notice when a turn of three minutes or more ends |
+| `spinner` | `on`, `off` | Fire words such as `kindling` on the LIT line while the agent works; read when OpenCode starts |
 | `club` | `on`, `off` | The gold club look after `litopencode invite` |
 | `agentFile` | `on`, `off` | The short block in OpenCode's global `AGENTS.md` |
 | `autoHandoff` | `on`, `off`, 10-95 | The automatic handoff switch and percent |

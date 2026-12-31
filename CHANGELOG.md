@@ -5,8 +5,10 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+- The report at the end of a run without questions now gives the restore command with `npm exec` in front, so it also works when `litopencode` was never installed globally.
 - `lit` now also works when your sentence names a command such as `/lit-team`. Before, such a name anywhere in the message switched a typed `lit` off, with no card and no skill. End the message with `lit` and the skill you named runs (`compare the two parsers with /litresearch lit`). A name in quotes, backticks or a code block still starts nothing, and a command at the start of the message works as before. `/start-work` and `/lit-now` still need to start the message; inside a sentence they are plain words.
 - In the terminal app Tern, the sidebar can now list the OpenCode chats of the window, on OpenCode 1 and 2. The chat that asks you something comes first, with its question and how long it has waited; the others show whether they work, failed, finished or rest, their stage, plan count and helpers. A click leads to the chat, and `Next OpenCode chat that needs me` in Tern's command palette goes from one to the next. Install and update ask once where Tern is found, with No as the default; `litopencode tern install`, `tern remove` and `tern status` do it by hand, and `litopencode uninstall` takes the list out. Inside Tern, OpenCode keeps a small file per pane in `~/.litopencode/tern`, readable by you alone and removed when the chat closes. The list is for Tern on this computer only: no phones, and no Tern on Windows from WSL.
+- While the agent works between two tools, the LIT line beside the prompt now shows a fire word such as `kindling` or `forging`, on OpenCode 1 and 2. `litopencode config spinner off` hides the words.
 
 ## 1.1.24 - 2026-12-28
 

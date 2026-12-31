@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { runCli } from "../src/cli.ts";
 import { readOutputMark, outputMarkFlags, outputMarkEnv } from "../src/output-mark.ts";
 import { readLitOpenCodeConfigFile } from "../src/config.ts";
+import { readSavedScreen } from "../src/tui/screen-status.ts";
 
 function tempRoot() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-cfg-")));
@@ -91,6 +92,19 @@ test("C15 case 4: config notify/look/motion/band/club/autoUpdate/autoHandoff/out
     assert.equal(parsed?.outputStyle, "eli5");
     assert.equal(parsed?.autoHandoff?.enabled, true);
     assert.equal(parsed?.autoHandoff?.percent, 65);
+  } finally {
+    t.cleanup();
+  }
+});
+
+test("config spinner: on without a setting, off is stored and read by the screen, another value exits 64", async () => {
+  const t = tempRoot();
+  try {
+    assert.match((await runCli(["config", "--root", t.dir])).stdout ?? "", /^spinner\s+on\s+\(on, off\)$/mu);
+    assert.equal(readSavedScreen(t.dir).spinner, undefined);
+    assert.match((await runCli(["config", "spinner", "off", "--root", t.dir])).stdout ?? "", /^SPINNER: off$/mu);
+    assert.equal(readSavedScreen(t.dir).spinner, "off");
+    assert.equal((await runCli(["config", "spinner", "loud", "--root", t.dir])).exitCode, 64);
   } finally {
     t.cleanup();
   }

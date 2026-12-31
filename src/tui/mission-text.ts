@@ -4,6 +4,7 @@
 import { ease, mixHex, rowEntryStart, seg, slideIn, motionTiming, type MotionFrame } from "./mission-motion.ts";
 import { currentStepIndex, missionRowKeys, missionStatus, stepName, type MissionStep, type MissionView, type StepState } from "./mission-model.ts";
 import { tokyoPillStops, toneInk } from "../synthwave-mark.ts";
+import { fireWord } from "./fire-words.ts";
 import { spinnerCaption, workStageText } from "./screen-status.ts";
 
 export type Segment = { readonly text: string; readonly fg: string; readonly bg?: string; readonly bold?: boolean };
@@ -639,20 +640,23 @@ export function chipTier(view: MissionView, frame: MotionFrame, palette: Mission
  * F1 X29: OpenCode 1's prompt-side line. While a workflow runs it leads with the spinner caption (`lit-loop 2/5`),
  * the same words OpenCode 2 puts in its footer, then the chips in the room left.
  */
-export function promptSideLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, version?: string): Line {
+export function promptSideLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, version?: string, working = false): Line {
   if (!view.active) return [];
   const caption: Line = [{ text: spinnerCaption(view), fg: palette.primary, bold: true }, { text: "  ", fg: palette.muted }];
   const room = budget - lineWidth(caption);
-  const chips = room > 0 ? chipLine(view, frame, palette, room, "full", version) : [];
-  return chips.length > 0 && lineWidth(chips) <= room ? [...caption, ...chips] : chipLine(view, frame, palette, budget, "full", version);
+  const chips = room > 0 ? chipLine(view, frame, palette, room, "full", version, working) : [];
+  return chips.length > 0 && lineWidth(chips) <= room ? [...caption, ...chips] : chipLine(view, frame, palette, budget, "full", version, working);
 }
 
-export function chipLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, largest: ChipTier = "full", version?: string): Line {
+/** With `working`, a fire word stands where the live step would, unless a tool, a warning, a hold or the end says more. */
+export function chipLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, largest: ChipTier = "full", version?: string, working = false): Line {
   if (!view.active) return [];
   const tier = chipTier(view, frame, palette, budget, largest, version);
   const groups = chipGroups(view, frame, palette, tier, version);
   if (tier === "full") {
-    const live = liveSegments(view, frame, palette, 24);
+    const plain = working && frame.now !== undefined && view.live === undefined && !view.complete && view.warnings.length === 0 && view.hold === undefined;
+    const word = plain ? fireWord(frame.now ?? 0, budget - groupsWidth(groups) - 2) : "";
+    const live = word === "" ? liveSegments(view, frame, palette, 24) : [{ text: word, fg: palette.warning }];
     if (live.length > 0 && groupsWidth(groups) + 2 + lineWidth(live) <= budget) groups.push([{ text: "  ", fg: palette.muted }, ...live]);
   }
   const out: Segment[] = [];

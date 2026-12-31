@@ -13,7 +13,7 @@ LIT_PACKAGE='@litfamily/litopencode@latest'
 npm exec --package "$LIT_PACKAGE" -- litopencode install
 ```
 
-OpenCode를 다시 시작하고 `Tab` 키를 눌러 `lit-loop`를 고르세요.
+OpenCode를 다시 시작하세요. `lit-loop` 에이전트로 시작하며, 다른 에이전트가 보이면 `Tab` 키로 `lit-loop`를 고르면 됩니다.
 
 설치하는 동안 어떤 모델을 쓸지, 에이전트에게 권한을 얼마나 줄지, 답변을 어떤 모양으로 받을지 묻습니다. 질문은 카드로 하나씩 나옵니다. 화살표로 움직이고 Enter로 강조된 줄을 고르며, 예/아니요는 `y`나 `n`으로 바로 답합니다. 모델이 많은 목록에서는 글자를 몇 개 입력하면 목록이 좁혀집니다. 답한 카드는 한 줄로 접힙니다. 권한은 `safe`에서 시작하는데, 무언가 하기 전에 OpenCode가 먼저 물어보는 설정입니다. 로그인과 API 키는 OpenCode에 이미 설정해 둔 모델 제공자(provider) 쪽 것을 그대로 씁니다.
 
@@ -344,6 +344,7 @@ npm exec --package @litfamily/litopencode@latest -- litopencode doctor
 | `appearance` | `dark`, `light`, `auto` | 카드의 밝은 형태와 어두운 형태 |
 | `band` | `always`, `auto`, `off` | 카드를 프롬프트 아래에 둘지 |
 | `notify` | `off`, `finish`, `finish+sound` | 3분 이상 걸린 턴이 끝날 때의 알림 |
+| `spinner` | `on`, `off` | 에이전트가 일하는 동안 LIT 줄에 `kindling` 같은 불 단어를 보일지. OpenCode를 시작할 때 읽습니다 |
 | `club` | `on`, `off` | `litopencode invite` 뒤의 금색 클럽 스타일 |
 | `agentFile` | `on`, `off` | OpenCode 전역 `AGENTS.md`의 짧은 블록 |
 | `autoHandoff` | `on`, `off`, 10-95 | 자동 인수인계 스위치와 퍼센트 |

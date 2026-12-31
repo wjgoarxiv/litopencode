@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { fireWords } from "../src/tui/fire-words.ts";
 import { setupLitOpenCodeTui } from "../src/v2/tui.ts";
 import { appendNotice } from "../src/v2/notices.ts";
 import { v2StageNotices } from "../src/v2/tui-notices.ts";
@@ -11,6 +12,12 @@ import { v2StageNotices } from "../src/v2/tui-notices.ts";
 // publishes (@opencode/plugin SlotMap): the card goes in the app slot under the session, the stage chip next to
 // the ignition line in prompt.footer.status, the home line in home.footer, the panel in sidebar.content.
 process.env.LITOPENCODE_HUD_GLYPHS = "square";
+// A home of its own, and no file for the Tern pane the tests run in, also when this file runs alone.
+const home = fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-v2-home-"));
+process.env.HOME = home;
+process.env.XDG_CONFIG_HOME = path.join(home, ".config");
+process.env.LITOPENCODE_NO_TERN = "1";
+process.on("exit", () => fs.rmSync(home, { recursive: true, force: true }));
 function runtime(effects = [], columns = 120) {
   return {
     jsx: (type, props) => ({ type, props }),
@@ -234,6 +241,25 @@ test("the footer status line carries the stage chip beside the ignition line", a
   assert.match(text, /review/u);
   assert.equal(textOf(fake.find("append", "prompt.footer.status").render({ mode: "normal", showDetails: false })), "");
   await cleanup();
+});
+
+test("while a turn runs without a tool the footer ends in a fire word, unless the setting is off", async (t) => {
+  const messages = { ses_lit: [user("m1", "lit loop fix it", mark("lit-loop"))] };
+  const settings = path.join(process.env.XDG_CONFIG_HOME, "opencode", "litopencode.json");
+  t.after(() => fs.rmSync(settings, { force: true }));
+  const word = new RegExp(`(?:${fireWords.join("|")}) *$`, "u");
+  const footer = async (status) => {
+    const fake = fakeTui({ messages, status: { ses_lit: status } });
+    const cleanup = await setupLitOpenCodeTui(fake.context, runtime([], 220));
+    const text = textOf(fake.find("append", "prompt.footer.status").render({ sessionID: "ses_lit", mode: "normal", showDetails: false }));
+    await cleanup();
+    return text;
+  };
+  assert.match(await footer("running"), word);
+  assert.doesNotMatch(await footer("idle"), word);
+  fs.mkdirSync(path.dirname(settings), { recursive: true });
+  fs.writeFileSync(settings, JSON.stringify({ spinner: "off" }));
+  assert.doesNotMatch(await footer("running"), word);
 });
 
 test("the footer line steps down with the terminal width and is never cut mid-word", async () => {

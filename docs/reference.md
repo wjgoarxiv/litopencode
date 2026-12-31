@@ -523,13 +523,13 @@ These checks are reproducible from a checkout.
 
 ## Remove
 
-There is no `uninstall` subcommand. For a global install, remove the npm binary first:
+`litopencode uninstall [--dry-run] [--root <dir>]` does the steps below in one go, takes out the skill folders install made, and keeps `litopencode.json`. For a global install, remove the npm binary after it:
 
 ```sh
 npm uninstall -g @litfamily/litopencode
 ```
 
-Run `litopencode agent-file remove` before that if install added the LitFamily block to the global
+By hand, run `litopencode agent-file remove` before that if install added the LitFamily block to the global
 `AGENTS.md`, `litopencode icon-font remove` if install added the icon font, and `litopencode tern remove` if the list is in Tern's sidebar
 (`litopencode uninstall` takes the list and its pane files out too). Then remove the `@litfamily/litopencode` or `@litfamily/litopencode@<version>` entry from the `plugin` array in
 OpenCode's managed `opencode.jsonc` (or the custom root's `opencode.json`). Remove
@@ -705,6 +705,7 @@ What it draws:
 - The live step: the name of the tool the session is running and how long it has run, read from the
   running tool part's name and start time. Its input (commands, paths, arguments) is never read or
   shown. It appears only while the turn runs.
+- A fire word (`src/tui/fire-words.ts`): between two tools the prompt line shows one in the live step's place, where it fits; `litopencode config spinner off` hides it.
 - A band: a status card along the bottom of the screen (OpenCode's `app_bottom` slot), under the
   session and the sidebar alike. It is on screen for the whole session, lit or not. On a dark
   theme in a terminal that announces truecolor or 256 colours (no `NO_COLOR`), at 74 columns or wider, it is

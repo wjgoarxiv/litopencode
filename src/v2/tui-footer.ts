@@ -35,18 +35,20 @@ export type FooterInput = {
   readonly budget: number;
   /** The version this start loaded, shown after the LIT mark while there is room; none when it could not be read. */
   readonly version?: string | undefined;
+  /** The agent works and waits for nobody: a fire word may stand where the live step would. */
+  readonly working?: boolean;
 };
 
 const flameWidth = 2;
 
 /** The footer line for `budget` cells, as segments; empty when not even the flame fits. */
 export function footerStatus(input: FooterInput): Line {
-  const bare = footerSegments(input, false);
-  if (input.version === undefined || input.version === "") return depthLine(bare, input.palette);
-  // The version goes first: the line with it is used only when nothing else on the line had to shrink for it.
-  const marked = footerSegments(input, true);
+  // The version goes first: the line with it is used only when nothing else on the line had to shrink for it. The
+  // fire word is no part of that choice, so it only ever takes room the line leaves.
+  const plain = { ...input, working: false };
   const textOf = (line: Line): string => line.map((segment) => segment.text).join("");
-  return depthLine(textOf(marked).replace(` v${input.version}`, "") === textOf(bare) ? marked : bare, input.palette);
+  const versioned = input.version !== undefined && input.version !== "" && textOf(footerSegments(plain, true)).replace(` v${input.version}`, "") === textOf(footerSegments(plain, false));
+  return depthLine(footerSegments(input, versioned), input.palette);
 }
 
 function footerSegments(input: FooterInput, withVersion: boolean): Line {
@@ -59,7 +61,7 @@ function footerSegments(input: FooterInput, withVersion: boolean): Line {
   const suffix = caption.startsWith(`${discipline} `) ? caption.slice(discipline.length) : "";
   const chipFor = (room: number, largest: ChipTier): Line => {
     if (!active || input.view === undefined || room < flameWidth) return [];
-    const chip = chipLine(input.view, input.frame, palette, room, largest);
+    const chip = chipLine(input.view, input.frame, palette, room, largest, undefined, input.working);
     return lineWidth(chip) <= room ? chip : [];
   };
 

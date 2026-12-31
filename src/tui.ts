@@ -339,12 +339,12 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
     });
   }
 
-  function sessionView(sessionID: string): () => { readonly view: MissionView; readonly frame: ReturnType<typeof sampleMotion> } | undefined {
+  function sessionView(sessionID: string): () => { readonly view: MissionView; readonly frame: ReturnType<typeof sampleMotion>; readonly working: boolean } | undefined {
     return () => {
       revision();
       const entry = sessions.get(sessionID);
       if (entry === undefined || !entry.view.active) return undefined;
-      return { view: entry.view, frame: sampleMotion(entry.motion, clock()) };
+      return { view: entry.view, frame: sampleMotion(entry.motion, clock()), working: entry.card.busy && !entry.waiting };
     };
   }
 
@@ -405,7 +405,7 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
               const snapshot = current();
               if (snapshot === undefined) return null;
               const budget = chipBudget({ width: dimensions().width, sidebar: sidebarSetting(), child: isChildSession(props.session_id) });
-              return lineElement(promptSideLine(snapshot.view, snapshot.frame, palette(), budget, loaded?.version));
+              return lineElement(promptSideLine(snapshot.view, snapshot.frame, palette(), budget, loaded?.version, savedScreen.spinner !== "off" && snapshot.working));
             }
           });
         };

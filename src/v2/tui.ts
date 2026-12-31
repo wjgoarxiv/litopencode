@@ -592,7 +592,8 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
             frame: current?.frame ?? sampleMotion(idleMotion, clock()),
             palette: palette(),
             budget: footerBudget({ columns: columns(), sidebar, busy: current?.card.busy === true }),
-            version: loaded?.version
+            version: loaded?.version,
+            working: savedScreen.spinner !== "off" && current?.card.busy === true && !current.waiting
           });
           if (footer.length === 0) return null;
           return ui.jsx("box", {

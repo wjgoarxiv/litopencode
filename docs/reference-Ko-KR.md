@@ -483,13 +483,13 @@ flowchart LR
 
 ## 제거
 
-`uninstall` 서브커맨드는 없습니다. 전역 설치를 했다면 먼저 npm 패키지를 제거합니다.
+`litopencode uninstall [--dry-run] [--root <dir>]`은 아래 단계를 한 번에 하고, 설치가 만든 스킬 폴더도 지우며, `litopencode.json`은 남깁니다. 전역 설치를 했다면 그다음에 npm 패키지를 제거합니다.
 
 ```sh
 npm uninstall -g @litfamily/litopencode
 ```
 
-설치가 전역 `AGENTS.md`에 LitFamily 블록을 넣었다면 그 전에 `litopencode agent-file remove`를 실행하고, 설치가 아이콘 글꼴을 넣었다면 `litopencode icon-font remove`도 실행하세요.
+직접 하려면, 설치가 전역 `AGENTS.md`에 LitFamily 블록을 넣었다면 그 전에 `litopencode agent-file remove`를 실행하고, 설치가 아이콘 글꼴을 넣었다면 `litopencode icon-font remove`도 실행하세요.
 Tern 사이드바에 목록을 넣었다면 `litopencode tern remove`로 뺍니다(`litopencode uninstall`도 목록과 pane 파일을 함께 지웁니다).
 그 다음 OpenCode가 관리하는 `opencode.jsonc`(또는 custom root의 `opencode.json`)의
 `plugin` 배열에서 `@litfamily/litopencode` 또는 `@litfamily/litopencode@<version>` 항목을 제거합니다.
@@ -647,6 +647,7 @@ OpenCode 1.18은 `tui.json`이나 `tui.jsonc`의 `plugin` 배열에 적힌 TUI �
   (조사 실행에서는 주장 수와 검증된 수), 지금 하는 일, 기준 목록, 경고, 최근 증거 네 개가 이어집니다.
 - 지금 하는 일: 세션이 돌리고 있는 도구의 이름과 걸린 시간입니다. 실행 중인 도구 part의 이름과 시작
   시각만 읽고, 입력(명령, 경로, 인자)은 읽지도 보여 주지도 않습니다. 턴이 도는 동안에만 보입니다.
+- 불 단어(`src/tui/fire-words.ts`): 도구와 도구 사이에는 입력창 옆 줄의 같은 자리에 불 단어 하나가 보입니다. `litopencode config spinner off`로 끕니다.
 - 띠(band): 화면 맨 아래에 붙는 상태 카드입니다(OpenCode의 `app_bottom` 자리). 세션과 사이드바
   아래를 모두 가로지릅니다. lit을 쓰든 안 쓰든 세션 내내 보입니다. 어두운 테마에 트루컬러나 256색
   터미널이고(`NO_COLOR` 없이) 폭이 74칸 이상이면 큰 카드로 그립니다(`src/tui/mission-card.ts`). 그 밖에서는 단순한

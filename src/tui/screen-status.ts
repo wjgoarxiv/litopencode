@@ -179,7 +179,7 @@ export function motionRuns(saved: string | undefined, optionMotion: unknown): bo
   return optionMotion !== false;
 }
 
-export type SavedScreen = { readonly motion?: string; readonly accent?: string; readonly appearance?: string; readonly look?: string; readonly notify?: string };
+export type SavedScreen = { readonly motion?: string; readonly accent?: string; readonly appearance?: string; readonly look?: string; readonly notify?: string; readonly spinner?: string };
 
 /** The screen keys in litopencode.json. A missing or unreadable file is an empty result, not a guess. */
 export function readSavedScreen(root?: string): SavedScreen {
@@ -197,7 +197,8 @@ export function readSavedScreen(root?: string): SavedScreen {
       ...(pick("accent", ["flame", "lime", "ivory", "cyan"]) === undefined ? {} : { accent: pick("accent", ["flame", "lime", "ivory", "cyan"]) }),
       ...(pick("appearance", ["dark", "light", "auto"]) === undefined ? {} : { appearance: pick("appearance", ["dark", "light", "auto"]) }),
       ...(pick("look", ["on", "still", "off"]) === undefined ? {} : { look: pick("look", ["on", "still", "off"]) }),
-      ...(pick("notify", ["off", "finish", "finish+sound"]) === undefined ? {} : { notify: pick("notify", ["off", "finish", "finish+sound"]) })
+      ...(pick("notify", ["off", "finish", "finish+sound"]) === undefined ? {} : { notify: pick("notify", ["off", "finish", "finish+sound"]) }),
+      ...(pick("spinner", ["on", "off"]) === undefined ? {} : { spinner: pick("spinner", ["on", "off"]) })
     };
   } catch {
     return {};
