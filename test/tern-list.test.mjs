@@ -40,7 +40,10 @@ function play(t, scenes, prepare = () => undefined, change = undefined, homeName
     .filter((element) => element.visible && element.path.startsWith("aside#sidebar"))
     .map((element) => element.path.split(">").at(-1))
     .filter((name) => /^button.*\.chat\b/u.test(name));
-  return { files, rows, moods: (scene, shot) => rows(scene, shot).map((name) => /\.(waiting|failed|done|working|idle)\b/u.exec(name)?.[1]) };
+  const boxes = (scene, shot, name) => JSON.parse(fs.readFileSync(path.join(out, scene, `${shot}.layout.json`), "utf8")).elements
+    .filter(({ visible, path: where }) => visible && where.startsWith("aside#sidebar") && new RegExp(`>span\\.${name}[^>]*$`, "u").test(where))
+    .map(({ rect: [left, top, wide, high] }) => ({ left, right: left + wide, top, bottom: top + high }));
+  return { files, rows, boxes, moods: (scene, shot) => rows(scene, shot).map((name) => /\.(waiting|failed|done|working|idle)\b/u.exec(name)?.[1]) };
 }
 
 test("the list shows every chat of the window in order, leads to them, folds and forgets the ones that ended", { skip: missing ? "Tern is not installed" : false, timeout: 120_000 }, (t) => {
@@ -118,6 +121,30 @@ shot left
   assert.deepEqual(fs.readdirSync(files).filter((name) => name === "99.json"), [], "an old file is removed");
   assert.ok(fs.existsSync(path.join(files, "98.json")), "a fresh file of another window stays");
   assert.ok(fs.existsSync(path.join(files, "97.json")), "a fresh file of a newer LitOpenCode stays");
+});
+
+test("a plan with blocked rows says how many behind its count, and a narrow list leaves that out first", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
+  const { boxes } = play(t, (chat) => ({
+    stuck: `size 1200 780
+ready
+tabs vertical
+run "${chat(1, "stuck")}"
+expect "chat stuck is up"
+tab new
+ready
+run "${chat(2, "wide")}"
+expect "chat wide is up"
+wait 2500
+expect-node "button.working[title='Fill the shop works: start-work · work · 3/22 · 18 blocked']"
+expect-node "button.working[title='Fill the store works: start-work · work · 3/22 · 3 helpers · 18 blocked']"
+shot stuck
+`
+  }));
+  const [lines, words, stuck] = ["line", "main", "stuck"].map((name) => boxes("stuck", "stuck", name));
+  assert.ok(stuck[0].top === words[0].top && stuck[0].left >= words[0].right && stuck[0].right <= lines[0].right, "the blocked rows stand in the same line");
+  assert.ok(stuck.length === 1 || stuck[1].top >= lines[1].bottom, "without room they are out of sight");
+  assert.ok(words[1].right <= lines[1].right);
+  assert.deepEqual(lines.map(({ top, bottom }) => bottom - top), [15, 15], "both rows are as high as before");
 });
 
 test("the command goes round every chat that waits", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {

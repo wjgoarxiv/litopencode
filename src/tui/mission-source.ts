@@ -18,7 +18,7 @@ import {
 } from "./mission-model.ts";
 import { isLaneResult, isReviewLane, type LaneReports, type ReviewLane, type LaneResult } from "./mission-looks.ts";
 import { readSkillUse, skillChips, type SkillChip, type SkillUse } from "./mission-skills.ts";
-import { isRealCount, type ThreadRow, type ThreadSource } from "./mission-threads.ts";
+import { countsOf, type ThreadRow, type ThreadSource } from "./mission-threads.ts";
 import { assistantTokenTotal } from "../auto-handoff.ts";
 import { readSiblingStacksSync, readStackSync, type WorkflowStack } from "../workflow-stack.ts";
 import { readLivenessSync, type LivenessRecord } from "../session-liveness.ts";
@@ -441,10 +441,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function countsOf(done: number | undefined, total: number | undefined): { readonly done?: number; readonly total?: number } {
-  return isRealCount(done, total) ? { done, total } : {};
-}
-
 /** The helpers this session sent out, from all its messages or only from the given ones. */
 export function taskSources(state: MissionStateSource, sessionID: string, now: number, messages: ReadonlyArray<MessageLike> = state.session.messages(sessionID)): { readonly sources: ThreadSource[]; readonly children: ReadonlySet<string> } {
   const sources: ThreadSource[] = [];
@@ -477,7 +473,7 @@ export function taskSources(state: MissionStateSource, sessionID: string, now: n
         kind: "task",
         name,
         status: status === "running" ? "working" : status === "completed" ? "done" : "failed",
-        ...countsOf(done, todos.length),
+        ...countsOf({ done, total: todos.length }),
         ...(start === undefined ? {} : { startedAt: start }),
         touchedAt: end ?? (start === undefined && moved === undefined ? now : Math.max(start ?? 0, moved ?? 0))
       });
@@ -511,7 +507,7 @@ function stackSources(stack: WorkflowStack | undefined): ThreadSource[] {
     kind: "stack" as const,
     name: frame.skill,
     status: frame.status === "active" ? ("working" as const) : ("paused" as const),
-    ...countsOf(frame.done, frame.total),
+    ...countsOf(frame),
     ...(frame.phase === undefined ? {} : { phase: frame.phase }),
     touchedAt: frame.at
   }));
@@ -531,7 +527,7 @@ function siblingSource(stack: WorkflowStack, liveness: LivenessRecord | undefine
     kind: "session",
     name: siblingName(top.skill, stack.sessionID, liveness),
     status,
-    ...countsOf(top.done, top.total),
+    ...countsOf(top),
     ...(top.phase === undefined ? {} : { phase: top.phase }),
     touchedAt: Math.max(stack.updatedAt, liveness === undefined ? 0 : Date.parse(liveness.at)),
     ...(endedAt === undefined ? {} : { doneAt: endedAt }),

@@ -16,7 +16,7 @@ local failed, away = false, false
 local function chat(parent: any, row: any)
 	local button = kit.el(parent, "chat" .. row.pane, "button", {
 		class = "chat " .. row.state .. (if row.here then " here" else ""),
-		title = row.name .. " " .. SAYS[row.state] .. (if row.line then ": " .. row.line else ""),
+		title = row.name .. " " .. SAYS[row.state] .. (if row.line then ": " .. row.line else "") .. (if row.stuck then " " .. row.stuck else ""),
 		on = { click = function(ui)
 			ui.send("chat", "go", tostring(row.pane))
 		end },
@@ -30,7 +30,12 @@ local function chat(parent: any, row: any)
 	if row.time then
 		kit.el(side, "time", "span", { text = row.time })
 	end
-	if row.line then
+	if row.stuck then
+		-- Without room for the blocked rows behind the whole line, they wrap out of sight.
+		local line = kit.el(button, "line", "span", { class = "line fits" })
+		kit.el(line, "main", "span", { class = "main", text = row.line })
+		kit.el(line, "stuck", "span", { class = "stuck", text = row.stuck })
+	elseif row.line then
 		kit.el(button, "line", "span", { class = "line", text = row.line })
 	end
 end

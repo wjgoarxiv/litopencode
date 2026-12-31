@@ -740,7 +740,9 @@ What it draws:
     session is not running a turn, read from OpenCode's own `session.status`; at rest no step is lit);
   - row one is the whole stage map as a breadcrumb, `interview – ━ plan ✓ ━ WORK 3/7 ─ review ─ done`,
     an eighth-block bar, `n/m criteria` for the goal (left out in the criterion loop, whose stage
-    already counts them), the live step and the next task. While a
+    already counts them), the live step and the next task. Open plan rows marked `BLOCKED` or
+    `IMPOSSIBLE` stand behind the count (`3/7 · 2 blocked`), here, in the full card, in the lane rows and in
+    the sidebar, and are the first to go where room is short. While a
     warning is open, `⚑ <text>` takes the place of the live step and `▸ next`. An idle session shows
     the dim map with the project's last goal, or `add lit to a prompt to start`;
   - row two holds the skill chips: every LitOpenCode skill that fired in the session, several at

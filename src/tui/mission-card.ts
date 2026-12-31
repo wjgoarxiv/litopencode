@@ -4,13 +4,13 @@
 // other terminal, theme and narrow window keeps the plain card of mission-band.
 import { borderColor, elapsedText, fitLine, idleHint, idleText, laneRule, limitWarnPercent, resting, ruled, skillRow, statusCard, type CardFigures, type CardInputs } from "./mission-band.ts";
 import { laneColor, reviewLanes, reviewMark, turnColor, turnMark, type LaneReports } from "./mission-looks.ts";
-import { contextWarnPercent, currentStepIndex, missionStatus, stepName, type MissionView, type StepState } from "./mission-model.ts";
+import { blockedNote, contextWarnPercent, currentStepIndex, missionStatus, stepName, type MissionView, type StepState } from "./mission-model.ts";
 import { clipPrompt, contextLevel, formatStatusLine, formatWindowLabel } from "./screen-status.ts";
 import { mixHex, motionTiming, type MotionFrame } from "./mission-motion.ts";
 import { rainbowColor, rainbowPill, rewindMark, type Rainbow } from "./mission-rainbow.ts";
 import { neonAt, neonRow, paintSky, sceneBreath, stageFrom, sunColumn } from "./mission-sunset.ts";
 import { rail, type ThreadRow, type ThreadStatus } from "./mission-threads.ts";
-import { cellWidth, chipSparkCells, chipSparkWidth, depthLine, gauge, gradientAt, lineWidth, linkColor, liveSegments, pillWords, rateRing, roundPills, shimmerAt, shine, stageColor, stageFlash, statusSegments, synthwavePill, truncateCells, type LastMission, type Line, type MissionPalette, type Segment } from "./mission-text.ts";
+import { cellWidth, chipSparkCells, chipSparkWidth, depthLine, gauge, gradientAt, lineWidth, linkColor, liveSegments, pillWords, rateRing, roundPills, saysAll, shimmerAt, shine, stageColor, stageFlash, statusSegments, synthwavePill, truncateCells, type LastMission, type Line, type MissionPalette, type Segment } from "./mission-text.ts";
 
 /** Below this width the plain card reads better. */
 export const fullCardMinimum = 72;
@@ -116,7 +116,7 @@ function workLines(jobs: readonly Job[], fork: string | undefined, forkAt: numbe
     const color = options.gaugeColor?.(index) ?? ink;
     const meter = counts[index] === "" ? rail(row, laneGaugeCells, options, color, palette) : gauge((row.done as number) / (row.total as number), laneGaugeCells, (x) => mixHex(color, "#ffffff", 0.25 * x), palette);
     const facts = row.facts === "" || row.facts === "started" || row.facts === "quiet" || row.facts === "finished" ? "" : row.facts;
-    return [
+    const line: Line = [
       ...(job.lead === "" ? [] : [plainText(job.lead, palette.muted)]),
       plainText(`${laneDots[row.status]} `, ink),
       plainText(name, quiet ? palette.muted : palette.text, !quiet),
@@ -128,6 +128,8 @@ function workLines(jobs: readonly Job[], fork: string | undefined, forkAt: numbe
       plainText(` ${laneWords[row.status]}`, ink),
       ...(facts === "" ? [] : [plainText(` ${facts}`, palette.muted)])
     ];
+    const note = blockedNote(row);
+    return note !== "" && at(line) + cellWidth(note) <= width ? [...line, plainText(note, palette.text)] : line;
   });
   if (fork !== undefined) lines.splice(forkAt, 0, [plainText("┬ ", palette.muted), plainText(fork, palette.muted)]);
   return lines;
@@ -138,7 +140,7 @@ function workRowsFor(input: CardInputs, view: MissionView, rest: boolean, width:
   const own = all.filter((row) => row.key.startsWith("stack:"));
   const lanes = all.filter((row) => !row.key.startsWith("stack:"));
   const working = view.active && !rest && !view.complete;
-  const counted = view.progress === undefined ? {} : { done: view.progress.done, total: view.progress.total };
+  const counted = view.progress ?? {};
   const self: ThreadRow[] = own.length > 0 ? own : working && input.busy !== false ? [{ key: "self", name: view.discipline, status: "working", facts: "", ...counted }] : [];
   const shown = lanes.slice(0, laneMax);
   const room = workRows - shown.length - (lanes.length > 0 ? 1 : 0);
@@ -157,14 +159,11 @@ function workRowsFor(input: CardInputs, view: MissionView, rest: boolean, width:
 const hasLast = (last: LastMission | undefined): boolean => last !== undefined && last.title !== "";
 const trimmed = (line: Line): Line => line.map((segment, index) => (index === 0 ? { ...segment, text: segment.text.trimStart() } : segment));
 
-/** `└ criterion 1/3 (gauge) · next ▸ …`, a warning, or what a resting session can do next. */
-function taskLine(input: CardInputs, view: MissionView, width: number, palette: MissionPalette, rainbow: Rainbow | undefined, lanes: LaneReports | undefined, aside: boolean): Line {
+/** `└ criterion 1/3 (gauge) · next ▸ …` or a warning, in `room` cells, with the blocked `note` behind the count. */
+function taskWords(input: CardInputs, view: MissionView, room: number, palette: MissionPalette, rainbow: Rainbow | undefined, lanes: LaneReports | undefined, aside: boolean, note: string): Segment[] {
   const { frame } = input;
   const elbow = plainText("└ ", palette.muted);
   const dot = plainText(" · ", palette.muted);
-  if (!view.active) return [elbow, ...trimmed(idleText(input.last, palette, sunColumn(width) - 7, input.earlier === true && !hasLast(input.last)))];
-  const right = liveSegments(view, frame, palette, 28);
-  const room = width - (right.length === 0 ? 0 : at(right) + 2);
   const left: Segment[] = [elbow];
   const add = (...parts: Segment[]): void => {
     if (left.length > 1) left.push(dot);
@@ -184,6 +183,7 @@ function taskLine(input: CardInputs, view: MissionView, width: number, palette: 
   if (view.progress !== undefined && !(view.complete && view.goal !== undefined)) {
     const label = view.family === "loop" ? "criterion" : view.family === "research" ? "claims" : "task";
     add(...count(label, view.progress.done, view.progress.total), ...bar(frame.barRatio));
+    if (note !== "") left.push(plainText(note, palette.text));
   }
   if (view.goal !== undefined && (view.family !== "loop" || view.complete)) add(...count("criteria", view.goal.passed, view.goal.total), ...(view.progress === undefined || view.complete ? bar(view.goal.total === 0 ? 0 : view.goal.passed / view.goal.total) : []));
   if (!aside && view.complete && view.goal !== undefined && room - at(left) >= 15) add(plainText(truncateCells(view.goal.title, room - at(left) - 3), palette.text));
@@ -197,6 +197,20 @@ function taskLine(input: CardInputs, view: MissionView, width: number, palette: 
     if (at(left) + 3 + at(reports) <= room) add(...reports);
   }
   if (left.length === 1) left.pop();
+  return left;
+}
+
+/** The task words with the live step at the right edge, or what a resting session can do next. */
+function taskLine(input: CardInputs, view: MissionView, width: number, palette: MissionPalette, rainbow: Rainbow | undefined, lanes: LaneReports | undefined, aside: boolean): Line {
+  const { frame } = input;
+  if (!view.active) return [plainText("└ ", palette.muted), ...trimmed(idleText(input.last, palette, sunColumn(width) - 7, input.earlier === true && !hasLast(input.last)))];
+  const right = liveSegments(view, frame, palette, 28);
+  const room = width - (right.length === 0 ? 0 : at(right) + 2);
+  const words = (note: string): Segment[] => taskWords(input, view, room, palette, rainbow, lanes, aside, note);
+  const note = blockedNote(view.progress);
+  const bare = words("");
+  const told = note === "" ? bare : words(note);
+  const left = at(told) <= room && saysAll(bare, told, note) ? told : bare;
   const sparks = frame.celebrate !== undefined && at(left) + chipSparkWidth <= room ? chipSparkCells(frame.celebrate, palette) ?? [] : [];
   return spread([...left, ...sparks], right, width, palette);
 }

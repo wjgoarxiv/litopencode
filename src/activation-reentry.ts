@@ -64,12 +64,12 @@ async function readSmallJson(file: string): Promise<unknown> {
 export async function spineProgress(projectRoot: string, sessionID: string, skill: string): Promise<FrameProgress> {
   const paths = createRuntimePaths(projectRoot);
   const work = readWorkState(await readSmallJson(paths.lifecycleStateFile), sessionID);
-  let counts: { done: number; total: number } | undefined;
+  let counts: { done: number; total: number; blocked?: number } | undefined;
   if (work !== undefined && work.planPath !== "" && path.isAbsolute(work.planPath) && !path.relative(paths.projectRoot, work.planPath).startsWith("..")) {
     try {
       const stat = await fs.lstat(work.planPath);
       const checklist = stat.isFile() && stat.size <= progressByteLimit ? planChecklist(await fs.readFile(work.planPath, "utf8")) : undefined;
-      if (checklist !== undefined) counts = { done: checklist.done, total: checklist.total };
+      if (checklist !== undefined) counts = { done: checklist.done, total: checklist.total, ...(checklist.blocked === undefined ? {} : { blocked: checklist.blocked }) };
     } catch { // no-excuse-ok: catch -- an unreadable plan leaves the count to the goal ledger.
       // The next source in the chain answers.
     }

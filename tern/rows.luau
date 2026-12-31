@@ -6,6 +6,7 @@ export type Row = {
 	state: string,
 	name: string,
 	line: string?,
+	stuck: string?,
 	time: string?,
 	context: string?,
 	here: boolean,
@@ -88,12 +89,15 @@ function M.row(info: any, record: any, seen: any, here: boolean, now: number): R
 	if (state == "done" or state == "failed") and seen == record.since then
 		state = "idle"
 	end
+	local question = if state == "waiting" then word(record.question) else nil
+	local blocked = type(record.done) == "number" and type(record.total) == "number" and type(record.blocked) == "number" and record.blocked > 0
 	local full = type(record.context) == "number" and record.context >= CONTEXT_FULL
 	return {
 		pane = info.pane,
 		state = state,
 		name = name(info, record),
-		line = (if state == "waiting" then word(record.question) else nil) or facts(record, now),
+		line = question or facts(record, now),
+		stuck = if blocked and not question then "· " .. record.blocked .. " blocked" else nil, -- rows of the plan
 		time = if state == "idle" then nil else ago(math.max(0, now - record.since / 1000)),
 		context = if full then record.context .. "%" else nil,
 		here = here,

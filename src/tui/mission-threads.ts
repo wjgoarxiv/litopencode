@@ -5,6 +5,7 @@
 //
 // A gauge needs a real total. Without one a row says what is known in words (how long it has run, which
 // step it is on) and, while it is working, plays a small pulse; it never shows a question mark.
+import { blockedNote } from "./mission-model.ts";
 import { cellWidth, gaugeTrack, lineWidth, roundGauge, truncateCells, type Line, type MissionPalette, type Segment } from "./mission-text.ts";
 
 export type ThreadStatus = "working" | "paused" | "done" | "failed" | "idle";
@@ -16,6 +17,8 @@ export type ThreadSource = {
   /** Both counts or neither. */
   readonly done?: number;
   readonly total?: number;
+  /** Open plan rows marked BLOCKED or IMPOSSIBLE. */
+  readonly blocked?: number;
   /** A word for what is known, such as the stage a frame is on. */
   readonly phase?: string;
   /** When the lane started, for the elapsed time of a task. */
@@ -34,6 +37,7 @@ export type ThreadRow = {
   readonly status: ThreadStatus;
   readonly done?: number;
   readonly total?: number;
+  readonly blocked?: number;
   readonly facts: string;
   /** A running helper (`task` lane) silent for ten minutes: drawn amber with `quiet for <duration>`. */
   readonly quiet?: boolean;
@@ -54,6 +58,12 @@ const statusWordCells = 7;
 
 export function isRealCount(done: unknown, total: unknown): done is number {
   return Number.isInteger(done) && Number.isInteger(total) && (total as number) > 0 && (done as number) >= 0 && (done as number) <= (total as number);
+}
+
+/** The counts of a lane: both or neither, and its blocked rows only when there are some and no more than are open. */
+export function countsOf({ done, total, blocked }: Pick<ThreadSource, "done" | "total" | "blocked">): Pick<ThreadRow, "done" | "total" | "blocked"> {
+  if (!isRealCount(done, total)) return {};
+  return { done, total, ...(isRealCount(blocked, (total as number) - done) && blocked > 0 ? { blocked } : {}) };
 }
 
 function minutes(from: number | undefined, now: number): string | undefined {
@@ -95,7 +105,7 @@ export function threadsOf(sources: readonly ThreadSource[], now: number): Thread
       key: `${source.kind}:${index}:${source.name}`,
       name: source.name,
       status,
-      ...(isRealCount(source.done, source.total) ? { done: source.done, total: source.total } : {}),
+      ...countsOf(source),
       facts: quietFor === undefined ? factsFor(source, status, now) : `quiet for ${quietFor} · wake it?`,
       ...(quietFor === undefined ? {} : { quiet: true })
     };
@@ -159,12 +169,15 @@ function rowLine(row: ThreadRow, index: number, last: boolean, palette: MissionP
   const real = threadGauge(row.done, row.total, 8);
   const trailing = (room: number): Segment[] => {
     // The round form adds the two cap cells to the cells and the count.
-    if (real !== "" && cellWidth(real) + (palette.round === true ? 2 : 0) <= room) {
-      if (palette.round !== true) return [{ text: real, fg: gaugeColor }];
+    const taken = cellWidth(real) + (palette.round === true ? 2 : 0);
+    if (real !== "" && taken <= room) {
+      const words = blockedNote(row);
+      const note: Segment[] = words !== "" && taken + cellWidth(words) <= room ? [{ text: words, fg: palette.text }] : [];
+      if (palette.round !== true) return [{ text: real, fg: gaugeColor }, ...note];
       const bar = real.slice(0, real.indexOf(" "));
       const full = bar.split("▉").length - 1;
       // The round form is the cells with an end on each side: the cap cells are the two beyond the bar.
-      return [...roundGauge(Array.from({ length: bar.length + 2 }, (_, cell) => ((full > 0 && cell <= full) || full === bar.length ? gaugeColor : gaugeTrack))), { text: real.slice(bar.length), fg: gaugeColor }];
+      return [...roundGauge(Array.from({ length: bar.length + 2 }, (_, cell) => ((full > 0 && cell <= full) || full === bar.length ? gaugeColor : gaugeTrack))), { text: real.slice(bar.length), fg: gaugeColor }, ...note];
     }
     const facts = truncateCells(row.facts, Math.max(0, room - (row.status === "working" ? 6 : 0)));
     const pulse: Segment[] = row.status !== "working" ? [] : palette.round === true ? [{ text: " ", fg: gaugeColor }, ...rail(row, 5, options, gaugeColor, palette)] : [{ text: ` ${pulseText(options.now, options.motion)}`, fg: gaugeColor }];
