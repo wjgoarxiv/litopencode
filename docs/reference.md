@@ -219,7 +219,7 @@ Unsupported or conflicting model/effort pairs fail validation before install suc
 effort bounds. After changing it, run `npm run build` to regenerate packaged JavaScript, then run
 `node --test test/gpt6-astra-routing.test.mjs` to check the picker, defaults, and route behavior.
 
-The default is safe/ask-first behavior. `balanced` and `yolo` are opt-in. A global
+The default is `safe`: LitOpenCode leaves OpenCode's own permission settings as they are. `balanced` and `yolo` are opt-in. A global
 installation is also supported:
 
 ```sh

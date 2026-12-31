@@ -75,8 +75,8 @@ type QuestionCard = { readonly title: string; readonly note: string; readonly cu
 const permissionOptions: readonly { readonly mode: InstallPermissionMode; readonly label: string; readonly hint: string }[] = [
   {
     mode: "safe",
-    label: "Safe / ask-first",
-    hint: "Do not relax OpenCode permissions"
+    label: "Safe / OpenCode's own permissions",
+    hint: "Leaves them as they are; lit-loop can edit and run commands without asking"
   },
   {
     mode: "balanced",

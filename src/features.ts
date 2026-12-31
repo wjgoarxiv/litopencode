@@ -459,7 +459,7 @@ export const litOpenCodeFeatures = Object.freeze([
         kind: "config",
         id: "permissionMode: safe|balanced|yolo",
         surface: "LitOpenCode route config and OpenCode config hook",
-        description: "Explicit permission preference modes: safe leaves OpenCode ask-first behavior, balanced allows routine automation while keeping dangerous bash patterns on ask, and yolo allows bash/edit/webfetch/external_directory globally. Both relaxed modes grant task delegation only to execution-capable primary agents, keep lit-plan and subagents task-denied so the planner stays read-only and child delegation stays depth-one, and preserve lit-plan edit/bash/task deny guards."
+        description: "Explicit permission preference modes: safe leaves OpenCode's own permissions as they are, balanced allows routine automation while keeping dangerous bash patterns on ask, and yolo allows bash/edit/webfetch/external_directory globally. Both relaxed modes grant task delegation only to execution-capable primary agents, keep lit-plan and subagents task-denied so the planner stays read-only and child delegation stays depth-one, and preserve lit-plan edit/bash/task deny guards."
       }
     ],
     verification: ["node --test test/cli.test.mjs", "node --test test/config-state.test.mjs"]

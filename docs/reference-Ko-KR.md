@@ -109,7 +109,7 @@ npm exec --package @litfamily/litopencode@latest -- litopencode install --provid
 npm exec --package @litfamily/litopencode@latest -- litopencode install --provider openai --model gpt-5.6-luna --effort max
 ```
 
-기본값은 safe/ask-first입니다. `balanced`와 `yolo`는 선택했을 때만 적용됩니다.
+기본값은 `safe`이며, OpenCode의 권한 설정을 그대로 둡니다. `balanced`와 `yolo`는 선택했을 때만 적용됩니다.
 `install --yes`는 모든 선택 메뉴를 건너뛰고 저장된 출력 스타일을 유지합니다.
 CI와 비대화형 터미널에서는 자동 질문을 생략하며, 명시한 질문 플래그는 계속 동작합니다.
 `TERM=dumb`이나 UTF-8이 아닌 로케일에서는 ANSI 장식 없이 `LIT` 문자를 표시합니다.
