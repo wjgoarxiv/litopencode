@@ -281,7 +281,7 @@ test("bilingual quick starts preserve executable package names and resolve the r
   assert.equal(still.subarray(0, 4).toString("ascii"), "RIFF");
   assert.equal(still.subarray(8, 12).toString("ascii"), "WEBP");
   assert.equal(createHash("sha256").update(still).digest("hex"), "25ceb979392bc0ade45a2e77d67e5c5ef59a2cfd71f6eb7c5d8bcbf550e00f98");
-  const npmAssets = "https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.27/docs/assets";
+  const npmAssets = "https://cdn.jsdelivr.net/npm/@litfamily/litopencode@1.1.28/docs/assets";
   const pages = [
     { file: "README.md", assets: "./docs/assets", english: true, github: true },
     { file: "README-Ko-KR.md", assets: "./docs/assets", english: false, github: true },
