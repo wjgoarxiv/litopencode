@@ -5,6 +5,7 @@ version = "1"
 description = "The OpenCode chats of this window in the sidebar: who asks, who works, how far each plan is."
 icon = "sparkle"
 window = "window.luau"
+host = "host.luau"
 
 [ui.list]
 entry = "list.luau"

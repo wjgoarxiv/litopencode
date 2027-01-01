@@ -14,7 +14,7 @@ const missing = process.platform === "win32" || spawnSync(tern, ["--version"]).s
 const day = 86_400_000;
 
 // `prepare` gets the folder of the pane files, `change` a copy of the plugin; `homeName` is the variable that names the home.
-function play(t, scenes, prepare = () => undefined, change = undefined, homeName = "HOME") {
+function play(t, scenes, prepare = () => undefined, change = undefined, homeName = "HOME", more = () => ({})) {
   // A socket path has to stay short, so the folder is right below /tmp.
   const dir = fs.mkdtempSync("/tmp/lo-tern-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -27,7 +27,7 @@ function play(t, scenes, prepare = () => undefined, change = undefined, homeName
   for (const [name, scene] of Object.entries(scenes(chat))) fs.writeFileSync(path.join(dir, "scenes", `${name}.txt`), scene);
   const out = process.env.LITOPENCODE_TERN_SHOTS || path.join(dir, "shots");
   const other = path.join(dir, "other");
-  const env = { ...process.env, HOME: other, USERPROFILE: other, [homeName]: home, XDG_CONFIG_HOME: path.join(home, ".config"), TERN_CONFIG_DIR: path.join(dir, "config"), TERN_DAEMON_SOCKET: path.join(dir, "d.sock") };
+  const env = { ...process.env, HOME: other, USERPROFILE: other, [homeName]: home, XDG_CONFIG_HOME: path.join(home, ".config"), TERN_CONFIG_DIR: path.join(dir, "config"), TERN_DAEMON_SOCKET: path.join(dir, "d.sock"), ...more(dir) };
   for (const name of Object.keys(env)) if (/^TERN_(?!CONFIG_DIR$|DAEMON_SOCKET$)/u.test(name)) delete env[name];
   const plugin = change ? path.join(dir, "tern") : path.join(root, "tern");
   if (change) {
@@ -45,6 +45,31 @@ function play(t, scenes, prepare = () => undefined, change = undefined, homeName
     .map(({ rect: [left, top, wide, high] }) => ({ left, right: left + wide, top, bottom: top + high }));
   return { files, rows, boxes, moods: (scene, shot) => rows(scene, shot).map((name) => /\.(waiting|failed|done|working|idle)\b/u.exec(name)?.[1]) };
 }
+
+test("in Tern for Windows the list reads the files in WSL, and a WSL shell learns the number of its pane", { skip: missing ? "Tern is not installed" : false, timeout: 120_000 }, (t) => {
+  const inWindows = (plugin) => fs.writeFileSync(path.join(plugin, "config.json"), JSON.stringify({ folder: path.join(plugin, "..", "home", ".litopencode", "tern"), wsl: true }));
+  play(t, (chat) => ({ wsl: `size 1200 780
+ready
+tabs vertical
+run "${chat(1, "ask")}"
+expect "chat ask is up"
+wait 2500
+expect-node ".chat.waiting"
+` }), undefined, inWindows, "NOT_THE_HOME");
+  // Without a window Tern takes the shell of SHELL; this one notes what it was given. One shell stands ready before Tern has
+  // read the plugin, so only some of them can know.
+  const given = (shell, change = () => undefined) => {
+    let note;
+    play(t, () => ({ given: "size 1200 780\nready\ntab new\nready\n" }), undefined, change, "HOME", (dir) => {
+      note = path.join(dir, "given");
+      fs.writeFileSync(path.join(dir, shell), `#!/bin/sh\necho "$WSLENV" >> '${note}'\nexec /bin/sh "$@"\n`, { mode: 0o755 });
+      return { SHELL: path.join(dir, shell), WSLENV: "COLORTERM/u" };
+    });
+    return fs.readFileSync(note, "utf8");
+  };
+  assert.match(given("wsl.exe", inWindows), /^TERN_PANE\/u:COLORTERM\/u\b/mu);
+  for (const plain of [given("other.exe", inWindows), given("wsl.exe")]) assert.doesNotMatch(plain, /TERN_PANE/u);
+});
 
 test("the list shows every chat of the window in order, leads to them, folds and forgets the ones that ended", { skip: missing ? "Tern is not installed" : false, timeout: 120_000 }, (t) => {
   const scene = (chat) => ({
@@ -244,7 +269,7 @@ test("the list works when Tern's store cannot be read", { skip: missing ? "Tern 
 
 test("on Windows the list reads the home folder that OpenCode writes to", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
   const { rows } = play(t, oneChat, undefined, (plugin) => {
-    addTo(path.join(plugin, "window.luau"), "--!strict\n", "local tern: any = setmetatable({ runtime = { os = \"windows\" } }, { __index = tern })\n");
+    addTo(path.join(plugin, "panes.luau"), "--!strict\n", "local tern: any = setmetatable({ runtime = { os = \"windows\" } }, { __index = tern })\n");
   }, "USERPROFILE");
   assert.equal(rows("one", "list").length, 1);
 });

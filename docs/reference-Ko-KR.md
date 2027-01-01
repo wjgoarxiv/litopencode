@@ -155,8 +155,12 @@ CI와 비대화형 터미널에서는 자동 질문을 생략하며, 명시한 �
 실행에는 묻지 않습니다. 직접 하려면 `litopencode tern install`, `litopencode tern remove [--dry-run]`,
 `litopencode tern status [--json]`을 씁니다. 플러그인을 복사하고 지우는 일은 Tern이 하며 Tern 설정은 바뀌지 않습니다. 업데이트는 묻지 않고
 사본을 새것으로 바꿉니다. 직접 연결했거나 고쳤거나 다른 곳에서 받은 `litopencode` 플러그인은 그대로 둡니다.
-`~/.litopencode/tern-list.json`에는 넣은 파일의 해시나 No라는 답이 남습니다. 이 목록은 이 컴퓨터의 Tern에서만 나옵니다. 휴대폰용은 없고,
-WSL에서 설치해도 Windows의 Tern에는 들어가지 않습니다.
+`~/.litopencode/tern-list.json`에는 넣은 파일의 해시나 No라는 답이 남습니다. 이 목록은 이 컴퓨터의 Tern에서만 나옵니다. 휴대폰용은 없습니다.
+
+Windows용 Tern의 WSL 탭은 Windows용 Tern이 그리고, 이 Tern은 Windows에 있는 플러그인만 읽습니다. 그래서 WSL에서는 같은 답으로 그쪽에도 목록을
+넣고, 이미 목록을 쓰던 사람에게는 업데이트가 넣어 줍니다. 그 뒤에 여는 WSL 탭의 OpenCode부터 목록에 나옵니다. `tern status`, `tern remove`,
+`uninstall`은 두 곳을 함께 다룹니다. Windows용 Tern에서 목록을 직접 뺐다면 `litopencode tern install`을 다시 실행할 때까지 업데이트가 넣지
+않습니다.
 
 목록은 pane(나눈 화면 한 칸)마다 작은 파일 하나, `~/.litopencode/tern/<pane>.json`을 읽습니다. 이 파일은 OpenCode의 화면 플러그인이 Tern 창 안에서만
 씁니다(`TERN_PANE`이 있고 사이에 tmux, screen, Zellij, herdr가 없을 때). 나만 읽을 수 있고, 대화를 닫으면 지워집니다. 안에는 세션 id, 폴더
@@ -636,6 +640,7 @@ OpenCode 1.18은 `tui.json`이나 `tui.jsonc`의 `plugin` 배열에 적힌 TUI �
   분홍색을 거쳐 LIT accent로 가는 색을 차례로 받고, 앞으로 할 단계는 흐리게 그립니다.
 - 입력창 아래 agent/model 줄 오른쪽의 지도 칩: `🔥 LIT` 알약 뒤에 지금 단계 앞뒤를 이어 쓴
   `plan ✓ › WORK ▰▰▰▱▱▱▱ 3/7 › review`가 붙습니다. 지금 단계는 채운 알약과 일곱 칸 막대로 보입니다.
+  차례가 끝나면 대화가 다시 일할 때까지 그 단계를 평범한 글자(`work ▰▰▰▱▱▱▱ 3/7`)로 씁니다.
   자리가 넉넉하면 지금 하는 일(`⠹ bash · 0:48`)이 뒤따릅니다. 자리가 좁으면 지금 하는 일을 먼저 빼고,
   다음에는 브랜드와 지난 단계를 빼서 `🔥`, 지금·다음 단계, 다섯 칸 막대만 남기고, 더 좁으면 `🔥`와
   개수만 남깁니다. 자리는 OpenCode에 저장된 사이드바 설정과 세션 종류(하위 세션에는 사이드바가

@@ -3,6 +3,11 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- The line beside the prompt no longer highlights `WORK` while the chat rests, on OpenCode 1 and 2. It now shows the stage by its plain name, with the plan's count as before, as the card and the sidebar already did. The stage lights up again when the chat works.
+- In WSL the list of chats now also goes into Tern for Windows. That program draws the WSL tabs but loads only the plugins of Windows, so the list never showed there, and a chat in WSL did not learn which pane it is in. Now one yes puts it into both, and an update brings it to those who already have the list. Open a new WSL tab to see it. `litopencode tern status`, `tern remove` and `uninstall` cover both places.
+
 ## 1.1.28 - 2027-01-01
 
 - On OpenCode 1, a chat you stop with Esc now stays stopped until your next message. Before, a `start-work` run went on by itself a moment later, because OpenCode reports one stop twice and LitOpenCode heeded only the first report. The goal check, the receipt check and the automatic handoff now wait for you in the same way.

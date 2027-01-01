@@ -3,10 +3,9 @@
 -- files once a second and shows the ones whose pane is in this window. It asks OpenCode nothing and changes no setting.
 
 local rows = require("./rows")
+local panes = require("./panes")
 
--- The home folder as Node names it for the writer.
-local HOME = tern.getenv(if tern.runtime.os == "windows" then "USERPROFILE" else "HOME") or ""
-local FOLDER = HOME .. "/.litopencode/tern"
+local FOLDER = panes.folder
 local MOST_BYTES = 4096
 local LOOK_MS = 1000
 local RETRY_MS = 60 * 1000
@@ -35,14 +34,14 @@ end
 
 local function written(): { number }
 	local ok, names = pcall(tern.fs.list, FOLDER)
-	local panes = {}
+	local found = {}
 	for _, name in if ok then names else {} do
 		local pane = tonumber(string.match(name, "^(%d+)%.json$"))
 		if pane then
-			table.insert(panes, pane)
+			table.insert(found, pane)
 		end
 	end
-	return panes
+	return found
 end
 
 local function marks(): { [string]: number }
@@ -52,18 +51,19 @@ end
 
 local function collect(cx: any): { rows.Row }
 	local found = {}
-	local panes = written()
-	if #panes == 0 then
+	local all = cx.session:panes()
+	local told = if panes.awake(all) then written() else {}
+	if #told == 0 then
 		return found
 	end
 	local open = {}
-	for _, info in cx.session:panes() do
+	for _, info in all do
 		open[info.pane] = info
 	end
 	local now, front = os.time(), cx.session:focused()
 	local tab = if front then cx.session:tab_of(front) else nil
 	local seen, moved = marks(), false
-	for _, pane in panes do
+	for _, pane in told do
 		local info, record = open[pane], read(pane)
 		if not rows.valid(record, now) then
 			-- A fresh file this version cannot read is a newer LitOpenCode's, so only an old one goes.
@@ -169,8 +169,10 @@ tern.command({
 	end,
 })
 
-tern.on("pane_closed", function(ev)
-	pcall(tern.fs.remove, file(ev.pane))
+tern.on("pane_closed", function(ev, cx)
+	if panes.awake(cx.session:panes()) then
+		pcall(tern.fs.remove, file(ev.pane))
+	end
 	local seen = marks()
 	if seen[tostring(ev.pane)] then
 		seen[tostring(ev.pane)] = nil

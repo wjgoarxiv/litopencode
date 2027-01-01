@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { offerTernList, removeTernList, runTernCommand } from "../src/cli/tern-list.ts";
+import { offerTernList, removeTernList, runTernCommand, willOfferTernList } from "../src/cli/tern-list.ts";
 
 // Putting the list into Tern and taking it out again, with a stand-in `tern`; the last test uses the real program on a
 // throwaway home, config folder and socket.
@@ -37,7 +37,7 @@ test("a yes installs the list through Tern, and a second install changes and ask
   const lines = await offer({ io: io(true) });
   assert.match(lines.join("\n"), /list is in Tern's sidebar/u);
   assert.match(questions[0].title, /Tern/u);
-  assert.deepEqual(fs.readdirSync(copy).sort(), ["list.css", "list.luau", "plugin.toml", "rows.luau", "window.luau"]);
+  assert.deepEqual(fs.readdirSync(copy).sort(), fs.readdirSync(path.join(root, "tern")).sort());
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(record, "utf8")).files).sort(), fs.readdirSync(copy).sort());
   assert.deepEqual(await offer({ io: io(true) }), []);
   assert.equal(questions.length, 1);
@@ -138,6 +138,89 @@ test("the command installs, tells the state and removes; a failure of Tern is to
   assert.equal(JSON.parse(fs.readFileSync(record, "utf8")).files, undefined);
   const without = await runTernCommand(["install"], { env: { ...env, LITOPENCODE_TERN_BIN: path.join(home, "none") }, home });
   assert.match(without.stderr, /Tern was not found/u);
+});
+
+// In WSL the window that shows the chats is Tern for Windows, which reads only the plugins of Windows. The stand-ins for
+// `tern.exe` and `wslpath` take and give Windows paths as the real ones do.
+function wsl(t, { own = true } = {}) {
+  const box = setup(t);
+  const bin = path.join(box.dir, "bin");
+  const plugins = path.join(box.dir, "windows");
+  const log = path.join(box.dir, "windows-log");
+  for (const made of [bin, plugins]) fs.mkdirSync(made);
+  const script = (name, text) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
+  script("wslpath", `case "$1" in
+  -w) [ -e "$2" ] || exit 1; printf '%s\\n' "//wsl.localhost/Test$2" | tr / '\\\\' ;;
+  -u) printf '%s\\n' "$2" | sed 's/^C://' ;;
+esac`);
+  script("tern.exe", `export FAKE_TERN_DIR='${plugins}' FAKE_TERN_LOG='${log}' FAKE_TERN_FAIL="$FAKE_WINDOWS_FAIL"
+if [ "$2" = install ]; then
+  case "$3" in //wsl.localhost/Test/*) ;; *) echo 'no such folder in Windows' >&2; exit 1 ;; esac
+  source="\${3#//wsl.localhost/Test}"; shift 3; set -- plugin install "$source" "$@"
+fi
+'${process.execPath}' '${path.join(root, "test", "fixtures", "fake-tern.mjs")}' "$@" | sed 's/"dir":"/"dir":"C:/'
+exit "$(test -n "$FAKE_WINDOWS_FAIL" && [ "$2" = "$FAKE_WINDOWS_FAIL" ] && echo 1 || echo 0)"`);
+  const env = { ...box.env, PATH: `${bin}:${box.env.PATH}`, ...(own ? {} : { LITOPENCODE_TERN_BIN: path.join(box.home, "none") }) };
+  const input = { env, home: box.home, windows: { wsl: true, users: "/nowhere" } };
+  const there = path.join(plugins, "litopencode");
+  const isThere = () => {
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(there, "config.json"), "utf8")), { folder: `//wsl.localhost/Test${path.join(box.home, ".litopencode", "tern")}`, wsl: true });
+    for (const name of fs.readdirSync(path.join(root, "tern"))) assert.equal(fs.readFileSync(path.join(there, name), "utf8"), fs.readFileSync(path.join(root, "tern", name), "utf8"), name);
+  };
+  return { ...box, env, input, there, isThere, offer: (more = {}) => offerTernList({ ...input, assumeYes: false, ...more }), command: (...argv) => runTernCommand(argv, input) };
+}
+
+test("in WSL one yes puts the list into Tern for Windows too, and remove and uninstall take it out of both", { skip: windows }, async (t) => {
+  for (const own of [true, false]) {
+    const box = wsl(t, { own });
+    assert.equal(willOfferTernList(box.env, box.home, box.input.windows), true);
+    const lines = (await box.offer({ io: box.io(true) })).join("\n");
+    assert.match(lines, /Tern for Windows.*WSL tabs you open from now on/u);
+    assert.equal(box.questions.length, 1);
+    box.isThere();
+    assert.equal(fs.existsSync(box.copy), own);
+    assert.deepEqual(await box.offer({ io: box.io(true) }), []);
+    assert.match((await box.command("status")).stdout, /Tern for Windows: installed/u);
+    assert.equal((await box.command("remove")).exitCode, 0);
+    assert.deepEqual([fs.existsSync(box.copy), fs.existsSync(box.there)], [false, false]);
+    assert.deepEqual(await box.offer({ io: box.io(true) }), [], "taken out by hand is a No");
+    assert.equal((await box.command("install")).exitCode, 0);
+    box.isThere();
+    assert.match(await removeTernList({ ...box.input, dryRun: false }), /removed/u);
+    assert.deepEqual([fs.existsSync(box.copy), fs.existsSync(box.there), fs.existsSync(box.record)], [false, false, false]);
+  }
+});
+
+test("an update brings the list to Tern for Windows, renews it there, and leaves it out once it was taken out", { skip: windows }, async (t) => {
+  const box = wsl(t);
+  await runTernCommand(["install"], { ...box.input, windows: { wsl: false } }); // as a release that did not look for Windows left it
+  assert.equal(fs.existsSync(box.there), false);
+  assert.match((await box.offer({ assumeYes: true })).join("\n"), /Tern for Windows/u);
+  box.isThere();
+  fs.writeFileSync(path.join(box.there, "list.css"), "older\n");
+  const kept = JSON.parse(fs.readFileSync(box.record, "utf8"));
+  kept.windows["list.css"] = createHash("sha256").update("older\n").digest("hex");
+  fs.writeFileSync(box.record, JSON.stringify(kept));
+  assert.match((await box.offer({ assumeYes: true })).join("\n"), /Tern for Windows was renewed/u);
+  box.isThere();
+  fs.rmSync(box.there, { recursive: true });
+  assert.deepEqual(await box.offer({ assumeYes: true }), []);
+  assert.deepEqual([fs.existsSync(box.there), fs.existsSync(box.copy)], [false, true]);
+});
+
+test("a plugin of someone else in Tern for Windows stays, and what Tern for Windows refuses is told", { skip: windows }, async (t) => {
+  const foreign = wsl(t);
+  fs.mkdirSync(foreign.there);
+  fs.writeFileSync(path.join(foreign.there, "plugin.toml"), 'id = "litopencode"\n');
+  const kept = await foreign.command("install");
+  assert.equal(kept.exitCode, 1);
+  assert.match(kept.stderr, /Tern for Windows has a plugin named litopencode.*stays/u);
+  assert.deepEqual([fs.readdirSync(foreign.there), fs.existsSync(foreign.copy)], [["plugin.toml"], true]);
+  const broken = wsl(t);
+  const failed = await runTernCommand(["install"], { ...broken.input, env: { ...broken.env, FAKE_WINDOWS_FAIL: "install" } });
+  assert.equal(failed.exitCode, 1);
+  assert.match(failed.stderr, /Tern for Windows: .*install does not work/u);
+  assert.equal(fs.existsSync(broken.copy), true);
 });
 
 const app = "/Applications/Tern.app/Contents/MacOS/tern";

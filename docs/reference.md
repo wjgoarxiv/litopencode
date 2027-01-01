@@ -189,7 +189,12 @@ CI and runs without a terminal are never asked. `litopencode tern install`, `lit
 `litopencode tern status [--json]` do it by hand. Tern itself copies and removes the plugin, and no Tern setting changes. An update renews
 the copy without a question. A plugin named `litopencode` that you linked, changed or got elsewhere stays as it is.
 `~/.litopencode/tern-list.json` holds the hashes of what was put there, or your No. The list is for Tern on this computer only: it has
-no part for phones, and an install in WSL does not reach Tern on Windows.
+no part for phones.
+
+A WSL tab of Tern for Windows is drawn by Tern for Windows, which loads only the plugins of Windows. So in WSL the same answer puts the list
+there too, and an update brings it to those who already have it. OpenCode in the WSL tabs you open from then on is in the list. `tern
+status`, `tern remove` and `uninstall` cover both places. If you take the list out in Tern for Windows, updates leave it out until you run
+`litopencode tern install` again.
 
 The list reads one small file per pane, `~/.litopencode/tern/<pane>.json`. OpenCode's screen plugin writes it only inside a Tern pane
 (`TERN_PANE` is set, and no tmux, screen, Zellij or herdr in between), readable by you alone, and removes it when the chat closes. It
@@ -690,7 +695,8 @@ What it draws:
   ramp from LIT flame through pink to the LIT accent; stages ahead are muted.
 - A map chip on the right of the prompt's agent/model row: a `🔥 LIT` pill and the breadcrumb around
   the running stage, `plan ✓ › WORK ▰▰▰▱▱▱▱ 3/7 › review`, with the running stage as a filled pill and a
-  seven-cell bar. When the row has room the live step follows (`⠹ bash · 0:48`). Narrower, it drops
+  seven-cell bar. Once the turn has ended that stage is its plain name (`work ▰▰▰▱▱▱▱ 3/7`) until the chat works again.
+  When the row has room the live step follows (`⠹ bash · 0:48`). Narrower, it drops
   the live step, then the brand and the stage behind (`🔥` with the running and next stage and a
   five-cell bar), then everything but `🔥` and the count. The room comes from OpenCode's stored
   sidebar setting and the session kind (a child session has no sidebar); when the setting cannot be
