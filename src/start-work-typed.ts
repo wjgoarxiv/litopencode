@@ -38,6 +38,8 @@ export type TypedStartResult = {
 };
 
 const planFile = /^[\w./@ -]{1,240}\.md$/u;
+/** One word that can be a plan's name, `.md` left off; the lifecycle's own words are not. */
+const planName = /^(?!(?:init|resume|cancel|complete|status)$)[\w@][\w./@-]{0,240}$/u;
 const openRow = /^- \[ \] \d+\./mu;
 const openAnyRow = /^- \[ \] F?\d+\./mu;
 const planDirectories = ["plans", path.join(".litopencode", "plans"), draftDirectory];
@@ -47,8 +49,9 @@ export function typedStartArgument(text: string): string | undefined {
   const match = /^(?:\/)?(?:start-work|lit\s+start\s+work)(?:\s+(\S[^\r\n]*))?[.!?]*$/iu.exec(text.trim());
   if (match === null) return undefined;
   const argument = (match[1] ?? "").trim();
-  if (argument === "") return "";
-  return planFile.test(argument) ? argument : undefined;
+  if (argument === "" || planFile.test(argument)) return argument;
+  const name = argument.replace(/[.!?]+$/u, "");
+  return planName.test(name) ? name : undefined;
 }
 
 /** The sentence that opens a typed start-work: the user's typed command is the approval, so the first open row starts now. */
@@ -141,6 +144,23 @@ export function waitingDraft(projectRoot: string, sessionID: string): DatedPlan 
   return draft !== undefined && draft.started !== true && existsSync(path.join(projectRoot, draft.plan)) ? draft : undefined;
 }
 
+/**
+ * The plans a typed name stands for: the file itself, else the open plans and the running one with that file name, `.md` and
+ * the date in front left out. A full file name wins over one without its date.
+ */
+async function plansNamed(projectRoot: string, typed: string, running: string | undefined): Promise<readonly string[]> {
+  for (const file of [typed, `${typed}.md`]) {
+    const plan = currentPlanPath(projectRoot, file);
+    if (plan.endsWith(".md") && existsSync(path.resolve(projectRoot, plan))) return [plan];
+  }
+  if (path.basename(typed) !== typed) return [];
+  const name = typed.replace(/\.md$/u, "");
+  const plans = [...new Set([...(running === undefined ? [] : [running]), ...(await openPlans(projectRoot))])];
+  const stem = (plan: string): string => path.basename(plan, ".md");
+  const exact = plans.filter((plan) => stem(plan) === name);
+  return exact.length > 0 ? exact : plans.filter((plan) => stem(plan).replace(/^\d{4}-\d{2}-\d{2}-/u, "") === name);
+}
+
 /** The plan to start, plus a newer draft of another session that was left alone. */
 async function resolvePlan(projectRoot: string, sessionID: string, explicit: string | undefined): Promise<{ readonly plan?: string; readonly passed?: string; readonly open: readonly string[] }> {
   if (explicit !== undefined && explicit !== "") return { plan: currentPlanPath(projectRoot, explicit), open: [] };
@@ -210,12 +230,19 @@ export async function startTypedWork(input: {
   const lifecycle = createBoundedAuthorityLifecycle(input.projectRoot, input.options);
   try {
     let state = await currentState(lifecycle);
-    const named = input.plan === undefined || input.plan === "" ? undefined : path.normalize(currentPlanPath(input.projectRoot, input.plan));
     const running = state?.status === "active" && state.sessionID === input.sessionID ? await runPlanPath(input.projectRoot, state) : undefined;
+    const found = input.plan === undefined || input.plan === "" ? undefined : await plansNamed(input.projectRoot, input.plan, running);
+    if (found !== undefined && found.length !== 1) {
+      const open = found.length > 0 ? [] : await openPlans(input.projectRoot);
+      const which = found.length > 0 ? `more than one open plan is named ${input.plan}: ${found.join(", ")}.` : `no plan with an open row is named ${input.plan}.${open.length === 0 ? "" : ` These plans have open rows: ${open.join(", ")}.`}`;
+      return { started: false, text: `LitOpenCode: ${which} Nothing was started. Ask the user which plan they mean, or tell them to type /start-work <plan>.` };
+    }
+    const explicit = found?.[0];
+    const named = explicit === undefined ? undefined : path.normalize(explicit);
     // A run whose rows are all ticked but that never closed gives way to the next plan.
     // The finished run is not closed here: it is handed to the init below, which ends it inside its own lock once the new plan passed every check of the start.
     const finished = state !== undefined && (await leftOpenAfterLastRow(input.projectRoot, state));
-    const next = finished ? (await resolvePlan(input.projectRoot, input.sessionID, input.plan)).plan : undefined;
+    const next = finished ? (await resolvePlan(input.projectRoot, input.sessionID, explicit)).plan : undefined;
     let replaces: { readonly workId: string; readonly revision: number; readonly plan: string } | undefined;
     if (finished && state !== undefined && next !== undefined && next !== (await runPlanPath(input.projectRoot, state))) {
       replaces = { workId: state.workId, revision: state.revision, plan: await runPlanPath(input.projectRoot, state) };
@@ -231,7 +258,7 @@ export async function startTypedWork(input: {
         text: `Plan to work: ${running}\n${receipt(state)}\nLitOpenCode: the start-work run on ${running} is already active and goes on. Continue with its first open row; do not ask for approval.`
       };
     }
-    const resolved = await resolvePlan(input.projectRoot, input.sessionID, input.plan);
+    const resolved = await resolvePlan(input.projectRoot, input.sessionID, explicit);
     if (resolved.plan === undefined) {
       const text = "LitOpenCode: no approved plan was found to start. Name one, for example start-work plans/my-plan.md, or approve a plan with lit-plan first.";
       if (resolved.open.length < 2) return { started: false, quiet: true, text };

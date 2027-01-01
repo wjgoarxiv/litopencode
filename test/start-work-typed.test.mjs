@@ -29,6 +29,9 @@ test("typed prompts: only whole-prompt start-work, lit approve, lit deny and lit
   assert.equal(typedStartArgument("lit start work"), "");
   assert.equal(typedStartArgument("start-work init {\"schemaVersion\":3}"), undefined);
   assert.equal(typedStartArgument("start-work and then commit everything"), undefined);
+  assert.equal(typedStartArgument("/start-work order-page"), "order-page");
+  assert.equal(typedStartArgument("lit start work order-page."), "order-page");
+  for (const verb of ["init", "resume", "cancel", "complete", "status"]) assert.equal(typedStartArgument(`start-work ${verb}`), undefined, verb);
   assert.equal(typedStartArgument("please start-work"), undefined);
   assert.equal(boundaryVerdict("lit approve"), "approve");
   assert.equal(boundaryVerdict("Lit deny."), "deny");
@@ -64,6 +67,46 @@ test("typed start-work names its plan, refuses an ambiguous or missing one and a
     assert.equal(outside.started, false);
     const named = await startTypedWork({ projectRoot: dir, sessionID: "ses_a", plan: "plans/two.md" });
     assert.equal(named.started, true);
+  });
+});
+
+test("typed start-work finds an open plan by its name alone, with or without the date and .md", async () => {
+  const body = "# plan\n\n- [ ] 1. other\n";
+  for (const [file, typed] of [
+    ["plans/order-page.md", "order-page"],
+    ["plans/order-page.md", "order-page.md"],
+    ["plans/2027-01-01-order-page.md", "order-page"],
+    ["plans/2027-01-01-order-page.md", "2027-01-01-order-page"],
+    [".litopencode/plans/order-page.md", "order-page"],
+    ["plans/order-page.md", "plans/order-page"]
+  ]) {
+    await workspace(async (dir) => {
+      await fs.mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+      await fs.writeFile(path.join(dir, file), body);
+      const named = await startTypedWork({ projectRoot: dir, sessionID: "ses_a", plan: typed });
+      assert.equal(named.started, true, `${typed}: ${named.text}`);
+      assert.equal(named.plan, file);
+      const again = await startTypedWork({ projectRoot: dir, sessionID: "ses_a", plan: typed });
+      assert.equal(again.resumed, true, again.text);
+    });
+  }
+});
+
+test("a name that fits no open plan, or two, starts nothing and says what to type", async () => {
+  await workspace(async (dir) => {
+    const none = await startTypedWork({ projectRoot: dir, sessionID: "ses_a", plan: "order-page" });
+    assert.equal(none.started, false);
+    assert.match(none.text, /no plan with an open row is named order-page\. These plans have open rows: plans\/one\.md\./u);
+    assert.match(none.text, /\/start-work <plan>/u);
+    await fs.writeFile(path.join(dir, "plans", "2027-01-01-one.md"), "# plan\n\n- [ ] 1. other\n");
+    const exact = await startTypedWork({ projectRoot: dir, sessionID: "ses_a", plan: "one" });
+    assert.equal(exact.plan, "plans/one.md");
+  });
+  await workspace(async (dir) => {
+    for (const day of ["01", "02"]) await fs.writeFile(path.join(dir, "plans", `2027-01-${day}-page.md`), "# plan\n\n- [ ] 1. other\n");
+    const two = await startTypedWork({ projectRoot: dir, sessionID: "ses_a", plan: "page" });
+    assert.equal(two.started, false);
+    assert.match(two.text, /more than one open plan is named page: plans\/2027-01-01-page\.md, plans\/2027-01-02-page\.md\./u);
   });
 });
 
