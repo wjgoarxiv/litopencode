@@ -37,6 +37,8 @@ export type FooterInput = {
   readonly version?: string | undefined;
   /** The agent works and waits for nobody: a fire word may stand where the live step would. */
   readonly working?: boolean;
+  /** The turn is over: the chip lights no stage. */
+  readonly rest?: boolean;
 };
 
 const flameWidth = 2;
@@ -61,7 +63,7 @@ function footerSegments(input: FooterInput, withVersion: boolean): Line {
   const suffix = caption.startsWith(`${discipline} `) ? caption.slice(discipline.length) : "";
   const chipFor = (room: number, largest: ChipTier): Line => {
     if (!active || input.view === undefined || room < flameWidth) return [];
-    const chip = chipLine(input.view, input.frame, palette, room, largest, undefined, input.working);
+    const chip = chipLine(input.view, input.frame, palette, room, largest, undefined, input.working, input.rest);
     return lineWidth(chip) <= room ? chip : [];
   };
 

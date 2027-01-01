@@ -328,9 +328,9 @@ export function linkColor(view: MissionView, index: number, frame: MotionFrame, 
 /**
  * One stage of the breadcrumb. Behind the map a stage is its name in its ramp colour with `✓` (or `–`
  * when skipped); ahead it is a muted name; the running stage is a filled capital pill followed by an
- * optional `bar`-cell bar and the count.
+ * optional `bar`-cell bar and the count. With `rest` the chat's turn is over, so that stage is its plain name.
  */
-export function crumb(view: MissionView, index: number, frame: MotionFrame, palette: MissionPalette, bar: number, flash = -1): Segment[] {
+export function crumb(view: MissionView, index: number, frame: MotionFrame, palette: MissionPalette, bar: number, flash = -1, rest = false): Segment[] {
   const step = view.steps[index];
   const { state, doneMix } = shownState(step, index, frame);
   const name = stepName(step.id, view);
@@ -345,7 +345,9 @@ export function crumb(view: MissionView, index: number, frame: MotionFrame, pale
   const label = ` ${name.toUpperCase()}${state === "warn" ? " ⚑" : ""} `;
   const chars = [...label];
   const from = state === "now" && style.bg === palette.fill ? palette.fillFrom : undefined;
-  const pill: Segment[] = from !== undefined
+  const pill: Segment[] = rest && state === "now"
+    ? [{ text: name, fg: palette.muted }]
+    : from !== undefined
     ? chars.map((char, position) => ({ text: char, fg: style.fg, bg: shine(mixHex(from, palette.fill, position / (chars.length - 1)), palette, position / (chars.length - 1), flash, 0.3), bold: true }))
     : flash < 0
     ? [{ text: label, fg: style.fg, ...(style.bg === undefined ? {} : { bg: style.bg }), bold: style.bold }]
@@ -563,7 +565,7 @@ export type ChipGroup = readonly Segment[];
  * (the one before, the running one with a seven-cell bar, the one after); medium keeps the running
  * stage and the next with a five-cell bar; tight keeps only the count.
  */
-export function chipGroups(view: MissionView, frame: MotionFrame, palette: MissionPalette, tier: ChipTier, version?: string): ChipGroup[] {
+export function chipGroups(view: MissionView, frame: MotionFrame, palette: MissionPalette, tier: ChipTier, version?: string, rest = false): ChipGroup[] {
   const space: Segment = { text: " ", fg: palette.muted };
   const flame: Segment = { text: "🔥", fg: palette.text };
   const count = view.steps.length;
@@ -574,7 +576,7 @@ export function chipGroups(view: MissionView, frame: MotionFrame, palette: Missi
   const trail = (from: number, to: number, bar: number): void => {
     for (let index = Math.max(0, from); index <= Math.min(count - 1, to); index += 1) {
       const lead: Segment = index === Math.max(0, from) ? space : { text: " › ", fg: linkColor(view, index, frame, palette, palette.borderActive) };
-      groups.push([lead, ...crumb(view, index, frame, palette, bar, index === current ? flash : -1)]);
+      groups.push([lead, ...crumb(view, index, frame, palette, bar, index === current ? flash : -1, rest)]);
     }
   };
   // A finished map keeps its last stages in view, so the completion moment can flip them in turn.
@@ -590,8 +592,8 @@ export function chipGroups(view: MissionView, frame: MotionFrame, palette: Missi
     const step = view.steps[current];
     const shown = shownState(step, current, frame).state;
     const done = view.complete && shown === "done";
-    const value = done ? `✓ ${countText(view)}`.trim() : step.state === "warn" ? `⚑ ${countText(view)}`.trim() : countText(view) || stepName(step.id, view).toUpperCase();
-    const style = pillStyle(done ? "done" : step.state === "warn" ? "warn" : "now", palette, frame.warn);
+    const value = done ? `✓ ${countText(view)}`.trim() : step.state === "warn" ? `⚑ ${countText(view)}`.trim() : countText(view) || (rest ? stepName(step.id, view) : stepName(step.id, view).toUpperCase());
+    const style = pillStyle(done ? "done" : step.state === "warn" ? "warn" : rest ? "todo" : "now", palette, frame.warn);
     groups.push([space, { text: ` ${value} `, fg: style.fg, ...(style.bg === undefined ? {} : { bg: style.bg }), bold: style.bold }]);
   }
   return groups;
@@ -632,9 +634,9 @@ export function chipSparkCells(t: number, palette: MissionPalette): Segment[] | 
   return cells;
 }
 
-export function chipTier(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, largest: ChipTier = "full", version?: string): ChipTier {
+export function chipTier(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, largest: ChipTier = "full", version?: string, rest = false): ChipTier {
   for (const tier of largest === "full" ? (["full", "medium"] as const) : largest === "medium" ? (["medium"] as const) : []) {
-    if (groupsWidth(chipGroups(view, frame, palette, tier, version)) <= budget) return tier;
+    if (groupsWidth(chipGroups(view, frame, palette, tier, version, rest)) <= budget) return tier;
   }
   return "tight";
 }
@@ -649,19 +651,22 @@ export function chipTier(view: MissionView, frame: MotionFrame, palette: Mission
  * F1 X29: OpenCode 1's prompt-side line. While a workflow runs it leads with the spinner caption (`lit-loop 2/5`),
  * the same words OpenCode 2 puts in its footer, then the chips in the room left.
  */
-export function promptSideLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, version?: string, working = false): Line {
+export function promptSideLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, version?: string, working = false, rest = false): Line {
   if (!view.active) return [];
   const caption: Line = [{ text: spinnerCaption(view), fg: palette.primary, bold: true }, { text: "  ", fg: palette.muted }];
   const room = budget - lineWidth(caption);
-  const chips = room > 0 ? chipLine(view, frame, palette, room, "full", version, working) : [];
-  return chips.length > 0 && lineWidth(chips) <= room ? [...caption, ...chips] : chipLine(view, frame, palette, budget, "full", version, working);
+  const chips = room > 0 ? chipLine(view, frame, palette, room, "full", version, working, rest) : [];
+  return chips.length > 0 && lineWidth(chips) <= room ? [...caption, ...chips] : chipLine(view, frame, palette, budget, "full", version, working, rest);
 }
 
-/** With `working`, a fire word stands where the live step would, unless a tool, a warning, a hold or the end says more. */
-export function chipLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, largest: ChipTier = "full", version?: string, working = false): Line {
+/**
+ * With `working`, a fire word stands where the live step would, unless a tool, a warning, a hold or the end says more.
+ * With `rest` the turn is over and no stage is lit, as on the card.
+ */
+export function chipLine(view: MissionView, frame: MotionFrame, palette: MissionPalette, budget: number, largest: ChipTier = "full", version?: string, working = false, rest = false): Line {
   if (!view.active) return [];
-  const tier = chipTier(view, frame, palette, budget, largest, version);
-  const groups = chipGroups(view, frame, palette, tier, version);
+  const tier = chipTier(view, frame, palette, budget, largest, version, rest);
+  const groups = chipGroups(view, frame, palette, tier, version, rest);
   if (tier === "full") {
     const plain = working && frame.now !== undefined && view.live === undefined && !view.complete && view.warnings.length === 0 && view.hold === undefined;
     const word = plain ? fireWord(frame.now ?? 0, budget - groupsWidth(groups) - 2) : "";

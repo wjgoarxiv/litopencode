@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { buildMissionView, idleMission, lastMission, leadingNotice, missionNotices, missionRowKeys, readLitMark } from "../src/tui/mission-model.ts";
 import { ease, idleMotion, motionTiming, mixHex, planMotion, restingFrameFor, sampleMotion } from "../src/tui/mission-motion.ts";
-import { cellWidth, chipLine, chipTier, colorToHex, homeLine, lineWidth, missionPanel, paletteFromTheme, panelInnerWidth, progressBar, truncateCells } from "../src/tui/mission-text.ts";
+import { cellWidth, chipLine, chipTier, colorToHex, homeLine, lineWidth, missionPanel, paletteFromTheme, panelInnerWidth, progressBar, promptSideLine, truncateCells } from "../src/tui/mission-text.ts";
 import { assistantTokenTotal } from "../src/auto-handoff.ts";
 import { createLedgerReader, missionProjectRoot, readMissionInput } from "../src/tui/mission-source.ts";
 import { toneInk } from "../src/synthwave-mark.ts";
@@ -233,6 +233,23 @@ test("the panel box: phase title, criteria bottom title, and a border that carri
   assert.equal(green.border, "#6bdb8f", "the complete border is LIT green");
   assert.match(text(green.rows[1]), /✓ COMPLETE/u);
 });
+test("at rest the chip lights no stage in any size on OpenCode 1 and 2, and its count stays", async () => {
+  const view = buildMissionView({ marks: [{ at: 1, mode: "lit-plan" }, { at: 2, command: "lit-plan", operation: "save-plan" }], todos: [{ content: "a", status: "completed" }, { content: "b", status: "pending" }], now });
+  const bare = { ...view, progress: undefined };
+  const draw = (mission, budget, rest) => chipLine(mission, resting, palette, budget, "full", undefined, false, rest);
+  assert.equal(text(draw(view, 80, true)), " 🔥 LIT  plan ✓ › work ▰▰▰▰▱▱▱ 1/2 › review");
+  assert.equal(text(draw(view, 34, true)), "🔥 work ▰▰▰▱▱ 1/2 › review");
+  assert.equal(text(draw(view, 16, true)), "🔥  1/2 ");
+  assert.equal(text(draw(bare, 10, true)), "🔥  work ");
+  for (const mission of [view, bare]) for (const budget of [10, 16, 34, 80]) {
+    const stage = draw(mission, budget, true).filter((segment) => /work|1\/2/iu.test(segment.text));
+    assert.ok(stage.length > 0 && stage.every((segment) => segment.bg === undefined || segment.bg === palette.panel), `no lit stage in ${budget} cells`);
+  }
+  assert.equal(text(promptSideLine(view, resting, palette, 120, undefined, false, true)), "lit-plan 1/2   🔥 LIT  plan ✓ › work ▰▰▰▰▱▱▱ 1/2 › review");
+  const source = await fs.readFile(new URL("../src/tui.ts", import.meta.url), "utf8");
+  assert.match(source, /promptSideLine\(snapshot\.view, [^\n]*snapshot\.rest !== undefined\)/u, "OpenCode 1 says when the chat rests");
+});
+
 test("the chip is the breadcrumb around the running stage with a gradient bar and sheds labels before values as it narrows", () => {
   const view = buildMissionView({ marks: [{ at: 1, mode: "lit-plan" }, { at: 2, command: "lit-plan", operation: "save-plan" }], todos: [{ content: "a", status: "completed" }, { content: "b", status: "pending" }], now });
   assert.equal(text(chipLine(view, resting, palette, 80)), " 🔥 LIT  plan ✓ ›  WORK  ▰▰▰▰▱▱▱ 1/2 › review");

@@ -406,7 +406,7 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
               const snapshot = current();
               if (snapshot === undefined) return null;
               const budget = chipBudget({ width: dimensions().width, sidebar: sidebarSetting(), child: isChildSession(props.session_id) });
-              return lineElement(promptSideLine(snapshot.view, snapshot.frame, palette(), budget, loaded?.version, savedScreen.spinner !== "off" && snapshot.working));
+              return lineElement(promptSideLine(snapshot.view, snapshot.frame, palette(), budget, loaded?.version, savedScreen.spinner !== "off" && snapshot.working, snapshot.rest !== undefined));
             }
           });
         };

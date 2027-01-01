@@ -233,6 +233,33 @@ test("the sidebar panel works only while the chat works: at rest it is idle, or 
   }
 });
 
+test("the chip beside the prompt lights its stage only while the chat works: at rest the name is plain, and its count stays", async () => {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-v2-chip-rest-"));
+  const loop = path.join(project, ".litopencode", "litgoal", "lit-loop");
+  const plan = path.join(project, ".litopencode", "plans", "p.md");
+  fs.mkdirSync(loop, { recursive: true });
+  fs.mkdirSync(path.dirname(plan), { recursive: true });
+  fs.writeFileSync(plan, "- [x] 1. a\n- [ ] 2. b\n- [ ] 3. c\n");
+  fs.writeFileSync(path.join(loop, "work-schema-3.json"), JSON.stringify({ schemaVersion: 3, sessionID: "ses_lit", status: "active", plan: { path: plan }, history: [] }));
+  const chip = async (status, reply) => {
+    const fake = fakeTui({ directory: project, messages: { ses_lit: [user("m1", "/start-work p", mark("start-work")), assistant("m2", [{ type: "text", text: reply }])] }, status: { ses_lit: status } });
+    const cleanup = await setupLitOpenCodeTui(fake.context, runtime([], 200));
+    const box = fake.find("append", "prompt.footer.status").render({ sessionID: "ses_lit" })();
+    await cleanup();
+    return textOf(box);
+  };
+  try {
+    assert.match(await chip("running", "On it."), / WORK .*1\/3/u);
+    for (const reply of ["Row 1 is done.", "WAITING-ON-USER: which table?"]) {
+      const rest = await chip("idle", reply);
+      assert.match(rest, /› work .*1\/3 › review/u);
+      assert.doesNotMatch(rest, /WORK/u);
+    }
+  } finally {
+    fs.rmSync(project, { recursive: true, force: true });
+  }
+});
+
 test("OpenCode 2 tool names are read as they are: the skill tool's id and the subagent tool", async () => {
   const now = Date.now();
   const messages = {
@@ -299,7 +326,7 @@ test("while a turn runs without a tool the footer ends in a fire word, unless th
 test("the footer line steps down with the terminal width and is never cut mid-word", async () => {
   const messages = { ses_lit: [user("m1", "lit loop fix it", mark("lit-loop"))] };
   const widths = [];
-  for (const columns of [200, 160, 150, 130, 100, 90, 70, 50, 30]) {
+  for (const columns of [200, 158, 150, 130, 100, 90, 70, 50, 30]) {
     const fake = fakeTui({ messages });
     const cleanup = await setupLitOpenCodeTui(fake.context, runtime([], columns));
     const text = textOf(fake.find("append", "prompt.footer.status").render({ sessionID: "ses_lit", mode: "normal", showDetails: false }));
@@ -308,11 +335,11 @@ test("the footer line steps down with the terminal width and is never cut mid-wo
   }
   const at = (columns) => widths.find(([width]) => width === columns)?.[1] ?? "";
   assert.match(at(200), /^🔥 LIT v\d+\.\d+\.\d+\S* IGNITED · lit-loop {3}🔥 LIT.*review/u, "wide: version, mark and the whole chip");
-  assert.match(at(160), /^🔥 LIT v\d+\.\d+\.\d+\S* IGNITED · lit-loop {2}🔥 {2}\S+ {2}› review$/u, "160 columns: version, mark and the middle chip");
-  assert.match(at(150), /^🔥 LIT IGNITED · lit-loop {2}🔥 {2}\S+ {2}› review$/u, "150 columns: the version goes before the chip shrinks");
+  assert.match(at(158), /^🔥 LIT v\d+\.\d+\.\d+\S* IGNITED · lit-loop {2}🔥 work › review$/u, "158 columns: version, mark and the middle chip");
+  assert.match(at(150), /^🔥 LIT IGNITED · lit-loop {2}🔥 work › review$/u, "150 columns: the version goes before the chip shrinks");
   assert.doesNotMatch(at(130), /LIT/u, "130 columns with the sidebar open: little room, so no version and no mark words");
   assert.match(at(100), /^🔥 LIT IGNITED · lit-loop {2}🔥 {2}\S+ $/u, "100 columns: the version goes first; mark and the small chip stay");
-  assert.match(at(90), /^🔥 {2}\S+ {2}› review$/u, "90 columns: the mark's words go, the chip stays");
+  assert.match(at(90), /^🔥 work › review$/u, "90 columns: the mark's words go, the chip stays");
   assert.match(at(70), /^🔥 {2}\S+ $/u, "70 columns: the small chip");
   assert.equal(at(50), "", "50 columns: the host's own figures leave no room, so nothing");
   assert.equal(at(30), "");

@@ -35,7 +35,7 @@ import {
   type MissionStateSource
 } from "../tui/mission-source.ts";
 import { chipShimmer, idleChipMotion, planChipMotion, type ChipMotion } from "../tui/mission-skills.ts";
-import { bandCard, panelRest, readBandOptions, readNotifyOptions } from "../tui/mission-band.ts";
+import { bandCard, panelRest, readBandOptions, readNotifyOptions, resting } from "../tui/mission-band.ts";
 import { missionCard } from "../tui/mission-card.ts";
 import { activeSkillLook, turnGlow, waitingOnYou } from "../tui/mission-looks.ts";
 import { rainbowActive, rainbowAllowed, rainbowAt, rainbowShows, rainbowTickMs } from "../tui/mission-rainbow.ts";
@@ -593,7 +593,8 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
             palette: palette(),
             budget: footerBudget({ columns: columns(), sidebar, busy: current?.card.busy === true }),
             version: loaded?.version,
-            working: savedScreen.spinner !== "off" && current?.card.busy === true && !current.waiting
+            working: savedScreen.spinner !== "off" && current?.card.busy === true && !current.waiting,
+            rest: current !== undefined && resting(current.view, current.card.busy)
           });
           if (footer.length === 0) return null;
           return ui.jsx("box", {
