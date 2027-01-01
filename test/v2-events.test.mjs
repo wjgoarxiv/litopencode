@@ -134,8 +134,25 @@ const progressFence = (state, progressId) => ["```litopencode-progress", JSON.st
 test("review M3: a bounded-authority continuation carries its message id, so a replayed text end cannot send it twice", async () => {
   await withLifecycle(async (events, state, prompts) => {
     await events.handle(event("session.text.ended", { sessionID: "ses_root", assistantMessageID: "msg_a1", ordinal: 0, text: progressFence(state, "progress-1") }));
+    await events.handle(event("session.step.ended", { sessionID: "ses_root", assistantMessageID: "msg_a1" }));
     assert.equal(prompts.length, 1);
     assert.match(prompts[0].id ?? "", /^msg_litopencode_continue_[0-9a-f]{32}$/u);
+  });
+});
+
+// The real host ends a cut reply's text just before `session.execution.interrupted`, with no `session.step.ended`.
+test("a progress fence in a reply the user stopped sends no continuation, then or after the next turn", async () => {
+  await withLifecycle(async (events, state, prompts) => {
+    const fence = (id, progressId) => event("session.text.ended", { sessionID: "ses_root", assistantMessageID: id, ordinal: 0, text: progressFence(state, progressId) });
+    await events.handle(fence("msg_a1", "progress-1"));
+    await events.handle(event("session.execution.interrupted", { sessionID: "ses_root" }));
+    assert.equal(prompts.length, 0);
+    await events.handle(event("session.execution.started", { sessionID: "ses_root" }));
+    await events.handle(event("session.execution.succeeded", { sessionID: "ses_root" }));
+    assert.equal(prompts.length, 0, "the stopped reply is forgotten");
+    await events.handle(fence("msg_a2", "progress-2"));
+    await events.handle(event("session.execution.succeeded", { sessionID: "ses_root" }));
+    assert.equal(prompts.length, 1, "a finished reply goes on as before");
   });
 });
 
@@ -212,15 +229,25 @@ test("real host: a turn below the handoff percent sends nothing", async () => {
   });
 });
 
-for (const end of ["session.execution.failed", "session.execution.interrupted"]) {
-  test(`real host: ${end} also ends the turn that crossed the percent`, async () => {
-    await withEvents({ autoHandoff: { enabled: true, percent: 50 } }, async (_dir, fake) => {
-      for (const e of realTurn("ses_root", { input: 500, output: 100, reasoning: 0, cache: { read: 0, write: 0 } }, end)) fake.emit(e);
-      await until(() => fake.prompts.length > 0).catch(() => undefined);
-      assert.ok(fake.prompts.at(-1), "a handoff request was sent");
-    });
+test("real host: session.execution.failed also ends the turn that crossed the percent", async () => {
+  await withEvents({ autoHandoff: { enabled: true, percent: 50 } }, async (_dir, fake) => {
+    for (const e of realTurn("ses_root", { input: 500, output: 100, reasoning: 0, cache: { read: 0, write: 0 } }, "session.execution.failed")) fake.emit(e);
+    await until(() => fake.prompts.length > 0).catch(() => undefined);
+    assert.ok(fake.prompts.at(-1), "a handoff request was sent");
   });
-}
+});
+
+test("real host: a turn the user stopped above the percent asks for no handoff until the next turn ends", async () => {
+  await withEvents({ autoHandoff: { enabled: true, percent: 50 } }, async (_dir, fake) => {
+    const tokens = { input: 500, output: 100, reasoning: 0, cache: { read: 0, write: 0 } };
+    for (const e of realTurn("ses_root", tokens, "session.execution.interrupted")) fake.emit(e);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(fake.prompts.length, 0, "the stop is not answered with a handoff turn");
+    for (const e of realTurn("ses_root", tokens)) fake.emit(e);
+    await until(() => fake.prompts.length > 0).catch(() => undefined);
+    assert.match(fake.prompts.at(-1)?.text ?? "", /Auto-handoff marker: ses_root/u);
+  });
+});
 
 test("real host: the end of an execution records idle liveness for the session", async () => {
   await withLifecycle(async (events, _state, _prompts, dir) => {

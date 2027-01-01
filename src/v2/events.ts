@@ -118,6 +118,10 @@ export type V2EventOptions = {
 
 export function createV2Events(options: V2EventOptions) {
   const statuses = new Map<string, unknown>();
+  /** Sessions whose last turn the user stopped: the handoff waits for the end of their next turn. */
+  const stopped = new Set<string>();
+  /** Finished texts whose step has not ended yet: a reply the user stops ends its text too, and it must send nothing. */
+  const texts = new Map<string, { readonly messageID: string; readonly ordinal: number; readonly text: string }[]>();
   const steps = new Map<string, StepModel>();
   const lifecycle = createBoundedAuthorityLifecycle(options.projectRoot, options.boundedAuthority);
   const autoHandoff: AutoHandoff = createAutoHandoff({
@@ -127,7 +131,8 @@ export function createV2Events(options: V2EventOptions) {
     config: options.autoHandoffConfig,
     getSession: options.getSession,
     ...(options.activeWork === undefined ? {} : { activeWork: options.activeWork }),
-    ...(options.onOwnText === undefined ? {} : { onOwnText: options.onOwnText })
+    ...(options.onOwnText === undefined ? {} : { onOwnText: options.onOwnText }),
+    stopped: (sessionID) => stopped.has(sessionID)
   });
 
   // Translated into the OpenCode 1 event shapes the handoff state machine reads.
@@ -160,8 +165,19 @@ export function createV2Events(options: V2EventOptions) {
     }
   }
 
+  async function recordTexts(sessionID: string): Promise<void> {
+    const finished = texts.get(sessionID) ?? [];
+    texts.delete(sessionID);
+    for (const entry of finished) await recordProgress(sessionID, entry.messageID, entry.ordinal, entry.text);
+  }
+
   async function idle(sessionID: string, interrupted = false): Promise<void> {
     statuses.set(sessionID, { type: "idle" });
+    if (interrupted) {
+      stopped.add(sessionID);
+      texts.delete(sessionID);
+    }
+    await recordTexts(sessionID);
     await markLiveness(options.projectRoot, sessionID, "idle");
     await toHandoff("session.idle", { sessionID });
     await options.onIdle?.(sessionID, interrupted);
@@ -174,6 +190,8 @@ export function createV2Events(options: V2EventOptions) {
     switch (event.type) {
       case "session.deleted":
         statuses.delete(sessionID);
+        stopped.delete(sessionID);
+        texts.delete(sessionID);
         // A step cut short (abort, crash) never ends; its entry goes with its session.
         for (const [messageID, step] of steps) if (step.sessionID === sessionID) steps.delete(messageID);
         options.onSessionDeleted(sessionID);
@@ -190,6 +208,7 @@ export function createV2Events(options: V2EventOptions) {
         return;
       }
       case "session.step.ended": {
+        await recordTexts(sessionID);
         const messageID = str(data.assistantMessageID);
         const step = messageID === undefined ? undefined : steps.get(messageID);
         if (messageID === undefined || step === undefined) return;
@@ -213,6 +232,7 @@ export function createV2Events(options: V2EventOptions) {
       // `session.execution.started` to one of three endings, and the handoff reads them as busy and idle.
       case "session.execution.started":
         statuses.set(sessionID, { type: "busy" });
+        stopped.delete(sessionID);
         await toHandoff("session.status", { sessionID, status: { type: "busy" } });
         return;
       case "session.execution.succeeded":
@@ -239,7 +259,7 @@ export function createV2Events(options: V2EventOptions) {
         const messageID = str(data.assistantMessageID);
         if (messageID === undefined || typeof data.text !== "string") return;
         options.onText?.(sessionID, data.text);
-        await recordProgress(sessionID, messageID, typeof data.ordinal === "number" ? data.ordinal : 0, data.text);
+        texts.set(sessionID, [...(texts.get(sessionID) ?? []), { messageID, ordinal: typeof data.ordinal === "number" ? data.ordinal : 0, text: data.text }]);
         return;
       }
       default:

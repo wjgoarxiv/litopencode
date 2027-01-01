@@ -6,6 +6,7 @@ are tracked separately from this product history.
 ## Unreleased
 
 - On OpenCode 1, a chat you stop with Esc now stays stopped until your next message. Before, a `start-work` run went on by itself a moment later, because OpenCode reports one stop twice and LitOpenCode heeded only the first report. The goal check, the receipt check and the automatic handoff now wait for you in the same way.
+- On OpenCode 2, Esc now also holds back two more things that started a stopped chat again. A chat above the handoff percent (40 by default) worked once more to write its handoff; it now does so when your next turn ends. A start-work reply that had already reported its progress was told to go on; it no longer is.
 
 ## 1.1.27 - 2027-01-01
 
