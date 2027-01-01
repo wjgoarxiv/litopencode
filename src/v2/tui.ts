@@ -35,7 +35,7 @@ import {
   type MissionStateSource
 } from "../tui/mission-source.ts";
 import { chipShimmer, idleChipMotion, planChipMotion, type ChipMotion } from "../tui/mission-skills.ts";
-import { bandCard, readBandOptions, readNotifyOptions } from "../tui/mission-band.ts";
+import { bandCard, panelRest, readBandOptions, readNotifyOptions } from "../tui/mission-band.ts";
 import { missionCard } from "../tui/mission-card.ts";
 import { activeSkillLook, turnGlow, waitingOnYou } from "../tui/mission-looks.ts";
 import { rainbowActive, rainbowAllowed, rainbowAt, rainbowShows, rainbowTickMs } from "../tui/mission-rainbow.ts";
@@ -553,7 +553,7 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
       ...(scene === undefined ? {} : { scene })
     }, colors, cells);
     const rows: unknown[] = lines.map(line);
-    const detail = band.card ? bandCard(current.view, current.frame, colors, cells) : undefined;
+    const detail = band.card ? bandCard(current.view, current.frame, colors, cells, panelRest(current.view, current.card.busy, current.waiting)) : undefined;
     if (detail !== undefined) {
       rows.push(ui.jsx("box", {
         border: true,
@@ -614,7 +614,7 @@ export async function setupLitOpenCodeTui(context: TuiContextLike, runtime?: Tui
           revision();
           const entry = sessions.get(input.sessionID);
           if (entry === undefined || !entry.view.active) return null;
-          const panel = missionPanel(entry.view, sampleMotion(entry.motion, clock()), palette());
+          const panel = missionPanel(entry.view, sampleMotion(entry.motion, clock()), palette(), panelRest(entry.view, entry.card.busy, entry.waiting));
           if (panel === undefined) return null;
           return ui.jsx("box", {
             border: true,

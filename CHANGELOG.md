@@ -5,6 +5,7 @@ are tracked separately from this product history.
 
 ## Unreleased
 
+- The LIT panel in the sidebar now rests when the chat rests: `○ IDLE`, or `◆ YOUR TURN` while it waits for you, with no stage lit and the plan's count still there. Before, it kept saying `● working` after the turn had ended, on OpenCode 1 and 2.
 - The status card and the sidebar count a plan's rows as the run does. Before, a checkbox inside a code block of the plan, shown only as an example, was counted as a row, so the card could say `2/5` for a plan of three rows.
 
 ## 1.1.26 - 2027-01-01

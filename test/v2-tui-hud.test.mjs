@@ -199,6 +199,40 @@ test("a running turn lights the work phase and the live step, and a skill tool c
   await cleanup();
 });
 
+test("the sidebar panel works only while the chat works: at rest it is idle, or the user's turn, and its count stays", async () => {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), "litopencode-v2-rest-"));
+  const loop = path.join(project, ".litopencode", "litgoal", "lit-loop");
+  const plan = path.join(project, ".litopencode", "plans", "p.md");
+  fs.mkdirSync(loop, { recursive: true });
+  fs.mkdirSync(path.dirname(plan), { recursive: true });
+  fs.writeFileSync(plan, "- [x] 1. a\n- [ ] 2. b\n- [ ] 3. c\n");
+  fs.writeFileSync(path.join(loop, "work-schema-3.json"), JSON.stringify({ schemaVersion: 3, sessionID: "ses_lit", status: "active", plan: { path: plan }, history: [] }));
+  const panel = async (status, reply) => {
+    const fake = fakeTui({ directory: project, messages: { ses_lit: [user("m1", "/start-work p", mark("start-work")), assistant("m2", [{ type: "text", text: reply }])] }, status: { ses_lit: status } });
+    const cleanup = await setupLitOpenCodeTui(fake.context, runtime());
+    const box = fake.find("append", "sidebar.content").render({ sessionID: "ses_lit" })();
+    await cleanup();
+    return { title: box.props.title, bottom: box.props.bottomTitle, text: textOf(box.props.children) };
+  };
+  try {
+    const busy = await panel("running", "On it.");
+    assert.equal(busy.title, " 🔥 LIT ▸ WORK ");
+    assert.match(busy.text, /● working[^]*◉ work 1\/3/u);
+    const idle = await panel("idle", "Row 1 is done.");
+    assert.equal(idle.title, " 🔥 LIT ▸ IDLE ");
+    assert.match(idle.text, /○ IDLE[^]*◇ work 1\/3/u);
+    assert.doesNotMatch(idle.text, /working|◉|COMPLETE/u);
+    assert.equal(idle.bottom, " 1/3 tasks ");
+    const turn = await panel("idle", "WAITING-ON-USER: which table?");
+    assert.equal(turn.title, " 🔥 LIT ▸ YOUR TURN ");
+    assert.match(fs.readFileSync(path.join(import.meta.dirname, "..", "src", "tui.ts"), "utf8"), /rest: panelRest\(entry\.view, entry\.card\.busy, entry\.waiting\)[^]*missionPanel\(snapshot\.view, snapshot\.frame, palette\(\), snapshot\.rest\)/u, "OpenCode 1 draws the panel by the same rule");
+    assert.match(turn.text, /◆ YOUR TURN/u);
+    assert.doesNotMatch(turn.text, /working|◉|COMPLETE/u);
+  } finally {
+    fs.rmSync(project, { recursive: true, force: true });
+  }
+});
+
 test("OpenCode 2 tool names are read as they are: the skill tool's id and the subagent tool", async () => {
   const now = Date.now();
   const messages = {

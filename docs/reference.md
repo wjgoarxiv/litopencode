@@ -697,7 +697,8 @@ What it draws:
   read yet, the chip assumes the sidebar is open and stays narrower.
 - A mission panel at the top of the session sidebar, in a 36-cell rounded box titled
   `🔥 LIT ▸ <STAGE>` with `n/m criteria` in the bottom border. The border carries the state: the
-  LIT accent while working, LIT amber on a warning, LIT green when complete.
+  LIT accent while working, LIT amber on a warning, LIT green when complete. Between turns no stage is lit and the
+  title and the status say `IDLE`, or `YOUR TURN` while the session waits for you; the count stays.
   Inside: a two-row `LIT` with the discipline and a status beside it, the goal title in bold, the
   vertical stage map (`◆` behind, `◉` running in bold, `⚑` flagged, `◇` ahead, joined by `┃`
   connectors in the ramp colour up to the running stage and dotted `┆` after it, with the saved

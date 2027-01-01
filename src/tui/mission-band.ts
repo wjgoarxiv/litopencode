@@ -37,6 +37,7 @@ import {
   type LastMission,
   type Line,
   type MissionPalette,
+  type PanelRest,
   type Segment
 } from "./mission-text.ts";
 
@@ -146,6 +147,12 @@ export function ruled(lead: string, left: Line, right: Line, tail: string, width
  */
 export function resting(view: MissionView, busy: boolean | undefined): boolean {
   return view.active && busy === false && !view.complete && view.warnings.length === 0;
+}
+
+/** What the sidebar panel says of a lit session at rest, as the card does; undefined while the panel's own state stands. */
+export function panelRest(view: MissionView, busy: boolean, waiting: boolean): PanelRest | undefined {
+  if (!resting(view, busy)) return undefined;
+  return waiting ? "YOUR TURN" : "IDLE";
 }
 
 export function borderColor(view: MissionView, frame: MotionFrame, palette: MissionPalette, rest: boolean): string {
@@ -483,9 +490,9 @@ const cardRows = 4;
  * The opt-in detail card under the status card. It keeps a fixed four rows whenever a goal exists, warnings
  * first, so turning a warning on or off never moves the prompt.
  */
-export function bandCard(view: MissionView, frame: MotionFrame, palette: MissionPalette, width: number): BandCard | undefined {
+export function bandCard(view: MissionView, frame: MotionFrame, palette: MissionPalette, width: number, rest?: PanelRest): BandCard | undefined {
   if (!view.active || (view.goal === undefined && view.warnings.length === 0)) return undefined;
-  const panel = missionPanel(view, frame, palette);
+  const panel = missionPanel(view, frame, palette, rest);
   if (panel === undefined) return undefined;
   const inner = Math.max(8, width - 4);
   const rows: Line[] = [];

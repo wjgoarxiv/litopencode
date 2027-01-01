@@ -874,14 +874,18 @@ export type MissionPanel = {
   readonly rows: readonly Line[];
 };
 
+/** What the panel says in place of its running stage once the turn has ended. */
+export type PanelRest = "IDLE" | "YOUR TURN";
+
 /**
  * The sidebar mission panel: a rounded box whose border carries the state (accent while working,
  * warning on a warning, success when complete), a tiny LIT header, the goal title, the vertical stage
  * map with its connectors, the bar, the detail line, the live step, criteria, warnings and the
- * evidence timeline. Rows are at most `panelInnerWidth` cells.
+ * evidence timeline. Rows are at most `panelInnerWidth` cells. With `rest` no stage is lit, as on the card.
  */
-export function missionPanel(view: MissionView, frame: MotionFrame, palette: MissionPalette): MissionPanel | undefined {
-  if (!view.active) return undefined;
+export function missionPanel(mission: MissionView, frame: MotionFrame, palette: MissionPalette, rest?: PanelRest): MissionPanel | undefined {
+  if (!mission.active) return undefined;
+  const view: MissionView = rest === undefined ? mission : { ...mission, steps: mission.steps.map((step) => (step.state === "now" ? { ...step, state: "todo" } : step)) };
   const width = panelInnerWidth;
   const sweep = shimmerAt(frame);
   const keys = missionRowKeys(view);
@@ -890,7 +894,8 @@ export function missionPanel(view: MissionView, frame: MotionFrame, palette: Mis
   // With the Synthwave badge the pill sits between the tiny LIT and the discipline, inside the 32-cell row.
   const badge = palette.synthwave === true ? [{ text: " ", fg: palette.muted }, ...synthwavePill(), { text: " ", fg: palette.muted }] : [{ text: "  ", fg: palette.muted }];
   rows.set("h1", [...logoLine(0, palette, sweep), ...badge, { text: truncateCells(view.discipline, width - logoWidth - lineWidth(badge)), fg: palette.muted }]);
-  const status = statusSegments(view, frame, palette);
+  const status = rest === undefined ? statusSegments(view, frame, palette)
+    : { segments: [rest === "IDLE" ? { text: "○ IDLE", fg: palette.muted } : { text: "◆ YOUR TURN", fg: palette.warning, bold: true }], offset: 0 };
   const statusStart = logoWidth + 2 + status.offset;
   rows.set("h2", [...logoLine(1, palette, sweep), { text: " ".repeat(Math.max(0, statusStart - logoWidth)), fg: palette.muted }, ...status.segments]);
   rows.set("b1", []);
@@ -947,8 +952,9 @@ export function missionPanel(view: MissionView, frame: MotionFrame, palette: Mis
 
   const enter = frame.chipEnter ? ease.outCubic(seg(frame.t, 0, motionTiming.entry)) : 1;
   const done = view.complete ? (frame.celebrate === undefined ? 1 : ease.inOutCubic(seg(frame.celebrate, 0, motionTiming.crossfade))) : 0;
-  const border = mixHex(palette.mixBase, mixHex(mixHex(palette.accent, palette.warning, frame.warn), palette.success, done), enter);
-  const phase = view.complete ? "COMPLETE" : stepName(view.phase, view).toUpperCase();
+  const lit = rest === undefined ? mixHex(mixHex(palette.accent, palette.warning, frame.warn), palette.success, done) : rest === "IDLE" ? palette.borderActive : palette.warning;
+  const border = mixHex(palette.mixBase, lit, enter);
+  const phase = rest !== undefined ? rest : view.complete ? "COMPLETE" : stepName(view.phase, view).toUpperCase();
   const flagged = view.warnings.length > 0 && !view.complete ? " ⚑" : "";
   const bottom = view.goal !== undefined
     ? ` ${view.goal.passed}/${view.goal.total} criteria${view.complete ? " ✓" : ""} `

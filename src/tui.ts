@@ -9,10 +9,10 @@ import { useTerminalDimensions } from "@opentui/solid";
 import { jsx } from "@opentui/solid/jsx-runtime";
 import { buildMissionView, lastMission, leadingNotice, missionNotices, type MissionNotice, type MissionView } from "./tui/mission-model.ts";
 import { idleMotion, motionTiming, planMotion, sampleMotion, type MotionState } from "./tui/mission-motion.ts";
-import { chipBudget, homeLine, promptSideLine, hudLook, missionPanel, nearest256Hex, paletteFromTheme, panelWidth, type LastMission, type Line, type MissionPalette } from "./tui/mission-text.ts";
+import { chipBudget, homeLine, promptSideLine, hudLook, missionPanel, nearest256Hex, paletteFromTheme, panelWidth, type LastMission, type Line, type MissionPalette, type PanelRest } from "./tui/mission-text.ts";
 import { adhdNudgeText, adhdSuggestDue, createLedgerReader, createWorkReader, earlierWorkWindowMs, hasEarlierWork, messageTimes, missionProjectRoot, wayBackDue, readCardInput, readLatestResearchRun, readMissionInput, readThreadSources, type CardInput, type MissionStateSource } from "./tui/mission-source.ts";
 import { chipShimmer, idleChipMotion, planChipMotion, type ChipMotion } from "./tui/mission-skills.ts";
-import { bandCard, readBandOptions, readNotifyOptions } from "./tui/mission-band.ts";
+import { bandCard, panelRest, readBandOptions, readNotifyOptions } from "./tui/mission-band.ts";
 import { missionCard } from "./tui/mission-card.ts";
 import { activeSkillLook, turnGlow, waitingOnYou } from "./tui/mission-looks.ts";
 import { rainbowActive, rainbowAllowed, rainbowAt, rainbowShows, rainbowTickMs } from "./tui/mission-rainbow.ts";
@@ -339,12 +339,12 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
     });
   }
 
-  function sessionView(sessionID: string): () => { readonly view: MissionView; readonly frame: ReturnType<typeof sampleMotion>; readonly working: boolean } | undefined {
+  function sessionView(sessionID: string): () => { readonly view: MissionView; readonly frame: ReturnType<typeof sampleMotion>; readonly working: boolean; readonly rest: PanelRest | undefined } | undefined {
     return () => {
       revision();
       const entry = sessions.get(sessionID);
       if (entry === undefined || !entry.view.active) return undefined;
-      return { view: entry.view, frame: sampleMotion(entry.motion, clock()), working: entry.card.busy && !entry.waiting };
+      return { view: entry.view, frame: sampleMotion(entry.motion, clock()), working: entry.card.busy && !entry.waiting, rest: panelRest(entry.view, entry.card.busy, entry.waiting) };
     };
   }
 
@@ -417,7 +417,7 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
         const current = sessionView(props.session_id);
         const panel = createMemo(() => {
           const snapshot = current();
-          return snapshot === undefined ? undefined : missionPanel(snapshot.view, snapshot.frame, palette());
+          return snapshot === undefined ? undefined : missionPanel(snapshot.view, snapshot.frame, palette(), snapshot.rest);
         });
         const visible = createMemo(() => panel() !== undefined);
         return () => {
@@ -518,7 +518,7 @@ const tui: TuiPlugin = async (api: TuiPluginApi, options) => {
                   ...(scene === undefined ? {} : { scene })
                 }, colors, width);
                 const rows: unknown[] = lines.map(lineElement);
-                const card = band.card ? bandCard(snapshot.view, snapshot.frame, colors, width) : undefined;
+                const card = band.card ? bandCard(snapshot.view, snapshot.frame, colors, width, panelRest(snapshot.view, snapshot.card.busy, snapshot.waiting)) : undefined;
                 if (card !== undefined) {
                   rows.push(jsx("box", {
                     border: true,
