@@ -2,7 +2,7 @@
 // (Hangul and emoji take two cells), truncation, the gradient bar, and the coloured segments the TUI
 // renders as spans. Every frame of motion is drawn from a MotionFrame, so all of it is testable here.
 import { ease, mixHex, rowEntryStart, seg, slideIn, motionTiming, type MotionFrame } from "./mission-motion.ts";
-import { currentStepIndex, missionRowKeys, missionStatus, stepName, type MissionStep, type MissionView, type StepState } from "./mission-model.ts";
+import { blockedNote, currentStepIndex, missionRowKeys, missionStatus, stepName, type MissionStep, type MissionView, type StepState } from "./mission-model.ts";
 import { tokyoPillStops, toneInk } from "../synthwave-mark.ts";
 import { fireWord } from "./fire-words.ts";
 import { spinnerCaption, workStageText } from "./screen-status.ts";
@@ -352,6 +352,15 @@ export function crumb(view: MissionView, index: number, frame: MotionFrame, pale
     : chars.map((char, position) => ({ text: char, fg: style.fg, bg: shine(style.bg ?? palette.fill, palette, position / (chars.length - 1), flash, 0.3), bold: true }));
   if (!counted) return pill;
   return [...pill, ...(bar > 0 ? [{ text: " ", fg: palette.muted }, ...microBar(frame.barRatio, palette, bar)] : []), { text: ` ${countText(view)}`, fg: palette.text, bold: true }];
+}
+
+/** The cells a `next ▸` title keeps; with fewer the blocked rows are not told. */
+const titleCells = 16;
+
+/** Whether `told`, a line with the blocked `note`, still says all of `bare`; only the end of a title may be cut for it. */
+export function saysAll(bare: Line, told: Line, note: string): boolean {
+  const rest = told.filter((segment) => segment.text !== note);
+  return rest.length === bare.length && rest.every((segment, index) => segment.text === bare[index].text || (rest[index - 1]?.text.endsWith("▸ ") === true && cellWidth(segment.text) >= titleCells));
 }
 
 const spinnerFrames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
@@ -726,10 +735,12 @@ function stepperRow(view: MissionView, index: number, frame: MotionFrame, palett
   } else {
     head = [{ text: `◇ ${name}${state === "skip" ? " –" : ""}`, fg: palette.muted }];
   }
-  if (note === "") return head;
   const room = width - cellWidth(note) - 1;
+  const fits = note !== "" && lineWidth(head) <= room;
+  const blocked = counted === "" ? "" : blockedNote(view.progress);
+  if (blocked !== "" && lineWidth(head) + cellWidth(blocked) <= (fits ? room : width)) head.push({ text: blocked, fg: palette.text });
+  if (!fits) return head;
   const used = lineWidth(head);
-  if (used > room) return head;
   return [...head, { text: " ".repeat(width - used - cellWidth(note)), fg: palette.muted }, { text: note, fg: palette.muted }];
 }
 
@@ -942,7 +953,7 @@ export function missionPanel(view: MissionView, frame: MotionFrame, palette: Mis
   const bottom = view.goal !== undefined
     ? ` ${view.goal.passed}/${view.goal.total} criteria${view.complete ? " ✓" : ""} `
     : view.progress !== undefined
-      ? ` ${view.progress.done}/${view.progress.total} tasks${view.complete ? " ✓" : ""} `
+      ? ` ${view.progress.done}/${view.progress.total} tasks${blockedNote(view.progress)}${view.complete ? " ✓" : ""} `
       : undefined;
   const snap = (hex: string): string => (palette.palette256 === true ? nearest256Hex(hex) : hex);
   return {

@@ -17,7 +17,8 @@ export type LitMark = {
 export type TodoInput = { readonly content: string; readonly status: string };
 
 /** The plan file's `- [ ]` / `- [x]` rows: how many are ticked, how many exist, and the first open one. */
-export type PlanChecklist = { readonly done: number; readonly total: number; readonly next?: string };
+/** `blocked` counts the open rows that carry `BLOCKED:` or `IMPOSSIBLE:`; it is left out when there are none. */
+export type PlanChecklist = { readonly done: number; readonly total: number; readonly blocked?: number; readonly next?: string };
 
 /** This session's bounded work from work-schema-3.json: its status, recorded progress turns and plan. */
 export type WorkInput = { readonly status: string; readonly iterations: number; readonly plan?: PlanChecklist; readonly boundary?: boolean; readonly parked?: number; readonly hold?: RunHold };
@@ -89,7 +90,7 @@ export type MissionView = {
   readonly family: MissionFamily;
   readonly phase: StepId;
   readonly steps: readonly MissionStep[];
-  readonly progress?: { readonly done: number; readonly total: number };
+  readonly progress?: { readonly done: number; readonly total: number; readonly blocked?: number };
   readonly next?: string;
   /** The lead of the detail line: `task 3`, or a research run's claim counts. */
   readonly detail?: string;
@@ -215,7 +216,13 @@ export function planChecklist(text: string): PlanChecklist | undefined {
     else if (next === undefined) next = match[2].split(" — ")[0].trim();
   }
   if (total === 0) return undefined;
-  return { done, total, ...(next === undefined || next === "" ? {} : { next }) };
+  const blocked = Math.min(total - done, parsePlanRows(text).filter((row) => !row.checked && (row.blocked ?? row.impossible) !== undefined).length);
+  return { done, total, ...(blocked === 0 ? {} : { blocked }), ...(next === undefined || next === "" ? {} : { next }) };
+}
+
+/** ` · 18 blocked`, said right after a plan's count, or nothing. */
+export function blockedNote(counts: { readonly blocked?: number } | undefined): string {
+  return counts?.blocked === undefined ? "" : ` · ${counts.blocked} blocked`;
 }
 
 /**
@@ -363,7 +370,7 @@ export function buildMissionView(input: MissionInput): MissionView {
   const progress = counted.length > 0
     ? { done: counted.filter((todo) => todo.status === "completed").length, total: counted.length }
     : planList !== undefined
-      ? { done: planList.done, total: planList.total }
+      ? { done: planList.done, total: planList.total, ...(planList.blocked === undefined ? {} : { blocked: planList.blocked }) }
       : goal !== undefined && goal.criteria.length > 0
         ? { done: goal.criteria.filter((criterion) => criterion.status === "pass").length, total: goal.criteria.length }
         : undefined;

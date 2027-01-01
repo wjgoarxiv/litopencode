@@ -29,6 +29,8 @@ export type PaneChat = {
   readonly stage?: string;
   readonly done?: number;
   readonly total?: number;
+  /** Open plan rows marked BLOCKED or IMPOSSIBLE. */
+  readonly blocked?: number;
   readonly context?: number;
   readonly helpers: readonly PaneHelper[];
   readonly lastAt?: number;
@@ -148,7 +150,7 @@ export function readPaneChat(source: MissionStateSource, sessionID: string, show
     failed: outcome === "failed",
     stopped: outcome === "interrupted",
     ...(view.active ? { discipline: view.discipline, stage: stepName(view.phase, view) } : {}),
-    ...(view.active && view.progress !== undefined ? { done: view.progress.done, total: view.progress.total } : {}),
+    ...(view.active && view.progress !== undefined ? { done: view.progress.done, total: view.progress.total, ...(view.progress.blocked === undefined ? {} : { blocked: view.progress.blocked }) } : {}),
     ...(shown.card.contextPercent === null ? {} : { context: shown.card.contextPercent }),
     helpers: helpers.map((lane) => ({ name: lane.name, since: lane.startedAt ?? now })),
     ...(times.lastAt === undefined ? {} : { lastAt: times.lastAt }),
@@ -246,6 +248,7 @@ export function createPaneReporter(options: PaneOptions = {}): PaneReporter | un
       stage: safe(chat.stage, labelMax),
       done: chat.done,
       total: chat.total,
+      blocked: chat.blocked,
       question,
       helpers: chat.helpers.slice(-helperMax).map((helper) => ({ name: safe(helper.name, labelMax) ?? "helper", since: helper.since })),
       context: chat.context === undefined ? undefined : Math.round(chat.context),

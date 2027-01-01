@@ -221,6 +221,17 @@ test("install writes explicit safe mode to clear existing automation preference"
   });
 });
 
+test("the Safe choice says that it leaves OpenCode's own permissions, and promises no question", async () => {
+  await withTempDir(async (dir) => {
+    const result = runCli(["install", "--root", dir, "--no-model-prompt", "--permission-prompt"], { input: "0\n" });
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /0\. Safe \/ OpenCode's own permissions {3}— Leaves them as they are; lit-loop can edit and run commands without asking/);
+    assert.match(result.stdout, /Permissions\s+Safe \/ OpenCode's own permissions/);
+    assert.doesNotMatch(result.stdout, /ask-first/);
+  });
+});
+
 test("install permission prompt writes selected balanced mode", async () => {
   await withTempDir(async (dir) => {
     const result = runCli(["install", "--root", dir, "--no-model-prompt", "--permission-prompt"], { input: "1\n" });

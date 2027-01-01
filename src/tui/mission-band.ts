@@ -4,7 +4,7 @@
 // It reuses the chip's pills, the panel's bar and the shared motion frame, so the chip, the panel and
 // the band always move together.
 import { ease, mixHex, motionTiming, seg, type MotionFrame } from "./mission-motion.ts";
-import { contextWarnPercent, currentStepIndex, missionStatus, stepName, type MissionView } from "./mission-model.ts";
+import { blockedNote, contextWarnPercent, currentStepIndex, missionStatus, stepName, type MissionView } from "./mission-model.ts";
 import { clipPrompt, contextLevel, formatWindowLabel } from "./screen-status.ts";
 import { laneColor, reviewLanes, reviewMark, turnColor, turnMark, type LaneReports } from "./mission-looks.ts";
 import { isRainbowSkill, rainbowColor, rainbowPill, rainbowText, rewindMark, type Rainbow } from "./mission-rainbow.ts";
@@ -27,6 +27,7 @@ import {
   progressBar,
   rateRing,
   roundPills,
+  saysAll,
   shimmerAt,
   shine,
   stageFlash,
@@ -216,19 +217,24 @@ function bottomLine(view: MissionView, figures: CardFigures, palette: MissionPal
 }
 
 /** The whole stage map as a breadcrumb, `plan ✓ ━ WORK 1/3 ─ review ─ done`, or only the running stage when tight. */
-export function trackPills(view: MissionView, frame: MotionFrame, palette: MissionPalette, tight: boolean): Segment[] {
+export function trackPills(view: MissionView, frame: MotionFrame, palette: MissionPalette, tight: boolean, note = ""): Segment[] {
   const alpha = (index: number): number => (frame.chipEnter ? ease.outCubic(seg(frame.t, index * motionTiming.stagger, motionTiming.entry)) : 1);
   const reached = currentStepIndex(view);
   const current = Math.min(view.steps.length - 1, Math.max(0, reached));
   const flash = stageFlash(frame);
-  if (tight) return crumb(view, current, frame, palette, 0, flash).map((segment) => fade(segment, alpha(0), palette));
+  // The blocked rows stand where the work stage shows its count.
+  const blocked = (index: number): Segment[] => {
+    const step = view.steps[index];
+    return note === "" || step.id !== "work" || step.state === "todo" || step.state === "skip" ? [] : [{ text: note, fg: palette.text }];
+  };
+  if (tight) return [...crumb(view, current, frame, palette, 0, flash), ...blocked(current)].map((segment) => fade(segment, alpha(0), palette));
   const out: Segment[] = [];
   view.steps.forEach((_step, index) => {
     if (index > 0) {
       const color = linkColor(view, index, frame, palette, palette.borderSubtle);
       out.push(fade({ text: color === palette.borderSubtle ? " ─ " : " ━ ", fg: color }, alpha(index), palette));
     }
-    for (const segment of crumb(view, index, frame, palette, 0, index === current && reached >= 0 ? flash : -1)) out.push(fade(segment, alpha(index), palette));
+    for (const segment of [...crumb(view, index, frame, palette, 0, index === current && reached >= 0 ? flash : -1), ...blocked(index)]) out.push(fade(segment, alpha(index), palette));
   });
   return out;
 }
@@ -262,19 +268,26 @@ const trackPlans: readonly TrackPlan[] = [
 function trackRow(view: MissionView, frame: MotionFrame, palette: MissionPalette, width: number, last: LastMission | undefined, earlier: boolean): Line {
   const sweep = shimmerAt(frame);
   const gap: Segment = { text: "  ", fg: palette.muted };
-  for (const plan of trackPlans) {
-    const pills = trackPills(view, frame, palette, plan.tight);
+  const lineOf = (plan: TrackPlan, note: string): Segment[] | undefined => {
+    const pills = trackPills(view, frame, palette, plan.tight, note);
     const bar = plan.bar > 0 && view.progress !== undefined ? [gap, ...progressBar(frame.barRatio, plan.bar, palette, sweep)] : [];
     // In the criterion loop the stage itself counts criteria, so the count is not repeated.
     const goal = view.family === "loop" ? undefined : view.goal;
     const criteria: Segment[] = plan.criteria && goal !== undefined ? [gap, { text: `${goal.passed}/${goal.total} criteria`, fg: goal.total > 0 && goal.passed === goal.total ? palette.success : palette.muted }] : [];
     const fixed = lineWidth(pills) + lineWidth(bar) + lineWidth(criteria);
-    if (fixed > width) continue;
+    if (fixed > width) return undefined;
     const room = width - fixed;
     const after = plan.text ? (view.active ? trailing(view, frame, palette, room) : idleText(last, palette, room, earlier)) : [];
     const keepText = plan.text && after.length > 0 && (view.complete ? lineWidth(after) <= room : room >= minimumText);
-    if (plan.text && after.length > 0 && !keepText) continue;
-    const body: Segment[] = [...pills, ...bar, ...criteria, ...(keepText ? after : [])];
+    if (plan.text && after.length > 0 && !keepText) return undefined;
+    return [...pills, ...bar, ...criteria, ...(keepText ? after : [])];
+  };
+  const note = blockedNote(view.progress);
+  for (const plan of trackPlans) {
+    const bare = lineOf(plan, "");
+    if (bare === undefined) continue;
+    const told = note === "" ? undefined : lineOf(plan, note);
+    const body = told !== undefined && saysAll(bare, told, note) ? told : bare;
     // Sparks sit after the text, in the free space, so the pills never shift while they play.
     const sparks = frame.celebrate !== undefined && lineWidth(body) + chipSparkWidth <= width ? chipSparkCells(frame.celebrate, palette) ?? [] : [];
     return fitLine([...body, ...sparks], width, palette);

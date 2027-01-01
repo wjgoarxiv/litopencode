@@ -114,7 +114,7 @@ function permissionRoute(report: InstallReport): string {
   if (report.litopencodeConfig.permissionMode.mode === "yolo") {
     return "YOLO (allow bash/edit/task/webfetch/external_directory; lit-plan stays deny)";
   }
-  return "Safe / ask-first";
+  return "Safe / OpenCode's own permissions";
 }
 
 function actionLines(report: InstallReport): readonly string[] {

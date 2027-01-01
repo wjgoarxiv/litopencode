@@ -13,7 +13,8 @@ const tern = fs.existsSync(app) ? app : "tern";
 const missing = process.platform === "win32" || spawnSync(tern, ["--version"]).status !== 0;
 const day = 86_400_000;
 
-function play(t, scenes, prepare = () => undefined) {
+// `prepare` gets the folder of the pane files, `change` a copy of the plugin; `homeName` is the variable that names the home.
+function play(t, scenes, prepare = () => undefined, change = undefined, homeName = "HOME") {
   // A socket path has to stay short, so the folder is right below /tmp.
   const dir = fs.mkdtempSync("/tmp/lo-tern-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -25,15 +26,24 @@ function play(t, scenes, prepare = () => undefined) {
   const chat = (tab, mood) => [process.execPath, path.join(root, "test", "fixtures", "tern-chat.mjs"), home, tab * 2, mood].map((word) => `'${word}'`).join(" ");
   for (const [name, scene] of Object.entries(scenes(chat))) fs.writeFileSync(path.join(dir, "scenes", `${name}.txt`), scene);
   const out = process.env.LITOPENCODE_TERN_SHOTS || path.join(dir, "shots");
-  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, ".config"), TERN_CONFIG_DIR: path.join(dir, "config"), TERN_DAEMON_SOCKET: path.join(dir, "d.sock") };
+  const other = path.join(dir, "other");
+  const env = { ...process.env, HOME: other, USERPROFILE: other, [homeName]: home, XDG_CONFIG_HOME: path.join(home, ".config"), TERN_CONFIG_DIR: path.join(dir, "config"), TERN_DAEMON_SOCKET: path.join(dir, "d.sock") };
   for (const name of Object.keys(env)) if (/^TERN_(?!CONFIG_DIR$|DAEMON_SOCKET$)/u.test(name)) delete env[name];
-  const run = spawnSync(tern, ["plugin", "test", path.join(root, "tern"), path.join(dir, "scenes"), "--out", out], { encoding: "utf8", env, cwd: dir });
+  const plugin = change ? path.join(dir, "tern") : path.join(root, "tern");
+  if (change) {
+    fs.cpSync(path.join(root, "tern"), plugin, { recursive: true });
+    change(plugin);
+  }
+  const run = spawnSync(tern, ["plugin", "test", plugin, path.join(dir, "scenes"), "--out", out], { encoding: "utf8", env, cwd: dir });
   assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
   const rows = (scene, shot) => JSON.parse(fs.readFileSync(path.join(out, scene, `${shot}.layout.json`), "utf8")).elements
     .filter((element) => element.visible && element.path.startsWith("aside#sidebar"))
     .map((element) => element.path.split(">").at(-1))
     .filter((name) => /^button.*\.chat\b/u.test(name));
-  return { files, rows, moods: (scene, shot) => rows(scene, shot).map((name) => /\.(waiting|failed|done|working|idle)\b/u.exec(name)?.[1]) };
+  const boxes = (scene, shot, name) => JSON.parse(fs.readFileSync(path.join(out, scene, `${shot}.layout.json`), "utf8")).elements
+    .filter(({ visible, path: where }) => visible && where.startsWith("aside#sidebar") && new RegExp(`>span\\.${name}[^>]*$`, "u").test(where))
+    .map(({ rect: [left, top, wide, high] }) => ({ left, right: left + wide, top, bottom: top + high }));
+  return { files, rows, boxes, moods: (scene, shot) => rows(scene, shot).map((name) => /\.(waiting|failed|done|working|idle)\b/u.exec(name)?.[1]) };
 }
 
 test("the list shows every chat of the window in order, leads to them, folds and forgets the ones that ended", { skip: missing ? "Tern is not installed" : false, timeout: 120_000 }, (t) => {
@@ -113,6 +123,45 @@ shot left
   assert.ok(fs.existsSync(path.join(files, "97.json")), "a fresh file of a newer LitOpenCode stays");
 });
 
+test("a plan with blocked rows says how many behind its count, and a narrow list leaves that out first", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
+  const { boxes } = play(t, (chat) => ({
+    stuck: `size 1200 780
+ready
+tabs vertical
+run "${chat(1, "stuck")}"
+expect "chat stuck is up"
+tab new
+ready
+run "${chat(2, "wide")}"
+expect "chat wide is up"
+wait 2500
+expect-node "button.working[title='Fill the shop works: start-work · work · 3/22 · 18 blocked']"
+expect-node "button.working[title='Fill the store works: start-work · work · 3/22 · 3 helpers · 18 blocked']"
+shot stuck
+`
+  }));
+  const [lines, words, stuck] = ["line", "main", "stuck"].map((name) => boxes("stuck", "stuck", name));
+  assert.ok(stuck[0].top === words[0].top && stuck[0].left >= words[0].right && stuck[0].right <= lines[0].right, "the blocked rows stand in the same line");
+  assert.ok(stuck.length === 1 || stuck[1].top >= lines[1].bottom, "without room they are out of sight");
+  assert.ok(words[1].right <= lines[1].right);
+  assert.deepEqual(lines.map(({ top, bottom }) => bottom - top), [15, 15], "both rows are as high as before");
+});
+
+test("a chat in an agent block is in the list", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
+  const { moods } = play(t, (chat) => ({
+    agent: `size 1200 780
+ready
+tabs vertical
+agent-command "${chat(2, "work")}"
+block agent
+expect "chat work is up"
+wait 2500
+shot agent
+`
+  }));
+  assert.deepEqual(moods("agent", "agent"), ["working"]);
+});
+
 test("the command goes round every chat that waits", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
   const { rows } = play(t, (chat) => ({
     round: `size 1200 780
@@ -133,6 +182,71 @@ ${[1, 2, 3].map((step) => `plugins run plugin.litopencode.next\nwait 1500\nshot 
   }));
   const fronts = [1, 2, 3].map((step) => rows("round", `step${step}`).findIndex((name) => /\.here\b/u.test(name)));
   assert.deepEqual([...fronts].sort(), [0, 1, 2]);
+});
+
+// Puts `added` below the line `after` in a file of the plugin's copy.
+function addTo(file, after, added) {
+  const code = fs.readFileSync(file, "utf8");
+  assert.ok(code.includes(after));
+  fs.writeFileSync(file, code.replace(after, () => `${after}${added}`));
+}
+
+test("a list that cannot be drawn leaves, and is tried once more after a minute", { skip: missing ? "Tern is not installed" : false, timeout: 120_000 }, (t) => {
+  // In this copy the list cannot be drawn while two chats are open.
+  const second = (chat) => `run "${chat(2, "rest")}"\nexpect "chat rest is up"\nwait 2500\nkey Control+c\nready\n`;
+  const { rows } = play(t, (chat) => ({
+    broken: `size 1200 780
+ready
+tabs vertical
+run "${chat(1, "work")}"
+expect "chat work is up"
+tab new
+ready
+wait 2500
+shot whole
+${second(chat)}wait 30000
+shot gone
+wait 35000
+shot back
+click ".fold"
+wait 1500
+shot folded
+click ".fold"
+wait 600000
+${second(chat)}wait 30000
+shot later
+wait 35000
+shot again
+${second(chat)}wait 70000
+shot away
+`
+  }), undefined, (plugin) => {
+    // The drawing breaks off in the middle, as a real one would.
+    addTo(path.join(plugin, "list.luau"), "for _, row in model.rows do\n", "\t\t\tif #model.rows == 2 then\n\t\t\t\terror(\"no picture\")\n\t\t\tend\n");
+  });
+  const count = (...shots) => shots.map((shot) => rows("broken", shot).length);
+  assert.deepEqual(count("whole", "gone", "back"), [1, 0, 1]);
+  assert.deepEqual(count("folded"), [0], "the new list still answers a click");
+  assert.deepEqual(count("later", "again"), [0, 1], "after ten quiet minutes the first failure is forgotten");
+  assert.deepEqual(count("away"), [0], "a second failure soon after the first one ends it");
+});
+
+const oneChat = (chat) => ({
+  one: `size 1200 780\nready\ntabs vertical\nrun "${chat(1, "work")}"\nexpect "chat work is up"\nwait 2500\nshot list\nclick ".fold"\nwait 1500\nshot folded\n`
+});
+
+test("the list works when Tern's store cannot be read", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
+  const { rows } = play(t, oneChat, undefined, (plugin) => {
+    addTo(path.join(plugin, "window.luau"), "--!strict\n", "tern.fs.write(tern.plugin.data .. \"/kv.json\", \"{\")\n");
+  });
+  assert.deepEqual(["list", "folded"].map((shot) => rows("one", shot).length), [1, 0]);
+});
+
+test("on Windows the list reads the home folder that OpenCode writes to", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
+  const { rows } = play(t, oneChat, undefined, (plugin) => {
+    addTo(path.join(plugin, "window.luau"), "--!strict\n", "local tern: any = setmetatable({ runtime = { os = \"windows\" } }, { __index = tern })\n");
+  }, "USERPROFILE");
+  assert.equal(rows("one", "list").length, 1);
 });
 
 test("without a chat there is no part in the sidebar", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {

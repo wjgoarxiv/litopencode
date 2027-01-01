@@ -24,5 +24,7 @@ button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5p
 .side { display: flex; gap: 6px; color: var(--t3); font: 11px/18px var(--font, var(--mono)); white-space: nowrap; }
 .context { color: var(--warn); }
 .line { grid-column: 2 / 4; color: var(--t3); font-size: 11px; line-height: 15px; }
+.fits { display: flex; flex-wrap: wrap; column-gap: 3px; height: 15px; }
+.main { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 @keyframes work { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .working .mark { animation: none; } }

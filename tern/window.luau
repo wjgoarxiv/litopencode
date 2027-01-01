@@ -4,14 +4,21 @@
 
 local rows = require("./rows")
 
-local HOME = tern.getenv("HOME") or tern.getenv("USERPROFILE") or ""
+-- The home folder as Node names it for the writer.
+local HOME = tern.getenv(if tern.runtime.os == "windows" then "USERPROFILE" else "HOME") or ""
 local FOLDER = HOME .. "/.litopencode/tern"
 local MOST_BYTES = 4096
 local LOOK_MS = 1000
 local RETRY_MS = 60 * 1000
 
+-- Tern's store raises when its file cannot be read or written. Marks and folding are then not kept, and the list goes on.
+local function store(how: string, key: string, value: any?): any
+	local ok, found = pcall(tern.kv[how], key, value)
+	return if ok then found else nil
+end
+
 local shown: string? = nil -- the model on the screen
-local folded = tern.kv.get("folded") == true
+local folded = store("get", "folded") == true
 local closed = false -- by the user, or after a drawing failure
 local retried = false
 
@@ -39,7 +46,7 @@ local function written(): { number }
 end
 
 local function marks(): { [string]: number }
-	local kept = tern.kv.get("seen")
+	local kept = store("get", "seen")
 	return if type(kept) == "table" then kept else {}
 end
 
@@ -63,8 +70,9 @@ local function collect(cx: any): { rows.Row }
 			if rows.old(record, now) then
 				pcall(tern.fs.remove, file(pane))
 			end
-		elseif info and (info.at_prompt or info.exited) then
+		elseif info and (info.exited or (info.at_prompt and info.running == nil and info.kind ~= "agent")) then
 			-- Back at the shell: OpenCode is gone, however it ended. A window that was only suspended writes its file again.
+			-- OpenCode's cursor in its input is `at_prompt` to Tern as well, and an agent block names no running command.
 			pcall(tern.fs.remove, file(pane))
 		elseif info then
 			local key = tostring(pane)
@@ -76,7 +84,7 @@ local function collect(cx: any): { rows.Row }
 		end
 	end
 	if moved then
-		tern.kv.set("seen", seen)
+		store("set", "seen", seen)
 	end
 	return rows.sort(found)
 end
@@ -108,7 +116,7 @@ local function heard(ev: any, cx: any)
 		end
 	elseif ev.ev == "fold" then
 		folded = not folded
-		tern.kv.set("folded", folded)
+		store("set", "folded", folded)
 	end
 	pcall(draw, cx)
 end
@@ -166,7 +174,7 @@ tern.on("pane_closed", function(ev)
 	local seen = marks()
 	if seen[tostring(ev.pane)] then
 		seen[tostring(ev.pane)] = nil
-		tern.kv.set("seen", seen)
+		store("set", "seen", seen)
 	end
 end)
 

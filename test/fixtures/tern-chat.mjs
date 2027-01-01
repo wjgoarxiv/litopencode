@@ -12,13 +12,16 @@ const moods = {
   ask: [{ ...chat, lastAt: minutes(6), waiting: true, question: "Shall I also move the old orders to the new table?" }],
   done: [working, { ...chat, discipline: "start-work", stage: "done", done: 7, total: 7 }],
   failed: [working, { ...chat, failed: true }],
+  stuck: [{ ...working, total: 22, blocked: 18, context: 20, helpers: [] }],
+  wide: [{ ...working, discipline: "start-work", total: 22, blocked: 18, helpers: Array.from({ length: 3 }, () => ({ name: "Look", since: minutes(4) })) }],
   rest: [{ ...chat, lastAt: minutes(300) }]
 };
-const titles = { work: "OC | Sign-up form", ask: "OC | Move the orders", done: "OC | Tidy the tests", failed: "OC | Update the guide" };
+const titles = { work: "OC | Sign-up form", ask: "OC | Move the orders", done: "OC | Tidy the tests", failed: "OC | Update the guide", stuck: "OC | Fill the shop", wide: "OC | Fill the store" };
 
 const reporter = createPaneReporter({ env: { TERN_PANE: pane }, home });
 if (titles[mood]) process.stdout.write(`\u001b]0;${titles[mood]}\u0007`);
 reporter.report(moods[mood][0]);
-process.stdout.write(`chat ${mood} is up\n`);
+// The cursor stays behind the mark of an input line, as in OpenCode. Tern then calls the pane one at the prompt although this still runs.
+process.stdout.write(`chat ${mood} is up\n> `);
 // A turn ends a little later, when another tab is in front.
 setInterval(() => reporter.report(moods[mood].at(-1)), 1500);

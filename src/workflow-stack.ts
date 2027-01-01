@@ -21,6 +21,8 @@ export type StackFrame = {
   /** Both counts or neither: an unknown total is never stored as zero. */
   readonly done?: number;
   readonly total?: number;
+  /** Open plan rows marked BLOCKED or IMPOSSIBLE, only beside both counts. */
+  readonly blocked?: number;
 };
 
 export type WorkflowStack = {
@@ -30,7 +32,7 @@ export type WorkflowStack = {
   readonly updatedAt: number;
 };
 
-export type FrameProgress = { readonly phase?: string; readonly done?: number; readonly total?: number };
+export type FrameProgress = { readonly phase?: string; readonly done?: number; readonly total?: number; readonly blocked?: number };
 
 const spineSkills: ReadonlySet<string> = new Set(["lit-loop", "lit-plan", "start-work", "lit-task"]);
 const safeSessionID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u;
@@ -45,11 +47,11 @@ export function emptyStack(sessionID: string): WorkflowStack {
   return { schema: workflowStackSchema, sessionID, frames: [], updatedAt: 0 };
 }
 
-function counts(progress: FrameProgress | undefined): Pick<StackFrame, "done" | "total"> {
+function counts(progress: FrameProgress | undefined): Pick<StackFrame, "done" | "total" | "blocked"> {
   const done = progress?.done;
   const total = progress?.total;
   return Number.isInteger(done) && Number.isInteger(total) && (total as number) > 0 && (done as number) >= 0 && (done as number) <= (total as number)
-    ? { done: done as number, total: total as number }
+    ? { done: done as number, total: total as number, ...(progress?.blocked === undefined ? {} : { blocked: progress.blocked }) }
     : {};
 }
 
@@ -70,7 +72,7 @@ export function startSpine(stack: WorkflowStack, skill: string, now: number): Wo
 export function pauseSpine(stack: WorkflowStack, now: number, progress?: FrameProgress): WorkflowStack {
   const [spine, ...rest] = stack.frames;
   if (spine === undefined || !isSpineSkill(spine.skill)) return stack;
-  return withFrames(stack, [frame(spine.skill, "paused", spine.at, { phase: progress?.phase ?? spine.phase, done: progress?.done ?? spine.done, total: progress?.total ?? spine.total }), ...rest], now);
+  return withFrames(stack, [frame(spine.skill, "paused", spine.at, { phase: progress?.phase ?? spine.phase, done: progress?.done ?? spine.done, total: progress?.total ?? spine.total, blocked: progress?.total === undefined ? spine.blocked : progress.blocked }), ...rest], now);
 }
 
 /**
@@ -102,7 +104,7 @@ function isFrame(value: unknown): value is StackFrame {
   const record = value as Record<string, unknown>;
   const optionalInt = (field: unknown): boolean => field === undefined || (Number.isInteger(field) && (field as number) >= 0);
   return typeof record.skill === "string" && (record.status === "active" || record.status === "paused") && Number.isFinite(record.at) &&
-    (record.phase === undefined || typeof record.phase === "string") && optionalInt(record.done) && optionalInt(record.total);
+    (record.phase === undefined || typeof record.phase === "string") && optionalInt(record.done) && optionalInt(record.total) && optionalInt(record.blocked);
 }
 
 async function readRegular(file: string): Promise<string | undefined> {
