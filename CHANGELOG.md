@@ -3,6 +3,10 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- The status card and the sidebar count a plan's rows as the run does. Before, a checkbox inside a code block of the plan, shown only as an example, was counted as a row, so the card could say `2/5` for a plan of three rows.
+
 ## 1.1.26 - 2027-01-01
 
 - `/start-work order-page` now finds the plan by its name alone, such as `plans/order-page.md` or `plans/2027-01-01-order-page.md`, in `plans/` and `.litopencode/plans/`. Before, only a path ending in `.md` started the run. When no open plan has that name, or two have it, nothing starts and the reply lists the plans to choose from.

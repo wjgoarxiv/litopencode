@@ -201,23 +201,16 @@ export function currentStepIndex(view: Pick<MissionView, "steps" | "complete" | 
 }
 
 /**
- * Counts a plan's checkbox rows at column zero (`- [ ] 1. title — …`). The first open row, cut at its
- * em dash, becomes the next item. Indented rows are not tasks.
+ * Counts a plan's rows as the run reads them (`- [ ] 1. title — …` at column zero, outside code fences). The first
+ * open row, cut at its em dash, becomes the next item.
  */
 export function planChecklist(text: string): PlanChecklist | undefined {
-  let done = 0;
-  let total = 0;
-  let next: string | undefined;
-  for (const line of text.split(/\r?\n/u)) {
-    const match = /^- \[( |x|X)\] +(.*)$/u.exec(line);
-    if (match === null) continue;
-    total += 1;
-    if (match[1] !== " ") done += 1;
-    else if (next === undefined) next = match[2].split(" — ")[0].trim();
-  }
-  if (total === 0) return undefined;
-  const blocked = Math.min(total - done, parsePlanRows(text).filter((row) => !row.checked && (row.blocked ?? row.impossible) !== undefined).length);
-  return { done, total, ...(blocked === 0 ? {} : { blocked }), ...(next === undefined || next === "" ? {} : { next }) };
+  const rows = parsePlanRows(text);
+  if (rows.length === 0) return undefined;
+  const open = rows.filter((row) => !row.checked);
+  const next = open[0]?.text.split(" — ")[0].trim();
+  const blocked = open.filter((row) => (row.blocked ?? row.impossible) !== undefined).length;
+  return { done: rows.length - open.length, total: rows.length, ...(blocked === 0 ? {} : { blocked }), ...(next === undefined || next === "" ? {} : { next }) };
 }
 
 /** ` · 18 blocked`, said right after a plan's count, or nothing. */

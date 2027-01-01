@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { spineProgress } from "../src/activation-reentry.ts";
+import { parsePlanRows } from "../src/autopilot-plan.ts";
 import { createPaneReporter, readPaneChat } from "../src/tern-pane.ts";
 import { statusCard } from "../src/tui/mission-band.ts";
 import { missionCard } from "../src/tui/mission-card.ts";
@@ -41,6 +42,13 @@ test("a plan counts its open marked rows, never a ticked one, and says nothing w
   assert.deepEqual(planChecklist(plan), { done: 1, total: 5, blocked: 2, next: "2. Ask for the key" });
   assert.deepEqual(planChecklist("- [x] 1. a\n  BLOCKED: old\n- [ ] 2. b\n"), { done: 1, total: 2, next: "2. b" });
   assert.equal(planChecklist("# Plan\n\nBLOCKED: nothing here is a row\n"), undefined);
+});
+
+test("the card counts the rows the run counts: a checkbox inside a code fence is an example", () => {
+  const plan = "- [x] 1. a\n\n```md\n- [x] 1. sample\n- [ ] 9. sample\n```\n\n~~~~\n- [ ] 8. sample\n~~~\n- [ ] 7. still inside\n~~~~\n- [ ] 2. b — Action: x\n";
+  assert.equal(parsePlanRows(plan).length, 2);
+  assert.deepEqual(planChecklist(plan), { done: 1, total: 2, next: "2. b" });
+  assert.equal(planChecklist("```\n- [ ] 1. sample\n```\n"), undefined);
 });
 
 test("only the plan's own count carries the blocked rows, not a todo list's", () => {
