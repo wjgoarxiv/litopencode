@@ -3,7 +3,7 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## Unreleased
+## 1.1.25 - 2027-01-01
 
 - When a running plan has open rows marked `BLOCKED` or `IMPOSSIBLE`, the status card and the sidebar now say how many beside the count: `3/22 · 18 blocked`. Before, a run that had tried every row could look as if it had hardly begun. The list in Tern says it behind the count and the helpers. Where a line has no room, this goes first; a plan without such rows looks as before.
 - The report at the end of a run without questions now gives the restore command with `npm exec` in front, so it also works when `litopencode` was never installed globally.
