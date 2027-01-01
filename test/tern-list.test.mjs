@@ -147,6 +147,21 @@ shot stuck
   assert.deepEqual(lines.map(({ top, bottom }) => bottom - top), [15, 15], "both rows are as high as before");
 });
 
+test("a chat in an agent block is in the list", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
+  const { moods } = play(t, (chat) => ({
+    agent: `size 1200 780
+ready
+tabs vertical
+agent-command "${chat(2, "work")}"
+block agent
+expect "chat work is up"
+wait 2500
+shot agent
+`
+  }));
+  assert.deepEqual(moods("agent", "agent"), ["working"]);
+});
+
 test("the command goes round every chat that waits", { skip: missing ? "Tern is not installed" : false, timeout: 60_000 }, (t) => {
   const { rows } = play(t, (chat) => ({
     round: `size 1200 780

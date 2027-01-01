@@ -70,8 +70,9 @@ local function collect(cx: any): { rows.Row }
 			if rows.old(record, now) then
 				pcall(tern.fs.remove, file(pane))
 			end
-		elseif info and (info.at_prompt or info.exited) then
+		elseif info and (info.exited or (info.at_prompt and info.running == nil and info.kind ~= "agent")) then
 			-- Back at the shell: OpenCode is gone, however it ended. A window that was only suspended writes its file again.
+			-- OpenCode's cursor in its input is `at_prompt` to Tern as well, and an agent block names no running command.
 			pcall(tern.fs.remove, file(pane))
 		elseif info then
 			local key = tostring(pane)

@@ -21,6 +21,7 @@ const titles = { work: "OC | Sign-up form", ask: "OC | Move the orders", done: "
 const reporter = createPaneReporter({ env: { TERN_PANE: pane }, home });
 if (titles[mood]) process.stdout.write(`\u001b]0;${titles[mood]}\u0007`);
 reporter.report(moods[mood][0]);
-process.stdout.write(`chat ${mood} is up\n`);
+// The cursor stays behind the mark of an input line, as in OpenCode. Tern then calls the pane one at the prompt although this still runs.
+process.stdout.write(`chat ${mood} is up\n> `);
 // A turn ends a little later, when another tab is in front.
 setInterval(() => reporter.report(moods[mood].at(-1)), 1500);
