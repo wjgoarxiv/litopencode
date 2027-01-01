@@ -3,7 +3,7 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## Unreleased
+## 1.1.26 - 2027-01-01
 
 - `/start-work order-page` now finds the plan by its name alone, such as `plans/order-page.md` or `plans/2027-01-01-order-page.md`, in `plans/` and `.litopencode/plans/`. Before, only a path ending in `.md` started the run. When no open plan has that name, or two have it, nothing starts and the reply lists the plans to choose from.
 
