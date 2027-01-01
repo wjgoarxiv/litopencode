@@ -203,6 +203,7 @@ LitOpenCode는 둘 다 지원하고, 한 컴퓨터에 둘이 함께 있어도 �
 ```sh
 npm exec --package @litfamily/litopencode@latest -- litopencode tern install
 ```
+<p align="center"><img src="./docs/assets/readme/tern-opencode.webp" width="800" alt="탭 세 개에 OpenCode 대화가 열린 Tern 창: bakery, travel-blog, recipe-api. bakery 탭에는 방금 쓴 파일 test/message.test.js가 보이는 OpenCode와 입력창 아래 LitOpenCode 카드가 있고, 단계는 WORK, 작업 3/6, 다음은 4. Send the baker a message입니다. 탭 아래 LitOpenCode 목록에는 1 asks라고 적혀 있습니다. 첫 줄은 Photo for the Jeju post와 그 질문 Which one should come first?, 둘째 줄은 확인 표시가 붙은 Search recipes by ingredient, 셋째 줄은 지금 보는 대화 Order page, start-work, work, 3/6입니다." /><br /><sub>Tern에서 연 OpenCode 대화 세 개. 답은 같은 컴퓨터에서 도는 대역 모델이 냅니다.</sub></p>
 
 `tern remove`로 다시 뺄 수 있습니다. 목록은 같은 컴퓨터의 Tern에서만 나오고 휴대폰에서는 나오지 않습니다. [목록이 보여 주는 것과 저장하는 것](./docs/reference-Ko-KR.md#tui-미션-패널)
 

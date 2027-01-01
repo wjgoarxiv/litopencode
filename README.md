@@ -203,6 +203,7 @@ The agent does not offer `3dscenes` by itself. Say yes to the skill pack at inst
 ```sh
 npm exec --package @litfamily/litopencode@latest -- litopencode tern install
 ```
+<p align="center"><img src="./docs/assets/readme/tern-opencode.webp" width="800" alt="The Tern window with three OpenCode chats in tabs: bakery, travel-blog and recipe-api. The bakery tab shows OpenCode with a file just written, test/message.test.js, and LitOpenCode's card under the prompt: stage WORK, task 3/6, next 4. Send the baker a message. Below the tabs, the LitOpenCode list reads 1 asks. First row: Photo for the Jeju post, with its question Which one should come first?. Second row, with a check mark: Search recipes by ingredient. Third row, the open chat: Order page, start-work, work, 3/6." /><br /><sub>Three OpenCode chats in Tern. The answers come from a stand-in model on the same computer.</sub></p>
 
 `tern remove` takes it out again. The list works in Tern on the same computer, and phones do not show it. [What the list shows and stores](./docs/reference.md#tui-mission-panel)
 
