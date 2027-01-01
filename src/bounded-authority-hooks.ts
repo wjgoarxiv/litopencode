@@ -127,7 +127,8 @@ export function createBoundedAuthorityEventHook(
   projectRoot: string,
   client: OpenCodeClient | undefined,
   options: BoundedAuthorityOptions = {},
-  routeOf: (sessionID: string) => TurnRoute = () => ({})
+  routeOf: (sessionID: string) => TurnRoute = () => ({}),
+  stopped: (sessionID: string) => boolean = () => false
 ): EventHook {
   const lifecycle = createBoundedAuthorityLifecycle(projectRoot, options);
   return async ({ event }) => {
@@ -142,6 +143,8 @@ export function createBoundedAuthorityEventHook(
     }
     if (progress === undefined) return;
     if (!(await assistantMessage(client, projectRoot, part.sessionID, part.messageID))) return;
+    // A stop publishes the cut text just before itself; a fence in it starts no new turn.
+    if (stopped(part.sessionID)) return;
 
     try {
       const recorded = await lifecycle.recordProgress({

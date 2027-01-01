@@ -132,6 +132,28 @@ test("the plugin starts the handoff at the crossing and compacts after the reply
   }, { LITOPENCODE_AUTO_HANDOFF: "1", LITOPENCODE_AUTO_HANDOFF_PERCENT: "50" });
 });
 
+test("a turn the user stopped above the percent asks for no handoff until their next prompt", async () => {
+  await withProject(async (dir) => {
+    const { client, calls } = recordingClient();
+    const hooks = await startPlugin(dir, client);
+    const turnEnd = async () => {
+      // One turn end on OpenCode 1.19.5: a status idle and an idle, both twice after a stop.
+      for (let i = 0; i < 2; i += 1) {
+        await hooks.event({ event: { type: "session.status", properties: { sessionID: "ses_w", status: { type: "idle" } } } });
+        await hooks.event({ event: { type: "session.idle", properties: { sessionID: "ses_w" } } });
+      }
+    };
+    const requests = () => calls.filter((call) => call.kind === "promptAsync").length;
+    await hooks.event({ event: assistant(600) });
+    await hooks.event({ event: { type: "session.error", properties: { sessionID: "ses_w", error: { name: "MessageAbortedError", data: { message: "aborted" } } } } });
+    await turnEnd();
+    assert.equal(requests(), 0, "the stop is not answered with a handoff turn");
+    await hooks["chat.message"]({ sessionID: "ses_w", messageID: "m2", agent: "build" }, { message: { id: "m2", sessionID: "ses_w", role: "user" }, parts: [{ id: "p2", sessionID: "ses_w", messageID: "m2", type: "text", text: "use the second parser" }] });
+    await turnEnd();
+    assert.equal(requests(), 1, "the next turn end asks for it");
+  }, { LITOPENCODE_AUTO_HANDOFF: "1", LITOPENCODE_AUTO_HANDOFF_PERCENT: "50" });
+});
+
 test("the plugin does nothing when the switch is off", async () => {
   await withProject(async (dir) => {
     const { client, calls } = recordingClient();

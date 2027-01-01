@@ -3,6 +3,10 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- On OpenCode 1, a chat you stop with Esc now stays stopped until your next message. Before, a `start-work` run went on by itself a moment later, because OpenCode reports one stop twice and LitOpenCode heeded only the first report. The goal check, the receipt check and the automatic handoff now wait for you in the same way.
+
 ## 1.1.27 - 2027-01-01
 
 - The LIT panel in the sidebar now rests when the chat rests: `○ IDLE`, or `◆ YOUR TURN` while it waits for you, with no stage lit and the plan's count still there. Before, it kept saying `● working` after the turn had ended, on OpenCode 1 and 2.

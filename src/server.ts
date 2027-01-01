@@ -80,7 +80,8 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
       config: loaded.config.autoHandoff,
       ...(getSession === undefined ? {} : { getSession }),
       activeWork: (sessionID) => activeWorkFor(autopilot, root)(sessionID),
-      onOwnText: (text) => autopilot.markSent(text)
+      onOwnText: (text) => autopilot.markSent(text),
+      stopped: (sessionID) => interrupted.has(sessionID)
     });
     const brainstormRun = createBrainstormRun({
       dir: loaded.paths.brainstormRunsDir,
@@ -147,7 +148,9 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
     const withTurnRoute = (hook: NonNullable<Hooks["chat.message"]>): NonNullable<Hooks["chat.message"]> => async (messageInput, messageOutput) => {
       const agent = messageOutput.message.agent ?? messageInput.agent;
       const model = messageOutput.message.model ?? messageInput.model;
-      interrupted.delete(messageInput.sessionID);
+      // A prompt of the plugin that was on its way when the user stopped lifts nothing.
+      const text = messageOutput.parts.flatMap((part) => (part.type === "text" && part.synthetic !== true ? [part.text] : [])).join("\n");
+      if (!autopilot.isOwnText(text)) interrupted.delete(messageInput.sessionID);
       turnRoutes.set(messageInput.sessionID, {
         ...(agent === undefined ? {} : { agent }),
         ...(model === undefined ? {} : { model: { providerID: model.providerID, modelID: model.modelID } })
@@ -160,7 +163,7 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         turnRoutes.set(messageInput.sessionID, route);
       }
     };
-    const boundedAuthorityEvent = createBoundedAuthorityEventHook(root, input?.client, loaded.config.boundedAuthority, runRouteOf);
+    const boundedAuthorityEvent = createBoundedAuthorityEventHook(root, input?.client, loaded.config.boundedAuthority, runRouteOf, (sessionID) => interrupted.has(sessionID));
     const autopilot = createAutopilotRuntime({
       projectRoot: root,
       directory: input?.directory?.trim() || root,
@@ -169,7 +172,8 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
     });
     const autopilotDelivery = createAutopilotDeliveryV1(autopilot, input?.client, root, runRouteOf);
     const skillCheck = createSkillPlanCheck();
-    // Sessions whose turn the user stopped: the driver waits for their next prompt, as on OpenCode 2.
+    // Sessions whose turn the user stopped: the plugin starts no turn there until their next prompt, as on OpenCode 2.
+    // OpenCode 1 publishes two idles for one stop, so an idle does not clear the mark.
     const interrupted = new Set<string>();
     type ToolAfter = NonNullable<Hooks["tool.execute.after"]>;
     // The skill tool's text is read before any later hook appends to it. The first-write reminder goes last, on
@@ -317,6 +321,9 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
         registerLitOpenCodeAgents(config, loaded.config);
       },
       event: async (eventInput) => {
+        if (eventInput.event.type === "session.error" && eventInput.event.properties.error?.name === "MessageAbortedError" && eventInput.event.properties.sessionID !== undefined) {
+          interrupted.add(eventInput.event.properties.sessionID);
+        }
         if (eventInput.event.type === "session.idle") {
           await markLiveness(root, eventInput.event.properties.sessionID, "idle");
           await brainstormRun.idle(eventInput.event.properties.sessionID);
@@ -336,8 +343,8 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
           // The handoff reads the turn end first: while it owns the turn end (request, compaction, resume) the
           // driver and the skill-plan reminder send nothing of their own, so no second turn is queued on top.
           await autoHandoff.event(eventInput);
-          if (!(await autoHandoff.holdsTurnEnd(eventInput.event.properties.sessionID))) {
-            if (!interrupted.delete(eventInput.event.properties.sessionID)) await autopilotDelivery.onIdle(eventInput.event.properties.sessionID);
+          if (!interrupted.has(eventInput.event.properties.sessionID) && !(await autoHandoff.holdsTurnEnd(eventInput.event.properties.sessionID))) {
+            await autopilotDelivery.onIdle(eventInput.event.properties.sessionID);
             await skillPlanTurnEnd(eventInput.event.properties.sessionID);
             if (!(await receiptGateTurnEnd(eventInput.event.properties.sessionID))) await goalAutoloopTurnEnd(eventInput.event.properties.sessionID);
             await planDraftTurnEnd(eventInput.event.properties.sessionID);
@@ -357,11 +364,11 @@ export function createLitOpenCodePlugin(autoUpdateRunner: typeof runPluginAutoUp
           planDraft.forget(eventInput.event.properties.info.id);
           planNotice.forget(eventInput.event.properties.info.id);
           turnRoutes.delete(eventInput.event.properties.info.id);
+          interrupted.delete(eventInput.event.properties.info.id);
         }
         if (eventInput.event.type === "session.error" && eventInput.event.properties.error?.name === "MessageAbortedError" && eventInput.event.properties.sessionID !== undefined) {
           // The user stopped the turn: the skill plan's reminder would answer that stop, so the plan is dropped.
           skillCheck.forget(eventInput.event.properties.sessionID);
-          interrupted.add(eventInput.event.properties.sessionID);
           await brainstormRun.interrupt(eventInput.event.properties.sessionID);
         } else if (eventInput.event.type === "session.error" && eventInput.event.properties.sessionID !== undefined) {
           // A provider or API error ended the turn: a reminder at the idle that follows would fail the same way.

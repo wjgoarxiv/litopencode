@@ -263,11 +263,28 @@ test("OpenCode 1: a turn the user stopped is not driven on until their next prom
   await withPlugin(async ({ prompts, send, idle, hooks }) => {
     await send("start-work plans/p.md", "m1");
     await hooks.event({ event: { type: "session.error", properties: { sessionID, error: { name: "MessageAbortedError", data: { message: "aborted" } } } } });
+    // OpenCode 1.19.5 publishes two idles for one stop.
+    await idle();
     await idle();
     assert.equal(prompts.length, 0, "the stop is not answered with another turn");
     await send("use the second parser instead", "m2");
     await idle();
     assert.equal(prompts.length, 1, "the next turn end drives the run again");
+  });
+});
+
+test("OpenCode 1: a prompt of the run that was still on its way when the user stopped does not drive the run on", async () => {
+  await withPlugin(async ({ prompts, send, idle, hooks }) => {
+    await send("start-work plans/p.md", "m1");
+    await idle();
+    const continuation = prompts.at(-1).body.parts[0].text;
+    await hooks.event({ event: { type: "session.error", properties: { sessionID, error: { name: "MessageAbortedError", data: { message: "aborted" } } } } });
+    await send(continuation, "m2");
+    await idle();
+    assert.equal(prompts.length, 1, "only the user's own prompt lifts the stop");
+    await send("go on", "m3");
+    await idle();
+    assert.equal(prompts.length, 2);
   });
 });
 

@@ -59,6 +59,8 @@ export type AutoHandoffOptions = {
   readonly activeWork?: (sessionID: string) => Promise<AutoHandoffWork | undefined>;
   /** Told about each prompt LitOpenCode sends itself, so the prompt hook does not route it as the user's text. */
   readonly onOwnText?: (text: string) => void;
+  /** True from the moment the user stopped a turn until their next prompt: nothing is sent in between. */
+  readonly stopped?: (sessionID: string) => boolean;
 };
 
 export type AutoHandoff = {
@@ -246,7 +248,7 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
    * session is still active, and only when the handoff that carries this crossing's marker is there to read.
    */
   async function resume(sessionID: string, state: SessionState): Promise<void> {
-    if (!state.resumeArmed || state.marker === undefined || state.sentAt === undefined) return;
+    if (!state.resumeArmed || state.marker === undefined || state.sentAt === undefined || options.stopped?.(sessionID) === true) return;
     state.resumeArmed = false;
     const work = await workOf(sessionID);
     if (work === undefined) return;
@@ -363,7 +365,7 @@ export function createAutoHandoff(options: AutoHandoffOptions): AutoHandoff {
 
   async function onIdle(sessionID: string, statusOnly = false): Promise<void> {
     const state = sessions.get(sessionID);
-    if (state === undefined) return;
+    if (state === undefined || options.stopped?.(sessionID) === true) return;
     if (state.phase === "crossed") {
       const resolved = await settings.resolve();
       if (state.phase !== "crossed") return;

@@ -129,6 +129,25 @@ test("progress hook emits one safe continuation for new progress and deduplicate
   });
 });
 
+test("a progress fence cut short by the user's stop records nothing and sends no continuation", async () => {
+  await withProject(async (dir) => {
+    const { lifecycle, state } = await initializedLifecycle(dir);
+    const prompts = [];
+    let stopped = false;
+    const client = {
+      session: {
+        // The host publishes the cut text first and the stop right after it, while this read is under way.
+        message: async () => { stopped = true; return { data: { info: { role: "assistant" }, parts: [] } }; },
+        promptAsync: async (request) => { prompts.push(request); return { data: undefined }; }
+      }
+    };
+    const hook = createBoundedAuthorityEventHook(dir, client, {}, () => ({}), () => stopped);
+    await hook({ event: partEvent(state, "progress-1") });
+    assert.equal(prompts.length, 0);
+    assert.equal((await lifecycle.read()).revision, state.revision);
+  });
+});
+
 test("failed continuation delivery retries same-turn replay and durable acknowledgement prevents restart duplicates", async () => {
   await withProject(async (dir) => {
     const { state } = await initializedLifecycle(dir);
