@@ -3,7 +3,7 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## Unreleased
+## 1.1.31 - 2027-01-02
 
 - On OpenCode 2, the goal question after `/lit-loop <task>` now names your task. Before, it could quote LitOpenCode's own text in its place, and it came even when you typed `/lit-loop` without a task. The same holds for `/lit`, `/lit-work` and `/litwork`.
 - The command files in `~/.config/opencode/command` no longer name a folder that an update removes afterwards. `/lit`, `/lit-loop`, `/lit-work` and `/litwork` carried such a path after `litopencode update`; the running plugin now names the guide from its own place. The files are written anew with the update, and files of older versions are understood as well.
