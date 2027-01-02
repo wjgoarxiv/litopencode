@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { withoutRoutePath } from "../activation-prompt-utils.ts";
 import { findLitOpenCodeCommand, litOpenCodeCommands } from "../commands.ts";
 import { renamedSkillAliases, skillRenameNote, type RenamedSkillId } from "../skill-renames.ts";
 import {
@@ -22,7 +23,7 @@ function commandAliasContent(command: (typeof litOpenCodeCommands)[number]): str
     litOpenCodeGeneratedFrontmatterMarker,
     "---",
     "",
-    command.activationText,
+    withoutRoutePath(command.activationText),
     ""
   ].join("\n");
 }

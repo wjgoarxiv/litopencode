@@ -43,6 +43,15 @@ export const litActivationBanner = activationBanner("lit-loop");
 export const litRouteReferencePath = fileURLToPath(new URL("../references/lit-route.md", import.meta.url));
 export const litRouteReferenceLine = `Before multi-step work, a goal, a workflow or a subagent lane, read ${JSON.stringify(litRouteReferencePath)}.`;
 
+/**
+ * A command file outlives the package copy that wrote it (an update installs from a folder it then removes), so its
+ * text names the reference without a path; the running plugin adds the line with its own path. A file an older
+ * release wrote, with a path into any copy, reads the same after this.
+ */
+export function withoutRoutePath(text: string): string {
+  return text.replace(/(?<=a workflow or a subagent lane, read )"(?:[^"\\\n]|\\.)*lit-route\.md"/u, "the lit-route.md file LitOpenCode names for this turn");
+}
+
 function stripYamlFrontmatter(text: string): string {
   if (!text.startsWith("---\n")) return text;
   const end = text.indexOf("\n---\n", 4);

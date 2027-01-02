@@ -10,7 +10,7 @@ import {
   recordNativeGoalUnavailable,
   type NativeGoalLedgerEvent
 } from "../native-goal-ledger.ts";
-import { litOpenCodeCommands } from "../commands.ts";
+import { expandedCommand } from "../commands.ts";
 import { falsifyTimeoutMs, planRows, readIntent, runCheck, updateIntent } from "../goal-pipeline.ts";
 import fs from "node:fs";
 import path from "node:path";
@@ -80,14 +80,9 @@ function failureDetail(error: unknown): string {
 
 /** A prompt the host expanded from an installed command alias file arrives as the command body, unmarked. */
 export function aliasGoalRoute(input: string): { readonly route: NativeGoalRoute; readonly work: string } | undefined {
-  const text = input.trimStart();
-  for (const command of litOpenCodeCommands) {
-    const head = command.activationText.trim();
-    if (head === "" || !text.startsWith(head)) continue;
-    const route = nativeGoalRoute(command.id, "");
-    return route === undefined ? undefined : { route, work: text.slice(head.length) };
-  }
-  return undefined;
+  const expanded = expandedCommand(input);
+  const route = expanded === undefined ? undefined : nativeGoalRoute(expanded.command.id, "");
+  return expanded === undefined || route === undefined ? undefined : { route, work: expanded.work };
 }
 
 export function createNativeGoal(options: { readonly projectRoot: string; readonly host: NativeGoalHostLike }) {

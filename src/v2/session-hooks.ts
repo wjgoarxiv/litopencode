@@ -11,7 +11,7 @@ import { questionForModel, questionForScreen } from "../goal-guide.ts";
 import { proposeGoal } from "../goal-pipeline.ts";
 import { isNowCommand, nowAskOf, nowContext, type EarlierPrompts, type NowAsk } from "../lit-now.ts";
 import { loopGoalContext, offerLoopGoal } from "../loop-goal.ts";
-import { askedAfterCommandBody, findLitOpenCodeCommand, litOpenCodeCommands, savedPlanStop } from "../commands.ts";
+import { askedAfterCommandBody, expandedCommand, findLitOpenCodeCommand, savedPlanStop } from "../commands.ts";
 import { describePlanSaveError, formatSavedPlanNotice, persistApprovedPlan, readPlanSaveArgument } from "../durable-plan.ts";
 import { retireSavedDraft } from "../plan-draft-save.ts";
 import { createActivationMemory, decideReentry, recordActivation, shownReentry } from "../activation-reentry.ts";
@@ -396,7 +396,7 @@ export function createV2SessionHooks(options: V2SessionHookOptions) {
     if (options.isOwnText?.(input) === true) return;
 
     // A command expanded from its alias file (or typed as text by `opencode2 run`) carries no mark and no chat word.
-    const expanded = litOpenCodeCommands.find((command) => input.trimStart().startsWith(command.activationText.trim())) ??
+    const expanded = expandedCommand(input)?.command ??
       (input.trimStart().startsWith("/") ? findLitOpenCodeCommand(input.trim().split(/\s/u, 1)[0]) : undefined);
     if (expanded !== undefined) options.onActivation?.(event.sessionID, expanded.id);
 

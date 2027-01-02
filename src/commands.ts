@@ -38,6 +38,7 @@ import {
   litHumanizerPromptInjection
 } from "./activation.ts";
 import { createLitGoalOperations } from "./ledger.ts";
+import { withoutRoutePath } from "./activation-prompt-utils.ts";
 import { commandAliasOwnership } from "./cli/command-alias-ownership.ts";
 import {
   applyTrustedStartWorkDirective,
@@ -522,9 +523,20 @@ export const litOpenCodeCommands = Object.freeze([
  * own name and what the user typed after the body say what was asked. Any other text comes back as it is.
  */
 export function askedAfterCommandBody(text: string): string {
+  const expanded = expandedCommand(text);
+  return expanded === undefined ? text : `${expanded.command.id} ${expanded.work}`;
+}
+
+/** The command whose body, as the plugin sends it or as any release wrote it to a command file, opens the text. */
+export function expandedCommand(text: string): { readonly command: LitOpenCodeCommand; readonly work: string } | undefined {
   const trimmed = text.trimStart();
-  const command = litOpenCodeCommands.find((candidate) => trimmed.startsWith(candidate.activationText.trim()));
-  return command === undefined ? text : `${command.id} ${trimmed.slice(command.activationText.trim().length)}`;
+  for (const command of litOpenCodeCommands) {
+    const own = command.activationText.trim();
+    const head = withoutRoutePath(own);
+    const body = head === own ? trimmed : withoutRoutePath(trimmed);
+    if (body.startsWith(head)) return { command, work: body.slice(head.length) };
+  }
+  return undefined;
 }
 
 export function findLitOpenCodeCommand(input: string): LitOpenCodeCommand | undefined {
