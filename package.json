@@ -87,11 +87,11 @@
   "overrides": {
     "zod": "$zod",
     "toml": "5.0.1",
-    "minimatch": "^11.0.1",
+    "minimatch": "^11.0.25",
     "cross-spawn": "^7.1.2",
     "effect": "4.1.0",
-    "glob": "^14.0.6",
-    "tar": "^8.0.2"
+    "glob": "^15.0.14",
+    "tar": "^8.2.1"
   },
   "publishConfig": {
     "access": "public"
