@@ -3,7 +3,7 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
-## Unreleased
+## 1.1.30 - 2027-01-02
 
 - Updates now work when `~/.config/opencode/skills` or `command` is a symbolic link to a folder of your own. Before, `litopencode update` stopped there with an internal error, and on OpenCode 1 the plugin did not load at all once a newer version was out. **If you have such a link, run `npx @litfamily/litopencode@latest install` once by hand**: version 1.1.29 and older cannot update themselves there.
 - A failed update no longer loses what you saved while it ran. When only the download failed, nothing in your config folder is touched. When a later step failed, the old files come back, and what they replaced is kept in `before-restore` in the backup folder under `~/.litopencode`; `litopencode update` names that folder. On OpenCode 1 the plugin then loads with the old version and waits a day before it tries again; before, it did not load. Behind a linked folder only the entries LitOpenCode wrote are put back.
