@@ -942,6 +942,9 @@ OpenCode는 세션이 바쁜 동안 들어온 `summarize` 호출을 줄 세웠�
   시작할 때마다 `~/.litopencode/auto-update-check.json`에 시각, 실행 중인 버전, 결과를 남깁니다.
   `doctor`는 이 기록과 receipt를 읽어 `autoUpdate.state`, `cause`, `nextStart`, 원인별 조치 표를
   보여 줍니다. 실행 중인 OpenCode 내부는 볼 수 없으므로 새 버전을 확실히 쓰려면 다시 시작하세요.
+- `skills`나 `command` 폴더가 링크여도 업데이트합니다. 업데이트가 실패해 되돌릴 때 링크된 폴더
+  안에서는 LitOpenCode가 쓴 항목만 되돌립니다. 설정 파일이 심볼릭 링크이면 업데이트를 건너뛰고, `litopencode update`가 그 사실을
+  알려 줍니다. OpenCode 1을 시작할 때 건너뛴 업데이트는 `doctor`에서도 볼 수 있습니다.
 - Public-source retrieval에는 SSRF 검사, redirect 검증, byte 제한, access verdict가
   있습니다. 가져온 본문은 명령이 아니라 데이터로 처리합니다.
 

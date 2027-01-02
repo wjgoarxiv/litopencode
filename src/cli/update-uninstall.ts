@@ -6,7 +6,7 @@ import { litOpenCodeRuntimeSkills, litOpenCodeStaticOnlySkills } from "../skills
 import { defaultOpenCodeConfigRoot } from "../state.ts";
 import { hasLitOpenCodeGeneratedFileMarker } from "../user-facing-markdown.ts";
 import { agentFileBody, agentFileLine, applyAgentFile, globalAgentFilePath } from "./agent-file.ts";
-import { autoUpdatePackageName, runAutoUpdate } from "./auto-update.ts";
+import { autoUpdatePackageName, runAutoUpdate, type AutoUpdateRunResult } from "./auto-update.ts";
 import type { ExtensionsIo } from "./extensions-consent.ts";
 import { offerExtensionsPack, plainOfferIo } from "./extensions-offer.ts";
 import { iconFontLine, installIconFont, removeIconFont, type IconFontInput } from "./icon-font.ts";
@@ -133,10 +133,26 @@ export async function runUpdateCommand(argv: readonly string[], deps: UpdateComm
     const fontLine = font === undefined || font.state === "present" || font.state === "unsupported" ? [] : [iconFontLine(font)];
     return { exitCode: 0, stdout: [updated, ...fontLine, ...(offer.state === "none" ? [] : offer.lines), ...ternLines].join("\n") };
   }
+  if (result.reason === "refused-link") {
+    return { exitCode: 1, stderr: `LitOpenCode was not updated, because ${result.detail}. Nothing was changed. Put that right first, then run the update again.` };
+  }
+  if (result.reason === "backup-unavailable") {
+    return {
+      exitCode: 1,
+      stderr: `LitOpenCode was not updated, because it could not keep a copy of your files first: ${result.detail}. Nothing was changed. \`npx ${autoUpdatePackageName}@latest install\` updates without that copy; where a settings file is a link, it can put a plain file in its place.`
+    };
+  }
   return {
     exitCode: 1,
-    stderr: `Update did not complete (${result.status}${result.reason ? `: ${result.reason}` : ""}). Run \`litopencode doctor\` for details.`
+    stderr: `Update did not complete (${result.status}${result.reason ? `: ${result.reason}` : ""}). Run \`litopencode doctor\` for details.${replacedNote(result)}`
   };
+}
+
+function replacedNote(result: AutoUpdateRunResult): string {
+  if (result.replacedPath === undefined) return "";
+  return result.status === "rolled-back"
+    ? ` Your files from before are back. What they replaced, also a change you made during the install, is in ${result.replacedPath}.`
+    : ` Files that were already taken out of the config folder are in ${result.replacedPath}.`;
 }
 
 async function removeOpenCodePluginEntries(

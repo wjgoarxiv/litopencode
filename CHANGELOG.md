@@ -3,6 +3,13 @@
 Notable user-visible changes are recorded here. Registry and Git release operations
 are tracked separately from this product history.
 
+## Unreleased
+
+- Updates now work when `~/.config/opencode/skills` or `command` is a symbolic link to a folder of your own. Before, `litopencode update` stopped there with an internal error, and on OpenCode 1 the plugin did not load at all once a newer version was out. **If you have such a link, run `npx @litfamily/litopencode@latest install` once by hand**: version 1.1.29 and older cannot update themselves there.
+- A failed update no longer loses what you saved while it ran. When only the download failed, nothing in your config folder is touched. When a later step failed, the old files come back, and what they replaced is kept in `before-restore` in the backup folder under `~/.litopencode`; `litopencode update` names that folder. On OpenCode 1 the plugin then loads with the old version and waits a day before it tries again; before, it did not load. Behind a linked folder only the entries LitOpenCode wrote are put back.
+- When an update takes too long or fails, the steps it started are ended with it. Before, OpenCode's own plugin step could go on and write the new version into your settings after the old ones had been put back.
+- When a settings file such as `opencode.json` is a symbolic link, the update is left out and OpenCode starts with the version you have. `litopencode update` says so in one sentence and names the command that updates anyway. For a linked config folder, and for a link that leads to no folder, it says what to put right. `doctor` names the cause of an update left out at the start of OpenCode 1. An update that could not begin no longer leaves a backup folder behind.
+
 ## 1.1.29 - 2027-01-02
 
 - The line beside the prompt no longer highlights `WORK` while the chat rests, on OpenCode 1 and 2. It now shows the stage by its plain name, with the plan's count as before, as the card and the sidebar already did. The stage lights up again when the chat works.

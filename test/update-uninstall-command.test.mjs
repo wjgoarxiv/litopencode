@@ -102,6 +102,44 @@ test("update: the CLI is current but the config pins an older version, so the up
   }
 });
 
+test("update says in one plain sentence why it kept no copy, and how to update anyway", async () => {
+  const t = tempRoot();
+  try {
+    stalePinFixture(t, ["@litfamily/litopencode@7.3.0"]);
+    const res = await runUpdateCommand(["--root", t.dir], {
+      currentVersion: "7.4.0",
+      fetchLatestVersion: async () => "7.4.0",
+      runUpdate: async () => ({ status: "skipped", reason: "backup-unavailable", detail: "/x/opencode.json is a symbolic link" })
+    });
+    assert.equal(res.exitCode, 1);
+    assert.match(res.stderr ?? "", /\/x\/opencode\.json is a symbolic link\. Nothing was changed\./u);
+    assert.match(res.stderr ?? "", /npx @litfamily\/litopencode@latest install/u);
+    assert.doesNotMatch(res.stderr ?? "", /backup-unavailable|\n\s+at /u);
+  } finally {
+    t.cleanup();
+  }
+});
+
+test("update names what to put right for a refused link, and the folder that holds what a rollback replaced", async () => {
+  const t = tempRoot();
+  try {
+    stalePinFixture(t, ["@litfamily/litopencode@7.3.0"]);
+    const messageFor = async (result) => (await runUpdateCommand(["--root", t.dir], {
+      currentVersion: "7.4.0", fetchLatestVersion: async () => "7.4.0", runUpdate: async () => result
+    })).stderr ?? "";
+    const refused = await messageFor({ status: "skipped", reason: "refused-link", detail: "/x/opencode is a symbolic link" });
+    assert.match(refused, /because \/x\/opencode is a symbolic link\. Nothing was changed\. Put that right first/u);
+    assert.doesNotMatch(refused, /npx|refused-link/u);
+    assert.match(await messageFor({ status: "rolled-back", backupPath: "/b", replacedPath: "/b/before-restore" }), /files from before are back\. .* \/b\/before-restore\./u);
+    const failed = await messageFor({ status: "failed", backupPath: "/b", replacedPath: "/b/before-restore" });
+    assert.match(failed, /taken out of the config folder are in \/b\/before-restore\./u);
+    assert.doesNotMatch(failed, /are back/u);
+    assert.doesNotMatch(await messageFor({ status: "rolled-back" }), /are back|before-restore/u);
+  } finally {
+    t.cleanup();
+  }
+});
+
 test("update --dry-run shows the stale pin plan and changes nothing; a jsonc config counts too", async () => {
   const t = tempRoot();
   try {

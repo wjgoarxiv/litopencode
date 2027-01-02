@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { parseArgs } from "../src/cli/args.ts";
+import { litOpenCodeGeneratedFrontmatterMarker } from "../src/user-facing-markdown.ts";
 
 const autoUpdate = await import("../src/cli/auto-update.ts");
 const npmTokenName = "NPM_" + "TOKEN";
@@ -202,13 +203,9 @@ test("failed post-install doctor rolls the config transaction back and leaves a 
     const before = { $schema: "https://opencode.ai/config.json", plugin: ["litopencode@0.1.63"] };
     const configPath = path.join(root, "opencode.json");
     await fs.writeFile(configPath, JSON.stringify(before, null, 2) + "\n");
-    const runCommand = async (_command, args) => {
-      if (args.includes("install")) {
-        await fs.writeFile(configPath, JSON.stringify({ ...before, plugin: ["@litfamily/litopencode@0.1.64"] }, null, 2) + "\n");
-        return { stdout: "installed plugin", stderr: "" };
-      }
-      return { stdout: JSON.stringify({ package: { name: "@litfamily/litopencode", version: "0.1.64" }, install: { ok: false } }), stderr: "" };
-    };
+    const runCommand = stagedUpdate(async () => {
+      await fs.writeFile(configPath, JSON.stringify({ ...before, plugin: ["@litfamily/litopencode@0.1.64"] }, null, 2) + "\n");
+    }, false);
 
     const result = await autoUpdate.runAutoUpdate({
       reason: "plugin",
@@ -662,6 +659,7 @@ test("a rollback whose restored bytes differ from the backup is not reported as 
     await fs.writeFile(configPath, JSON.stringify({ plugin: ["@litfamily/litopencode@0.1.63"] }) + "\n");
     const runCommand = async (command, args) => {
       if (command === "npm") return stagedPackageRunner("0.1.64")(command, args);
+      await fs.writeFile(configPath, JSON.stringify({ plugin: ["@litfamily/litopencode@0.1.64"] }) + "\n");
       throw new Error("staged installer failed");
     };
     // Fault injection: the restore copy of opencode.json lands with one extra byte.
@@ -741,5 +739,243 @@ test("a typed update is never held back by the failure backoff that holds the ba
     });
     assert.equal((await run("plugin")).reason, "backoff");
     assert.notEqual((await run("management")).reason, "backoff");
+  });
+});
+
+// A linked skills folder: the install follows such a link on purpose, so an update has to work there too, and it may
+// only ever touch the entries LitOpenCode wrote, because the folder behind the link is the user's own.
+const marked = (name) => `---\nname: ${name}\n${litOpenCodeGeneratedFrontmatterMarker}\n---\n`;
+
+async function linkedSkills({ home, root }) {
+  const real = path.join(home, "my-skills");
+  await fs.mkdir(path.join(real, ".git"), { recursive: true });
+  await fs.writeFile(path.join(real, ".git", "HEAD"), "ref: refs/heads/main\n");
+  await fs.mkdir(path.join(real, "my-own"), { recursive: true });
+  await fs.writeFile(path.join(real, "my-own", "SKILL.md"), "---\nname: my-own\n---\nmine\n");
+  await fs.mkdir(path.join(real, "lit-plan", "references"), { recursive: true });
+  await fs.writeFile(path.join(real, "lit-plan", "SKILL.md"), marked("lit-plan") + "old\n");
+  await fs.writeFile(path.join(real, "lit-plan", "references", "notes.md"), "a note of the user\n");
+  await fs.symlink(real, path.join(root, "skills"), "dir");
+  await fs.writeFile(path.join(root, "opencode.json"), '{"plugin":["@litfamily/litopencode@0.1.63"]}\n');
+  return real;
+}
+
+function stagedUpdate(onInstall, doctorOk) {
+  return async (command, args) => {
+    if (command === "npm") {
+      const packageRoot = path.join(args[args.indexOf("--prefix") + 1], "node_modules", "@litfamily/litopencode");
+      await fs.mkdir(path.join(packageRoot, "bin"), { recursive: true });
+      await fs.writeFile(path.join(packageRoot, "package.json"), JSON.stringify({ name: "@litfamily/litopencode", version: "0.1.64" }));
+      await fs.writeFile(path.join(packageRoot, "bin", "litopencode.cjs"), "#!/usr/bin/env node\n");
+      return { stdout: "installed", stderr: "" };
+    }
+    if (args.includes("install")) {
+      await onInstall();
+      return { stdout: "installed plugin", stderr: "" };
+    }
+    return { stdout: JSON.stringify({ package: { name: "@litfamily/litopencode", version: "0.1.64" }, install: { ok: doctorOk } }), stderr: "" };
+  };
+}
+
+const updateOf = ({ home, root }, runCommand) => autoUpdate.runAutoUpdate({
+  reason: "plugin",
+  homeDir: home,
+  configRoot: root,
+  currentVersion: "0.1.63",
+  env: { HOME: home, PATH: process.env.PATH },
+  fetchLatestVersion: async () => "0.1.64",
+  runCommand
+});
+
+const backupsIn = async (home) => (await fs.readdir(path.join(home, ".litopencode"))).filter((name) => name.startsWith(".auto-update-backup-"));
+
+async function treeOf(folder) {
+  const found = {};
+  for (const entry of await fs.readdir(folder, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath ?? entry.path, entry.name);
+    found[path.relative(folder, file)] = await fs.readFile(file, "utf8");
+  }
+  return found;
+}
+
+test("an update works when the skills folder is a symbolic link", async () => {
+  await withFixture(async ({ home, root }) => {
+    const real = await linkedSkills({ home, root });
+    const result = await updateOf({ home, root }, stagedUpdate(async () => {
+      await fs.writeFile(path.join(real, "lit-plan", "SKILL.md"), marked("lit-plan") + "new\n");
+    }, true));
+    assert.equal(result.status, "updated");
+    assert.match(await fs.readFile(path.join(real, "lit-plan", "SKILL.md"), "utf8"), /new/u);
+    assert.equal(await fs.readlink(path.join(root, "skills")), real);
+    assert.deepEqual(await backupsIn(home), []);
+  });
+});
+
+test("a failed update puts back only its own entries behind a linked skills folder", async () => {
+  await withFixture(async ({ home, root }) => {
+    const real = await linkedSkills({ home, root });
+    const before = await treeOf(real);
+    const own = await fs.stat(path.join(real, "my-own"));
+    const result = await updateOf({ home, root }, stagedUpdate(async () => {
+      await fs.rm(path.join(real, "lit-plan"), { recursive: true });
+      await fs.mkdir(path.join(real, "lit-plan"));
+      await fs.writeFile(path.join(real, "lit-plan", "SKILL.md"), marked("lit-plan") + "new\n");
+      await fs.mkdir(path.join(real, "lit-new"));
+      await fs.writeFile(path.join(real, "lit-new", "SKILL.md"), marked("lit-new"));
+      await fs.mkdir(path.join(real, ".lit-loop.3f0c1f6e-6c35-4f0b-9f0e-1f2d3c4b5a69.stage"));
+      // The user saves something of their own while the update runs.
+      await fs.mkdir(path.join(real, "made-meanwhile"));
+      await fs.writeFile(path.join(real, "made-meanwhile", "SKILL.md"), "mine too\n");
+    }, false));
+    assert.equal(result.status, "rolled-back");
+    assert.equal(result.priorStateVerified, true);
+    assert.equal(autoUpdate.canContinueAfterAutoUpdate(result), true);
+    assert.deepEqual(await treeOf(real), { ...before, [path.join("made-meanwhile", "SKILL.md")]: "mine too\n" });
+    assert.deepEqual((await fs.readdir(real)).sort(), [".git", "lit-plan", "made-meanwhile", "my-own"]);
+    assert.equal((await fs.stat(path.join(real, "my-own"))).ino, own.ino, "the user's folder is never rewritten");
+    assert.equal(await fs.readlink(path.join(root, "skills")), real);
+  });
+});
+
+test("a link that points somewhere else after the update is not written through", async () => {
+  await withFixture(async ({ home, root }) => {
+    await linkedSkills({ home, root });
+    const other = path.join(home, "other");
+    await fs.mkdir(other);
+    await fs.writeFile(path.join(other, "keep.md"), "keep\n");
+    const result = await updateOf({ home, root }, stagedUpdate(async () => {
+      await fs.rm(path.join(root, "skills"));
+      await fs.symlink(other, path.join(root, "skills"), "dir");
+    }, false));
+    assert.equal(result.status, "failed");
+    assert.equal(result.rollback.ok, false);
+    assert.deepEqual(await treeOf(other), { "keep.md": "keep\n" });
+  });
+});
+
+test("a config file that is a symbolic link leaves the update out, and OpenCode still loads the plugin", async () => {
+  await withFixture(async ({ home, root }) => {
+    const real = path.join(home, "dotfiles.json");
+    await fs.writeFile(real, '{"plugin":["@litfamily/litopencode@0.1.63"]}\n');
+    await fs.symlink(real, path.join(root, "opencode.json"));
+    let ran = false;
+    const result = await updateOf({ home, root }, async () => { ran = true; return {}; });
+    assert.equal(result.status, "skipped");
+    assert.equal(result.reason, "backup-unavailable");
+    assert.equal(result.detail, `${path.join(root, "opencode.json")} is a symbolic link`);
+    assert.equal(autoUpdate.canContinueAfterAutoUpdate(result), true);
+    assert.equal(ran, false);
+    assert.deepEqual(await backupsIn(home), []);
+  });
+});
+
+test("a linked config folder and a link to no folder are named as links the install refuses too", async () => {
+  await withFixture(async ({ home, root }) => {
+    const link = path.join(home, "config-link");
+    await fs.symlink(root, link, "dir");
+    const linkedRoot = await updateOf({ home, root: link }, async () => assert.fail("nothing may run"));
+    assert.equal(linkedRoot.reason, "refused-link");
+    assert.match(linkedRoot.detail, /config-link is a symbolic link, and LitOpenCode writes only into a real config folder/u);
+    await fs.symlink(path.join(home, "gone"), path.join(root, "skills"), "dir");
+    const dead = await updateOf({ home, root }, async () => assert.fail("nothing may run"));
+    assert.equal(dead.reason, "refused-link");
+    assert.match(dead.detail, /skills is a symbolic link that leads to no folder$/u);
+    assert.equal(autoUpdate.canContinueAfterAutoUpdate(dead), true);
+    assert.deepEqual(await backupsIn(home), []);
+  });
+});
+
+// What the user saves while an update runs is theirs, also when the update then fails.
+async function savedMeanwhile(root, skills) {
+  await fs.mkdir(path.join(skills, "made-meanwhile"));
+  await fs.writeFile(path.join(skills, "made-meanwhile", "SKILL.md"), "mine\n");
+  await fs.mkdir(path.join(skills, "my-copy"));
+  await fs.writeFile(path.join(skills, "my-copy", "SKILL.md"), marked("lit-plan") + "my own version\n");
+  await fs.writeFile(path.join(root, "opencode.json"), '{"plugin":["@litfamily/litopencode@0.1.63"],"theme":"mine"}\n');
+}
+
+async function plainSkills({ home, root }) {
+  const skills = path.join(root, "skills");
+  await fs.mkdir(path.join(skills, "lit-plan"), { recursive: true });
+  await fs.writeFile(path.join(skills, "lit-plan", "SKILL.md"), marked("lit-plan") + "old\n");
+  await fs.mkdir(path.join(home, "xdg", "agents"), { recursive: true });
+  await fs.symlink(path.join("..", "..", "agents"), path.join(skills, "linked"), "dir");
+  await fs.writeFile(path.join(root, "opencode.json"), '{"plugin":["@litfamily/litopencode@0.1.63"]}\n');
+  return skills;
+}
+
+for (const [kind, prepare] of [["plain", plainSkills], ["linked", linkedSkills]]) {
+  test(`a failed download touches nothing in the config folder (${kind} skills folder)`, async () => {
+    await withFixture(async ({ home, root }) => {
+      const skills = await prepare({ home, root });
+      const result = await updateOf({ home, root }, async () => {
+        await savedMeanwhile(root, skills);
+        throw new Error("no network");
+      });
+      assert.equal(result.status, "rolled-back");
+      assert.equal(result.priorStateVerified, true);
+      assert.equal(autoUpdate.canContinueAfterAutoUpdate(result), true);
+      assert.equal(await fs.readFile(path.join(skills, "made-meanwhile", "SKILL.md"), "utf8"), "mine\n");
+      assert.match(await fs.readFile(path.join(skills, "my-copy", "SKILL.md"), "utf8"), /my own version/u);
+      assert.match(await fs.readFile(path.join(root, "opencode.json"), "utf8"), /"theme":"mine"/u);
+      assert.deepEqual(await backupsIn(home), [], "a copy nobody needs is not kept");
+      // The same version is not tried again at every start.
+      assert.equal((await updateOf({ home, root }, async () => assert.fail("no second try"))).reason, "backoff");
+    });
+  });
+
+  test(`a failed install keeps what the restore replaces in the backup folder (${kind} skills folder)`, async () => {
+    await withFixture(async ({ home, root }) => {
+      const skills = await prepare({ home, root });
+      const result = await updateOf({ home, root }, stagedUpdate(async () => {
+        await savedMeanwhile(root, skills);
+        await fs.writeFile(path.join(skills, "lit-plan", "SKILL.md"), marked("lit-plan") + "new\n");
+      }, false));
+      assert.equal(result.status, "rolled-back");
+      assert.equal(result.priorStateVerified, true);
+      assert.match(await fs.readFile(path.join(skills, "lit-plan", "SKILL.md"), "utf8"), /old/u);
+      const kept = path.join(result.backupPath, "before-restore");
+      assert.match(await fs.readFile(path.join(kept, "skills", "my-copy", "SKILL.md"), "utf8"), /my own version/u);
+      assert.match(await fs.readFile(path.join(kept, "opencode.json"), "utf8"), /"theme":"mine"/u);
+      const own = kind === "linked" ? skills : path.join(kept, "skills");
+      assert.equal(await fs.readFile(path.join(own, "made-meanwhile", "SKILL.md"), "utf8"), "mine\n");
+      if (kind === "plain") assert.equal(await fs.readlink(path.join(skills, "linked")), path.join("..", "..", "agents"), "a relative link stays as the user made it");
+    });
+  });
+}
+
+test("what the user saves during the download stays in place when the install then fails", async () => {
+  for (const prepare of [plainSkills, linkedSkills]) {
+    await withFixture(async ({ home, root }) => {
+      const skills = await prepare({ home, root });
+      const staged = stagedUpdate(async () => {
+        await fs.writeFile(path.join(skills, "lit-plan", "SKILL.md"), marked("lit-plan") + "new\n");
+      }, false);
+      const result = await updateOf({ home, root }, async (command, args, options) => {
+        if (command === "npm") await savedMeanwhile(root, skills);
+        return await staged(command, args, options);
+      });
+      assert.equal(result.status, "rolled-back");
+      assert.match(await fs.readFile(path.join(skills, "lit-plan", "SKILL.md"), "utf8"), /old/u);
+      assert.match(await fs.readFile(path.join(skills, "my-copy", "SKILL.md"), "utf8"), /my own version/u);
+      assert.match(await fs.readFile(path.join(root, "opencode.json"), "utf8"), /"theme":"mine"/u);
+      assert.equal(result.replacedPath, path.join(result.backupPath, "before-restore"));
+      assert.equal((await backupsIn(home)).length, 1, "only the copy that was used is kept");
+    });
+  }
+});
+
+test("an install that has ended for certain and was undone leaves the old version usable and waits a day", async () => {
+  await withFixture(async ({ home, root }) => {
+    const skills = await plainSkills({ home, root });
+    const result = await updateOf({ home, root }, stagedUpdate(async () => {
+      await fs.writeFile(path.join(skills, "lit-plan", "SKILL.md"), marked("lit-plan") + "new\n");
+      throw Object.assign(new Error("automatic update command exceeded 30000ms"), { killed: true, ended: true });
+    }, false));
+    assert.equal(result.status, "rolled-back");
+    assert.equal(result.stagedStateKnown, true);
+    assert.equal(autoUpdate.canContinueAfterAutoUpdate(result), true);
+    assert.equal((await updateOf({ home, root }, async () => assert.fail("no second try"))).reason, "backoff");
   });
 });

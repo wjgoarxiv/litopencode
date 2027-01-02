@@ -48,17 +48,20 @@ import {
 import { compareStableVersions } from "./update-notifier.ts";
 
 const updateNow = "npx @litfamily/litopencode@latest install";
+const savedMeanwhile = "If a backup folder was kept, a change you made meanwhile can be in its `before-restore`.";
 
 /** Each row says what a cause means and the one thing to do about it. */
 const autoUpdateRemedies = [
   { cause: "next-start", meaning: "A newer version is installed, but the OpenCode that installed it still runs the old one.", remedy: "Quit and start OpenCode again." },
   { cause: "offline", meaning: "OpenCode could not reach the npm registry at its last start, so nothing was checked.", remedy: "Check the network or proxy. The next OpenCode start checks again." },
-  { cause: "backoff", meaning: "The last update to this version failed and was undone, so OpenCode waits a day before trying it again.", remedy: `Run \`${updateNow}\` to update now, or wait a day or for a newer release.` },
-  { cause: "timeout", meaning: "A step of the last update ran past its 30 second limit and was undone.", remedy: `Usually a slow network. Run \`${updateNow}\` once while online.` },
+  { cause: "backoff", meaning: "The last update to this version failed and was undone, so OpenCode waits a day before trying it again.", remedy: `Run \`${updateNow}\` to update now, or wait a day or for a newer release. ${savedMeanwhile}` },
+  { cause: "timeout", meaning: "A step of the last update ran past its 30 second limit and was undone.", remedy: `Usually a slow network. Run \`${updateNow}\` once while online. ${savedMeanwhile}` },
   { cause: "missing-command", meaning: "npm or node was not on the PATH OpenCode started with, so the update could not run.", remedy: `Install Node.js where OpenCode can find it, or update by hand with \`${updateNow}\`.` },
-  { cause: "install-failed", meaning: "The last update failed and the old setup was put back.", remedy: `Run \`${updateNow}\` and read what it prints.` },
+  { cause: "install-failed", meaning: "The last update failed and the old setup was put back.", remedy: `Run \`${updateNow}\` and read what it prints. ${savedMeanwhile}` },
   { cause: "stopped", meaning: "The last update could not prove the old setup came back, so the plugin refuses to load.", remedy: `Run \`${updateNow}\`. The kept backup folder holds the old files.` },
   { cause: "lock-busy", meaning: "Another OpenCode start held the update lock.", remedy: "Nothing to do; the next start tries again. If it repeats with no OpenCode open, delete the lock file." },
+  { cause: "backup-unavailable", meaning: "LitOpenCode could not keep a copy of your files before the update, for example because a settings file is a symbolic link, so it left the update out.", remedy: `Run \`${updateNow}\` to update without that copy. Where a settings file is a link, it can put a plain file in its place.` },
+  { cause: "refused-link", meaning: "The config folder is a symbolic link, or `skills` or `command` is one that leads to no folder. LitOpenCode writes through neither, so it left the update out.", remedy: `Make the config folder a real folder, or repair the dead link. Then run \`${updateNow}\`.` },
   { cause: "opted-out", meaning: "Automatic update is switched off by --no-auto-update or by CI, NO_UPDATE_NOTIFIER, LITOPENCODE_NO_AUTO_UPDATE or LITOPENCODE_NO_UPDATE_CHECK.", remedy: "Remove the switch from the environment OpenCode starts in." },
   { cause: "local-checkout", meaning: "The plugin runs from a git checkout, which is never updated automatically.", remedy: "Pull the checkout with git, or install the published package." }
 ] as const;
@@ -69,6 +72,8 @@ const skipCauses: Readonly<Record<string, AutoUpdateCause>> = {
   "registry-unavailable": "offline",
   backoff: "backoff",
   "install-lock-busy": "lock-busy",
+  "backup-unavailable": "backup-unavailable",
+  "refused-link": "refused-link",
   disabled: "opted-out",
   "local-checkout": "local-checkout"
 };

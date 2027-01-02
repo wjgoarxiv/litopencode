@@ -40,7 +40,7 @@ async function writeReceipt(home, fields) {
   await fs.writeFile(autoUpdate.autoUpdateReceiptPath(home), JSON.stringify(receipt) + "\n", { encoding: "utf8", mode: 0o600 });
 }
 
-const remedyCauses = ["next-start", "offline", "backoff", "timeout", "missing-command", "install-failed", "stopped", "lock-busy", "opted-out", "local-checkout"];
+const remedyCauses = ["next-start", "offline", "backoff", "timeout", "missing-command", "install-failed", "stopped", "lock-busy", "backup-unavailable", "refused-link", "opted-out", "local-checkout"];
 
 test("doctor reports an installed update that the running OpenCode has not loaded yet", async () => {
   await withHome(async (home) => {
@@ -103,6 +103,8 @@ test("doctor names the cause of a skipped or failed update from the last check a
     ["offline", undefined, { status: "skipped", reason: "registry-unavailable" }],
     ["lock-busy", undefined, { status: "skipped", reason: "install-lock-busy" }],
     ["local-checkout", undefined, { status: "skipped", reason: "local-checkout" }],
+    ["backup-unavailable", undefined, { status: "skipped", reason: "backup-unavailable" }],
+    ["refused-link", undefined, { status: "skipped", reason: "refused-link" }],
     ["opted-out", undefined, { status: "skipped", reason: "disabled" }],
     ["backoff", { status: "rolled-back", backupRetained: true, doctor: { ok: false }, failure: { step: "npm-install", timedOut: false, missingCommand: true } }, { status: "skipped", reason: "backoff" }],
     ["missing-command", { status: "rolled-back", backupRetained: true, doctor: { ok: false }, failure: { step: "npm-install", timedOut: false, missingCommand: true } }, { status: "rolled-back" }],

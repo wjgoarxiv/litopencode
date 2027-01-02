@@ -78,8 +78,8 @@ const startedByName = "LITOPENCODE_STARTED_BY";
 const pidsStartedBy = `/usr/bin/grep -lsF "$1" /proc/[0-9]*/environ | while IFS=/ read -r _ _ id _; do read -r pid < "/proc/$id/winpid" && echo "$pid"; done`;
 
 /** The environment of a step or check. On Windows it carries `id`, which everything started from it inherits. */
-function startEnvironment(id: string): NodeJS.ProcessEnv {
-  return process.platform === "win32" ? { ...process.env, [startedByName]: id } : process.env;
+export function startEnvironment(id: string, env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return process.platform === "win32" ? { ...env, [startedByName]: id } : env;
 }
 
 /**

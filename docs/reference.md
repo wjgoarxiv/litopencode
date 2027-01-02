@@ -1021,7 +1021,9 @@ No slide-deck rule ships. The lit-brainstorm rule was retired because lit-brains
   exact-version foreground update barrier. The staged installer runs on Node from `PATH` when
   the host binary is not Node (OpenCode's own runtime). The barrier keeps `~/.litopencode/`
   owner-only and, if that directory is unusable, skips the update and loads the current
-  install. Disable it with `--no-auto-update` or
+  install. A linked `skills` or `command` folder is updated too; a rollback there touches only the
+  entries LitOpenCode wrote. When a settings file is a symbolic link, the update is left out and
+  `litopencode update` says so, as does `doctor` after a start of OpenCode 1. Disable it with `--no-auto-update` or
   `LITOPENCODE_NO_AUTO_UPDATE=1`. The cache-only notice can also be disabled with
   `NO_UPDATE_NOTIFIER=1` or `LITOPENCODE_NO_UPDATE_CHECK=1`.
 - An update made at startup takes effect the next time OpenCode starts; the process that ran it

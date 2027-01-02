@@ -5,11 +5,15 @@ import os from "node:os";
 import path from "node:path";
 import { defaultOpenCodeConfigRoot, litOpenCodeConfigFileForOpenCodeRoot } from "../state.ts";
 import { compareStableVersions, parseStableVersion, requestRegistryLatestVersion } from "./update-notifier.ts";
-import { execCommand } from "./command-plan.ts";
+import { runInGroup } from "./command-group.ts";
 import { readPackageMetadata } from "./json.ts";
+import { lstatIfPresent } from "./native-skill-tree.ts";
+import { backUpLinkedFolder, linkedFolderRestored, moveAside, restoreLinkedFolder, type LinkedFolder } from "./linked-folder-backup.ts";
 
 export const autoUpdatePackageName = "@litfamily/litopencode";
 export const autoUpdateTimeoutMs = 30_000;
+// A command ends itself at its limit; this much later the update stops waiting for that.
+const commandEndGraceMs = 2_000;
 /** npm install, staged install, and post-install doctor each have this bound. */
 export const autoUpdateTransactionBoundMs = autoUpdateTimeoutMs * 3;
 export const autoUpdateLockTimeoutMs = 2_000;
@@ -46,11 +50,15 @@ export type InteractiveAutoUpdateGate = {
 export type AutoUpdateRunResult = {
   readonly status: "updated" | "rolled-back" | "skipped" | "failed";
   readonly reason?: string;
+  /** Why no backup could be made, in plain words; only with the reasons `backup-unavailable` and `refused-link`. */
+  readonly detail?: string;
   readonly currentVersion?: string;
   readonly targetVersion?: string;
   readonly spec?: string;
   readonly receiptPath?: string;
   readonly backupPath?: string;
+  /** The folder with what a rollback replaced or removed, when it did. */
+  readonly replacedPath?: string;
   readonly priorStateVerified?: boolean;
   readonly stagedStateKnown?: boolean;
   readonly rollback?: { readonly ok: boolean; readonly error?: string };
@@ -84,6 +92,7 @@ type SnapshotEntry = {
   readonly relativePath: string;
   readonly existed: boolean;
   readonly kind?: "file" | "directory";
+  readonly linked?: LinkedFolder;
 };
 
 type Snapshot = {
@@ -257,14 +266,6 @@ function failureKind(step: AutoUpdateFailure["step"], error: unknown): AutoUpdat
   };
 }
 
-async function defaultRunCommand(
-  command: string,
-  args: readonly string[],
-  options: AutoUpdateCommandOptions
-): Promise<CommandOutput> {
-  return await execCommand(command, args, options);
-}
-
 async function bounded<T>(operation: () => Promise<T>, timeoutMs: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   try {
@@ -374,13 +375,13 @@ async function tryAppendJournal(homeDir: string, event: string, fields: Record<s
   }
 }
 
-async function lstatKind(filePath: string): Promise<SnapshotEntry["kind"] | undefined> {
+async function lstatKind(filePath: string): Promise<SnapshotEntry["kind"] | "link" | undefined> {
   try {
     const stat = await fs.lstat(filePath);
-    if (stat.isSymbolicLink()) throw new Error(`automatic update refuses symbolic-link backup source: ${filePath}`);
+    if (stat.isSymbolicLink()) return "link";
     if (stat.isFile()) return "file";
     if (stat.isDirectory()) return "directory";
-    throw new Error(`automatic update refuses special backup source: ${filePath}`);
+    throw new Error(`${filePath} is neither a file nor a folder`);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
@@ -390,34 +391,52 @@ async function lstatKind(filePath: string): Promise<SnapshotEntry["kind"] | unde
 async function captureSnapshot(configRoot: string, homeDir: string): Promise<Snapshot> {
   const snapshotPath = path.join(stateRoot(homeDir), `.auto-update-backup-${randomUUID()}`);
   await fs.mkdir(snapshotPath, { recursive: true, mode: 0o700 });
-  const entries: SnapshotEntry[] = [];
-  for (const relativePath of ["opencode.json", "opencode.jsonc", "tui.json", "tui.jsonc", "litopencode.json", "command", "skills"]) {
-    const source = path.join(configRoot, relativePath);
-    const kind = await lstatKind(source);
-    if (kind === undefined) {
-      entries.push({ relativePath, existed: false });
-      continue;
+  try {
+    const entries: SnapshotEntry[] = [];
+    for (const relativePath of ["opencode.json", "opencode.jsonc", "tui.json", "tui.jsonc", "litopencode.json", "command", "skills"]) {
+      const source = path.join(configRoot, relativePath);
+      const kind = await lstatKind(source);
+      if (kind === undefined) {
+        entries.push({ relativePath, existed: false });
+        continue;
+      }
+      const destination = path.join(snapshotPath, relativePath);
+      if (kind === "link") {
+        if (relativePath !== "command" && relativePath !== "skills") throw new Error(`${source} is a symbolic link`);
+        const linked = await backUpLinkedFolder(source, destination);
+        if (linked === undefined) throw new RefusedLink(`${source} is a symbolic link that leads to no folder`);
+        entries.push({ relativePath, existed: true, linked });
+        continue;
+      }
+      await fs.cp(source, destination, { recursive: kind === "directory", force: false, errorOnExist: false, verbatimSymlinks: true });
+      entries.push({ relativePath, existed: true, kind });
     }
-    const destination = path.join(snapshotPath, relativePath);
-    await fs.cp(source, destination, { recursive: kind === "directory", force: false, errorOnExist: false, dereference: false });
-    entries.push({ relativePath, existed: true, kind });
+    await fs.writeFile(path.join(snapshotPath, "manifest.json"), `${JSON.stringify({ schemaVersion: 1, entries }, null, 2)}\n`, {
+      encoding: "utf8",
+      mode: 0o600
+    });
+    return { path: snapshotPath, entries };
+  } catch (error) {
+    await fs.rm(snapshotPath, { recursive: true, force: true });
+    throw error;
   }
-  await fs.writeFile(path.join(snapshotPath, "manifest.json"), `${JSON.stringify({ schemaVersion: 1, entries }, null, 2)}\n`, {
-    encoding: "utf8",
-    mode: 0o600
-  });
-  return { path: snapshotPath, entries };
 }
+
+/** A link the install refuses too, so no command helps until the user changes it. */
+class RefusedLink extends Error {}
 
 async function ensureConfigRoot(configRoot: string): Promise<void> {
   try {
     const stat = await fs.lstat(configRoot);
-    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error(`automatic update config root is unsafe: ${configRoot}`);
+    if (stat.isSymbolicLink()) throw new RefusedLink(`${configRoot} is a symbolic link, and LitOpenCode writes only into a real config folder (the \`skills\` folder inside may be a link)`);
+    if (!stat.isDirectory()) throw new Error(`automatic update config root is unsafe: ${configRoot}`);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     await fs.mkdir(configRoot, { recursive: true, mode: 0o700 });
   }
 }
+
+const replacedIn = (snapshot: Snapshot): string => path.join(snapshot.path, "before-restore");
 
 async function restoreSnapshot(configRoot: string, snapshot: Snapshot): Promise<void> {
   // Re-check the root immediately before restoring. The updater never writes
@@ -426,11 +445,20 @@ async function restoreSnapshot(configRoot: string, snapshot: Snapshot): Promise<
   await ensureConfigRoot(configRoot);
   for (const entry of snapshot.entries) {
     const target = path.join(configRoot, entry.relativePath);
-    await fs.rm(target, { recursive: true, force: true });
-    if (!entry.existed) continue;
     const source = path.join(snapshot.path, entry.relativePath);
+    // What is replaced can hold something the user saved while the update ran, so it goes into the backup folder first.
+    const kept = path.join(replacedIn(snapshot), entry.relativePath);
+    if (entry.linked !== undefined) {
+      await restoreLinkedFolder(target, source, entry.linked, kept, fingerprintPath);
+      continue;
+    }
+    if ((await lstatIfPresent(target)) !== null) {
+      if (entry.existed && (await fingerprintPath(target)) === (await fingerprintPath(source))) continue;
+      await moveAside(target, kept);
+    }
+    if (!entry.existed) continue;
     await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.cp(source, target, { recursive: entry.kind === "directory", force: false, errorOnExist: false, dereference: false });
+    await fs.cp(source, target, { recursive: entry.kind === "directory", force: false, errorOnExist: false, verbatimSymlinks: true });
   }
 }
 
@@ -459,6 +487,10 @@ async function verifySnapshot(configRoot: string, snapshot: Snapshot): Promise<b
     await ensureConfigRoot(configRoot);
     for (const entry of snapshot.entries) {
       const target = path.join(configRoot, entry.relativePath);
+      if (entry.linked !== undefined) {
+        if (!(await linkedFolderRestored(target, path.join(snapshot.path, entry.relativePath), entry.linked, fingerprintPath))) return false;
+        continue;
+      }
       let targetFingerprint: string | undefined;
       try {
         targetFingerprint = await fingerprintPath(target);
@@ -525,8 +557,14 @@ async function updateTransaction(
   const startedAt = Date.now();
   const spec = `${autoUpdatePackageName}@${targetVersion}`;
   const journalPath = autoUpdateJournalPath(homeDir);
-  await ensureConfigRoot(options.configRoot);
-  const snapshot = await captureSnapshot(options.configRoot, homeDir);
+  let snapshot: Snapshot;
+  try {
+    await ensureConfigRoot(options.configRoot);
+    snapshot = await captureSnapshot(options.configRoot, homeDir);
+  } catch (error) {
+    // Nothing has been mutated yet, so the current install stays usable.
+    return { status: "skipped", currentVersion, targetVersion, reason: error instanceof RefusedLink ? "refused-link" : "backup-unavailable", detail: error instanceof Error ? error.message : String(error) };
+  }
   const stageRoot = path.join(stateRoot(homeDir), `.auto-update-stage-${randomUUID()}`);
   let doctor: DoctorReceipt = { ok: false, error: "post-install doctor did not run" };
   let rollback = { ok: true } as { ok: boolean; error?: string };
@@ -538,6 +576,8 @@ async function updateTransaction(
   let priorStateVerified = false;
   let step: AutoUpdateFailure["step"] = "prepare";
   let failure: AutoUpdateFailure | undefined;
+  // Until the staged install starts, nothing in the config folder has been written, so there is nothing to put back.
+  const untouched = (): boolean => step === "prepare" || step === "npm-install";
   try {
     await fs.mkdir(stageRoot, { recursive: true, mode: 0o700 });
     await fs.writeFile(path.join(stageRoot, "package.json"), '{"private":true}\n', { encoding: "utf8", mode: 0o600 });
@@ -562,16 +602,20 @@ async function updateTransaction(
       spec
     ];
     step = "npm-install";
-    await bounded(() => runCommand("npm", npmArgs, { cwd: stageRoot, env: childEnv, timeout: autoUpdateTimeoutMs, maxBuffer: maxCommandOutputBytes }), autoUpdateTimeoutMs);
+    await bounded(() => runCommand("npm", npmArgs, { cwd: stageRoot, env: childEnv, timeout: autoUpdateTimeoutMs, maxBuffer: maxCommandOutputBytes }), autoUpdateTimeoutMs + commandEndGraceMs);
     await appendJournal(homeDir, "npm-install", { spec });
     const entrypoint = await packageEntrypoint(stageRoot, targetVersion);
     const nodeExecutable = options.nodeExecutable ?? childNodeExecutable();
     const installArgs = [entrypoint, "install", "--root", options.configRoot, "--no-model-prompt", "--no-permission-prompt", "--no-auto-update"];
+    // The download can take a while. A fresh copy holds what the user saved meanwhile, so a rollback leaves it in place.
+    const fresh = await captureSnapshot(options.configRoot, homeDir);
+    await fs.rm(snapshot.path, { recursive: true, force: true });
+    snapshot = fresh;
     step = "install";
     stagedStateKnown = false;
     await bounded(
       () => runCommand(nodeExecutable, installArgs, { cwd: options.configRoot, env: childEnv, timeout: autoUpdateTimeoutMs, maxBuffer: maxCommandOutputBytes }),
-      autoUpdateTimeoutMs
+      autoUpdateTimeoutMs + commandEndGraceMs
     );
     stagedStateKnown = true;
     await appendJournal(homeDir, "install", { spec });
@@ -580,7 +624,7 @@ async function updateTransaction(
     stagedStateKnown = false;
     const doctorOutput = await bounded(
       () => runCommand(nodeExecutable, doctorArgs, { cwd: options.configRoot, env: childEnv, timeout: autoUpdateTimeoutMs, maxBuffer: maxCommandOutputBytes }),
-      autoUpdateTimeoutMs
+      autoUpdateTimeoutMs + commandEndGraceMs
     );
     doctor = parseDoctorOutput(doctorOutput, targetVersion);
     stagedStateKnown = doctor.package?.name !== undefined && doctor.package.version !== undefined;
@@ -592,9 +636,11 @@ async function updateTransaction(
     failure = failureKind(step, error);
     await tryAppendJournal(homeDir, "failure", { error: commandFailure(error) });
     try {
-      await restoreSnapshot(options.configRoot, snapshot);
-      priorStateVerified = await verifySnapshot(options.configRoot, snapshot);
+      if (!untouched()) await restoreSnapshot(options.configRoot, snapshot);
+      priorStateVerified = untouched() || (await verifySnapshot(options.configRoot, snapshot));
       if (!priorStateVerified) throw new Error("automatic update rollback could not verify the prior config and managed surfaces");
+      // Nothing of the command works on, so the verified old state stays as it is.
+      if ((error as { readonly ended?: unknown } | undefined)?.ended === true) stagedStateKnown = true;
       rollback = { ok: true };
       status = "rolled-back";
       await tryAppendJournal(homeDir, "rollback", { ok: true, priorStateVerified, stagedStateKnown });
@@ -605,7 +651,7 @@ async function updateTransaction(
     }
   } finally {
     await fs.rm(stageRoot, { recursive: true, force: true });
-    if (status === "updated") await fs.rm(snapshot.path, { recursive: true, force: true });
+    if (status === "updated" || untouched()) await fs.rm(snapshot.path, { recursive: true, force: true });
   }
 
   const receipt: AutoUpdateReceipt = {
@@ -620,7 +666,7 @@ async function updateTransaction(
     finishedAt: Date.now(),
     journalPath,
     backupPath: snapshot.path,
-    backupRetained: status !== "updated",
+    backupRetained: status !== "updated" && !untouched(),
     priorStateVerified: status === "updated" ? true : priorStateVerified,
     stagedStateKnown,
     doctor,
@@ -628,13 +674,15 @@ async function updateTransaction(
     ...(failure === undefined ? {} : { failure })
   };
   await writeReceipt(homeDir, receipt);
+  const replaced = receipt.backupRetained && (await lstatIfPresent(replacedIn(snapshot))) !== null;
   return {
     status,
     currentVersion,
     targetVersion,
     spec,
     receiptPath: autoUpdateReceiptPath(homeDir),
-    backupPath: snapshot.path,
+    ...(receipt.backupRetained ? { backupPath: snapshot.path } : {}),
+    ...(replaced ? { replacedPath: replacedIn(snapshot) } : {}),
     priorStateVerified: receipt.priorStateVerified,
     stagedStateKnown,
     ...(status === "rolled-back" || status === "failed" ? { rollback } : {})
@@ -683,7 +731,7 @@ export async function runAutoUpdate(options: AutoUpdateOptions): Promise<AutoUpd
   if (lock === undefined) return { status: "skipped", currentVersion: options.currentVersion, targetVersion, reason: "install-lock-busy" };
   try {
     await ensurePrivateStateRoot(homeDir);
-    const runCommand = options.runCommand ?? defaultRunCommand;
+    const runCommand = options.runCommand ?? runInGroup;
     return await updateTransaction(options, homeDir, options.currentVersion, targetVersion, runCommand);
   } finally {
     await releaseInstallLock(lock);
